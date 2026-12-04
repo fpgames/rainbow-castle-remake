@@ -1,0 +1,11 @@
+{
+  "name": "Rainbow Castle Remake Studio",
+  "description": "Dedicated HD-2D remake hub for Rainbow Castle I: auto-opens in the right sidebar for project sessions with fullscreen & pop-out window support.",
+  "whenToUse": "Use when opening the Rainbow Castle right-sidebar workbench, checking or updating remake tasks, gem milestones, showcase demos, or syncing project-hub files.",
+  "mainView": {
+    "title": "Rainbow Castle"
+  },
+  "taskView": {
+    "title": "Rainbow Castle"
+  }
+}

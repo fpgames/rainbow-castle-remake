@@ -1,0 +1,26 @@
+{
+    "content": {
+        "actions": [
+            {
+                "delay": 0,
+                "targetRef": {
+                    "documentId": "d273c3fc-7b47-495e-a732-f02fb45c770f",
+                    "id": "d273c3fc-7b47-495e-a732-f02fb45c770f"
+                },
+                "type": "Play"
+            }
+        ],
+        "guid": "50466215-3661-4ed3-9301-931b94ab6393",
+        "name": "Play_SFX_Chest_Open",
+        "parentRef": {
+            "kind": "root"
+        },
+        "type": "Action"
+    },
+    "harkenDocument": {
+        "id": "50466215-3661-4ed3-9301-931b94ab6393",
+        "projectId": "4e8ca3de-204c-4cec-9066-692613ce0579",
+        "schemaVersion": 10,
+        "type": "project.action"
+    }
+}

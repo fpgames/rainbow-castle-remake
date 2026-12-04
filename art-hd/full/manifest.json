@@ -1,0 +1,519 @@
+{
+  "project": "彩虹城堡1·七彩宝石篇 HD-2D 全资产高清化",
+  "totalSourceAssets": 97,
+  "totalJobs": 73,
+  "items": [
+    {
+      "id": "walk_1",
+      "category": "heroes",
+      "kind": "walk",
+      "name": "阿凯",
+      "status": "done"
+    },
+    {
+      "id": "walk_2",
+      "category": "heroes",
+      "kind": "walk",
+      "name": "丽莎",
+      "status": "done"
+    },
+    {
+      "id": "walk_3",
+      "category": "heroes",
+      "kind": "walk",
+      "name": "雷曼",
+      "status": "done"
+    },
+    {
+      "id": "walk_4",
+      "category": "heroes",
+      "kind": "walk",
+      "name": "艾亚",
+      "status": "done"
+    },
+    {
+      "id": "walk_5",
+      "category": "heroes",
+      "kind": "walk",
+      "name": "阿达",
+      "status": "done"
+    },
+    {
+      "id": "walk_11",
+      "category": "npcs",
+      "kind": "walk",
+      "name": "NPC #11",
+      "status": "done"
+    },
+    {
+      "id": "walk_12",
+      "category": "npcs",
+      "kind": "walk",
+      "name": "NPC #12",
+      "status": "done"
+    },
+    {
+      "id": "walk_13",
+      "category": "npcs",
+      "kind": "walk",
+      "name": "NPC #13",
+      "status": "done"
+    },
+    {
+      "id": "walk_14",
+      "category": "npcs",
+      "kind": "walk",
+      "name": "NPC #14",
+      "status": "done"
+    },
+    {
+      "id": "walk_15",
+      "category": "npcs",
+      "kind": "walk",
+      "name": "NPC #15",
+      "status": "done"
+    },
+    {
+      "id": "walk_16",
+      "category": "npcs",
+      "kind": "walk",
+      "name": "NPC #16",
+      "status": "done"
+    },
+    {
+      "id": "walk_17",
+      "category": "npcs",
+      "kind": "walk",
+      "name": "NPC #17",
+      "status": "done"
+    },
+    {
+      "id": "walk_19",
+      "category": "npcs",
+      "kind": "walk",
+      "name": "NPC #19",
+      "status": "done"
+    },
+    {
+      "id": "walk_20",
+      "category": "npcs",
+      "kind": "walk",
+      "name": "NPC #20",
+      "status": "done"
+    },
+    {
+      "id": "walk_21",
+      "category": "npcs",
+      "kind": "walk",
+      "name": "NPC #21",
+      "status": "done"
+    },
+    {
+      "id": "walk_22",
+      "category": "npcs",
+      "kind": "walk",
+      "name": "NPC #22",
+      "status": "done"
+    },
+    {
+      "id": "walk_23",
+      "category": "npcs",
+      "kind": "walk",
+      "name": "NPC #23",
+      "status": "done"
+    },
+    {
+      "id": "special_24",
+      "category": "specials",
+      "kind": "single",
+      "name": "特殊精灵 #24 (地图事件)",
+      "status": "done"
+    },
+    {
+      "id": "special_30",
+      "category": "specials",
+      "kind": "single",
+      "name": "大型精灵 #30 (Boss/雕像)",
+      "status": "done"
+    },
+    {
+      "id": "special_31",
+      "category": "specials",
+      "kind": "single",
+      "name": "大型精灵 #31 (Boss/雕像)",
+      "status": "done"
+    },
+    {
+      "id": "special_39",
+      "category": "specials",
+      "kind": "single",
+      "name": "特殊横条动画 #39",
+      "status": "done"
+    },
+    {
+      "id": "special_41",
+      "category": "specials",
+      "kind": "single",
+      "name": "巨型Boss/飞艇 #41",
+      "status": "done"
+    },
+    {
+      "id": "special_43",
+      "category": "specials",
+      "kind": "single",
+      "name": "四帧竖条动画 #43",
+      "status": "done"
+    },
+    {
+      "id": "special_44",
+      "category": "specials",
+      "kind": "single",
+      "name": "双帧特殊精灵 #44",
+      "status": "done"
+    },
+    {
+      "id": "fighter_11",
+      "category": "monsters",
+      "kind": "single",
+      "name": "暗夜战士 / 卫兵队长 / 安多鲁将军",
+      "status": "done"
+    },
+    {
+      "id": "fighter_12",
+      "category": "monsters",
+      "kind": "single",
+      "name": "卫兵 / 安多鲁战士 / 安多鲁战士 / 安多鲁战士 / 亡灵士兵",
+      "status": "done"
+    },
+    {
+      "id": "fighter_13",
+      "category": "monsters",
+      "kind": "single",
+      "name": "森林守护者 / 树精",
+      "status": "done"
+    },
+    {
+      "id": "fighter_14",
+      "category": "monsters",
+      "kind": "single",
+      "name": "扎鲁 / 狂暴战士",
+      "status": "done"
+    },
+    {
+      "id": "fighter_15",
+      "category": "monsters",
+      "kind": "single",
+      "name": "弓箭手 / 精灵弓手",
+      "status": "done"
+    },
+    {
+      "id": "fighter_16",
+      "category": "monsters",
+      "kind": "single",
+      "name": "女巫 / 女巫 / 精灵法师",
+      "status": "done"
+    },
+    {
+      "id": "fighter_17",
+      "category": "monsters",
+      "kind": "single",
+      "name": "巴拉姆 / 骑匹狼",
+      "status": "done"
+    },
+    {
+      "id": "fighter_18",
+      "category": "monsters",
+      "kind": "single",
+      "name": "暗夜祭司 / 迪奥斯",
+      "status": "done"
+    },
+    {
+      "id": "fighter_19",
+      "category": "monsters",
+      "kind": "single",
+      "name": "黑暗骑士",
+      "status": "done"
+    },
+    {
+      "id": "fighter_20",
+      "category": "monsters",
+      "kind": "single",
+      "name": "黑暗将军",
+      "status": "done"
+    },
+    {
+      "id": "fighter_21",
+      "category": "monsters",
+      "kind": "single",
+      "name": "黑暗祭司",
+      "status": "done"
+    },
+    {
+      "id": "fighter_22",
+      "category": "monsters",
+      "kind": "single",
+      "name": "黑暗精灵王",
+      "status": "done"
+    },
+    {
+      "id": "fighter_23",
+      "category": "monsters",
+      "kind": "single",
+      "name": "黑暗魔神索蒙 / 索蒙",
+      "status": "done"
+    },
+    {
+      "id": "fighter_24",
+      "category": "monsters",
+      "kind": "single",
+      "name": "亚辛守护神",
+      "status": "done"
+    },
+    {
+      "id": "fighter_31",
+      "category": "monsters",
+      "kind": "single",
+      "name": "毒黄蜂",
+      "status": "done"
+    },
+    {
+      "id": "fighter_32",
+      "category": "monsters",
+      "kind": "single",
+      "name": "飞蛾",
+      "status": "done"
+    },
+    {
+      "id": "fighter_33",
+      "category": "monsters",
+      "kind": "single",
+      "name": "食虫蚯蚓 / 食虫蚯蚓",
+      "status": "done"
+    },
+    {
+      "id": "fighter_34",
+      "category": "monsters",
+      "kind": "single",
+      "name": "绿蝙蝠 / 绿蝙蝠",
+      "status": "done"
+    },
+    {
+      "id": "fighter_35",
+      "category": "monsters",
+      "kind": "single",
+      "name": "食人花 / 食人花",
+      "status": "done"
+    },
+    {
+      "id": "fighter_36",
+      "category": "monsters",
+      "kind": "single",
+      "name": "血蜈蚣",
+      "status": "done"
+    },
+    {
+      "id": "fighter_37",
+      "category": "monsters",
+      "kind": "single",
+      "name": "绿斑毒蛇",
+      "status": "done"
+    },
+    {
+      "id": "fighter_38",
+      "category": "monsters",
+      "kind": "single",
+      "name": "巫狼",
+      "status": "done"
+    },
+    {
+      "id": "fighter_39",
+      "category": "monsters",
+      "kind": "single",
+      "name": "巨型蜘蛛",
+      "status": "done"
+    },
+    {
+      "id": "fighter_40",
+      "category": "monsters",
+      "kind": "single",
+      "name": "炎灵",
+      "status": "done"
+    },
+    {
+      "id": "fighter_41",
+      "category": "monsters",
+      "kind": "single",
+      "name": "绿袍巫师",
+      "status": "done"
+    },
+    {
+      "id": "fighter_42",
+      "category": "monsters",
+      "kind": "single",
+      "name": "蝎子王",
+      "status": "done"
+    },
+    {
+      "id": "fighter_43",
+      "category": "monsters",
+      "kind": "single",
+      "name": "火焰鸟",
+      "status": "done"
+    },
+    {
+      "id": "fighter_44",
+      "category": "monsters",
+      "kind": "single",
+      "name": "复古兽",
+      "status": "done"
+    },
+    {
+      "id": "fighter_45",
+      "category": "monsters",
+      "kind": "single",
+      "name": "恶魔使者",
+      "status": "done"
+    },
+    {
+      "id": "fighter_46",
+      "category": "monsters",
+      "kind": "single",
+      "name": "地灵",
+      "status": "done"
+    },
+    {
+      "id": "fighter_47",
+      "category": "monsters",
+      "kind": "single",
+      "name": "财 / 猛",
+      "status": "done"
+    },
+    {
+      "id": "fighter_48",
+      "category": "monsters",
+      "kind": "single",
+      "name": "金属蚯蚓 / 黑暗蚯蚓",
+      "status": "done"
+    },
+    {
+      "id": "fighter_49",
+      "category": "monsters",
+      "kind": "single",
+      "name": "金属蜈蚣 / 黑暗蜈蚣",
+      "status": "done"
+    },
+    {
+      "id": "fighter_50",
+      "category": "monsters",
+      "kind": "single",
+      "name": "暗夜幽灵王",
+      "status": "done"
+    },
+    {
+      "id": "fighter_51",
+      "category": "monsters",
+      "kind": "single",
+      "name": "黑暗法师 / 暗夜法师 / 暗夜法王",
+      "status": "done"
+    },
+    {
+      "id": "fighter_52",
+      "category": "monsters",
+      "kind": "single",
+      "name": "黑暗蝎子王 / 暗夜蝎子王",
+      "status": "done"
+    },
+    {
+      "id": "fighter_53",
+      "category": "monsters",
+      "kind": "single",
+      "name": "暗夜野猪王",
+      "status": "done"
+    },
+    {
+      "id": "fighter_54",
+      "category": "monsters",
+      "kind": "single",
+      "name": "蟾蜍精",
+      "status": "done"
+    },
+    {
+      "id": "fighter_55",
+      "category": "monsters",
+      "kind": "single",
+      "name": "风月魔",
+      "status": "done"
+    },
+    {
+      "id": "fighter_60",
+      "category": "hero_fighters",
+      "kind": "single",
+      "name": "阿凯",
+      "status": "done"
+    },
+    {
+      "id": "fighter_61",
+      "category": "hero_fighters",
+      "kind": "single",
+      "name": "丽莎",
+      "status": "done"
+    },
+    {
+      "id": "fighter_62",
+      "category": "hero_fighters",
+      "kind": "single",
+      "name": "雷曼",
+      "status": "done"
+    },
+    {
+      "id": "fighter_63",
+      "category": "hero_fighters",
+      "kind": "single",
+      "name": "艾亚",
+      "status": "done"
+    },
+    {
+      "id": "fighter_64",
+      "category": "hero_fighters",
+      "kind": "single",
+      "name": "阿达 / 精灵",
+      "status": "done"
+    },
+    {
+      "id": "mappic_1",
+      "category": "maps",
+      "kind": "tileset",
+      "name": "地图瓦片集 #1 (村庄/野外)",
+      "status": "done"
+    },
+    {
+      "id": "mappic_2",
+      "category": "maps",
+      "kind": "tileset",
+      "name": "地图瓦片集 #2 (城堡/城镇)",
+      "status": "done"
+    },
+    {
+      "id": "mappic_3",
+      "category": "maps",
+      "kind": "tileset",
+      "name": "地图瓦片集 #3 (地牢/迷宫)",
+      "status": "done"
+    },
+    {
+      "id": "props_atlas_1",
+      "category": "props",
+      "kind": "props_atlas",
+      "name": "3D 场景立体道具图集 #1 (13件)",
+      "status": "done"
+    },
+    {
+      "id": "props_atlas_2",
+      "category": "props",
+      "kind": "props_atlas",
+      "name": "3D 场景立体道具图集 #2 (13件)",
+      "status": "done"
+    }
+  ],
+  "updatedAt": "2026-12-02T03:02:48.989Z"
+}

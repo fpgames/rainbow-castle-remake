@@ -1,0 +1,120 @@
+{
+    "content": {
+        "children": [
+        ],
+        "components": {
+            "sound": {
+                "sources": {
+                    "localized": {
+                    },
+                    "plain": {
+                        "active": "8a14daf6-b6a7-4181-a17e-a3aba41e57c2",
+                        "entries": [
+                            {
+                                "entryId": "8a14daf6-b6a7-4181-a17e-a3aba41e57c2",
+                                "name": "bgm_16",
+                                "sourceId": 1810559707
+                            }
+                        ],
+                        "platforms": {
+                        }
+                    }
+                }
+            },
+            "spatial": {
+                "spatializationMix": 1
+            }
+        },
+        "fieldGroups": {
+            "platforms": {
+                "3c0fefda-73e4-4338-81c2-d7d42bbcd5b3": {
+                    "conversion": {
+                        "inherit": false,
+                        "values": {
+                            "settingsRef": "c0bc1504-bd1a-4540-a0b2-8d7b5af47ff1"
+                        }
+                    }
+                },
+                "6483ab08-96df-4c27-a652-5669d22078e9": {
+                    "conversion": {
+                        "inherit": false,
+                        "values": {
+                            "settingsRef": "c0bc1504-bd1a-4540-a0b2-8d7b5af47ff1"
+                        }
+                    }
+                },
+                "b33b9f12-2ad0-4b47-a458-8274aa598895": {
+                    "conversion": {
+                        "inherit": false,
+                        "values": {
+                            "settingsRef": "c0bc1504-bd1a-4540-a0b2-8d7b5af47ff1"
+                        }
+                    }
+                },
+                "e3a65234-f427-422b-8e4c-23526cf8c995": {
+                    "conversion": {
+                        "inherit": false,
+                        "values": {
+                            "settingsRef": "c0bc1504-bd1a-4540-a0b2-8d7b5af47ff1"
+                        }
+                    }
+                }
+            },
+            "shared": {
+                "conversion": {
+                    "inherit": false,
+                    "values": {
+                        "settingsRef": "00000000-0000-0000-0000-000000000000"
+                    }
+                },
+                "effect": {
+                    "inherit": true,
+                    "values": {
+                        "effects": [
+                        ]
+                    }
+                },
+                "output": {
+                    "inherit": true,
+                    "values": {
+                        "outputBusRef": "96685572-05c4-4e4c-af71-aeb3cd3a2ca0",
+                        "outputBusVolume": 0
+                    }
+                },
+                "send": {
+                    "inherit": true,
+                    "values": {
+                        "sends": [
+                        ]
+                    }
+                },
+                "spatialRating": {
+                    "inherit": true,
+                    "values": {
+                        "spatialAttenuationDistanceScaling": 1,
+                        "spatialAttenuationRef": "00000000-0000-0000-0000-000000000000",
+                        "spatialIs3DEnabled": false,
+                        "spatialPanning": 0
+                    }
+                }
+            }
+        },
+        "guid": "3f28f3b9-cdd1-421d-b44b-8b5c927db444",
+        "name": "bgm_16",
+        "order": 13,
+        "parentRef": {
+            "kind": "root"
+        },
+        "playableProperties": {
+            "loopCount": 0,
+            "presence": "0000000000000008"
+        },
+        "type": "Sound"
+    },
+    "harkenDocument": {
+        "id": "3f28f3b9-cdd1-421d-b44b-8b5c927db444",
+        "projectId": "4e8ca3de-204c-4cec-9066-692613ce0579",
+        "schemaVersion": 10,
+        "type": "project.layer"
+    }
+}

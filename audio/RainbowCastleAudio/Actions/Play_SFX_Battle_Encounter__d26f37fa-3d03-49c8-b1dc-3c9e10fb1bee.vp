@@ -1,0 +1,26 @@
+{
+    "content": {
+        "actions": [
+            {
+                "delay": 0,
+                "targetRef": {
+                    "documentId": "2dbfb665-fbe6-4afd-960d-680093783525",
+                    "id": "2dbfb665-fbe6-4afd-960d-680093783525"
+                },
+                "type": "Play"
+            }
+        ],
+        "guid": "d26f37fa-3d03-49c8-b1dc-3c9e10fb1bee",
+        "name": "Play_SFX_Battle_Encounter",
+        "parentRef": {
+            "kind": "root"
+        },
+        "type": "Action"
+    },
+    "harkenDocument": {
+        "id": "d26f37fa-3d03-49c8-b1dc-3c9e10fb1bee",
+        "projectId": "4e8ca3de-204c-4cec-9066-692613ce0579",
+        "schemaVersion": 10,
+        "type": "project.action"
+    }
+}

@@ -1,0 +1,47 @@
+Summary for original/rainbow_castle_1.jar
+Decompiled with CFR 0.152
+
+
+a
+----------------------------
+
+b(int )
+  Unable to fully structure code
+
+
+ac
+----------------------------
+
+a(javax.microedition.lcdui.Graphics int int int int boolean )
+  Unable to fully structure code
+a(javax.microedition.lcdui.Graphics java.lang.String int int int boolean int )
+  Unable to fully structure code
+
+
+af
+----------------------------
+
+c(g )
+  Unable to fully structure code
+
+
+j
+----------------------------
+
+b()
+  Unable to fully structure code
+
+
+o
+----------------------------
+
+a()
+  Handled impossible loop by duplicating code
+
+
+v
+----------------------------
+
+a(boolean )
+  Unable to fully structure code
+  Could not resolve type clashes

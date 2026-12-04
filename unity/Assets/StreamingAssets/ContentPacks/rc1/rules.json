@@ -1,0 +1,23 @@
+{
+  "rulesetId": "rc1_classic",
+  "maxLevel": 28,
+  "maxActiveParty": 4,
+  "hitRatePercent": 93,
+  "critRatePercent": 7,
+  "critMultiplier": 2,
+  "physDamageScaleNum": 13,
+  "physDamageScaleDen": 10,
+  "magicDefDivisor": 10,
+  "playerRunRatePercent": 50,
+  "enemyRunRatePercent": 7,
+  "sellPriceRatePercent": 70,
+  "encounterStepMin": 16,
+  "encounterStepMax": 21,
+  "encounterCountWeights": [
+    100,
+    80,
+    60
+  ],
+  "tileWorldSize": 1.0,
+  "defaultOrientation": "landscape_16_9"
+}

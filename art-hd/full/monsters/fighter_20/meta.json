@@ -1,0 +1,101 @@
+{
+  "id": "fighter_20",
+  "category": "monsters",
+  "kind": "single",
+  "name": "黑暗将军",
+  "fighterImgId": 20,
+  "sourceFile": "unity/Assets/Resources/Retro/fighter/20.png",
+  "w": 51,
+  "h": 46,
+  "cols": 1,
+  "rows": 1,
+  "bg": [
+    0,
+    255,
+    0
+  ],
+  "layout": {
+    "x": 0.14084507042253522,
+    "y": 0.11666666666666667,
+    "w": 0.7183098591549296,
+    "h": 0.7666666666666667
+  },
+  "ref": "art-hd/full/monsters/fighter_20/ref.png",
+  "status": "done",
+  "prompt": "Identified subject: 黑暗将军 (humanoid RPG enemy/boss battle sprite) [monster_humanoid].\nMust preserve: exact stance, weapon/shield geometry, helmet/face proportions, and original color zones; clean readable face/visor and single outer dark outline without double-edge ghosting.\nTarget HD-2D detail: brushed armor speculars, cloth cloak folds, ornate trim highlights using 2-3 tone ramps of existing colors.\nStrictly avoid: no text, no frame, no ground shadow, no outer glow, no blur, no soft anti-aliased fringes; never draw double outlines or shifted ghost edges inside the silhouette.\nPixel art sprite redraw. The image shows ONE game battle monster sprite on a flat pure green background, drawn as big square pixels: a 102x92 pixel grid where every pixel is a 10x10 block.\nRedraw this exact battle monster as a higher-quality HD-2D style pixel art sprite on the SAME 102x92 pixel grid (same block size, same position in the image).\nKeep: identical pose, silhouette, proportions, shape, outfit/armor/features and their colors; keep the dark outline exactly where it is; keep the flat pure green background (#00ff00) everywhere outside the battle monster; no new accessories or weapons, no text, no frame, no ground shadow, no glow, no gradients, no blur, no soft anti-aliased edges, no painterly brushwork.\nImprove: cleaner shading with 2-3 tone ramps of the existing colors, crisp highlights, clearer eyes/details, material texture and depth — it must stay clearly recognizable as the exact same battle monster.\nOutput must be crisp pixel art made of uniform square blocks.\nProject art direction: Modern HD-2D JRPG pixel art for a remake of a 2006 mobile JRPG: bright anime-style colors, crisp pixel clusters, hue-shifted shading, readable at small size. Faithful to the original design.",
+  "qa": {
+    "metrics": {
+      "silhouette": 0.999,
+      "colorMatch": 0.981,
+      "colorBalance": 0.94,
+      "palette": 1,
+      "detail": 0.264
+    },
+    "pass": true,
+    "failed": []
+  },
+  "profile": {
+    "archetype": "monster_humanoid",
+    "label": "人形怪物 / 骑士 / 祭司（护脸护甲）",
+    "subject": "黑暗将军 — heavily armored Dark General boss with horned helm, broad shoulders and heavy blade",
+    "materials": [
+      "armor_metal",
+      "cloth"
+    ],
+    "features": {
+      "frameW": 51,
+      "frameH": 46,
+      "cols": 1,
+      "rows": 1,
+      "sizeClass": "medium",
+      "hasFace": false,
+      "isChibi": false,
+      "isAnimated": false,
+      "staticRatio": 0,
+      "bobRatio": 0,
+      "hasHeadBob": false,
+      "lrMirrorRatio": 0,
+      "signals": {
+        "opaque": 1064,
+        "uniqueColors": 31,
+        "skinTopRatio": 0,
+        "eyeWhitePx": 37,
+        "metallicRatio": 0.338,
+        "foliageRatio": 0,
+        "vibrantRatio": 0.041,
+        "darkOutlineRatio": 0.165,
+        "fillRatio": 0.454
+      }
+    },
+    "promptDirectives": {
+      "identity": "黑暗将军 — heavily armored Dark General boss with horned helm, broad shoulders and heavy blade",
+      "mustKeep": [
+        "exact stance, weapon/shield geometry, helmet/face proportions, and original color zones",
+        "clean readable face/visor and single outer dark outline without double-edge ghosting"
+      ],
+      "enhance": [
+        "brushed armor speculars, cloth cloak folds, ornate trim highlights using 2-3 tone ramps of existing colors"
+      ],
+      "forbid": [
+        "no text, no frame, no ground shadow, no outer glow, no blur, no soft anti-aliased fringes",
+        "never draw double outlines or shifted ghost edges inside the silhouette"
+      ]
+    },
+    "lockConfig": {
+      "lockSilhouette": true,
+      "lockOutline": true,
+      "optimalAlign": true,
+      "sameFamilyLock": true,
+      "regionLock": true,
+      "regionRadius": 1,
+      "familyDist": 0.26,
+      "neighborSwapDist": 0.18,
+      "shadeColors": 48
+    },
+    "postProcess": {
+      "temporalStabilize": false,
+      "headBobLock": false,
+      "lrMirrorLock": false
+    }
+  }
+}

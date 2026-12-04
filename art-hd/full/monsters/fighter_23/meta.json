@@ -1,0 +1,99 @@
+{
+  "id": "fighter_23",
+  "category": "monsters",
+  "kind": "single",
+  "name": "黑暗魔神索蒙 / 索蒙",
+  "fighterImgId": 23,
+  "sourceFile": "unity/Assets/Resources/Retro/fighter/23.png",
+  "w": 40,
+  "h": 61,
+  "cols": 1,
+  "rows": 1,
+  "bg": [
+    0,
+    0,
+    255
+  ],
+  "layout": {
+    "x": 0.14285714285714285,
+    "y": 0.11392405063291139,
+    "w": 0.7142857142857143,
+    "h": 0.7721518987341772
+  },
+  "ref": "art-hd/full/monsters/fighter_23/ref.png",
+  "status": "done",
+  "prompt": "Identified subject: 黑暗魔神索蒙 / 索蒙 (classic JRPG monster sprite) [monster_general].\nMust preserve: exact pose, silhouette, facial features, and original palette zones.\nTarget HD-2D detail: crisp 2-3 tone pixel shading, highlights, and clean surface texture.\nStrictly avoid: no text, no frame, no ground shadow, no outer glow, no blur, no soft anti-aliased fringes; never draw double outlines or shifted ghost edges inside the silhouette.\nPixel art sprite redraw. The image shows ONE game battle monster sprite on a flat pure blue background, drawn as big square pixels: a 80x122 pixel grid where every pixel is a 9x9 block.\nRedraw this exact battle monster as a higher-quality HD-2D style pixel art sprite on the SAME 80x122 pixel grid (same block size, same position in the image).\nKeep: identical pose, silhouette, proportions, shape, outfit/armor/features and their colors; keep the dark outline exactly where it is; keep the flat pure blue background (#0000ff) everywhere outside the battle monster; no new accessories or weapons, no text, no frame, no ground shadow, no glow, no gradients, no blur, no soft anti-aliased edges, no painterly brushwork.\nImprove: cleaner shading with 2-3 tone ramps of the existing colors, crisp highlights, clearer eyes/details, material texture and depth — it must stay clearly recognizable as the exact same battle monster.\nOutput must be crisp pixel art made of uniform square blocks.\nProject art direction: Modern HD-2D JRPG pixel art for a remake of a 2006 mobile JRPG: bright anime-style colors, crisp pixel clusters, hue-shifted shading, readable at small size. Faithful to the original design.",
+  "qa": {
+    "metrics": {
+      "silhouette": 0.998,
+      "colorMatch": 0.94,
+      "colorBalance": 0.944,
+      "palette": 1,
+      "detail": 0.405
+    },
+    "pass": true,
+    "failed": []
+  },
+  "profile": {
+    "archetype": "monster_general",
+    "label": "经典 JRPG 怪物战斗图（材质光影增强）",
+    "subject": "黑暗魔神索蒙 — final boss Dark Demon Lord Somon, towering horned demonic deity with glowing aura and ornate dark armor",
+    "materials": [
+      "classic_jrpg_shading"
+    ],
+    "features": {
+      "frameW": 40,
+      "frameH": 61,
+      "cols": 1,
+      "rows": 1,
+      "sizeClass": "medium",
+      "hasFace": false,
+      "isChibi": false,
+      "isAnimated": false,
+      "staticRatio": 0,
+      "bobRatio": 0,
+      "hasHeadBob": false,
+      "lrMirrorRatio": 0,
+      "signals": {
+        "opaque": 1567,
+        "uniqueColors": 31,
+        "skinTopRatio": 0.026,
+        "eyeWhitePx": 50,
+        "metallicRatio": 0.07,
+        "foliageRatio": 0.146,
+        "vibrantRatio": 0,
+        "darkOutlineRatio": 0.022,
+        "fillRatio": 0.642
+      }
+    },
+    "promptDirectives": {
+      "identity": "黑暗魔神索蒙 — final boss Dark Demon Lord Somon, towering horned demonic deity with glowing aura and ornate dark armor",
+      "mustKeep": [
+        "exact pose, silhouette, facial features, and original palette zones"
+      ],
+      "enhance": [
+        "crisp 2-3 tone pixel shading, highlights, and clean surface texture"
+      ],
+      "forbid": [
+        "no text, no frame, no ground shadow, no outer glow, no blur, no soft anti-aliased fringes",
+        "never draw double outlines or shifted ghost edges inside the silhouette"
+      ]
+    },
+    "lockConfig": {
+      "lockSilhouette": true,
+      "lockOutline": true,
+      "optimalAlign": true,
+      "sameFamilyLock": true,
+      "regionLock": true,
+      "regionRadius": 1,
+      "familyDist": 0.26,
+      "neighborSwapDist": 0.18,
+      "shadeColors": 48
+    },
+    "postProcess": {
+      "temporalStabilize": false,
+      "headBobLock": false,
+      "lrMirrorLock": false
+    }
+  }
+}

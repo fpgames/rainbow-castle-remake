@@ -1,0 +1,91 @@
+{
+    "content": {
+        "audio": {
+            "channelConfig": 1,
+            "defaultConversions": {
+                "3c0fefda-73e4-4338-81c2-d7d42bbcd5b3": {
+                    "documentId": "c0bc1504-bd1a-4540-a0b2-8d7b5af47ff1",
+                    "id": "c0bc1504-bd1a-4540-a0b2-8d7b5af47ff1"
+                },
+                "6483ab08-96df-4c27-a652-5669d22078e9": {
+                    "documentId": "c0bc1504-bd1a-4540-a0b2-8d7b5af47ff1",
+                    "id": "c0bc1504-bd1a-4540-a0b2-8d7b5af47ff1"
+                },
+                "b33b9f12-2ad0-4b47-a458-8274aa598895": {
+                    "documentId": "c0bc1504-bd1a-4540-a0b2-8d7b5af47ff1",
+                    "id": "c0bc1504-bd1a-4540-a0b2-8d7b5af47ff1"
+                },
+                "e3a65234-f427-422b-8e4c-23526cf8c995": {
+                    "documentId": "c0bc1504-bd1a-4540-a0b2-8d7b5af47ff1",
+                    "id": "c0bc1504-bd1a-4540-a0b2-8d7b5af47ff1"
+                }
+            },
+            "renderSampleRate": 48000
+        },
+        "deployPlatforms": [
+            {
+                "basePlatform": "Windows",
+                "id": "3c0fefda-73e4-4338-81c2-d7d42bbcd5b3",
+                "name": "Windows"
+            },
+            {
+                "basePlatform": "Android",
+                "id": "e3a65234-f427-422b-8e4c-23526cf8c995",
+                "name": "Android"
+            },
+            {
+                "basePlatform": "macOS",
+                "id": "6483ab08-96df-4c27-a652-5669d22078e9",
+                "name": "macOS"
+            },
+            {
+                "basePlatform": "iOS",
+                "id": "b33b9f12-2ad0-4b47-a458-8274aa598895",
+                "name": "iOS"
+            }
+        ],
+        "metadata": {
+            "name": "RainbowCastleAudio"
+        },
+        "sourceAssets": {
+            "1097725705": "sfx_ui_cursor.wav",
+            "1262911335": "bgm_11.wav",
+            "1530290720": "sfx_ui_cancel.wav",
+            "1544038682": "bgm_8.wav",
+            "1810559707": "bgm_16.wav",
+            "1843716991": "bgm_2.wav",
+            "1930684634": "sfx_magic_explode.wav",
+            "1939195833": "sfx_chest_open.wav",
+            "1953472646": "sfx_magic_wind.wav",
+            "2015235869": "sfx_battle_slash.wav",
+            "2048145293": "bgm_1.wav",
+            "2165325924": "sfx_battle_hit.wav",
+            "2194604862": "bgm_15.wav",
+            "2352975345": "bgm_5.wav",
+            "2695616861": "sfx_footstep.wav",
+            "2781222181": "bgm_3.wav",
+            "2857763163": "sfx_ui_confirm.wav",
+            "2951455206": "bgm_0.wav",
+            "3321585820": "bgm_10.wav",
+            "3606867969": "sfx_battle_crit.wav",
+            "3749950381": "bgm_7.wav",
+            "4074786973": "bgm_18.wav",
+            "4261918982": "bgm_12.wav",
+            "43198148": "sfx_magic_heal.wav",
+            "435066278": "sfx_magic_thunder.wav",
+            "447004692": "bgm_4.wav",
+            "532806508": "bgm_17.wav",
+            "556205300": "sfx_dialog_blip.wav",
+            "689636917": "sfx_battle_encounter.wav",
+            "721850599": "bgm_13.wav",
+            "825487325": "sfx_magic_fire.wav"
+        }
+    },
+    "harkenDocument": {
+        "id": "4e8ca3de-204c-4cec-9066-692613ce0579",
+        "projectId": "4e8ca3de-204c-4cec-9066-692613ce0579",
+        "schemaVersion": 10,
+        "studioVersion": "0.10.0",
+        "type": "project.root"
+    }
+}

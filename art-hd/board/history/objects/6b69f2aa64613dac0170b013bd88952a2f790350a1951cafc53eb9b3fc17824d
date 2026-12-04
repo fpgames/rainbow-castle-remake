@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>验收总览</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+a{color:#2a4fa8}a:hover{color:#1d3a80}
+</style>
+</helmet>
+<div style="width: 1200px; height: 540px; box-sizing: border-box; padding: 40px; display: flex; flex-direction: column; gap: 24px; background: #f3f4f7; font-family: system-ui, -apple-system, 'PingFang SC', 'Microsoft YaHei', 'Noto Sans SC', sans-serif; color: #1d2230">
+<div style="display: flex; flex-direction: column; gap: 10px">
+<h1 style="margin: 0; font-size: 44px">彩虹城堡1·七彩宝石篇 HD-2D 重制 · 验收看板</h1>
+<p style="margin: 0; font-size: 17px; color: #4a5265">流程：原图 → 2 倍底稿（MMPX，只用原有颜色）→ AI 加细节 → 对齐像素网格、按区域锁回原版颜色 → 自动验收 → 你在这里确认 → 接入游戏</p>
+<p style="margin: 0; font-size: 17px; color: #1d2230">右侧每块画板是一个角色。按 C 点在某一帧上留评论，写「通过」或「退回：原因」，然后点 Send to Cindy。</p>
+</div>
+<div style="display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 18px 22px; border-radius: 10px; background: #ffffff; border: 1px solid #d7dbe4">
+<div style="display: flex; flex-direction: column; gap: 4px"><p style="margin: 0; font-size: 22px; font-weight: 700">阿凯</p><p style="margin: 0; font-size: 14px; color: #4a5265">行走图 · walk_1</p></div>
+<div style="display: flex; flex-direction: column; gap: 4px; align-items: flex-end"><p style="margin: 0; font-size: 16px; font-weight: 700; color: #2a4fa8">定稿帧待你确认画风</p><p style="margin: 0; font-size: 14px; color: #4a5265">高清稿 1/12 · 已通过 0/12</p></div>
+</div>
+<div style="display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 18px 22px; border-radius: 10px; background: #ffffff; border: 1px solid #d7dbe4">
+<div style="display: flex; flex-direction: column; gap: 4px"><p style="margin: 0; font-size: 22px; font-weight: 700">森林守护者 / 树精</p><p style="margin: 0; font-size: 14px; color: #4a5265">战斗图 · battle_13</p></div>
+<div style="display: flex; flex-direction: column; gap: 4px; align-items: flex-end"><p style="margin: 0; font-size: 16px; font-weight: 700; color: #2a4fa8">定稿帧待你确认画风</p><p style="margin: 0; font-size: 14px; color: #4a5265">高清稿 1/1 · 已通过 0/1</p></div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1200,"height":540}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,141 @@
+[
+  {
+    "hex": "#dcedf9",
+    "original": true,
+    "count": 1113
+  },
+  {
+    "hex": "#e9f4fc",
+    "original": true,
+    "count": 654
+  },
+  {
+    "hex": "#f9fcfe",
+    "original": true,
+    "count": 523
+  },
+  {
+    "hex": "#97d7f1",
+    "original": true,
+    "count": 311
+  },
+  {
+    "hex": "#bde4f7",
+    "original": true,
+    "count": 251
+  },
+  {
+    "hex": "#7ec7f4",
+    "original": true,
+    "count": 170
+  },
+  {
+    "hex": "#53adfe",
+    "original": true,
+    "count": 30
+  },
+  {
+    "hex": "#fcfcfc",
+    "original": true,
+    "count": 1
+  },
+  {
+    "hex": "#cde9f8",
+    "original": false,
+    "count": 0,
+    "between": [
+      "#bde4f7",
+      "#dcedf9"
+    ]
+  },
+  {
+    "hex": "#8bcff3",
+    "original": false,
+    "count": 0,
+    "between": [
+      "#7ec7f4",
+      "#97d7f1"
+    ]
+  },
+  {
+    "hex": "#aadef4",
+    "original": false,
+    "count": 0,
+    "between": [
+      "#97d7f1",
+      "#bde4f7"
+    ]
+  },
+  {
+    "hex": "#69baf9",
+    "original": false,
+    "count": 0,
+    "between": [
+      "#53adfe",
+      "#7ec7f4"
+    ]
+  },
+  {
+    "hex": "#9bcefd",
+    "original": false,
+    "count": 0,
+    "between": [
+      "#53adfe",
+      "#dcedf9"
+    ]
+  },
+  {
+    "hex": "#c5d4df",
+    "original": false,
+    "count": 0,
+    "shadeOf": "#dcedf9"
+  },
+  {
+    "hex": "#d1dbe2",
+    "original": false,
+    "count": 0,
+    "shadeOf": "#e9f4fc"
+  },
+  {
+    "hex": "#e0e3e5",
+    "original": false,
+    "count": 0,
+    "shadeOf": "#f9fcfe"
+  },
+  {
+    "hex": "#84bed5",
+    "original": false,
+    "count": 0,
+    "shadeOf": "#97d7f1"
+  },
+  {
+    "hex": "#a8ebff",
+    "original": false,
+    "count": 0,
+    "shadeOf": "#97d7f1"
+  },
+  {
+    "hex": "#a8cbdc",
+    "original": false,
+    "count": 0,
+    "shadeOf": "#bde4f7"
+  },
+  {
+    "hex": "#cff8ff",
+    "original": false,
+    "count": 0,
+    "shadeOf": "#bde4f7"
+  },
+  {
+    "hex": "#6daed7",
+    "original": false,
+    "count": 0,
+    "shadeOf": "#7ec7f4"
+  },
+  {
+    "hex": "#4495de",
+    "original": false,
+    "count": 0,
+    "shadeOf": "#53adfe"
+  }
+]

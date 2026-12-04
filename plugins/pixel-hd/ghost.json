@@ -1,0 +1,157 @@
+{
+  "schemaVersion": 3,
+  "minCindyVersion": "0.1.122",
+  "id": "pixel-hd",
+  "name": "像素高清化流水线",
+  "description": "把原版像素角色和怪物按「保色放大底稿 → AI 加细节 → 对齐像素网格并按区域锁回原版颜色 → 自动验收 → 验收看板 → 接入引擎」的流水线高清化，保证高清版和原作长得一样。",
+  "whenToUse": "需要把像素游戏的角色、怪物、行走图、战斗图高清化或重制成 HD-2D，并且要保持原设计不走样；或查看、继续、验收某个角色的高清化进度，把验收通过的高清精灵接入游戏时找我。",
+  "version": "1.0.0",
+  "entry": "main.js",
+  "command": "像素高清化",
+  "readme": {
+    "en": "README.md",
+    "zh-CN": "README.zh-CN.md"
+  },
+  "sessionContext": true,
+  "skill": {
+    "items": [
+      {
+        "name": "pixel-hd",
+        "dir": "skills/pixel-hd",
+        "description": "按像素高清化流水线处理一个角色或怪物：建任务、AI 出定稿帧、看板确认画风、生成其余帧、自动验收、看板验收、接入游戏。用法：/pixel-hd <角色名或编号>"
+      }
+    ]
+  },
+  "tools": [
+    {
+      "name": "start",
+      "description": "为一个角色或怪物建立高清化任务：按工程根目录 pixel-hd.config.json 找到原版图片，切帧、用 MMPX 放大 2 倍做底稿、提取并锁定原版色板。会在工程的 art-hd/<任务编号>/ 下写入图片和 job.json（不改动原图）。已有任务默认沿用。返回任务编号（如 walk_1、battle_13）和当前阶段。",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "target": { "type": "string", "description": "角色名、角色 id，或图片编号（walk_1 / battle_13 这种「类型_图片号」）。" },
+          "kind": { "type": "string", "description": "可选：只处理配置里的某种来源（如 walk 行走图、battle 战斗图）；不传则所有匹配来源各建一个任务。" },
+          "reset": { "type": "boolean", "description": "仅当用户明确要求重做整个任务时传 true：会删除该任务目录下已有的 AI 稿、高清稿和验收记录后重建。" },
+          "projectRoot": { "type": "string", "description": "可选：工程根目录绝对路径；不传则使用当前任务的工作目录。" }
+        },
+        "required": ["target"]
+      }
+    },
+    {
+      "name": "prepare_ai",
+      "description": "为 AI 加细节准备参考图和提示词。scope=key 只做定稿帧（用来确认画风）；scope=sheet 把全部帧排成一张图，并附上已确认的定稿帧作为画风参考。会在 art-hd/<任务>/ref/ 写入参考图。返回参考图路径（相对工程根目录）、提示词和项目指定的模型；之后由当前 Agent 用媒体工具导入参考图、调用改图模型，再把结果交给 ingest。",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "job": { "type": "string", "description": "任务编号，来自 start 或 status。" },
+          "scope": { "type": "string", "enum": ["key", "sheet"], "description": "key=定稿帧；sheet=全部帧。不传时按任务阶段自动选择。" },
+          "frames": { "type": "array", "items": { "type": "string" }, "description": "可选：scope=sheet 时只重做这些帧（如 [\"r0c1\"]），其余帧仍在图里作为上下文。" },
+          "note": { "type": "string", "description": "可选：用户在看板上给出的修改意见，原话透传，会附在提示词末尾。" },
+          "projectRoot": { "type": "string", "description": "可选：工程根目录绝对路径；不传则使用当前任务的工作目录。" }
+        },
+        "required": ["job"]
+      }
+    },
+    {
+      "name": "ingest",
+      "description": "导入 AI 生成的图（mode=ai）或画师精修的图（mode=manual），自动去背景、对齐到 2 倍像素网格、按区域锁回原版颜色、锁定轮廓，然后自动验收。会在 art-hd/<任务>/ 的 ai、hd、shrunk、review 目录写入图片并更新 job.json。返回每帧的验收指标和是否通过。",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "job": { "type": "string", "description": "任务编号。" },
+          "file": { "type": "string", "description": "要导入的 PNG/JPEG。用相对工程根目录的路径（先把生成结果复制到 art-hd/<任务>/inbox/ 下）；绝对路径只在插件与工程在同一台电脑时可用。" },
+          "scope": { "type": "string", "enum": ["key", "sheet"], "description": "mode=ai 时必须与上一次 prepare_ai 的 scope 一致。" },
+          "mode": { "type": "string", "enum": ["ai", "manual"], "description": "ai（缺省）=AI 稿，会清理和锁色；manual=画师在 2 倍网格上画好的单帧或整张图，只做验收不改像素。" },
+          "frame": { "type": "string", "description": "mode=manual 且导入单帧时的帧编号（如 r2c1）；不传为定稿帧。" },
+          "projectRoot": { "type": "string", "description": "可选：工程根目录绝对路径；不传则使用当前任务的工作目录。" }
+        },
+        "required": ["job", "file"]
+      }
+    },
+    {
+      "name": "reprocess",
+      "description": "用已保存的 AI 稿重新清理和验收（调整锁色参数后使用，不重新出图、不花出图额度）。会覆盖 art-hd/<任务>/ 下对应帧的高清稿和验收结果。",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "job": { "type": "string", "description": "任务编号。" },
+          "frames": { "type": "array", "items": { "type": "string" }, "description": "可选：只处理这些帧。" },
+          "rebuildPalette": { "type": "boolean", "description": "可选：按当前算法重建锁定色板。" },
+          "regionLock": { "type": "boolean", "description": "可选：按区域锁色，缺省 true。关掉后 AI 的颜色更容易跑偏。" },
+          "regionRadius": { "type": "integer", "minimum": 0, "maximum": 3, "description": "可选：区域锁色的邻域半径（底稿像素），缺省 1；越大越放松。" },
+          "projectRoot": { "type": "string", "description": "可选：工程根目录绝对路径；不传则使用当前任务的工作目录。" }
+        },
+        "required": ["job"]
+      }
+    },
+    {
+      "name": "board_assets",
+      "description": "为验收看板生成每个任务的对比总图（原图 / 2 倍底稿 / AI 稿 / 高清成品 / 叠图检查），写到 art-hd/<任务>/review/board.png。返回需要上传到 Open Artifact 设计画布的文件列表；上传后把得到的 /_blob/ 地址交给 board_write。",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "jobs": { "type": "array", "items": { "type": "string" }, "description": "可选：要更新的任务编号；不传则全部任务。" },
+          "projectRoot": { "type": "string", "description": "可选：工程根目录绝对路径；不传则使用当前任务的工作目录。" }
+        }
+      }
+    },
+    {
+      "name": "board_write",
+      "description": "把验收看板写进 Open Artifact 设计画布：更新 <画布目录>/project/canvas.json、总览画板 Main.dc.html 和每个任务一块画板。写完由当前 Agent 运行画布检查并打开看板。",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "artifactRoot": { "type": "string", "description": "设计画布的 root 目录（相对工程根目录或绝对路径），缺省约定为 art-hd/board。" },
+          "blobs": { "type": "object", "additionalProperties": { "type": "string" }, "description": "{ 任务编号: 上传 board.png 得到的 /_blob/<id> 地址 }。" },
+          "projectRoot": { "type": "string", "description": "可选：工程根目录绝对路径；不传则使用当前任务的工作目录。" }
+        },
+        "required": ["artifactRoot", "blobs"]
+      }
+    },
+    {
+      "name": "decide",
+      "description": "记录用户在看板上的验收结论：通过或退回（可带原因）。只在用户明确表态后调用，不要替用户通过。会更新 art-hd/<任务>/job.json。定稿帧通过后任务进入「生成其余帧」阶段。",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "job": { "type": "string", "description": "任务编号。" },
+          "verdict": { "type": "string", "enum": ["approve", "reject"], "description": "approve=通过；reject=退回。" },
+          "frames": { "type": "array", "items": { "type": "string" }, "description": "可选：只针对这些帧；不传则针对所有已有高清稿的帧。" },
+          "note": { "type": "string", "description": "可选：用户的原话意见（退回原因），原样透传。" },
+          "projectRoot": { "type": "string", "description": "可选：工程根目录绝对路径；不传则使用当前任务的工作目录。" }
+        },
+        "required": ["job", "verdict"]
+      }
+    },
+    {
+      "name": "publish",
+      "description": "把全部通过验收的高清帧拼成精灵图，写入配置里的引擎资源目录，并更新所有使用这张原图的角色配置 JSON（如 fieldSprite / battleSprite / spritePixelScale）。有帧未通过时拒绝执行。",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "job": { "type": "string", "description": "任务编号。" },
+          "force": { "type": "boolean", "description": "仅当用户明确要求在未全部通过时提前接入预览才传 true；未通过的帧用 2 倍底稿代替。" },
+          "projectRoot": { "type": "string", "description": "可选：工程根目录绝对路径；不传则使用当前任务的工作目录。" }
+        },
+        "required": ["job"]
+      }
+    },
+    {
+      "name": "status",
+      "description": "查看工程里所有高清化任务的进度，或某个任务每一帧的验收指标与结论。只读。",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "job": { "type": "string", "description": "可选：任务编号；不传则列出全部任务。" },
+          "projectRoot": { "type": "string", "description": "可选：工程根目录绝对路径；不传则使用当前任务的工作目录。" }
+        }
+      }
+    }
+  ],
+  "node": {
+    "entry": "node/worker.cjs",
+    "protocol": "json-rpc-stdio",
+    "lifecycle": "on-demand",
+    "idleTimeoutSeconds": 120
+  }
+}

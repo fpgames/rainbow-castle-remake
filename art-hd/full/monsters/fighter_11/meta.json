@@ -1,0 +1,101 @@
+{
+  "id": "fighter_11",
+  "category": "monsters",
+  "kind": "single",
+  "name": "暗夜战士 / 卫兵队长 / 安多鲁将军",
+  "fighterImgId": 11,
+  "sourceFile": "unity/Assets/Resources/Retro/fighter/11.png",
+  "w": 39,
+  "h": 50,
+  "cols": 1,
+  "rows": 1,
+  "bg": [
+    0,
+    0,
+    255
+  ],
+  "layout": {
+    "x": 0.14545454545454545,
+    "y": 0.11538461538461539,
+    "w": 0.7090909090909091,
+    "h": 0.7692307692307693
+  },
+  "ref": "art-hd/full/monsters/fighter_11/ref.png",
+  "status": "done",
+  "prompt": "Identified subject: 暗夜战士 / 卫兵队长 / 安多鲁将军 (humanoid RPG enemy/boss battle sprite) [monster_humanoid].\nMust preserve: exact stance, weapon/shield geometry, helmet/face proportions, and original color zones; clean readable face/visor and single outer dark outline without double-edge ghosting.\nTarget HD-2D detail: brushed armor speculars, cloth cloak folds, ornate trim highlights using 2-3 tone ramps of existing colors.\nStrictly avoid: no text, no frame, no ground shadow, no outer glow, no blur, no soft anti-aliased fringes; never draw double outlines or shifted ghost edges inside the silhouette.\nPixel art sprite redraw. The image shows ONE game battle monster sprite on a flat pure blue background, drawn as big square pixels: a 78x100 pixel grid where every pixel is a 11x11 block.\nRedraw this exact battle monster as a higher-quality HD-2D style pixel art sprite on the SAME 78x100 pixel grid (same block size, same position in the image).\nKeep: identical pose, silhouette, proportions, shape, outfit/armor/features and their colors; keep the dark outline exactly where it is; keep the flat pure blue background (#0000ff) everywhere outside the battle monster; no new accessories or weapons, no text, no frame, no ground shadow, no glow, no gradients, no blur, no soft anti-aliased edges, no painterly brushwork.\nImprove: cleaner shading with 2-3 tone ramps of the existing colors, crisp highlights, clearer eyes/details, material texture and depth — it must stay clearly recognizable as the exact same battle monster.\nOutput must be crisp pixel art made of uniform square blocks.\nProject art direction: Modern HD-2D JRPG pixel art for a remake of a 2006 mobile JRPG: bright anime-style colors, crisp pixel clusters, hue-shifted shading, readable at small size. Faithful to the original design.",
+  "qa": {
+    "metrics": {
+      "silhouette": 0.998,
+      "colorMatch": 0.886,
+      "colorBalance": 0.969,
+      "palette": 1,
+      "detail": 0.415
+    },
+    "pass": true,
+    "failed": []
+  },
+  "profile": {
+    "archetype": "monster_humanoid",
+    "label": "人形怪物 / 骑士 / 祭司（护脸护甲）",
+    "subject": "暗夜战士 / 安多鲁将军 — armored dark fantasy knight captain / general in heavy plate armor with helmet and weapon",
+    "materials": [
+      "armor_metal",
+      "cloth"
+    ],
+    "features": {
+      "frameW": 39,
+      "frameH": 50,
+      "cols": 1,
+      "rows": 1,
+      "sizeClass": "medium",
+      "hasFace": false,
+      "isChibi": false,
+      "isAnimated": false,
+      "staticRatio": 0,
+      "bobRatio": 0,
+      "hasHeadBob": false,
+      "lrMirrorRatio": 0,
+      "signals": {
+        "opaque": 632,
+        "uniqueColors": 28,
+        "skinTopRatio": 0,
+        "eyeWhitePx": 39,
+        "metallicRatio": 0.513,
+        "foliageRatio": 0.032,
+        "vibrantRatio": 0.014,
+        "darkOutlineRatio": 0.112,
+        "fillRatio": 0.324
+      }
+    },
+    "promptDirectives": {
+      "identity": "暗夜战士 / 安多鲁将军 — armored dark fantasy knight captain / general in heavy plate armor with helmet and weapon",
+      "mustKeep": [
+        "exact stance, weapon/shield geometry, helmet/face proportions, and original color zones",
+        "clean readable face/visor and single outer dark outline without double-edge ghosting"
+      ],
+      "enhance": [
+        "brushed armor speculars, cloth cloak folds, ornate trim highlights using 2-3 tone ramps of existing colors"
+      ],
+      "forbid": [
+        "no text, no frame, no ground shadow, no outer glow, no blur, no soft anti-aliased fringes",
+        "never draw double outlines or shifted ghost edges inside the silhouette"
+      ]
+    },
+    "lockConfig": {
+      "lockSilhouette": true,
+      "lockOutline": true,
+      "optimalAlign": true,
+      "sameFamilyLock": true,
+      "regionLock": true,
+      "regionRadius": 1,
+      "familyDist": 0.26,
+      "neighborSwapDist": 0.18,
+      "shadeColors": 48
+    },
+    "postProcess": {
+      "temporalStabilize": false,
+      "headBobLock": false,
+      "lrMirrorLock": false
+    }
+  }
+}

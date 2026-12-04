@@ -1,0 +1,27 @@
+{
+    "content": {
+        "components": {
+            "bus": {
+                "pan": 0
+            }
+        },
+        "guid": "6f29f189-f8c6-498c-af88-b30a5f990944",
+        "name": "SFX",
+        "parentRef": {
+            "documentId": "f3d2cb64-7290-49d4-9976-413a0e7b1ff5",
+            "id": "f3d2cb64-7290-49d4-9976-413a0e7b1ff5",
+            "kind": "bus"
+        },
+        "playableProperties": {
+            "presence": "0000000000000001",
+            "volume": 0
+        },
+        "type": "Bus"
+    },
+    "harkenDocument": {
+        "id": "6f29f189-f8c6-498c-af88-b30a5f990944",
+        "projectId": "4e8ca3de-204c-4cec-9066-692613ce0579",
+        "schemaVersion": 10,
+        "type": "project.bus"
+    }
+}

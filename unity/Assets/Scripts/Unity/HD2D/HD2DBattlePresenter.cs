@@ -1,0 +1,883 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.Linq;
+using RainbowEngine.Core.Combat;
+using RainbowEngine.Core.Database;
+using RainbowEngine.Core.State;
+using RainbowEngine.Unity.Audio;
+using RainbowEngine.Unity.Battle;
+using RainbowEngine.Unity.UI;
+using UnityEngine;
+using UnityEngine.InputSystem;
+
+namespace RainbowEngine.Unity.HD2D
+{
+    /// <summary>
+    /// Thin Battle Orchestrator connecting pure C# 1:1 Original CTB BattleSession (Core) with:
+    /// - HD2DBattleStage (config-driven 3D diorama + formations + camera)
+    /// - HD2DBattleVfxSystem (config-driven pixelfx dual-pass VFX + point light + pixel sparks)
+    /// - HD2DBattleHud (authentic 4-command deck: 攻击 / 魔法 / 物品 / 逃跑, scrollable drawers, manual ally picker)
+    /// Zero hardcoded character/skill/stage logic!
+    /// </summary>
+    public sealed class HD2DBattlePresenter : MonoBehaviour
+    {
+        public bool IsBattleActive => _session != null;
+        public bool IsWaitingForPlayerInput => _session != null && !_isPlayingAction && !_outcomeShown && _session.WaitingHero != null;
+        public int CurrentWaitingHeroIndex => _session?.WaitingHero != null ? _session.WaitingHero.Index : -1;
+        public BattleSession ActiveSession => _session;
+        public bool IsOutcomeShown => _outcomeShown;
+        public bool IsPlayingAction => _isPlayingAction;
+        public bool IsDoubleSpeed => _doubleSpeed;
+
+        public void SetDoubleSpeed(bool enabled)
+        {
+            _doubleSpeed = enabled;
+            _hud?.SetDoubleSpeedVisual(_doubleSpeed);
+        }
+
+        public bool SubmitPlaytestBattleAction(ActionKind kind, int skillOrItemId, int targetIndex, out string message)
+        {
+            message = "";
+            if (_session == null) { message = "当前不在战斗中"; return false; }
+            if (_outcomeShown) { message = "战斗已结算，请先确认结束"; return false; }
+            if (_isPlayingAction || _session.WaitingHero == null) { message = "正在播放战斗动画，等待回合"; return false; }
+
+            var hero = _session.WaitingHero;
+            if (kind == ActionKind.Run)
+            {
+                if (!_session.CanRun) { message = "本场战斗无法逃跑"; return false; }
+                SubmitAndPlayHeroAction(new BattleAction { ActorIndex = hero.Index, Kind = ActionKind.Run, TargetIndex = hero.Index });
+                message = $"{hero.Name} 尝试撤离战斗";
+                return true;
+            }
+
+            if (kind == ActionKind.Attack)
+            {
+                int enemyIdx = (targetIndex >= 0 && targetIndex < _session.Enemies.Count && _session.Enemies[targetIndex].IsActive)
+                    ? targetIndex
+                    : FirstActiveEnemyIndex();
+                if (enemyIdx < 0) { message = "无有效敌方目标"; return false; }
+                _selectedEnemyIdx = enemyIdx;
+                SubmitAndPlayHeroAction(new BattleAction { ActorIndex = hero.Index, Kind = ActionKind.Attack, TargetIndex = enemyIdx });
+                message = $"{hero.Name} 攻击 {_session.Enemies[enemyIdx].Name}";
+                return true;
+            }
+
+            if (kind == ActionKind.Skill)
+            {
+                var sk = _db?.GetItem(skillOrItemId);
+                if (sk == null) { message = $"无效技能 #{skillOrItemId}"; return false; }
+                if (hero.Mp < sk.MpCost) { message = $"{hero.Name} MP 不足（需要 {sk.MpCost}）"; return false; }
+                string scope = sk.ResolveTargetScope();
+                int resolvedTarget = ResolvePlaytestTarget(scope, hero.Index, targetIndex);
+                if (resolvedTarget < 0) { message = "无有效技能目标"; return false; }
+                SubmitAndPlayHeroAction(new BattleAction { ActorIndex = hero.Index, Kind = ActionKind.Skill, SkillOrItemId = skillOrItemId, TargetIndex = resolvedTarget });
+                message = $"{hero.Name} 施放【{sk.Name}】";
+                return true;
+            }
+
+            if (kind == ActionKind.Item)
+            {
+                var item = _db?.GetItem(skillOrItemId);
+                if (item == null || !item.IsBattleConsumable) { message = $"无效战斗道具 #{skillOrItemId}"; return false; }
+                if (_state == null || _state.GetItemCount(skillOrItemId) <= 0) { message = $"道具【{item.Name}】数量不足"; return false; }
+                string scope = item.ResolveTargetScope();
+                int resolvedTarget = ResolvePlaytestTarget(scope, hero.Index, targetIndex);
+                if (resolvedTarget < 0) { message = "无有效道具目标"; return false; }
+                SubmitAndPlayHeroAction(new BattleAction { ActorIndex = hero.Index, Kind = ActionKind.Item, SkillOrItemId = skillOrItemId, TargetIndex = resolvedTarget });
+                message = $"{hero.Name} 使用【{item.Name}】";
+                return true;
+            }
+
+            message = $"不支持的战斗动作: {kind}";
+            return false;
+        }
+
+        public bool DismissOutcomeForPlaytest()
+        {
+            if (_session == null || !_outcomeShown) return false;
+            FinishBattleAndClose();
+            return true;
+        }
+
+        private int ResolvePlaytestTarget(string scope, int heroIndex, int requestedIndex)
+        {
+            if (scope == "Self" || scope == "AllAllies") return heroIndex;
+            if (scope == "DeadAlly")
+            {
+                if (requestedIndex >= 0 && requestedIndex < _session.Heroes.Count && !_session.Heroes[requestedIndex].IsAlive)
+                    return requestedIndex;
+                for (int i = 0; i < _session.Heroes.Count; i++)
+                    if (!_session.Heroes[i].IsAlive) return i;
+                return -1;
+            }
+            if (scope == "SingleAlly")
+            {
+                if (requestedIndex >= 0 && requestedIndex < _session.Heroes.Count && _session.Heroes[requestedIndex].IsAlive)
+                    return requestedIndex;
+                int lowest = heroIndex;
+                float lowestRatio = 2f;
+                for (int i = 0; i < _session.Heroes.Count; i++)
+                {
+                    var h = _session.Heroes[i];
+                    if (!h.IsAlive || h.MaxHp <= 0) continue;
+                    float r = (float)h.Hp / h.MaxHp;
+                    if (r < lowestRatio) { lowestRatio = r; lowest = i; }
+                }
+                return lowest;
+            }
+            if (requestedIndex >= 0 && requestedIndex < _session.Enemies.Count && _session.Enemies[requestedIndex].IsActive)
+                return requestedIndex;
+            return FirstActiveEnemyIndex();
+        }
+
+        private ContentDatabase _db;
+        private GameState _state;
+        private BattleSession _session;
+        private Action<BattleOutcome> _onCompleted;
+
+        private HD2DBattleStage _stage;
+        private HD2DBattleVfxSystem _vfx;
+        private HD2DBattleHud _hud;
+
+        private int _selectedEnemyIdx;
+        private bool _isPlayingAction;
+        private bool _outcomeShown;
+        private bool _doubleSpeed;
+        private float _gamepadNavCooldown;
+        private Font _uiFont;
+
+        public void Configure(Font uiFont)
+        {
+            _uiFont = uiFont;
+            EnsureSubsystems();
+        }
+
+        public void StartBattle(
+            ContentDatabase db,
+            GameState state,
+            int[] enemyIds,
+            bool canRun,
+            bool loseIsGameOver,
+            Action<BattleOutcome> onCompleted,
+            int biomeMappicId = 2,
+            HD2DCameraRig exploreCamRig = null)
+        {
+            EnsureSubsystems();
+            StopAllCoroutines();
+
+            _db = db;
+            _state = state;
+            _onCompleted = onCompleted;
+            _session = new BattleSession(db, state, enemyIds, canRun, loseIsGameOver, new SeededRandomSource(Environment.TickCount));
+            _selectedEnemyIdx = FirstActiveEnemyIndex();
+            _isPlayingAction = false;
+            _outcomeShown = false;
+
+            _stage.OpenStage(db, _session, biomeMappicId, exploreCamRig);
+            _hud.BindBattle(db, state, _session, _stage, _doubleSpeed);
+
+            HD2DAudioManager.Instance?.PlayBattleEncounter();
+            HD2DAudioManager.Instance?.PlayBattleBgm(!canRun);
+
+            // Authentic 2006 CTB: advance immediately until the fastest hero's turn (or play faster enemies first!)
+            StartCoroutine(CtbAdvanceLoopRoutine());
+        }
+
+        private void EnsureSubsystems()
+        {
+            if (_stage == null)
+            {
+                _stage = GetComponent<HD2DBattleStage>();
+                if (_stage == null) _stage = gameObject.AddComponent<HD2DBattleStage>();
+            }
+            if (_vfx == null)
+            {
+                _vfx = GetComponent<HD2DBattleVfxSystem>();
+                if (_vfx == null) _vfx = gameObject.AddComponent<HD2DBattleVfxSystem>();
+            }
+            if (_hud == null)
+            {
+                _hud = GetComponent<HD2DBattleHud>();
+                if (_hud == null) _hud = gameObject.AddComponent<HD2DBattleHud>();
+                _hud.Initialize(_uiFont);
+                _hud.OnAttackClicked += HandleAttackClicked;
+                _hud.OnSkillClicked += HandleSkillClicked;
+                _hud.OnItemClicked += HandleItemClicked;
+                _hud.OnRunClicked += HandleRunClicked;
+                _hud.OnEnemyTargetSelected += SelectEnemyTarget;
+                _hud.OnToggleDoubleSpeed += ToggleDoubleSpeed;
+                _hud.OnContinueAfterOutcome += FinishBattleAndClose;
+            }
+        }
+
+        private void Update()
+        {
+            if (_session == null) return;
+            var kb = Keyboard.current;
+            var mouse = Mouse.current;
+            var pad = Gamepad.current;
+            if (_gamepadNavCooldown > 0f) _gamepadNavCooldown -= Time.unscaledDeltaTime;
+
+            if (_outcomeShown)
+            {
+                if ((kb != null && (kb.spaceKey.wasPressedThisFrame || kb.enterKey.wasPressedThisFrame)) ||
+                    (pad != null && (pad.buttonSouth.wasPressedThisFrame || pad.startButton.wasPressedThisFrame)))
+                {
+                    FinishBattleAndClose();
+                }
+                return;
+            }
+
+            if ((kb != null && kb.fKey.wasPressedThisFrame) || (pad != null && pad.rightShoulder.wasPressedThisFrame))
+                ToggleDoubleSpeed();
+
+            if (_isPlayingAction || _session.WaitingHero == null) return;
+
+            // Esc, Right-click, or Gamepad B cancels sub-drawers or manual ally target selection
+            if ((kb != null && kb.escapeKey.wasPressedThisFrame) ||
+                (mouse != null && mouse.rightButton.wasPressedThisFrame) ||
+                (pad != null && pad.buttonEast.wasPressedThisFrame))
+            {
+                if (_hud.IsSubMenuOpen)
+                {
+                    HD2DAudioManager.Instance?.PlayUiCancel();
+                    _hud.CloseSubMenus();
+                    return;
+                }
+            }
+
+            // Do not fire main command shortcuts while inside Skill/Item drawer or Ally Target Picker
+            if (_hud.IsSubMenuOpen) return;
+
+            // Gamepad main command shortcuts: D-pad/Stick cycle enemy, A=Attack, X=Skill, Y=Item, LB=Run
+            if (pad != null)
+            {
+                float axis = pad.dpad.x.ReadValue();
+                if (Mathf.Abs(axis) < 0.25f) axis = pad.leftStick.x.ReadValue();
+                if (Mathf.Abs(axis) > 0.45f && _gamepadNavCooldown <= 0f)
+                {
+                    CycleEnemyTarget(axis > 0f ? 1 : -1);
+                    _gamepadNavCooldown = 0.22f;
+                }
+                if (pad.buttonSouth.wasPressedThisFrame) { HandleAttackClicked(); return; }
+                if (pad.buttonWest.wasPressedThisFrame) { _hud.OpenSkillDrawer(); return; }
+                if (pad.buttonNorth.wasPressedThisFrame) { _hud.OpenItemDrawer(); return; }
+                if (pad.leftShoulder.wasPressedThisFrame && _session.CanRun) { HandleRunClicked(); return; }
+            }
+
+            if (kb == null) return;
+
+            if (kb.aKey.wasPressedThisFrame || kb.leftArrowKey.wasPressedThisFrame || kb.wKey.wasPressedThisFrame || kb.upArrowKey.wasPressedThisFrame)
+                CycleEnemyTarget(-1);
+            else if (kb.dKey.wasPressedThisFrame || kb.rightArrowKey.wasPressedThisFrame || kb.sKey.wasPressedThisFrame || kb.downArrowKey.wasPressedThisFrame)
+                CycleEnemyTarget(1);
+            else if (kb.digit1Key.wasPressedThisFrame)
+                HandleAttackClicked();
+            else if (kb.digit2Key.wasPressedThisFrame)
+                _hud.OpenSkillDrawer();
+            else if (kb.digit3Key.wasPressedThisFrame)
+                _hud.OpenItemDrawer();
+            else if (kb.digit4Key.wasPressedThisFrame && _session.CanRun)
+                HandleRunClicked();
+        }
+
+        private void ToggleDoubleSpeed()
+        {
+            _doubleSpeed = !_doubleSpeed;
+            _hud?.SetDoubleSpeedVisual(_doubleSpeed);
+        }
+
+        private void SelectEnemyTarget(int idx)
+        {
+            if (_session == null || _isPlayingAction || _outcomeShown || _hud.IsPickingAlly) return;
+            if (idx < 0 || idx >= _session.Enemies.Count || !_session.Enemies[idx].IsActive) return;
+            if (_selectedEnemyIdx != idx) HD2DAudioManager.Instance?.PlayUiCursor();
+            _selectedEnemyIdx = idx;
+            _stage.SetTargetHighlight(_selectedEnemyIdx);
+            _hud.SetSelectedEnemy(_selectedEnemyIdx);
+        }
+
+        private void CycleEnemyTarget(int dir)
+        {
+            if (_session == null || _session.Enemies.Count == 0) return;
+            int n = _session.Enemies.Count;
+            for (int step = 1; step <= n; step++)
+            {
+                int cand = (_selectedEnemyIdx + dir * step + n * 4) % n;
+                if (_session.Enemies[cand].IsActive)
+                {
+                    SelectEnemyTarget(cand);
+                    return;
+                }
+            }
+        }
+
+        private IEnumerator CtbAdvanceLoopRoutine()
+        {
+            _isPlayingAction = true;
+            _stage.SetTargetHighlight(-1);
+            _stage.SetActiveHeroHighlight(-1);
+            _hud.HideCommandDeckForPlayback();
+
+            var enemyEntries = _session.AdvanceUntilHeroTurnOrEnd();
+            if (enemyEntries.Count > 0)
+            {
+                float spd = _doubleSpeed ? 1.85f : 1.0f;
+                yield return StartCoroutine(PlayEntrySliceRoutine(enemyEntries, spd));
+            }
+
+            _stage.ResetCameraToWide();
+            _hud.SyncAllStatsFromSession();
+            _hud.RefreshTurnOrder();
+            _isPlayingAction = false;
+
+            if (_session.Outcome != BattleOutcome.Ongoing)
+            {
+                ShowOutcomeModal();
+                yield break;
+            }
+
+            PromptWaitingHero();
+        }
+
+        private void PromptWaitingHero()
+        {
+            if (_session == null || _session.WaitingHero == null) return;
+
+            if (_selectedEnemyIdx < 0 || _selectedEnemyIdx >= _session.Enemies.Count || !_session.Enemies[_selectedEnemyIdx].IsActive)
+                _selectedEnemyIdx = FirstActiveEnemyIndex();
+
+            var activeHero = _session.WaitingHero;
+            _stage.ResetCameraToWide();
+            _stage.SetActiveHeroHighlight(activeHero.Index);
+            _stage.SetTargetHighlight(_selectedEnemyIdx);
+            _hud.ShowCommandDeckForHero(activeHero.Index, _selectedEnemyIdx, _session.CanRun);
+        }
+
+        private void HandleAttackClicked()
+        {
+            var hero = _session?.WaitingHero;
+            if (hero == null || _isPlayingAction || _outcomeShown) return;
+            SubmitAndPlayHeroAction(new BattleAction
+            {
+                ActorIndex = hero.Index,
+                Kind = ActionKind.Attack,
+                TargetIndex = _selectedEnemyIdx,
+            });
+        }
+
+        private void HandleSkillClicked(int skillId)
+        {
+            var hero = _session?.WaitingHero;
+            if (hero == null || _isPlayingAction || _outcomeShown) return;
+            var sk = _db.GetItem(skillId);
+            if (sk == null) return;
+
+            string scope = sk.ResolveTargetScope();
+            if (scope == "DeadAlly")
+            {
+                bool anyDead = _session.Heroes.Any(h => !h.IsAlive);
+                if (!anyDead)
+                {
+                    _hud.ShowActionCallout("当前没有阵亡的队友", 1.1f);
+                    return;
+                }
+                _hud.EnterAllyTargetSelection(true, $"选择复活目标：{sk.Name}（点击右侧队友卡，右键/Esc取消）",
+                    pickedIdx => SubmitAndPlayHeroAction(new BattleAction
+                    {
+                        ActorIndex = hero.Index,
+                        Kind = ActionKind.Skill,
+                        SkillOrItemId = skillId,
+                        TargetIndex = pickedIdx,
+                    }),
+                    () => _stage.SetActiveHeroHighlight(hero.Index));
+                return;
+            }
+
+            if (scope == "SingleAlly")
+            {
+                if (_session.Heroes.Count(h => h.IsAlive) <= 1)
+                {
+                    SubmitAndPlayHeroAction(new BattleAction
+                    {
+                        ActorIndex = hero.Index,
+                        Kind = ActionKind.Skill,
+                        SkillOrItemId = skillId,
+                        TargetIndex = hero.Index,
+                    });
+                    return;
+                }
+
+                _hud.EnterAllyTargetSelection(false, $"选择队友目标：{sk.Name}（点击右侧队友卡，右键/Esc取消）",
+                    pickedIdx => SubmitAndPlayHeroAction(new BattleAction
+                    {
+                        ActorIndex = hero.Index,
+                        Kind = ActionKind.Skill,
+                        SkillOrItemId = skillId,
+                        TargetIndex = pickedIdx,
+                    }),
+                    () => _stage.SetActiveHeroHighlight(hero.Index));
+                return;
+            }
+
+            int targetIdx = (scope == "Self" || scope == "AllAllies") ? hero.Index : _selectedEnemyIdx;
+            SubmitAndPlayHeroAction(new BattleAction
+            {
+                ActorIndex = hero.Index,
+                Kind = ActionKind.Skill,
+                SkillOrItemId = skillId,
+                TargetIndex = targetIdx,
+            });
+        }
+
+        private void HandleItemClicked(int itemId)
+        {
+            var hero = _session?.WaitingHero;
+            if (hero == null || _isPlayingAction || _outcomeShown) return;
+            var item = _db.GetItem(itemId);
+            if (item == null || !item.IsBattleConsumable) return;
+            if (_state != null && _state.GetItemCount(itemId) <= 0)
+            {
+                _hud.ShowActionCallout($"{item.Name} 数量不足", 1.0f);
+                return;
+            }
+
+            string scope = item.ResolveTargetScope();
+            if (scope == "DeadAlly")
+            {
+                bool anyDead = _session.Heroes.Any(h => !h.IsAlive);
+                if (!anyDead)
+                {
+                    _hud.ShowActionCallout("当前没有阵亡的队友", 1.1f);
+                    return;
+                }
+                _hud.EnterAllyTargetSelection(true, $"选择使用目标：{item.Name}（点击阵亡队友卡，右键/Esc取消）",
+                    pickedIdx => SubmitAndPlayHeroAction(new BattleAction
+                    {
+                        ActorIndex = hero.Index,
+                        Kind = ActionKind.Item,
+                        SkillOrItemId = itemId,
+                        TargetIndex = pickedIdx,
+                    }),
+                    () => _stage.SetActiveHeroHighlight(hero.Index));
+                return;
+            }
+
+            if (scope == "AllAllies")
+            {
+                SubmitAndPlayHeroAction(new BattleAction
+                {
+                    ActorIndex = hero.Index,
+                    Kind = ActionKind.Item,
+                    SkillOrItemId = itemId,
+                    TargetIndex = hero.Index,
+                });
+                return;
+            }
+
+            if (_session.Heroes.Count(h => h.IsAlive) <= 1)
+            {
+                SubmitAndPlayHeroAction(new BattleAction
+                {
+                    ActorIndex = hero.Index,
+                    Kind = ActionKind.Item,
+                    SkillOrItemId = itemId,
+                    TargetIndex = hero.Index,
+                });
+                return;
+            }
+
+            _hud.EnterAllyTargetSelection(false, $"选择使用目标：{item.Name}（点击右侧队友卡，右键/Esc取消）",
+                pickedIdx => SubmitAndPlayHeroAction(new BattleAction
+                {
+                    ActorIndex = hero.Index,
+                    Kind = ActionKind.Item,
+                    SkillOrItemId = itemId,
+                    TargetIndex = pickedIdx,
+                }),
+                () => _stage.SetActiveHeroHighlight(hero.Index));
+        }
+
+        private void HandleRunClicked()
+        {
+            if (_session == null || !_session.CanRun) return;
+            var hero = _session.WaitingHero;
+            if (hero == null || _isPlayingAction || _outcomeShown) return;
+            SubmitAndPlayHeroAction(new BattleAction
+            {
+                ActorIndex = hero.Index,
+                Kind = ActionKind.Run,
+                TargetIndex = hero.Index,
+            });
+        }
+
+        private void SubmitAndPlayHeroAction(BattleAction action)
+        {
+            if (_isPlayingAction || _outcomeShown || _session == null) return;
+            HD2DAudioManager.Instance?.PlayUiConfirm();
+            StartCoroutine(ExecuteHeroAndContinueCtbRoutine(action));
+        }
+
+        private IEnumerator ExecuteHeroAndContinueCtbRoutine(BattleAction action)
+        {
+            _isPlayingAction = true;
+            _stage.SetTargetHighlight(-1);
+            _stage.SetActiveHeroHighlight(-1);
+            _hud.HideCommandDeckForPlayback(action.ActorIndex);
+
+            var heroEntries = _session.SubmitHeroAction(action);
+            float spd = _doubleSpeed ? 1.85f : 1.0f;
+            if (heroEntries.Count > 0)
+            {
+                yield return StartCoroutine(PlayEntrySliceRoutine(heroEntries, spd));
+            }
+
+            _stage.ResetCameraToWide();
+            _hud.SyncAllStatsFromSession();
+            _hud.RefreshTurnOrder();
+
+            if (_session.Outcome != BattleOutcome.Ongoing)
+            {
+                _isPlayingAction = false;
+                ShowOutcomeModal();
+                yield break;
+            }
+
+            // Immediately continue CTB loop for the next fastest active combatant!
+            yield return StartCoroutine(CtbAdvanceLoopRoutine());
+        }
+
+        private IEnumerator PlayEntrySliceRoutine(List<BattleLogEntry> entries, float spd)
+        {
+            int cursor = 0;
+            while (cursor < entries.Count)
+            {
+                int groupId = entries[cursor].ActionGroupId;
+                var group = new List<BattleLogEntry> { entries[cursor] };
+                cursor++;
+                while (cursor < entries.Count && groupId > 0 && entries[cursor].ActionGroupId == groupId)
+                {
+                    group.Add(entries[cursor]);
+                    cursor++;
+                }
+
+                var primary = group[0];
+                var actorView = GetActorView(primary.ActorIsPlayer, primary.ActorIndex);
+
+                // Non-destructive MP update on cast (hp = -1 preserves displayed HP until hit beat!)
+                if (primary.ActorIsPlayer)
+                {
+                    _hud.UpdateCombatantHpMp(true, primary.ActorIndex, -1, primary.ActorMpAfter);
+                }
+
+                string bannerPrefix = primary.IsCrit ? "【暴击】"
+                    : (primary.IsItem ? "◆ "
+                    : (primary.IsHeal || primary.IsRevive ? "✦ "
+                    : (primary.IsBuff ? "✦ "
+                    : (primary.SkillId > 0 ? "✦ " : "◆ "))));
+                _hud.ShowActionCallout($"{bannerPrefix}{primary.ActorName} · {primary.ActionName}", 0.90f / spd);
+
+                if (actorView != null && primary.SkillId == -2)
+                {
+                    string txt = primary.IsEnemyEscape ? "逃走了!" : (primary.Missed ? "撤退失败" : "撤离成功!");
+                    _hud.SpawnDamagePopup(actorView.TopWorldPos, txt, new Color(1f, 0.88f, 0.45f), false);
+                    if (primary.IsEnemyEscape)
+                    {
+                        actorView.SetAlive(false);
+                    }
+                    yield return new WaitForSeconds(0.55f / spd);
+                }
+                else if (actorView != null)
+                {
+                    yield return StartCoroutine(PlayActionGroupTimelineRoutine(group, actorView, spd));
+                }
+
+                // Clean inter-turn breathing beat so next combatant never collides with previous impact
+                yield return new WaitForSeconds(0.18f / spd);
+            }
+        }
+
+        private IEnumerator PlayActionGroupTimelineRoutine(
+            List<BattleLogEntry> group,
+            HD2DBattleActorView actorView,
+            float speedScale)
+        {
+            var primary = group[0];
+            var primaryTargetView = GetActorView(primary.TargetIsPlayer, primary.TargetIndex) ?? actorView;
+            bool anyCrit = group.Any(e => e.IsCrit);
+            bool allSameFaction = group.All(e => e.TargetIsPlayer == e.ActorIsPlayer);
+
+            var combatant = primary.ActorIsPlayer
+                ? (primary.ActorIndex >= 0 && primary.ActorIndex < _session.Heroes.Count ? _session.Heroes[primary.ActorIndex] : null)
+                : (primary.ActorIndex >= 0 && primary.ActorIndex < _session.Enemies.Count ? _session.Enemies[primary.ActorIndex] : null);
+            var actorDef = combatant != null ? _db.GetActor(combatant.ActorId) : null;
+
+            bool treatAsHealPresentation = primary.IsHeal || primary.IsRevive || primary.IsItem;
+            var pres = _db.ResolveSkillPresentation(
+                primary.IsItem ? 0 : primary.SkillId,
+                primary.ActorIsPlayer,
+                anyCrit,
+                treatAsHealPresentation,
+                actorDef != null ? actorDef.BasicAttackPresentationId : 0);
+
+            // 1. Camera Cue & Octopath-style Dynamic Stage Spotlight Dimming
+            bool isUltimate = string.Equals(pres.CameraCue, "Ultimate", StringComparison.OrdinalIgnoreCase);
+            bool isMagicOrSkill = primary.SkillId > 0 && !primary.IsItem;
+            float actionDim = isUltimate ? 0.72f : (isMagicOrSkill ? 0.42f : (anyCrit ? 0.22f : 0f));
+            Color accentCol = HD2DBattleVfxSystem.GetAccentColorForKey(pres.VfxKey);
+
+            if (actionDim > 0.01f)
+            {
+                _stage.SetArenaDimming(actionDim);
+            }
+
+            if (isUltimate)
+            {
+                _stage.FocusCameraOnUltimate(actorView.HomePosition);
+                _stage.PulseVfxLight(actorView.CenterWorldPos, accentCol, 11f, 7.0f, 0.56f / speedScale);
+                string casterLabel = actorDef != null && !string.IsNullOrEmpty(actorDef.Name) ? actorDef.Name : (primary.ActorIsPlayer ? "勇者" : "强敌");
+                var ultItem = primary.SkillId > 0 ? _db.GetItem(primary.SkillId) : null;
+                string skillLabel = ultItem != null && !string.IsNullOrEmpty(ultItem.Name) ? ultItem.Name : pres.Label;
+                _hud.ShowUltimateCutIn(casterLabel, skillLabel, accentCol, 1.35f / speedScale);
+                _vfx.PlayUltimateChargeAura(actorView.FootWorldPos, pres.VfxKey, 0.56f / speedScale, actorView.BillboardHeight);
+            }
+            else if (string.Equals(pres.CameraCue, "CritBreath", StringComparison.OrdinalIgnoreCase) || anyCrit)
+                _stage.FocusCameraOnAction(actorView.HomePosition, primaryTargetView.HomePosition, true);
+            else if (string.Equals(pres.CameraCue, "SubtleBreath", StringComparison.OrdinalIgnoreCase))
+                _stage.FocusCameraOnAction(actorView.HomePosition, primaryTargetView.HomePosition, false);
+            else
+                _stage.ResetCameraToWide();
+
+            // 2. Wind-Up Action per configured ActionStyle + Generic Same-Faction Safety Guard
+            string style = pres.ActionStyle ?? "StepCast";
+            if (allSameFaction && (string.Equals(style, "MeleeLunge", StringComparison.OrdinalIgnoreCase)
+                                || string.Equals(style, "JumpSlam", StringComparison.OrdinalIgnoreCase)))
+            {
+                style = "SelfAura";
+            }
+
+            if (string.Equals(style, "MeleeLunge", StringComparison.OrdinalIgnoreCase))
+            {
+                yield return StartCoroutine(actorView.DashToStrikePos(primaryTargetView.HomePosition, false, speedScale));
+            }
+            else if (string.Equals(style, "JumpSlam", StringComparison.OrdinalIgnoreCase))
+            {
+                yield return StartCoroutine(actorView.DashToStrikePos(primaryTargetView.HomePosition, true, speedScale));
+            }
+            else if (string.Equals(style, "StepCast", StringComparison.OrdinalIgnoreCase))
+            {
+                yield return StartCoroutine(actorView.StepForwardCast(speedScale));
+            }
+            else
+            {
+                yield return new WaitForSeconds(0.06f / speedScale);
+            }
+
+            if (isUltimate)
+            {
+                // Brief dramatic charge beat before unleashing the Ultimate onto the targets!
+                yield return new WaitForSeconds(0.36f / speedScale);
+                _stage.FocusCameraOnUltimate(primaryTargetView.HomePosition);
+            }
+
+            // 3. Launch data-driven pixelfx VFX simultaneously on ALL targets in the ActionGroup!
+            bool reverseDir = !primary.ActorIsPlayer;
+            float vfxScale = pres.VfxScale > 0.05f ? pres.VfxScale : 1.0f;
+
+            HD2DAudioManager.Instance?.PlaySkillSfx(pres.VfxKey, anyCrit, treatAsHealPresentation);
+
+            for (int k = 0; k < group.Count; k++)
+            {
+                var entry = group[k];
+                if (entry.Missed) continue;
+                var tv = GetActorView(entry.TargetIsPlayer, entry.TargetIndex) ?? actorView;
+                _vfx.PlayEffectByKey(pres.VfxKey, tv.FootWorldPos, tv.CenterWorldPos, reverseDir, vfxScale, speedScale, tv.BillboardHeight);
+                if (isMagicOrSkill || isUltimate || anyCrit)
+                {
+                    float peakInt = isUltimate ? 20f : (isMagicOrSkill ? 14.5f : 9.0f);
+                    float lightRange = isUltimate ? 9.5f : (isMagicOrSkill ? 7.6f : 5.8f);
+                    float lightDur = Mathf.Clamp((Mathf.Max(0.28f, pres.HitTime) + 0.34f) / speedScale, 0.36f, 0.95f);
+                    _stage.PulseVfxLight(tv.CenterWorldPos, accentCol, peakInt, lightRange, lightDur);
+                }
+            }
+
+            // 4. Synchronized Timeline Clock: Wait until exact HitTime peak frame!
+            float vfxElapsed = 0f;
+            float hitAt = Mathf.Max(0f, pres.HitTime) / speedScale;
+            float releaseAt = Mathf.Max(hitAt + 0.24f / speedScale, Mathf.Max(0.35f, pres.ReleaseTime) / speedScale);
+
+            while (vfxElapsed < hitAt)
+            {
+                vfxElapsed += Time.deltaTime;
+                yield return null;
+            }
+
+            // 5. Simultaneous Impact Beat across ALL targets in the group!
+            var activeCoroutines = new List<Coroutine>();
+            bool triggeredShake = false;
+
+            for (int k = 0; k < group.Count; k++)
+            {
+                var entry = group[k];
+                var tv = GetActorView(entry.TargetIsPlayer, entry.TargetIndex) ?? actorView;
+
+                if (entry.IsBuff)
+                {
+                    string tag = string.IsNullOrEmpty(entry.BuffTag) ? "强化" : entry.BuffTag;
+                    _hud.SpawnDamagePopup(tv.TopWorldPos, tag, new Color(1.0f, 0.88f, 0.36f), false);
+                }
+                else if (entry.Missed)
+                {
+                    _hud.SpawnDamagePopup(tv.TopWorldPos, "MISS", new Color(0.75f, 0.78f, 0.86f), false);
+                }
+                else if (entry.IsRevive)
+                {
+                    tv.SetAlive(true);
+                    _hud.SpawnDamagePopup(tv.TopWorldPos, $"复活 +{entry.Value}", new Color(1.0f, 0.94f, 0.45f), true);
+                    _hud.UpdateCombatantHpMp(entry.TargetIsPlayer, entry.TargetIndex, entry.TargetHpAfter, entry.TargetMpAfter);
+                }
+                else if (entry.IsHeal || entry.IsItem)
+                {
+                    if (entry.Value > 0)
+                        _hud.SpawnDamagePopup(tv.TopWorldPos, $"+{entry.Value} HP", new Color(0.32f, 1.0f, 0.56f), false);
+                    if (entry.MpValue > 0)
+                        _hud.SpawnDamagePopup(tv.TopWorldPos + new Vector3(0f, 0.25f, 0f), $"+{entry.MpValue} MP", new Color(0.36f, 0.82f, 1.0f), false);
+                    _hud.UpdateCombatantHpMp(entry.TargetIsPlayer, entry.TargetIndex, entry.TargetHpAfter, entry.TargetMpAfter);
+                }
+                else
+                {
+                    if (!triggeredShake)
+                    {
+                        float shakeAmp = isUltimate ? Mathf.Max(pres.ShakeAmp, 0.088f) : (anyCrit ? Mathf.Max(pres.ShakeAmp, 0.062f) : pres.ShakeAmp);
+                        float shakeDur = isUltimate ? Mathf.Max(pres.ShakeDur, 0.20f) : (anyCrit ? Mathf.Max(pres.ShakeDur, 0.13f) : pres.ShakeDur);
+                        if (shakeAmp > 0.001f) _stage.TriggerCameraShake(shakeAmp, Mathf.Max(0.05f, shakeDur));
+                        if (isUltimate || anyCrit)
+                            _hud.TriggerImpactFlash(Color.Lerp(accentCol, Color.white, 0.62f), isUltimate ? 0.19f : 0.11f);
+                        triggeredShake = true;
+                    }
+
+                    float hitstop = entry.IsCrit ? Mathf.Max(pres.Hitstop, 0.060f) : pres.Hitstop;
+                    activeCoroutines.Add(StartCoroutine(tv.PlayHitFlashAndKnockback(entry.IsCrit, speedScale, hitstop)));
+
+                    string dmgTxt = entry.IsCrit ? $"暴击 {entry.Value}!" : $"{entry.Value}";
+                    Color dmgCol = entry.IsCrit ? new Color(1.0f, 0.86f, 0.25f) : Color.white;
+                    _hud.SpawnDamagePopup(tv.TopWorldPos, dmgTxt, dmgCol, entry.IsCrit);
+                    _hud.UpdateCombatantHpMp(entry.TargetIsPlayer, entry.TargetIndex, entry.TargetHpAfter);
+
+                    if (entry.TargetHpAfter <= 0)
+                    {
+                        activeCoroutines.Add(StartCoroutine(DelayedDefeatVisual(tv, 0.26f / speedScale)));
+                    }
+                }
+            }
+
+            // 6. Follow-through hold + smooth attacker return while VFX completes its main body
+            float followHold = (string.Equals(style, "StepCast", StringComparison.OrdinalIgnoreCase) ? 0.22f : 0.14f) / speedScale;
+            float holdEnd = vfxElapsed + followHold;
+            while (vfxElapsed < holdEnd)
+            {
+                vfxElapsed += Time.deltaTime;
+                yield return null;
+            }
+
+            float retStart = Time.time;
+            yield return StartCoroutine(actorView.ReturnHome(speedScale));
+            vfxElapsed += Mathf.Max(0f, Time.time - retStart);
+
+            // 7. Turn Release Gate: wait until VFX main phase (releaseTime) AND all target hit/defeat coroutines finish!
+            while (vfxElapsed < releaseAt)
+            {
+                vfxElapsed += Time.deltaTime;
+                yield return null;
+            }
+
+            for (int c = 0; c < activeCoroutines.Count; c++)
+            {
+                if (activeCoroutines[c] != null) yield return activeCoroutines[c];
+            }
+
+            if (actionDim > 0.01f)
+            {
+                _stage.SetArenaDimming(0f);
+            }
+            if (isUltimate)
+            {
+                _stage.ResetCameraToWide();
+            }
+        }
+
+        private static IEnumerator DelayedDefeatVisual(HD2DBattleActorView view, float delay)
+        {
+            yield return new WaitForSeconds(delay);
+            if (view != null) view.SetAlive(false);
+        }
+
+        private void ShowOutcomeModal()
+        {
+            _outcomeShown = true;
+            string title;
+            string body;
+            if (_session.Outcome == BattleOutcome.Victory)
+            {
+                HD2DAudioManager.Instance?.PlayVictoryFanfare();
+                var r = _session.Reward;
+                string drops = r != null && r.DroppedItemIds.Count > 0
+                    ? "\n◆ 战利品：" + string.Join("、", r.DroppedItemIds.Select(id => _db.GetItem(id)?.Name ?? $"#{id}"))
+                    : "";
+                string lvUps = r != null && r.LevelUpMessages.Count > 0
+                    ? "\n✦ " + string.Join("\n✦ ", r.LevelUpMessages)
+                    : "";
+                title = "✦ 战斗胜利 ✦";
+                body = $"获得经验值  +{r?.TotalExp ?? 0} EXP\n获得银币  +{r?.TotalGold ?? 0} G{drops}{lvUps}";
+            }
+            else if (_session.Outcome == BattleOutcome.Escaped)
+            {
+                title = "◆ 成功撤离 ◆";
+                body = "队伍顺利脱离了战场。";
+            }
+            else if (_session.LoseIsGameOver)
+            {
+                title = "— GAME OVER —";
+                body = "队伍全灭……按空格返回并恢复队伍状态。";
+            }
+            else
+            {
+                title = "◆ 战斗结束 ◆";
+                body = "虽败犹荣，剧情将继续推进……";
+            }
+
+            _hud.SetOutcomeVisible(true, title, body);
+        }
+
+        private void FinishBattleAndClose()
+        {
+            if (_session == null) return;
+            var outcome = _session.Outcome;
+            _session = null;
+            _outcomeShown = false;
+            _isPlayingAction = false;
+
+            _hud?.Hide();
+            _stage?.CloseStage();
+            HD2DAudioManager.Instance?.RestoreFieldBgm(450);
+            _onCompleted?.Invoke(outcome);
+        }
+
+        private HD2DBattleActorView GetActorView(bool isPlayer, int idx)
+        {
+            if (_stage == null || idx < 0) return null;
+            if (isPlayer) return idx < _stage.HeroViews.Count ? _stage.HeroViews[idx] : null;
+            return idx < _stage.EnemyViews.Count ? _stage.EnemyViews[idx] : null;
+        }
+
+        private int FirstActiveEnemyIndex()
+        {
+            if (_session == null) return -1;
+            for (int i = 0; i < _session.Enemies.Count; i++)
+                if (_session.Enemies[i].IsActive) return i;
+            return -1;
+        }
+    }
+}

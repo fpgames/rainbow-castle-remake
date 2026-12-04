@@ -1,0 +1,65 @@
+name: Bug 报告
+description: 反馈缺陷或异常行为（需讨论并由维护者打上 confirmed 标签后再提 PR 修复）
+title: "[Bug] "
+labels: ["bug", "status: discussing"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        > **流程说明**：本仓库实行 **Issue 先行** 流程。请先在此说明问题与修复思路，待讨论一致并由维护者打上 `confirmed` 标签后，再创建分支提交 PR（PR 需通过 `Closes #<Issue编号>` 关联本 Issue）。
+
+  - type: dropdown
+    id: module
+    attributes:
+      label: 影响模块
+      options:
+        - 探索与地图 (Overworld / Map)
+        - 战斗与技能演出 (Battle / VFX / Effekseer)
+        - UI / HUD / 菜单系统
+        - HD-2D 美术高清化与像素锁格 (art-hd / pixel-hd)
+        - 音频与 BGM/SFX (Harken Audio)
+        - 重制工坊与离线工具链 (artifacts / tools / cindy-plugin)
+        - 工程配置 / 构建 / 文档
+    validations:
+      required: true
+
+  - type: textarea
+    id: summary
+    attributes:
+      label: 问题现象
+      description: 清晰描述实际发生了什么问题。
+      placeholder: 例如：进入彩虹城堡东塔战斗后，技能粒子位置偏移……
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: 复现步骤
+      description: 列出可以稳定复现该问题的操作步骤。
+      placeholder: |
+        1. 打开场景 / 运行命令……
+        2. 执行操作……
+        3. 观察到异常……
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: 预期行为
+      description: 正常情况下应该呈现什么效果？
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposal
+    attributes:
+      label: 初步排查与建议修复方案（可选）
+      description: 如果已有定位结论或修复思路，请写在这里便于快速讨论确认。
+
+  - type: textarea
+    id: evidence
+    attributes:
+      label: 截图 / 日志 / 环境信息（可选）
+      description: 附上 Unity 版本、报错堆栈或实机截图（Unity 画面请用 Unity 截图命令采集）。

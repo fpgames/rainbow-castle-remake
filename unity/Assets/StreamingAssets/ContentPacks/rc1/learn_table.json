@@ -1,0 +1,131 @@
+{
+  "learnTable": {
+    "1": [
+      {
+        "level": 7,
+        "skillId": 57
+      },
+      {
+        "level": 8,
+        "skillId": 64
+      },
+      {
+        "level": 9,
+        "skillId": 50
+      },
+      {
+        "level": 16,
+        "skillId": 58
+      },
+      {
+        "level": 17,
+        "skillId": 65
+      },
+      {
+        "level": 18,
+        "skillId": 51
+      },
+      {
+        "level": 24,
+        "skillId": 59
+      },
+      {
+        "level": 25,
+        "skillId": 66
+      },
+      {
+        "level": 26,
+        "skillId": 52
+      }
+    ],
+    "2": [
+      {
+        "level": 3,
+        "skillId": 40
+      },
+      {
+        "level": 4,
+        "skillId": 53
+      },
+      {
+        "level": 6,
+        "skillId": 44
+      },
+      {
+        "level": 8,
+        "skillId": 47
+      },
+      {
+        "level": 12,
+        "skillId": 41
+      },
+      {
+        "level": 13,
+        "skillId": 54
+      },
+      {
+        "level": 15,
+        "skillId": 45
+      },
+      {
+        "level": 16,
+        "skillId": 48
+      },
+      {
+        "level": 21,
+        "skillId": 55
+      },
+      {
+        "level": 22,
+        "skillId": 42
+      },
+      {
+        "level": 23,
+        "skillId": 46
+      },
+      {
+        "level": 24,
+        "skillId": 49
+      },
+      {
+        "level": 27,
+        "skillId": 43
+      },
+      {
+        "level": 28,
+        "skillId": 56
+      }
+    ],
+    "3": [],
+    "4": [
+      {
+        "level": 8,
+        "skillId": 61
+      },
+      {
+        "level": 9,
+        "skillId": 67
+      },
+      {
+        "level": 15,
+        "skillId": 62
+      },
+      {
+        "level": 18,
+        "skillId": 68
+      },
+      {
+        "level": 22,
+        "skillId": 72
+      },
+      {
+        "level": 24,
+        "skillId": 63
+      },
+      {
+        "level": 25,
+        "skillId": 69
+      }
+    ]
+  }
+}

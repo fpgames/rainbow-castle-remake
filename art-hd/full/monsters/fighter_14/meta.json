@@ -1,0 +1,102 @@
+{
+  "id": "fighter_14",
+  "category": "monsters",
+  "kind": "single",
+  "name": "扎鲁 / 狂暴战士",
+  "fighterImgId": 14,
+  "sourceFile": "unity/Assets/Resources/Retro/fighter/14.png",
+  "w": 29,
+  "h": 48,
+  "cols": 1,
+  "rows": 1,
+  "bg": [
+    255,
+    0,
+    255
+  ],
+  "layout": {
+    "x": 0.14634146341463414,
+    "y": 0.11290322580645161,
+    "w": 0.7073170731707317,
+    "h": 0.7741935483870968
+  },
+  "ref": "art-hd/full/monsters/fighter_14/ref.png",
+  "status": "done",
+  "prompt": "Identified subject: 扎鲁 / 狂暴战士 (humanoid RPG enemy/boss battle sprite) [monster_humanoid].\nMust preserve: exact stance, weapon/shield geometry, helmet/face proportions, and original color zones; clean readable face/visor and single outer dark outline without double-edge ghosting.\nTarget HD-2D detail: brushed armor speculars, cloth cloak folds, ornate trim highlights using 2-3 tone ramps of existing colors.\nStrictly avoid: no text, no frame, no ground shadow, no outer glow, no blur, no soft anti-aliased fringes; never draw double outlines or shifted ghost edges inside the silhouette.\nPixel art sprite redraw. The image shows ONE game battle monster sprite on a flat magenta background, drawn as big square pixels: a 58x96 pixel grid where every pixel is a 12x12 block.\nRedraw this exact battle monster as a higher-quality HD-2D style pixel art sprite on the SAME 58x96 pixel grid (same block size, same position in the image).\nKeep: identical pose, silhouette, proportions, shape, outfit/armor/features and their colors; keep the dark outline exactly where it is; keep the flat magenta background (#ff00ff) everywhere outside the battle monster; no new accessories or weapons, no text, no frame, no ground shadow, no glow, no gradients, no blur, no soft anti-aliased edges, no painterly brushwork.\nImprove: cleaner shading with 2-3 tone ramps of the existing colors, crisp highlights, clearer eyes/details, material texture and depth — it must stay clearly recognizable as the exact same battle monster.\nOutput must be crisp pixel art made of uniform square blocks.\nProject art direction: Modern HD-2D JRPG pixel art for a remake of a 2006 mobile JRPG: bright anime-style colors, crisp pixel clusters, hue-shifted shading, readable at small size. Faithful to the original design.",
+  "qa": {
+    "metrics": {
+      "silhouette": 0.999,
+      "colorMatch": 0.953,
+      "colorBalance": 0.964,
+      "palette": 1,
+      "detail": 0.329
+    },
+    "pass": true,
+    "failed": []
+  },
+  "profile": {
+    "archetype": "monster_humanoid",
+    "label": "人形怪物 / 骑士 / 祭司（护脸护甲）",
+    "subject": "扎鲁 / 狂暴战士 — fierce muscular berserker warrior with heavy axe/weapon and battle armor",
+    "materials": [
+      "armor_metal",
+      "cloth",
+      "skin_face"
+    ],
+    "features": {
+      "frameW": 29,
+      "frameH": 48,
+      "cols": 1,
+      "rows": 1,
+      "sizeClass": "medium",
+      "hasFace": true,
+      "isChibi": false,
+      "isAnimated": false,
+      "staticRatio": 0,
+      "bobRatio": 0,
+      "hasHeadBob": false,
+      "lrMirrorRatio": 0,
+      "signals": {
+        "opaque": 817,
+        "uniqueColors": 50,
+        "skinTopRatio": 0.165,
+        "eyeWhitePx": 36,
+        "metallicRatio": 0.217,
+        "foliageRatio": 0.011,
+        "vibrantRatio": 0,
+        "darkOutlineRatio": 0.113,
+        "fillRatio": 0.587
+      }
+    },
+    "promptDirectives": {
+      "identity": "扎鲁 / 狂暴战士 — fierce muscular berserker warrior with heavy axe/weapon and battle armor",
+      "mustKeep": [
+        "exact stance, weapon/shield geometry, helmet/face proportions, and original color zones",
+        "clean readable face/visor and single outer dark outline without double-edge ghosting"
+      ],
+      "enhance": [
+        "brushed armor speculars, cloth cloak folds, ornate trim highlights using 2-3 tone ramps of existing colors"
+      ],
+      "forbid": [
+        "no text, no frame, no ground shadow, no outer glow, no blur, no soft anti-aliased fringes",
+        "never draw double outlines or shifted ghost edges inside the silhouette"
+      ]
+    },
+    "lockConfig": {
+      "lockSilhouette": true,
+      "lockOutline": true,
+      "optimalAlign": true,
+      "sameFamilyLock": true,
+      "regionLock": true,
+      "regionRadius": 1,
+      "familyDist": 0.26,
+      "neighborSwapDist": 0.18,
+      "shadeColors": 48
+    },
+    "postProcess": {
+      "temporalStabilize": false,
+      "headBobLock": false,
+      "lrMirrorLock": false
+    }
+  }
+}

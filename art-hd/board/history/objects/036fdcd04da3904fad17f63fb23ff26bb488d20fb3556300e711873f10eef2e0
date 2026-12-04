@@ -1,0 +1,42 @@
+{
+  "v": 3,
+  "createdOnFiles": {
+    "v": 1,
+    "at": "2026-12-01T10:30:41.580Z"
+  },
+  "title": "像素高清化验收看板",
+  "launch": {
+    "view": "canvas"
+  },
+  "pages": [],
+  "boards": {
+    "Main.dc.html": {
+      "x": 0,
+      "y": 0,
+      "w": 1200,
+      "h": 540,
+      "title": "验收总览"
+    },
+    "walk_1.dc.html": {
+      "w": 1520,
+      "h": 4290,
+      "title": "阿凯 · 行走图",
+      "x": 1280,
+      "y": 0
+    },
+    "battle_13.dc.html": {
+      "w": 1700,
+      "h": 688,
+      "title": "森林守护者 / 树精 · 战斗图",
+      "x": 2880,
+      "y": 0
+    }
+  },
+  "order": [
+    "Main.dc.html",
+    "walk_1.dc.html",
+    "battle_13.dc.html"
+  ],
+  "notes": {},
+  "designSystems": []
+}

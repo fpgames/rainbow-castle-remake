@@ -1,0 +1,26 @@
+{
+    "content": {
+        "actions": [
+            {
+                "delay": 0,
+                "targetRef": {
+                    "documentId": "e1b583d9-6a89-48dd-b5a6-82f6cd4b3157",
+                    "id": "e1b583d9-6a89-48dd-b5a6-82f6cd4b3157"
+                },
+                "type": "Play"
+            }
+        ],
+        "guid": "81ec1368-976f-4b90-9fc3-fbd792a4164e",
+        "name": "Play_SFX_Magic_Thunder",
+        "parentRef": {
+            "kind": "root"
+        },
+        "type": "Action"
+    },
+    "harkenDocument": {
+        "id": "81ec1368-976f-4b90-9fc3-fbd792a4164e",
+        "projectId": "4e8ca3de-204c-4cec-9066-692613ce0579",
+        "schemaVersion": 10,
+        "type": "project.action"
+    }
+}

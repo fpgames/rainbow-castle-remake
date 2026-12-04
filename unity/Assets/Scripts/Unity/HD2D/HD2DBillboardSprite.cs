@@ -1,0 +1,495 @@
+using UnityEngine;
+using UnityEngine.Rendering;
+
+namespace RainbowEngine.Unity.HD2D
+{
+    /// <summary>
+    /// Classic HD-2D pixel character/NPC billboard:
+    /// - Crops a crisp 16x24 frame from original sprite sheets (48x96 hero / 32x96 NPC / 80x24 special)
+    /// - Uses URP Lit + Alpha Clipping + Double-Sided so 2D sprites receive dynamic lights & cast real 3D shadows
+    /// - Supports 4-direction idle/walk animation
+    /// </summary>
+    [ExecuteAlways]
+    public sealed class HD2DBillboardSprite : MonoBehaviour
+    {
+        public int SpriteId = 1;
+        public int Direction = 2; // 0=Up, 1=Right, 2=Down, 3=Left (mapped to sheet rows)
+        public bool IsWalking;
+        public float WalkFrameRate = 6f;
+        public bool BattleIdleAnim;
+        public float IdleFrameRate = 2.2f;
+        public float IdlePhaseOffset;
+        public float WorldWidth = 0.96f;
+        public float WorldHeight = 1.44f;
+        public float BillboardTiltDegrees = 28f;
+        public float BillboardRollDegrees;
+        public bool EnableContactShadow = true;
+        public bool CastAndReceiveShadows = true;
+        public bool EnableOcclusionSilhouette = false;
+
+        private static Texture2D _sharedContactShadowTex;
+        private static Material _sharedContactShadowMat;
+        private Transform _contactShadowTf;
+        private MeshFilter _mf;
+        private MeshRenderer _mr;
+        private Mesh _quadMesh;
+        private Material _mat;
+        private Texture2D _tex;
+        private int _loadedSpriteId = -1;
+        private string _customTexturePath;
+        private int _overrideCols;
+        private int _overrideRows;
+        private int _cols = 2;
+        private int _rows = 4;
+        private int _currentFrame;
+        private float _animTimer;
+        private int _lastAppliedCol = -1;
+        private int _lastAppliedRow = -1;
+
+        public float FrameAspect
+        {
+            get
+            {
+                if (_tex != null && _tex.height > 0 && _cols > 0 && _rows > 0)
+                {
+                    float fw = (float)_tex.width / _cols;
+                    float fh = (float)_tex.height / _rows;
+                    if (fh > 0.001f) return fw / fh;
+                }
+                return 16f / 24f;
+            }
+        }
+
+        private int IdleCol => (_cols == 3 && _rows == 4) ? 1 : 0;
+
+        public void Initialize(int spriteId, int initialDir, string label = null, string customTexturePath = null, int gridCols = 0, int gridRows = 0)
+        {
+            SpriteId = spriteId;
+            Direction = initialDir;
+            _customTexturePath = customTexturePath;
+            _overrideCols = gridCols;
+            _overrideRows = gridRows;
+            if (!string.IsNullOrEmpty(label)) gameObject.name = label;
+            EnsureVisuals(forceReloadTexture: true);
+            UpdateQuadVertices();
+            _currentFrame = IdleCol;
+            _lastAppliedCol = -1;
+            _lastAppliedRow = -1;
+            ApplyFrame(_currentFrame, MapDirToRow(Direction));
+        }
+
+        public void SetOcclusionSilhouette(bool enabled)
+        {
+            EnableOcclusionSilhouette = enabled;
+            SyncOcclusionSilhouette();
+        }
+
+        private void SyncOcclusionSilhouette()
+        {
+            float val = (EnableOcclusionSilhouette && !BattleIdleAnim) ? 1f : 0f;
+            if (_mat != null && _mat.HasProperty("_OcclusionSilhouette"))
+                _mat.SetFloat("_OcclusionSilhouette", val);
+            if (_mr != null && _mr.sharedMaterial != null && _mr.sharedMaterial != _mat && _mr.sharedMaterial.HasProperty("_OcclusionSilhouette"))
+                _mr.sharedMaterial.SetFloat("_OcclusionSilhouette", val);
+        }
+
+        public void SetWorldSize(float width, float height)
+        {
+            WorldWidth = width;
+            WorldHeight = height;
+            UpdateQuadVertices();
+        }
+
+        private void UpdateQuadVertices()
+        {
+            if (_quadMesh == null) return;
+            float hw = WorldWidth * 0.5f;
+            _quadMesh.vertices = new[]
+            {
+                new Vector3(-hw, 0f, 0f),
+                new Vector3( hw, 0f, 0f),
+                new Vector3( hw, WorldHeight, 0f),
+                new Vector3(-hw, WorldHeight, 0f),
+            };
+            _quadMesh.RecalculateBounds();
+        }
+
+        private void OnEnable()
+        {
+            HD2DSpriteSource.OnAssetModeChanged += HandleAssetModeChanged;
+            EnsureVisuals();
+            _currentFrame = IdleCol;
+            ApplyFrame(_currentFrame, MapDirToRow(Direction));
+        }
+
+        private void OnDisable()
+        {
+            HD2DSpriteSource.OnAssetModeChanged -= HandleAssetModeChanged;
+        }
+
+        private void HandleAssetModeChanged(bool _)
+        {
+            EnsureVisuals(forceReloadTexture: true);
+            _lastAppliedCol = -1;
+            _lastAppliedRow = -1;
+            ApplyFrame(_currentFrame, MapDirToRow(Direction));
+        }
+
+        private void OnDestroy()
+        {
+            if (_quadMesh != null)
+            {
+                if (Application.isPlaying) Destroy(_quadMesh);
+                else DestroyImmediate(_quadMesh);
+            }
+            if (_mat != null)
+            {
+                if (Application.isPlaying) Destroy(_mat);
+                else DestroyImmediate(_mat);
+            }
+        }
+
+        private void Update()
+        {
+            // Subtle pitch tilt toward HD-2D camera + optional battle stance roll
+            transform.rotation = Quaternion.Euler(BillboardTiltDegrees, 0f, BillboardRollDegrees);
+            UpdateContactShadowPose();
+
+            if (Application.isPlaying && IsWalking && _cols > 1)
+            {
+                _animTimer += Time.deltaTime * WalkFrameRate;
+                int step = Mathf.FloorToInt(_animTimer);
+                int f;
+                if (_cols == 3 && _rows == 4)
+                {
+                    // Retro 3-col walk grammar: Col 0 = Left stride, Col 1 = Neutral stand, Col 2 = Right stride
+                    int mod = ((step % 4) + 4) % 4;
+                    f = mod == 0 ? 0 : (mod == 2 ? 2 : 1);
+                }
+                else
+                {
+                    f = ((step % _cols) + _cols) % _cols;
+                }
+                if (f != _currentFrame)
+                {
+                    _currentFrame = f;
+                    ApplyFrame(_currentFrame, MapDirToRow(Direction));
+                }
+            }
+            else if (Application.isPlaying && BattleIdleAnim && _cols > 1)
+            {
+                // Classic JRPG battle-ready idle cadence (returns through neutral Col 1 on 3x4 walk sheets)
+                float beat = Time.time * Mathf.Max(0.4f, IdleFrameRate) + IdlePhaseOffset;
+                int step = Mathf.FloorToInt(beat);
+                int f;
+                if (_cols == 3 && _rows == 4)
+                {
+                    int mod = ((step % 4) + 4) % 4;
+                    f = mod == 1 ? 0 : (mod == 3 ? 2 : 1);
+                }
+                else if (_cols == 3)
+                {
+                    int mod = ((step % 4) + 4) % 4;
+                    f = mod == 1 ? 1 : (mod == 3 ? 2 : 0);
+                }
+                else
+                {
+                    f = ((step % _cols) + _cols) % _cols;
+                }
+                if (f != _currentFrame)
+                {
+                    _currentFrame = f;
+                    ApplyFrame(_currentFrame, MapDirToRow(Direction));
+                }
+            }
+            else if (!IsWalking && _currentFrame != IdleCol)
+            {
+                _currentFrame = IdleCol;
+                ApplyFrame(_currentFrame, MapDirToRow(Direction));
+            }
+        }
+
+        public void SetDirection(int dir)
+        {
+            Direction = dir;
+            ApplyFrame(_currentFrame, MapDirToRow(Direction));
+        }
+
+        private void EnsureVisuals(bool forceReloadTexture = false)
+        {
+            if (_mf == null) _mf = GetComponent<MeshFilter>();
+            if (_mf == null) _mf = gameObject.AddComponent<MeshFilter>();
+            if (_mr == null) _mr = GetComponent<MeshRenderer>();
+            if (_mr == null) _mr = gameObject.AddComponent<MeshRenderer>();
+
+            if (forceReloadTexture || _tex == null || _loadedSpriteId != SpriteId)
+            {
+                Texture2D loaded = !string.IsNullOrEmpty(_customTexturePath)
+                    ? Resources.Load<Texture2D>(_customTexturePath)
+                    : null;
+                bool usedCustom = loaded != null;
+                // Walking sheet: HD remaster (Resources/HD/sprite/walk_{id}) when published, else the original.
+                var walk = usedCustom ? default : HD2DSpriteSource.LoadWalkSheet(SpriteId);
+                Texture2D loadedNrm = usedCustom
+                    ? HD2DSpriteSource.LoadNormal(_customTexturePath, false)
+                    : walk.NormalMap;
+                if (loaded == null) loaded = walk.Texture;
+                _tex = loaded;
+                _loadedSpriteId = SpriteId;
+                if (_tex != null)
+                {
+                    _tex.filterMode = FilterMode.Point;
+                    if (_overrideCols > 0 && _overrideRows > 0)
+                    {
+                        _cols = _overrideCols;
+                        _rows = _overrideRows;
+                    }
+                    else if (usedCustom)
+                    {
+                        // Custom single-frame textures default to 1x1 unless spriteGridCols/Rows is configured!
+                        _cols = 1;
+                        _rows = 1;
+                    }
+                    else
+                    {
+                        // Frame layout always follows the original 16x24 grid, whatever the texture scale.
+                        _cols = Mathf.Max(1, walk.Cols);
+                        _rows = Mathf.Max(1, walk.Rows);
+                    }
+                }
+
+                void ApplyNormalToMat(Material m)
+                {
+                    if (m == null || !m.HasProperty("_HasNormalMap")) return;
+                    if (loadedNrm != null)
+                    {
+                        m.SetTexture("_NormalMap", loadedNrm);
+                        m.SetFloat("_HasNormalMap", 1f);
+                    }
+                    else
+                    {
+                        m.SetFloat("_HasNormalMap", 0f);
+                    }
+                }
+
+                if (_mat != null)
+                {
+                    ApplyNormalToMat(_mat);
+                    if (_mr.sharedMaterial != null && _mr.sharedMaterial != _mat)
+                        ApplyNormalToMat(_mr.sharedMaterial);
+                }
+            }
+
+            if (_quadMesh == null)
+            {
+                _quadMesh = new Mesh { name = $"HD2D_SpriteQuad_{SpriteId}" };
+                float hw = WorldWidth * 0.5f;
+                _quadMesh.vertices = new[]
+                {
+                    new Vector3(-hw, 0f, 0f),
+                    new Vector3( hw, 0f, 0f),
+                    new Vector3( hw, WorldHeight, 0f),
+                    new Vector3(-hw, WorldHeight, 0f),
+                };
+                _quadMesh.normals = new[]
+                {
+                    new Vector3(0f, 0.35f, -0.936f),
+                    new Vector3(0f, 0.35f, -0.936f),
+                    new Vector3(0f, 0.35f, -0.936f),
+                    new Vector3(0f, 0.35f, -0.936f),
+                };
+                _quadMesh.triangles = new[] { 0, 2, 1, 0, 3, 2 };
+                _quadMesh.uv = new[]
+                {
+                    new Vector2(0f, 0f),
+                    new Vector2(1f, 0f),
+                    new Vector2(1f, 1f),
+                    new Vector2(0f, 1f),
+                };
+                _mf.sharedMesh = _quadMesh;
+            }
+
+            if (_mat == null)
+            {
+                var shader = Shader.Find("RainbowEngine/NeoPixelSpriteLit")
+                    ?? Resources.Load<Shader>("Shaders/NeoPixelSpriteLit")
+                    ?? Shader.Find("Universal Render Pipeline/Lit")
+                    ?? Shader.Find("Standard");
+                _mat = new Material(shader) { name = $"NeoPixel_SpriteMat_{SpriteId}" };
+                if (_tex != null) _mat.SetTexture("_BaseMap", _tex);
+                var initNrm = !string.IsNullOrEmpty(_customTexturePath)
+                    ? HD2DSpriteSource.LoadNormal(_customTexturePath, false)
+                    : HD2DSpriteSource.LoadWalkSheet(SpriteId).NormalMap;
+                if (_mat.HasProperty("_HasNormalMap"))
+                {
+                    if (initNrm != null)
+                    {
+                        _mat.SetTexture("_NormalMap", initNrm);
+                        _mat.SetFloat("_HasNormalMap", 1f);
+                        _mat.SetFloat("_NormalStrength", 0.88f);
+                    }
+                    else
+                    {
+                        _mat.SetFloat("_HasNormalMap", 0f);
+                    }
+                    _mat.SetFloat("_RimStrength", 0.32f);
+                    _mat.SetFloat("_SpecStrength", 0.20f);
+                    _mat.SetFloat("_AmbientLift", 0.03f);
+                }
+                _mat.SetColor("_BaseColor", Color.white);
+                if (_mat.HasProperty("_Smoothness")) _mat.SetFloat("_Smoothness", 0.06f);
+                if (_mat.HasProperty("_Metallic")) _mat.SetFloat("_Metallic", 0f);
+                if (_mat.HasProperty("_AlphaClip")) _mat.SetFloat("_AlphaClip", 1f);
+                _mat.SetFloat("_Cutoff", 0.42f);
+                if (_mat.HasProperty("_Cull")) _mat.SetFloat("_Cull", 0f);
+                _mat.EnableKeyword("_ALPHATEST_ON");
+                _mat.renderQueue = (int)RenderQueue.AlphaTest;
+                _mr.sharedMaterial = _mat;
+            }
+            else if (_tex != null)
+            {
+                _mat.SetTexture("_BaseMap", _tex);
+                // Also update instanced material if MeshRenderer.material was already accessed!
+                if (_mr.sharedMaterial != null && _mr.sharedMaterial != _mat)
+                    _mr.sharedMaterial.SetTexture("_BaseMap", _tex);
+            }
+
+            SyncOcclusionSilhouette();
+            _mr.shadowCastingMode = CastAndReceiveShadows ? ShadowCastingMode.TwoSided : ShadowCastingMode.Off;
+            _mr.receiveShadows = CastAndReceiveShadows;
+            EnsureContactShadow();
+        }
+
+        private void EnsureContactShadow()
+        {
+            bool shouldShow = EnableContactShadow && !BattleIdleAnim && string.IsNullOrEmpty(_customTexturePath);
+            if (!shouldShow)
+            {
+                if (_contactShadowTf != null) _contactShadowTf.gameObject.SetActive(false);
+                return;
+            }
+
+            if (_contactShadowTf == null)
+            {
+                var existing = transform.Find("NeoPixel_ContactShadow");
+                if (existing != null)
+                {
+                    _contactShadowTf = existing;
+                }
+                else
+                {
+                    var sh = GameObject.CreatePrimitive(PrimitiveType.Quad);
+                    sh.name = "NeoPixel_ContactShadow";
+                    sh.transform.SetParent(transform, false);
+                    var col = sh.GetComponent<Collider>();
+                    if (col != null)
+                    {
+                        if (Application.isPlaying) Destroy(col);
+                        else DestroyImmediate(col);
+                    }
+                    var mr = sh.GetComponent<MeshRenderer>();
+                    if (mr != null)
+                    {
+                        mr.sharedMaterial = GetSharedContactShadowMaterial();
+                        mr.shadowCastingMode = ShadowCastingMode.Off;
+                        mr.receiveShadows = false;
+                    }
+                    _contactShadowTf = sh.transform;
+                }
+            }
+
+            _contactShadowTf.gameObject.SetActive(true);
+            float sx = Mathf.Clamp(WorldWidth * 0.88f, 0.52f, 1.15f);
+            float sz = sx * 0.56f;
+            _contactShadowTf.localScale = new Vector3(sx, sz, 1f);
+            UpdateContactShadowPose();
+        }
+
+        private void UpdateContactShadowPose()
+        {
+            if (_contactShadowTf == null || !_contactShadowTf.gameObject.activeSelf) return;
+            _contactShadowTf.rotation = Quaternion.Euler(90f, 0f, 0f);
+            _contactShadowTf.position = new Vector3(transform.position.x, transform.position.y + 0.018f, transform.position.z + 0.04f);
+        }
+
+        internal static Material GetSharedContactShadowMaterial()
+        {
+            if (_sharedContactShadowMat != null) return _sharedContactShadowMat;
+            if (_sharedContactShadowTex == null)
+            {
+                const int sz = 32;
+                var tex = new Texture2D(sz, sz, TextureFormat.RGBA32, false)
+                {
+                    name = "NeoPixel_ShadowLowTex",
+                    wrapMode = TextureWrapMode.Clamp,
+                    filterMode = FilterMode.Bilinear,
+                };
+                float half = (sz - 1) * 0.5f;
+                for (int y = 0; y < sz; y++)
+                {
+                    for (int x = 0; x < sz; x++)
+                    {
+                        float dx = (x - half) / half;
+                        float dy = (y - half) / half;
+                        float r = Mathf.Sqrt(dx * dx + dy * dy);
+                        float a = Mathf.Clamp01(1f - r);
+                        a = a * a * 0.60f;
+                        // Cool shadow-indigo tint (never lifeless muddy grey!)
+                        tex.SetPixel(x, y, new Color(0.05f, 0.08f, 0.18f, a));
+                    }
+                }
+                tex.Apply();
+                _sharedContactShadowTex = tex;
+            }
+
+            var shader = Shader.Find("Universal Render Pipeline/Unlit")
+                ?? Shader.Find("Sprites/Default")
+                ?? Shader.Find("Unlit/Transparent");
+            var mat = new Material(shader) { name = "NeoPixel_ContactShadowMat" };
+            if (mat.HasProperty("_BaseMap")) mat.SetTexture("_BaseMap", _sharedContactShadowTex);
+            if (mat.HasProperty("_MainTex")) mat.SetTexture("_MainTex", _sharedContactShadowTex);
+            if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", Color.white);
+            if (mat.HasProperty("_Surface")) mat.SetFloat("_Surface", 1f);
+            if (mat.HasProperty("_Blend")) mat.SetFloat("_Blend", 0f);
+            if (mat.HasProperty("_SrcBlend")) mat.SetFloat("_SrcBlend", (float)BlendMode.SrcAlpha);
+            if (mat.HasProperty("_DstBlend")) mat.SetFloat("_DstBlend", (float)BlendMode.OneMinusSrcAlpha);
+            if (mat.HasProperty("_ZWrite")) mat.SetFloat("_ZWrite", 0f);
+            mat.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+            mat.renderQueue = 2990;
+            _sharedContactShadowMat = mat;
+            return _sharedContactShadowMat;
+        }
+
+        private int MapDirToRow(int dir)
+        {
+            if (_rows <= 1) return 0;
+            // Verified directly from original sprite sheets: row 0=Up(Back), row 1=Right, row 2=Down(Front), row 3=Left
+            return Mathf.Clamp(dir, 0, _rows - 1);
+        }
+
+        private void ApplyFrame(int col, int rowFromTop)
+        {
+            if (_quadMesh == null || _tex == null) return;
+            col = Mathf.Clamp(col, 0, _cols - 1);
+            rowFromTop = Mathf.Clamp(rowFromTop, 0, _rows - 1);
+            if (col == _lastAppliedCol && rowFromTop == _lastAppliedRow) return;
+            _lastAppliedCol = col;
+            _lastAppliedRow = rowFromTop;
+
+            float epsU = 0.002f / _cols;
+            float epsV = 0.002f / _rows;
+            float u0 = (float)col / _cols + epsU;
+            float u1 = (float)(col + 1) / _cols - epsU;
+            float vTop = 1f - (float)rowFromTop / _rows - epsV;
+            float vBot = 1f - (float)(rowFromTop + 1) / _rows + epsV;
+
+            _quadMesh.uv = new[]
+            {
+                new Vector2(u0, vBot),
+                new Vector2(u1, vBot),
+                new Vector2(u1, vTop),
+                new Vector2(u0, vTop),
+            };
+        }
+    }
+}

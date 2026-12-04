@@ -1,0 +1,26 @@
+{
+    "content": {
+        "actions": [
+            {
+                "delay": 0,
+                "targetRef": {
+                    "documentId": "e31deaa1-03ac-4564-b470-966b202c6805",
+                    "id": "e31deaa1-03ac-4564-b470-966b202c6805"
+                },
+                "type": "Play"
+            }
+        ],
+        "guid": "096985f2-d65e-41bd-a28e-0e744e3e2d02",
+        "name": "Play_SFX_Magic_Explode",
+        "parentRef": {
+            "kind": "root"
+        },
+        "type": "Action"
+    },
+    "harkenDocument": {
+        "id": "096985f2-d65e-41bd-a28e-0e744e3e2d02",
+        "projectId": "4e8ca3de-204c-4cec-9066-692613ce0579",
+        "schemaVersion": 10,
+        "type": "project.action"
+    }
+}

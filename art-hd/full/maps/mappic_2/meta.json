@@ -1,0 +1,110 @@
+{
+  "id": "mappic_2",
+  "category": "maps",
+  "kind": "tileset",
+  "name": "地图瓦片集 #2 (城堡/城镇)",
+  "mappicId": 2,
+  "sourceFile": "unity/Assets/Resources/Retro/mappic/2.png",
+  "w": 128,
+  "h": 256,
+  "cols": 8,
+  "rows": 16,
+  "bg": [
+    255,
+    0,
+    255
+  ],
+  "parts": [
+    {
+      "part": "top",
+      "yOff": 0,
+      "w": 128,
+      "h": 128,
+      "cols": 8,
+      "rows": 8,
+      "ref": "art-hd/full/maps/mappic_2/ref_top.png",
+      "prompt": "Pixel art RPG tileset redraw. The image is an exact 8x8 grid of retro JRPG map tiles (256x256 pixel grid total, each tile is 32x32 pixels, every pixel drawn as a 4x4 square block). Any empty/transparent areas are filled with flat magenta (#ff00ff).\nRedraw EVERY tile as crisp, rich HD-2D JRPG pixel art (Octopath Traveler / classic 16-bit SNES remake quality) on the EXACT SAME 8x8 tile grid without shifting any tile boundary by even 1 pixel.\nKeep: every tile in its exact cell position, identical tile type/structure (grass, dirt, cobblestone, castle brick, walls, roofs, water, trees, stairs, doors, windows, furniture), seamless tileable edges where tiles connect, original color palette family, and flat magenta (#ff00ff) where empty. No text, no grid lines, no borders, no blur, no painterly brushwork.\nImprove: richer stone/wood/grass pixel texture, crisp highlights, micro-shading, warm depth, cleaner architectural detail while staying 100% crisp square pixel art.\nProject art direction: Modern HD-2D JRPG pixel art for a remake of a 2006 mobile JRPG: bright anime-style colors, crisp pixel clusters, hue-shifted shading, readable at small size. Faithful to the original design."
+    },
+    {
+      "part": "bot",
+      "yOff": 128,
+      "w": 128,
+      "h": 128,
+      "cols": 8,
+      "rows": 8,
+      "ref": "art-hd/full/maps/mappic_2/ref_bot.png",
+      "prompt": "Pixel art RPG tileset redraw. The image is an exact 8x8 grid of retro JRPG map tiles (256x256 pixel grid total, each tile is 32x32 pixels, every pixel drawn as a 4x4 square block). Any empty/transparent areas are filled with flat magenta (#ff00ff).\nRedraw EVERY tile as crisp, rich HD-2D JRPG pixel art (Octopath Traveler / classic 16-bit SNES remake quality) on the EXACT SAME 8x8 tile grid without shifting any tile boundary by even 1 pixel.\nKeep: every tile in its exact cell position, identical tile type/structure (grass, dirt, cobblestone, castle brick, walls, roofs, water, trees, stairs, doors, windows, furniture), seamless tileable edges where tiles connect, original color palette family, and flat magenta (#ff00ff) where empty. No text, no grid lines, no borders, no blur, no painterly brushwork.\nImprove: richer stone/wood/grass pixel texture, crisp highlights, micro-shading, warm depth, cleaner architectural detail while staying 100% crisp square pixel art.\nProject art direction: Modern HD-2D JRPG pixel art for a remake of a 2006 mobile JRPG: bright anime-style colors, crisp pixel clusters, hue-shifted shading, readable at small size. Faithful to the original design."
+    }
+  ],
+  "status": "done",
+  "doneParts": {
+    "top": true,
+    "bot": true
+  },
+  "qa": {
+    "pass": true,
+    "note": "tileset aligned & color-locked"
+  },
+  "profile": {
+    "archetype": "tileset",
+    "label": "地图瓦片集（严格网格 + 无缝拼接）",
+    "subject": "16x16 Rainbow Castle & Town map tileset (cool lavender-gray stone brick walls, light warm-gray cobblestone roads, soft warm-beige sandy courtyard ground, fresh bright green grass, pink/red/blue flower beds, clear azure water, rich warm royal-red indoor carpet, wooden furniture, bookshelves, doors, treasure chests)",
+    "materials": [
+      "terrain_stone_grass_wood"
+    ],
+    "features": {
+      "frameW": 128,
+      "frameH": 256,
+      "cols": 1,
+      "rows": 1,
+      "sizeClass": "large",
+      "hasFace": false,
+      "isChibi": false,
+      "isAnimated": false,
+      "staticRatio": 0,
+      "bobRatio": 0,
+      "hasHeadBob": false,
+      "lrMirrorRatio": 0,
+      "signals": {
+        "opaque": 32256,
+        "uniqueColors": 63,
+        "skinTopRatio": 0.08,
+        "eyeWhitePx": 1715,
+        "metallicRatio": 0.163,
+        "foliageRatio": 0.104,
+        "vibrantRatio": 0.279,
+        "darkOutlineRatio": 0.018,
+        "fillRatio": 0.984
+      }
+    },
+    "promptDirectives": {
+      "identity": "16x16 Rainbow Castle & Town map tileset (cool lavender-gray stone brick walls, light warm-gray cobblestone roads, soft warm-beige sandy courtyard ground, fresh bright green grass, pink/red/blue flower beds, clear azure water, rich warm royal-red indoor carpet, wooden furniture, bookshelves, doors, treasure chests)",
+      "mustKeep": [
+        "STRICT 16x16 tile cell boundaries — zero bleed across cell borders and zero fill into empty transparent cells",
+        "seamless tiling edge continuity on grass, dirt, stone floors, water, and walls"
+      ],
+      "enhance": [
+        "natural HD-2D terrain texture (cobblestone bevels, subtle grass blades, wood plank seams, crisp water ripples) strictly within each tile"
+      ],
+      "forbid": [
+        "no text, no frame, no ground shadow, no outer glow, no blur, no soft anti-aliased fringes",
+        "never draw double outlines or shifted ghost edges inside the silhouette",
+        "NEVER merge adjacent unrelated tiles across grid lines"
+      ]
+    },
+    "lockConfig": {
+      "lockSilhouette": true,
+      "lockOutline": false,
+      "optimalAlign": false,
+      "sameFamilyLock": false,
+      "regionLock": true,
+      "regionRadius": 0,
+      "shadeColors": 48
+    },
+    "postProcess": {
+      "temporalStabilize": false,
+      "headBobLock": false,
+      "lrMirrorLock": false
+    }
+  }
+}

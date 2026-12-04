@@ -1,0 +1,99 @@
+{
+  "id": "fighter_43",
+  "category": "monsters",
+  "kind": "single",
+  "name": "火焰鸟",
+  "fighterImgId": 43,
+  "sourceFile": "unity/Assets/Resources/Retro/fighter/43.png",
+  "w": 34,
+  "h": 47,
+  "cols": 1,
+  "rows": 1,
+  "bg": [
+    0,
+    0,
+    255
+  ],
+  "layout": {
+    "x": 0.14583333333333334,
+    "y": 0.11475409836065574,
+    "w": 0.7083333333333334,
+    "h": 0.7704918032786885
+  },
+  "ref": "art-hd/full/monsters/fighter_43/ref.png",
+  "status": "done",
+  "prompt": "Identified subject: 火焰鸟 (fantasy beast/winged/botanical RPG monster sprite) [monster_beast_winged].\nMust preserve: exact wing/limb silhouette, eye placement, and original color zones.\nTarget HD-2D detail: crisp feather/wing-vein or scale/fur/leaf pixel clusters, distinct claws/fangs highlights, clean tonal depth.\nStrictly avoid: no text, no frame, no ground shadow, no outer glow, no blur, no soft anti-aliased fringes; never draw double outlines or shifted ghost edges inside the silhouette.\nPixel art sprite redraw. The image shows ONE game battle monster sprite on a flat pure blue background, drawn as big square pixels: a 68x94 pixel grid where every pixel is a 12x12 block.\nRedraw this exact battle monster as a higher-quality HD-2D style pixel art sprite on the SAME 68x94 pixel grid (same block size, same position in the image).\nKeep: identical pose, silhouette, proportions, shape, outfit/armor/features and their colors; keep the dark outline exactly where it is; keep the flat pure blue background (#0000ff) everywhere outside the battle monster; no new accessories or weapons, no text, no frame, no ground shadow, no glow, no gradients, no blur, no soft anti-aliased edges, no painterly brushwork.\nImprove: cleaner shading with 2-3 tone ramps of the existing colors, crisp highlights, clearer eyes/details, material texture and depth — it must stay clearly recognizable as the exact same battle monster.\nOutput must be crisp pixel art made of uniform square blocks.\nProject art direction: Modern HD-2D JRPG pixel art for a remake of a 2006 mobile JRPG: bright anime-style colors, crisp pixel clusters, hue-shifted shading, readable at small size. Faithful to the original design.",
+  "qa": {
+    "metrics": {
+      "silhouette": 0.993,
+      "colorMatch": 0.973,
+      "colorBalance": 0.949,
+      "palette": 1,
+      "detail": 0.185
+    },
+    "pass": true,
+    "failed": []
+  },
+  "profile": {
+    "archetype": "monster_beast_winged",
+    "label": "飞兽 / 魔兽 / 植物系怪物（羽鳞植纹）",
+    "subject": "火焰鸟 — majestic Phoenix / Firebird monster with outstretched flaming crimson-and-gold feathered wings",
+    "materials": [
+      "fur_scales_wings"
+    ],
+    "features": {
+      "frameW": 34,
+      "frameH": 47,
+      "cols": 1,
+      "rows": 1,
+      "sizeClass": "medium",
+      "hasFace": false,
+      "isChibi": false,
+      "isAnimated": false,
+      "staticRatio": 0,
+      "bobRatio": 0,
+      "hasHeadBob": false,
+      "lrMirrorRatio": 0,
+      "signals": {
+        "opaque": 860,
+        "uniqueColors": 14,
+        "skinTopRatio": 0.033,
+        "eyeWhitePx": 11,
+        "metallicRatio": 0.131,
+        "foliageRatio": 0,
+        "vibrantRatio": 0.409,
+        "darkOutlineRatio": 0.085,
+        "fillRatio": 0.538
+      }
+    },
+    "promptDirectives": {
+      "identity": "火焰鸟 — majestic Phoenix / Firebird monster with outstretched flaming crimson-and-gold feathered wings",
+      "mustKeep": [
+        "exact wing/limb silhouette, eye placement, and original color zones"
+      ],
+      "enhance": [
+        "crisp feather/wing-vein or scale/fur/leaf pixel clusters, distinct claws/fangs highlights, clean tonal depth"
+      ],
+      "forbid": [
+        "no text, no frame, no ground shadow, no outer glow, no blur, no soft anti-aliased fringes",
+        "never draw double outlines or shifted ghost edges inside the silhouette"
+      ]
+    },
+    "lockConfig": {
+      "lockSilhouette": true,
+      "lockOutline": true,
+      "optimalAlign": true,
+      "sameFamilyLock": true,
+      "regionLock": true,
+      "regionRadius": 1,
+      "familyDist": 0.28,
+      "neighborSwapDist": 0.18,
+      "shadeColors": 48
+    },
+    "postProcess": {
+      "temporalStabilize": false,
+      "headBobLock": false,
+      "lrMirrorLock": false
+    }
+  }
+}

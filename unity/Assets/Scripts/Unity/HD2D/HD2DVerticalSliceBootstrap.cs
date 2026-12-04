@@ -1,0 +1,1044 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Text.RegularExpressions;
+using RainbowEngine.Core.Combat;
+using RainbowEngine.Core.Database;
+using RainbowEngine.Core.Models;
+using RainbowEngine.Core.Scripting;
+using RainbowEngine.Core.State;
+using RainbowEngine.Unity.Audio;
+using RainbowEngine.Unity.UI;
+using UnityEngine;
+using UnityEngine.InputSystem;
+
+namespace RainbowEngine.Unity.HD2D
+{
+    /// <summary>
+    /// Modern 16:9 HD-2D Runtime Coordinator:
+    /// - Wires ContentDatabase + GameState + ScriptVM + HD2DPlayerController + 3D Interact Indicator
+    /// - Drives the formal 16:9 UGUI RainbowUIManager (zero exploration OnGUI!)
+    /// - Handles seamless cross-scene portal transitions, trigger zones, random encounters & battles
+    /// </summary>
+    public sealed class HD2DVerticalSliceBootstrap : MonoBehaviour
+    {
+        public string PackId = "rc1";
+        public int SceneId = 1003;
+        public int SpawnX = 20;
+        public int SpawnY = 24;
+        public bool ShowTitleOnStart = true;
+        public HD2DPlayerController PlayerController;
+        public HD2DCameraRig CameraRig;
+
+        public ContentDatabase CurrentDatabase => _db;
+        public GameState CurrentState => _state;
+        public SceneDef CurrentScene => _scene;
+        public MapDef CurrentMap => _map;
+        public RainbowUIManager CurrentUi => _ui;
+        public HD2DBattlePresenter BattlePresenter => _battlePresenter;
+        public HD2DCutsceneDirector CutsceneDirector => _cutsceneDirector;
+        public ScriptYield CurrentYield => _currentYield;
+        public HD2DPlaytestAgent PlaytestAgent => _playtestAgent;
+        public string SaveRootDir => Path.Combine(Application.persistentDataPath, "RainbowCastleSaves");
+
+        private ContentDatabase _db;
+        private GameState _state;
+        private SceneDef _scene;
+        private MapDef _map;
+        private ScriptVM _activeVm;
+        private ScriptYield _currentYield;
+        private HD2DBattlePresenter _battlePresenter;
+        private HD2DCutsceneDirector _cutsceneDirector;
+        private RainbowUIManager _ui;
+        private HD2DInteractIndicator _interactBubble;
+        private HD2DPlaytestAgent _playtestAgent;
+
+        private readonly Dictionary<int, GameObject> _npcObjects = new Dictionary<int, GameObject>();
+        private readonly Dictionary<int, List<SerialStep>> _sceneSerialPaths = new Dictionary<int, List<SerialStep>>();
+        private readonly System.Random _encounterRng = new System.Random();
+        private int _nextEncounterThreshold = 18;
+
+        private void Start()
+        {
+            var packPath = Path.Combine(Application.streamingAssetsPath, "ContentPacks", PackId);
+            _db = ContentDatabase.LoadFromDirectory(packPath);
+            _state = new GameState(PackId, _db.Manifest.FlagCount)
+            {
+                CurrentSceneId = SceneId,
+                PlayerX = SpawnX,
+                PlayerY = SpawnY,
+                Gold = 200,
+            };
+
+            var starterHeroId = (_db.BattleConfig?.DemoHeroIds != null && _db.BattleConfig.DemoHeroIds.Count > 0)
+                ? _db.BattleConfig.DemoHeroIds[0]
+                : 1;
+            var starterHero = _db.GetActor(starterHeroId);
+            if (starterHero != null)
+            {
+                var member = BuildHeroStateFromDef(starterHero, Math.Max(5, starterHero.Level));
+                // Equip authentic starter weapon from items.json (Iron Sword id=75 if compatible)
+                var starterSword = _db.GetItem(75);
+                if (starterSword != null) member.EquipItem(starterSword, _db.Items);
+                _state.Party.Add(member);
+            }
+
+            // Seed authentic battle consumables from items.json so the 物品 command is immediately playable
+            _state.AddItem(30, 3); // 生命药草
+            _state.AddItem(33, 2); // 魔法药水
+            _state.AddItem(35, 1); // 神圣果实 (复活)
+
+            _battlePresenter = GetComponent<HD2DBattlePresenter>();
+            if (_battlePresenter == null) _battlePresenter = gameObject.AddComponent<HD2DBattlePresenter>();
+
+            _cutsceneDirector = GetComponent<HD2DCutsceneDirector>();
+            if (_cutsceneDirector == null) _cutsceneDirector = gameObject.AddComponent<HD2DCutsceneDirector>();
+
+            _ui = GetComponent<RainbowUIManager>();
+            if (_ui == null) _ui = gameObject.AddComponent<RainbowUIManager>();
+            _ui.Initialize(_db, _state, SaveRootDir);
+            _battlePresenter.Configure(_ui.UiFont);
+            _ui.OnAdvanceDialogueClicked += HandleAdvanceDialogue;
+            _ui.OnChoiceSelected += HandleChoiceSelected;
+            _ui.OnQuickBattleClicked += LaunchQuickDemoBattle;
+            _ui.OnQuickJumpSceneClicked += (sid, x, y) => TransitionToScene(sid, x, y, 2);
+            _ui.OnTouchInteractClicked += () => PlayerController?.TriggerInteractButton();
+            _ui.OnToggleOverviewClicked += () => CameraRig?.ToggleOverview();
+
+            if (_ui.TitleOverlay != null)
+            {
+                _ui.TitleOverlay.OnNewGamePrologue += () => StartNewGame(startPrologue: true);
+                _ui.TitleOverlay.OnQuickStartCastle += () => StartNewGame(startPrologue: false);
+                _ui.TitleOverlay.OnContinueSlot += slot => LoadFromSaveSlot(slot);
+            }
+            if (_ui.BlackNarrationOverlay != null)
+            {
+                _ui.BlackNarrationOverlay.OnAdvanceRequested += HandleAdvanceDialogue;
+                _ui.BlackNarrationOverlay.OnSkipCutsceneRequested += SkipOpeningCutscene;
+            }
+            if (_ui.PauseMenuOverlay != null)
+            {
+                _ui.PauseMenuOverlay.OnSaveSlotRequested += SaveToSlot;
+                _ui.PauseMenuOverlay.OnLoadSlotRequested += slot => LoadFromSaveSlot(slot);
+                _ui.PauseMenuOverlay.OnReturnToTitleRequested += ReturnToTitleScreen;
+            }
+
+            _interactBubble = HD2DInteractIndicator.Create(_ui.UiFont);
+            _interactBubble.transform.SetParent(transform, false);
+
+            _playtestAgent = GetComponent<HD2DPlaytestAgent>();
+            if (_playtestAgent == null) _playtestAgent = gameObject.AddComponent<HD2DPlaytestAgent>();
+            _playtestAgent.Bind(this);
+
+            _scene = _db.GetScene(SceneId);
+            _map = _scene != null ? _db.GetMap(_scene.MapId) : null;
+            AttachMapTilesetSwitchers(_scene != null ? _scene.MappicId : 2);
+            CacheSceneNpcs();
+
+            if (PlayerController != null && _scene != null && _map != null)
+            {
+                PlayerController.Billboard?.SetOcclusionSilhouette(true);
+                PlayerController.BindScene(_scene, _map, SpawnX, SpawnY);
+                PlayerController.OnNpcInteractRequested += HandleNpcInteract;
+                PlayerController.OnAdvanceDialogueRequested += HandleAdvanceDialogue;
+                PlayerController.OnTileEntered += HandleTileEntered;
+            }
+            _cutsceneDirector?.Bind(PlayerController, CameraRig, _map, _state, _npcObjects, transform);
+            if (CameraRig != null && _map != null)
+            {
+                CameraRig.SetMapBounds(_map.Width, _map.Height);
+                CameraRig.SnapToTarget();
+            }
+
+            _ui.SetScene(_scene, _map);
+            _ui.UpdatePlayerMinimapDot(new Vector2Int(SpawnX, SpawnY));
+            RollNextEncounterThreshold();
+
+            // Boot XD Harken Audio Engine
+            var audio = HD2DAudioManager.EnsureInstance();
+            if (ShowTitleOnStart && _ui.TitleOverlay != null)
+            {
+                _ui.TitleOverlay.Show();
+                audio.PlayFieldBgm(0, 200); // 0.mid = Official Title Theme
+            }
+            else
+            {
+                PlayInitialSceneBgm(audio, _scene);
+            }
+        }
+
+        public void StartNewGame(bool startPrologue)
+        {
+            _cutsceneDirector?.ClearAll();
+            _sceneSerialPaths.Clear();
+            _ui.SetFilmBars(false);
+            _ui.HideStageEnding();
+            _ui.TitleOverlay?.Hide();
+            _ui.BlackNarrationOverlay?.Hide();
+            _ui.HideDialogue();
+            _activeVm = null;
+            _currentYield = null;
+
+            _state = new GameState(PackId, _db.Manifest.FlagCount)
+            {
+                CurrentSceneId = startPrologue ? 100 : 1003,
+                Gold = startPrologue ? 0 : 200,
+                // Matches original flags.json event[0]: splayer 5 (Ada) before entering SC100 -> SC104 -> SC1001
+                PlayerSpriteId = startPrologue ? 5 : 1,
+            };
+
+            if (startPrologue)
+            {
+                // Authentic original RC1 opening: Sprite (#6) in SC100 -> SC104 -> Ada (#5) in SC1001 -> Akai (#1) in SC1002
+                var spriteActor = _db.GetActor(6);
+                if (spriteActor != null) _state.Party.Add(PartyMemberState.FromActorDef(spriteActor));
+                _ui.SetState(_state);
+                TransitionToScene(100, 24, 17, 0, autoSave: false);
+            }
+            else
+            {
+                // Quick-start at Rainbow Castle courtyard already grants the King's 200G commission & starter gear
+                _state.SetFlag(15, true);
+                SeedQuickCastleStarterParty(_state);
+                _ui.SetState(_state);
+                TransitionToScene(1003, 20, 24, 2, autoSave: true);
+                PlayInitialSceneBgm(HD2DAudioManager.Instance, _scene);
+            }
+        }
+
+        private void SeedQuickCastleStarterParty(GameState targetState)
+        {
+            var akai = _db.GetActor(1);
+            if (akai != null)
+            {
+                var member = BuildHeroStateFromDef(akai, Math.Max(1, akai.Level));
+                var sword = _db.GetItem(75);
+                var armor = _db.GetItem(114);
+                var shield = _db.GetItem(125);
+                var helm = _db.GetItem(136);
+                if (sword != null) member.EquipItem(sword, _db.Items);
+                if (armor != null) member.EquipItem(armor, _db.Items);
+                if (shield != null) member.EquipItem(shield, _db.Items);
+                if (helm != null) member.EquipItem(helm, _db.Items);
+                targetState.Party.Add(member);
+            }
+            targetState.AddItem(30, 5); // 生命药草
+            targetState.AddItem(33, 2); // 魔法药水
+        }
+
+        private void SkipOpeningCutscene()
+        {
+            _cutsceneDirector?.ClearAll();
+            _sceneSerialPaths.Clear();
+            _ui.SetFilmBars(false);
+            _ui.HideStageEnding();
+            _ui.BlackNarrationOverlay?.Hide();
+            _ui.HideDialogue();
+            _activeVm = null;
+            _currentYield = null;
+
+            _state = new GameState(PackId, _db.Manifest.FlagCount)
+            {
+                CurrentSceneId = 1002,
+                Gold = 0,
+            };
+            SeedQuickCastleStarterParty(_state);
+            _ui.SetState(_state);
+            TransitionToScene(1002, 6, 7, 2, autoSave: true);
+        }
+
+        public void SaveToSlot(int slotIndex)
+        {
+            if (_state == null || _db == null) return;
+            if (_scene != null && !_scene.CanSave) return;
+            if (PlayerController != null)
+            {
+                _state.PlayerX = PlayerController.CurrentTile.x;
+                _state.PlayerY = PlayerController.CurrentTile.y;
+                _state.PlayerDir = PlayerController.FacingDir;
+            }
+            _state.CurrentSceneId = SceneId;
+            SaveSystem.SaveToDirectory(SaveRootDir, slotIndex, _state, _db);
+            _ui.TitleOverlay?.RefreshContinueAvailability();
+        }
+
+        public bool LoadFromSaveSlot(int slotIndex)
+        {
+            var loaded = SaveSystem.LoadFromDirectory(SaveRootDir, slotIndex, _db);
+            if (loaded?.State == null) return false;
+
+            _cutsceneDirector?.ClearAll();
+            _sceneSerialPaths.Clear();
+            _ui.SetFilmBars(false);
+            _ui.HideStageEnding();
+            _ui.TitleOverlay?.Hide();
+            _ui.BlackNarrationOverlay?.Hide();
+            _ui.HideDialogue();
+            _activeVm = null;
+            _currentYield = null;
+
+            _state = loaded.State;
+            _ui.SetState(_state);
+            TransitionToScene(_state.CurrentSceneId, _state.PlayerX, _state.PlayerY, _state.PlayerDir, autoSave: false, runEnterScripts: false);
+            PlayInitialSceneBgm(HD2DAudioManager.Instance, _scene);
+            return true;
+        }
+
+        public void ReturnToTitleScreen()
+        {
+            _cutsceneDirector?.ClearAll();
+            _sceneSerialPaths.Clear();
+            _ui.SetFilmBars(false);
+            _ui.HideStageEnding();
+            _activeVm = null;
+            _currentYield = null;
+            _ui.HideDialogue();
+            _ui.BlackNarrationOverlay?.Hide();
+            _ui.ShopOverlay?.Close();
+            _ui.TitleOverlay?.Show();
+            HD2DAudioManager.Instance?.PlayFieldBgm(0, 250);
+        }
+
+        private static void PlayInitialSceneBgm(HD2DAudioManager audio, SceneDef scene)
+        {
+            if (audio == null) return;
+            if (scene?.EnterCommands != null)
+            {
+                foreach (var cmd in scene.EnterCommands)
+                {
+                    if (cmd != null && cmd.Count >= 2 && string.Equals(cmd[0], "psound", StringComparison.OrdinalIgnoreCase))
+                    {
+                        audio.PlayBgmFromFile(cmd[1], 250);
+                        return;
+                    }
+                }
+            }
+            audio.PlayFieldBgm(4, 250);
+        }
+
+        private void OnDestroy()
+        {
+            if (PlayerController != null)
+            {
+                PlayerController.OnNpcInteractRequested -= HandleNpcInteract;
+                PlayerController.OnAdvanceDialogueRequested -= HandleAdvanceDialogue;
+                PlayerController.OnTileEntered -= HandleTileEntered;
+            }
+        }
+
+        private void Update()
+        {
+            if (!Application.isPlaying || _ui == null) return;
+
+            bool inBattle = _battlePresenter != null && _battlePresenter.IsBattleActive;
+            _ui.SetHudVisible(!inBattle);
+            var kbAny = Keyboard.current;
+            if (kbAny != null && kbAny.f8Key.wasPressedThisFrame)
+            {
+                HD2DSpriteSource.ToggleAssetMode();
+                HD2DAudioManager.Instance?.PlayUiConfirm();
+            }
+            if (kbAny != null && kbAny.f9Key.wasPressedThisFrame)
+            {
+                HD2DAudioManager.Instance?.ToggleMute();
+                _ui.RefreshAudioMuteLabels();
+            }
+
+            if (inBattle)
+            {
+                _interactBubble?.Hide();
+                return;
+            }
+
+            // Feed virtual joystick + touch sprint (or AI playtest agent A* controller) into player controller
+            if (PlayerController != null)
+            {
+                if (_playtestAgent != null && _playtestAgent.IsDrivingMovement)
+                {
+                    PlayerController.ExternalMoveInput = _playtestAgent.CurrentMoveInput;
+                    PlayerController.ExternalSprintHeld = _playtestAgent.CurrentSprintHeld;
+                }
+                else
+                {
+                    PlayerController.ExternalMoveInput = _ui.Joystick != null ? _ui.Joystick.Value : Vector2.zero;
+                    PlayerController.ExternalSprintHeld = _ui.TouchSprintActive;
+                }
+                PlayerController.InputLocked = _ui.IsAnyBlockingModalOpen
+                    || (_cutsceneDirector != null && _cutsceneDirector.IsBlockingCutscene);
+                _ui.RefreshHeader(PlayerController.IsSprinting);
+                _ui.UpdatePlayerMinimapDot(PlayerController.CurrentTile);
+
+                // Update 3D floating speech bubble above nearest interactable NPC
+                if (!PlayerController.InputLocked && PlayerController.NearestInteractableNpc != null)
+                {
+                    _interactBubble?.ShowAt(PlayerController.NearestInteractableWorldPos, PlayerController.NearestInteractableNpc.Name);
+                }
+                else
+                {
+                    _interactBubble?.Hide();
+                }
+            }
+
+            if (_ui.IsTitleVisible || _ui.IsShopOpen || _ui.IsEndingVisible) return;
+            if (_cutsceneDirector != null && _cutsceneDirector.IsBlockingCutscene) return;
+
+            var kb = Keyboard.current;
+            var pad = Gamepad.current;
+
+            bool pausePressed = (kb != null && (kb.escapeKey.wasPressedThisFrame || kb.tabKey.wasPressedThisFrame))
+                || (pad != null && pad.startButton.wasPressedThisFrame)
+                || (_ui.IsPauseMenuOpen && pad != null && pad.buttonEast.wasPressedThisFrame);
+
+            if (pausePressed)
+            {
+                if (!_ui.IsDialogueVisible) _ui.TogglePauseMenu();
+                return;
+            }
+
+            if (!_ui.IsAnyBlockingModalOpen)
+            {
+                if (pad != null && pad.selectButton.wasPressedThisFrame) _ui.ToggleMinimap();
+                if (kb == null) return;
+                if (kb.bKey.wasPressedThisFrame) LaunchQuickDemoBattle();
+                else if (kb.mKey.wasPressedThisFrame) _ui.ToggleMinimap();
+                else if (kb.digit1Key.wasPressedThisFrame) TransitionToScene(1003, 20, 24, 2);
+                else if (kb.digit2Key.wasPressedThisFrame) TransitionToScene(1006, 22, 10, 2);
+                else if (kb.digit3Key.wasPressedThisFrame) TransitionToScene(1007, 15, 16, 2);
+            }
+        }
+
+        private void AttachMapTilesetSwitchers(int fallbackMappicId)
+        {
+            for (int i = 0; i < transform.childCount; i++)
+            {
+                var child = transform.GetChild(i);
+                var m = Regex.Match(child.name, @"^Tilemap_M\d+_Tileset(\d+)");
+                if (!m.Success) continue;
+                int mappicId = int.TryParse(m.Groups[1].Value, out var parsed) ? parsed : fallbackMappicId;
+                var mr = child.GetComponent<MeshRenderer>();
+                if (mr == null || mr.sharedMaterial == null) continue;
+                var sw = child.GetComponent<HD2DMapTilesetSwitcher>();
+                if (sw == null) sw = child.gameObject.AddComponent<HD2DMapTilesetSwitcher>();
+                sw.Initialize(mappicId, mr.sharedMaterial);
+            }
+        }
+
+        private void CacheSceneNpcs()
+        {
+            _npcObjects.Clear();
+            var npcContainer = transform.Find("NPCs");
+            if (npcContainer == null) return;
+            for (int i = 0; i < npcContainer.childCount; i++)
+            {
+                var child = npcContainer.GetChild(i).gameObject;
+                var m = Regex.Match(child.name, @"^NPC_(\d+)_");
+                if (m.Success && int.TryParse(m.Groups[1].Value, out var nid))
+                {
+                    _npcObjects[nid] = child;
+                    child.GetComponent<HD2DBillboardSprite>()?.SetOcclusionSilhouette(true);
+                }
+            }
+        }
+
+        public void TransitionToScene(int targetSceneId, int tx, int ty, int dir, bool autoSave = true, bool runEnterScripts = true)
+        {
+            var nextScene = _db.GetScene(targetSceneId);
+            if (nextScene == null) return;
+            var nextMap = _db.GetMap(nextScene.MapId);
+            if (nextMap == null) return;
+
+            _cutsceneDirector?.ClearAll();
+            _sceneSerialPaths.Clear();
+            _ui?.SetFilmBars(false);
+            _ui?.HideStageEnding();
+
+            for (int i = transform.childCount - 1; i >= 0; i--)
+            {
+                var ch = transform.GetChild(i).gameObject;
+                if (ch == PlayerController.gameObject
+                    || (CameraRig != null && ch == CameraRig.gameObject)
+                    || (_interactBubble != null && ch == _interactBubble.gameObject)
+                    || ch.name == "RainbowHUD_Canvas"
+                    || ch.name == "RainbowBattleHUD_Canvas")
+                    continue;
+                Destroy(ch);
+            }
+
+            SceneId = targetSceneId;
+            _scene = nextScene;
+            _map = nextMap;
+            _state.CurrentSceneId = targetSceneId;
+            _state.StepsSinceEncounter = 0;
+
+            bool isSkyCutscene = targetSceneId >= 100 && targetSceneId <= 103;
+            if (!isSkyCutscene && !nextMap.IsWalkable(tx, ty))
+            {
+                HD2DMapBuilder.FindWalkableSpawnPublic(nextMap, out tx, out ty);
+            }
+
+            _state.PlayerX = tx;
+            _state.PlayerY = ty;
+            _state.PlayerDir = dir;
+
+            HD2DMapBuilder.BuildSceneContentsInto(transform, _db, _scene, _map, HD2DMapBuilder.TileToWorld(tx, ty, nextMap.Height, 0.01f));
+            AttachMapTilesetSwitchers(_scene.MappicId);
+            CacheSceneNpcs();
+
+            PlayerController.BindScene(_scene, _map, tx, ty, dir);
+            if (_state.PlayerSpriteId > 0) PlayerController.SetVisualSprite(_state.PlayerSpriteId);
+            ApplyPersistedHiddenNpcsForCurrentScene();
+            _cutsceneDirector?.Bind(PlayerController, CameraRig, _map, _state, _npcObjects, transform);
+            if (CameraRig != null)
+            {
+                CameraRig.SetMapBounds(_map.Width, _map.Height);
+                CameraRig.SnapToTarget();
+            }
+
+            _ui.SetScene(_scene, _map);
+            _ui.UpdatePlayerMinimapDot(new Vector2Int(tx, ty));
+
+            if (autoSave && _scene.CanSave && _state.Party.Count > 0)
+            {
+                SaveSystem.SaveToDirectory(SaveRootDir, SaveSystem.AutoSaveSlot, _state, _db);
+                _ui.TitleOverlay?.RefreshContinueAvailability();
+            }
+
+            if (runEnterScripts && _scene.EnterCommands != null && _scene.EnterCommands.Count > 0)
+            {
+                RunScript(_scene.EnterCommands);
+            }
+        }
+
+        private void ApplyPersistedHiddenNpcsForCurrentScene()
+        {
+            if (_state?.HiddenNpcsByScene == null) return;
+            if (!_state.HiddenNpcsByScene.TryGetValue(SceneId, out var hiddenIds) || hiddenIds == null) return;
+            PlayerController?.SetHiddenNpcs(hiddenIds);
+            foreach (int nid in hiddenIds)
+            {
+                if (_npcObjects.TryGetValue(nid, out var go) && go != null) go.SetActive(false);
+            }
+        }
+
+        private void HandleTileEntered(Vector2Int tile)
+        {
+            if (_activeVm != null || (_battlePresenter != null && _battlePresenter.IsBattleActive)) return;
+            HD2DAudioManager.Instance?.PlayFootstep();
+
+            if (_scene?.TriggerZones != null)
+            {
+                foreach (var tz in _scene.TriggerZones)
+                {
+                    if (tz.Coords != null && tz.Coords.Exists(c => c.X == tile.x && c.Y == tile.y))
+                    {
+                        RunScript(tz.Commands);
+                        return;
+                    }
+                }
+            }
+
+            if (_scene?.EncounterTable?.Entries != null && _scene.EncounterTable.Entries.Count > 0)
+            {
+                _state.StepsSinceEncounter++;
+                if (_state.StepsSinceEncounter >= _nextEncounterThreshold)
+                {
+                    _state.StepsSinceEncounter = 0;
+                    RollNextEncounterThreshold();
+                    LaunchRandomEncounter();
+                }
+            }
+        }
+
+        public void TriggerNpcInteractFromPlaytest(NpcDef npc) => HandleNpcInteract(npc);
+        public void AdvanceDialogueForPlaytest() => HandleAdvanceDialogue();
+        public void SelectChoiceForPlaytest(int choiceIndex) => HandleChoiceSelected(choiceIndex);
+        public void SkipOpeningForPlaytest() => SkipOpeningCutscene();
+
+        private void HandleNpcInteract(NpcDef npc)
+        {
+            if (npc == null || _activeVm != null || (_battlePresenter != null && _battlePresenter.IsBattleActive)) return;
+            HD2DAudioManager.Instance?.PlayUiConfirm();
+            RunScript(npc.InteractCommands);
+        }
+
+        private void HandleAdvanceDialogue()
+        {
+            if (_ui != null && _ui.IsEndingVisible)
+            {
+                HD2DAudioManager.Instance?.PlayUiConfirm();
+                _ui.TriggerEndingReturn();
+                return;
+            }
+            if (_cutsceneDirector != null && _cutsceneDirector.TryFastForwardBlockingCue())
+            {
+                return;
+            }
+            if (_currentYield == null || _activeVm == null) return;
+            if (_currentYield.Kind == ScriptYieldKind.Choose) return;
+            if (_currentYield.Kind == ScriptYieldKind.BlackNarration && _ui.BlackNarrationOverlay != null)
+            {
+                if (_ui.BlackNarrationOverlay.TryCompleteOrAdvance()) return;
+                AdvanceScript();
+                return;
+            }
+            HD2DAudioManager.Instance?.PlayDialogBlip();
+            if (_ui.TryCompleteTypewriterOrAdvance()) return;
+            AdvanceScript();
+        }
+
+        private void HandleChoiceSelected(int choiceIndex)
+        {
+            if (_activeVm == null) return;
+            HD2DAudioManager.Instance?.PlayUiConfirm();
+            _activeVm.ProvideChoiceResult(choiceIndex);
+            AdvanceScript();
+        }
+
+        private void RunScript(List<List<string>> commands)
+        {
+            _activeVm = new ScriptVM(_db, _state, _scene, emitCutsceneCues: true, sharedSerialPaths: _sceneSerialPaths);
+            _activeVm.Load(commands);
+            AdvanceScript();
+        }
+
+        private void AdvanceScript()
+        {
+            if (_activeVm == null) return;
+            while (true)
+            {
+                var y = _activeVm.Step();
+                _ui.RefreshPartyHud();
+                _ui.RefreshHeader();
+
+                if (y.Kind == ScriptYieldKind.Completed)
+                {
+                    _activeVm = null;
+                    _currentYield = null;
+                    _ui.HideDialogue();
+                    _ui.BlackNarrationOverlay?.Hide();
+                    if (_ui.IsFilmBarsActive && !(SceneId >= 100 && SceneId <= 104))
+                    {
+                        _ui.SetFilmBars(false);
+                    }
+                    return;
+                }
+                if (y.Kind == ScriptYieldKind.HideNpc)
+                {
+                    if (_cutsceneDirector != null && _cutsceneDirector.HideDynamicSpriteIfPresent(y.NpcId))
+                    {
+                        continue;
+                    }
+                    _state.MarkSceneNpcHidden(SceneId, y.NpcId);
+                    if (_npcObjects.TryGetValue(y.NpcId, out var go) && go != null) go.SetActive(false);
+                    PlayerController?.MarkNpcHidden(y.NpcId);
+                    continue;
+                }
+                if (y.Kind == ScriptYieldKind.SetFilmBars)
+                {
+                    _ui.SetFilmBars(y.BoolFlag);
+                    continue;
+                }
+                if (y.Kind == ScriptYieldKind.SetPlayerSprite)
+                {
+                    PlayerController?.SetVisualSprite(y.CutsceneSpriteId);
+                    continue;
+                }
+                if (y.Kind == ScriptYieldKind.SetActorVisible)
+                {
+                    _cutsceneDirector?.SetActorVisible(y.NpcId, y.BoolFlag);
+                    continue;
+                }
+                if (y.Kind == ScriptYieldKind.SetCameraTarget)
+                {
+                    _cutsceneDirector?.SetCameraTarget(y.NpcId);
+                    continue;
+                }
+                if (y.Kind == ScriptYieldKind.MoveActor)
+                {
+                    _ui.BlackNarrationOverlay?.Hide();
+                    _cutsceneDirector?.MoveActor(y.NpcId, y.TargetX, y.TargetY, y.TargetDir);
+                    continue;
+                }
+                if (y.Kind == ScriptYieldKind.SpawnCutsceneSprite)
+                {
+                    _ui.BlackNarrationOverlay?.Hide();
+                    _ui.HideDialogue();
+                    if (y.SerialBlocksScript && _cutsceneDirector != null)
+                    {
+                        _currentYield = null;
+                        _cutsceneDirector.SpawnCutsceneSprite(y, AdvanceScript);
+                        return;
+                    }
+                    _cutsceneDirector?.SpawnCutsceneSprite(y);
+                    continue;
+                }
+                if (y.Kind == ScriptYieldKind.RunSerialPath)
+                {
+                    _ui.BlackNarrationOverlay?.Hide();
+                    _ui.HideDialogue();
+                    if (y.SerialBlocksScript && _cutsceneDirector != null)
+                    {
+                        _currentYield = null;
+                        _cutsceneDirector.ExecuteSerialPath(y.NpcId, y.SerialSteps, true, 0, AdvanceScript);
+                        return;
+                    }
+                    _cutsceneDirector?.ExecuteSerialPath(y.NpcId, y.SerialSteps, false, 0, null);
+                    continue;
+                }
+                if (y.Kind == ScriptYieldKind.Delay)
+                {
+                    _ui.BlackNarrationOverlay?.Hide();
+                    _ui.HideDialogue();
+                    if (_cutsceneDirector != null)
+                    {
+                        _currentYield = null;
+                        _cutsceneDirector.StartDelay(y.DelayFrames, AdvanceScript);
+                        return;
+                    }
+                    continue;
+                }
+                if (y.Kind == ScriptYieldKind.PanCameraToTile)
+                {
+                    _ui.BlackNarrationOverlay?.Hide();
+                    _ui.HideDialogue();
+                    if (_cutsceneDirector != null)
+                    {
+                        _currentYield = null;
+                        _cutsceneDirector.StartCameraPan(y.TargetX, y.TargetY, y.SpriteSpeedLevel, AdvanceScript);
+                        return;
+                    }
+                    continue;
+                }
+                if (y.Kind == ScriptYieldKind.StageTransition)
+                {
+                    if (y.StageId == 0 && y.StageSubId == 2)
+                    {
+                        _activeVm = null;
+                        _currentYield = null;
+                        _ui.HideDialogue();
+                        _ui.BlackNarrationOverlay?.Hide();
+                        _ui.SetFilmBars(false);
+                        bool isVictory = _state.Party.Count == 0 || _state.Party[0].CurrentHp > 0;
+                        _ui.ShowStageEnding(isVictory, ReturnToTitleScreen);
+                        return;
+                    }
+                    continue;
+                }
+                if (y.Kind == ScriptYieldKind.PlaySound)
+                {
+                    HD2DAudioManager.Instance?.PlayBgmFromFile(y.SoundFile);
+                    continue;
+                }
+                if (y.Kind == ScriptYieldKind.StopSound)
+                {
+                    HD2DAudioManager.Instance?.StopBgm(350);
+                    continue;
+                }
+                if (y.Kind == ScriptYieldKind.Backward)
+                {
+                    PlayerController?.StepBackwardOneTile();
+                    continue;
+                }
+                if (y.Kind == ScriptYieldKind.Shop)
+                {
+                    _currentYield = y;
+                    _ui.HideDialogue();
+                    _ui.BlackNarrationOverlay?.Hide();
+                    if (_ui.ShopOverlay != null)
+                    {
+                        _ui.ShopOverlay.Open(_db, _state, y.ShopMode, y.ShopItemIds, () =>
+                        {
+                            _currentYield = null;
+                            _ui.RefreshPartyHud();
+                            _ui.RefreshHeader();
+                            AdvanceScript();
+                        });
+                        return;
+                    }
+                    continue;
+                }
+                if (y.Kind == ScriptYieldKind.SceneTransition)
+                {
+                    _activeVm = null;
+                    _currentYield = null;
+                    _ui.HideDialogue();
+                    _ui.BlackNarrationOverlay?.Hide();
+                    TransitionToScene(y.TargetSceneId, y.TargetX, y.TargetY, y.TargetDir);
+                    return;
+                }
+                if (y.Kind == ScriptYieldKind.Fight)
+                {
+                    _currentYield = null;
+                    _ui.HideDialogue();
+                    _ui.BlackNarrationOverlay?.Hide();
+                    int bgId = y.FightBgId > 0 ? y.FightBgId : (_scene != null ? _scene.MappicId : 2);
+                    _battlePresenter.StartBattle(_db, _state, y.FightEnemyIds, y.FightCanRun, y.FightLoseGameOver, (outcome) =>
+                    {
+                        if (outcome == BattleOutcome.Defeat && y.FightLoseGameOver)
+                        {
+                            // Abort the defeated Boss/event script so post-fight flags never leak,
+                            // restore party HP/MP, and retreat cleanly off any trigger zone!
+                            _activeVm = null;
+                            _currentYield = null;
+                            RecoverPartyFromDefeat();
+                            _ui.RefreshPartyHud();
+                            _ui.RefreshHeader();
+                            return;
+                        }
+                        _ui.RefreshPartyHud();
+                        _activeVm?.ProvideBattleResult(outcome == BattleOutcome.Victory);
+                        AdvanceScript();
+                    }, bgId, CameraRig);
+                    return;
+                }
+                if (y.Kind == ScriptYieldKind.BlackNarration)
+                {
+                    _currentYield = y;
+                    _ui.HideDialogue();
+                    if (_ui.BlackNarrationOverlay != null)
+                    {
+                        _ui.BlackNarrationOverlay.Show(y.Text, SceneId >= 100 && SceneId <= 104);
+                        return;
+                    }
+                    _ui.ShowDialogue(y, _scene);
+                    return;
+                }
+                if (y.Kind == ScriptYieldKind.Say || y.Kind == ScriptYieldKind.Info || y.Kind == ScriptYieldKind.Choose)
+                {
+                    _currentYield = y;
+                    _ui.BlackNarrationOverlay?.Hide();
+                    _ui.ShowDialogue(y, _scene);
+                    return;
+                }
+            }
+        }
+
+        private sealed class SystemRandomSource : IRandomSource
+        {
+            private readonly System.Random _rng;
+            public SystemRandomSource(System.Random rng) => _rng = rng;
+            public int NextInt(int maxExclusive) => _rng.Next(maxExclusive);
+        }
+
+        private void LaunchRandomEncounter()
+        {
+            var ids = BattleCalculator.RollRandomEncounterEnemies(
+                _scene.EncounterTable,
+                _db?.Rules,
+                new SystemRandomSource(_encounterRng));
+            if (ids == null || ids.Length == 0) return;
+
+            int bgId = _scene.EncounterTable.DefaultBgEffectId > 0
+                ? _scene.EncounterTable.DefaultBgEffectId
+                : (_scene != null ? _scene.MappicId : 2);
+            _battlePresenter.StartBattle(_db, _state, ids, canRun: true, loseIsGameOver: true, (outcome) =>
+            {
+                if (outcome == BattleOutcome.Defeat) RecoverPartyFromDefeat();
+                _ui.RefreshPartyHud();
+            }, bgId, CameraRig);
+        }
+
+        private PartyMemberState BuildHeroStateFromDef(ActorDef def, int targetLevel)
+        {
+            int lvl = Math.Max(1, targetLevel);
+            var learn = _db.GetLearnTable(def.ClassId);
+            var snap = BattleCalculator.SimulateHeroAtLevel(def, lvl, learn, _db.Rules, _db.GrowthProfiles);
+            var skills = new List<int>(def.SkillsOrAi ?? new List<int>());
+            foreach (int sk in snap.Skills)
+            {
+                if (!skills.Contains(sk)) skills.Add(sk);
+            }
+            var member = new PartyMemberState
+            {
+                ActorId = def.Id,
+                Name = def.Name,
+                ClassId = def.ClassId,
+                Level = snap.Level,
+                BaseMaxHp = Math.Max(20, snap.MaxHp),
+                BaseMaxMp = Math.Max(0, snap.MaxMp),
+                BaseAtk = Math.Max(5, snap.Atk),
+                BaseDef = Math.Max(1, snap.Def),
+                BaseSpd = Math.Max(1, snap.Spd),
+                CurrentHp = Math.Max(20, snap.MaxHp),
+                CurrentMp = Math.Max(0, snap.MaxMp),
+                KnownSkills = skills,
+            };
+            member.RecalculateEffectiveStats(_db.Items);
+            member.CurrentHp = member.MaxHp;
+            member.CurrentMp = member.MaxMp;
+            return member;
+        }
+
+        public void ReloadContentDatabaseFromDisk()
+        {
+            string packPath = System.IO.Path.Combine(Application.streamingAssetsPath, "ContentPacks", PackId);
+            if (System.IO.Directory.Exists(packPath))
+            {
+                _db = ContentDatabase.LoadFromDirectory(packPath);
+            }
+        }
+
+        /// <summary>
+        /// Editor Studio live debug hook: hot-reloads ContentPack from disk and launches a 3D battle
+        /// using the exact hero & enemy ActorDefs edited in RainbowActorSkillStudioWindow!
+        /// </summary>
+        private int ResolveFallbackBattleBgId()
+        {
+            if (_scene?.EncounterTable != null && _scene.EncounterTable.DefaultBgEffectId > 0)
+                return _scene.EncounterTable.DefaultBgEffectId;
+            if (_scene != null && _scene.MappicId == 1) return 1; // Overworld meadow
+            return 3; // Castle / Town / Tower stone hall
+        }
+
+        public void LaunchCustomTestBattle(int[] heroActorIds, int[] enemyActorIds, int overrideBgId = 0, int minHeroLevel = 1)
+        {
+            if (_battlePresenter == null) return;
+            ReloadContentDatabaseFromDisk();
+
+            if (heroActorIds != null && heroActorIds.Length > 0)
+            {
+                _state.Party.Clear();
+                foreach (int hid in heroActorIds)
+                {
+                    var def = _db.GetActor(hid);
+                    if (def == null) continue;
+                    var member = BuildHeroStateFromDef(def, Math.Max(minHeroLevel, def.Level));
+                    _state.Party.Add(member);
+                }
+                _ui?.RefreshPartyHud();
+            }
+
+            int[] defaultEnemies = (_db.BattleConfig?.DemoEnemyIds != null && _db.BattleConfig.DemoEnemyIds.Count > 0)
+                ? _db.BattleConfig.DemoEnemyIds.ToArray()
+                : _db.Actors.Values.Where(a => !a.IsPlayable).Take(2).Select(a => a.Id).ToArray();
+            int[] enemies = (enemyActorIds != null && enemyActorIds.Length > 0) ? enemyActorIds : defaultEnemies;
+            int bgId = overrideBgId > 0 ? overrideBgId : ResolveFallbackBattleBgId();
+
+            _battlePresenter.StartBattle(_db, _state, enemies, canRun: true, loseIsGameOver: false, (outcome) =>
+            {
+                if (outcome == BattleOutcome.Defeat) RestorePartyForPrototype();
+                _ui?.RefreshPartyHud();
+                _ui?.RefreshHeader();
+            }, bgId, CameraRig);
+        }
+
+        public void LaunchQuickDemoBattle()
+        {
+            if (_battlePresenter == null || _battlePresenter.IsBattleActive) return;
+
+            var demoHeroes = _db.BattleConfig?.DemoHeroIds;
+            if (demoHeroes != null && demoHeroes.Count > 0)
+            {
+                foreach (int hid in demoHeroes)
+                {
+                    if (_state.Party.Any(p => p.ActorId == hid)) continue;
+                    var def = _db.GetActor(hid);
+                    if (def == null) continue;
+                    _state.Party.Add(BuildHeroStateFromDef(def, Math.Max(5, def.Level)));
+                }
+                _ui?.RefreshPartyHud();
+            }
+
+            int[] enemies = (_db.BattleConfig?.DemoEnemyIds != null && _db.BattleConfig.DemoEnemyIds.Count > 0)
+                ? _db.BattleConfig.DemoEnemyIds.ToArray()
+                : _db.Actors.Values.Where(a => !a.IsPlayable).Take(2).Select(a => a.Id).ToArray();
+
+            _battlePresenter.StartBattle(_db, _state, enemies, canRun: true, loseIsGameOver: false, (outcome) =>
+            {
+                if (outcome == BattleOutcome.Defeat) RestorePartyForPrototype();
+                _ui.RefreshPartyHud();
+                _ui.RefreshHeader();
+            }, ResolveFallbackBattleBgId(), CameraRig);
+        }
+
+        private void RecoverPartyFromDefeat()
+        {
+            RestorePartyForPrototype();
+            if (PlayerController == null || _map == null || _scene == null) return;
+
+            var triggerTiles = new HashSet<Vector2Int>();
+            if (_scene.TriggerZones != null)
+            {
+                foreach (var tz in _scene.TriggerZones)
+                {
+                    if (tz.Coords == null) continue;
+                    foreach (var c in tz.Coords) triggerTiles.Add(new Vector2Int(c.X, c.Y));
+                }
+            }
+
+            var cur = PlayerController.CurrentTile;
+            if (!triggerTiles.Contains(cur)) return;
+
+            var blockedNpcs = new HashSet<Vector2Int>();
+            if (_scene.Npcs != null)
+            {
+                foreach (var n in _scene.Npcs)
+                {
+                    if (n.SpriteId > 0 && !_state.IsSceneNpcHidden(SceneId, n.Id))
+                        blockedNpcs.Add(new Vector2Int(n.X, n.Y));
+                }
+            }
+
+            var visited = new HashSet<Vector2Int> { cur };
+            var queue = new Queue<(Vector2Int tile, int dist)>();
+            queue.Enqueue((cur, 0));
+            Vector2Int bestSafe = cur;
+            bool foundAnySafe = false;
+            int[] dx = { 1, -1, 0, 0 };
+            int[] dy = { 0, 0, 1, -1 };
+
+            while (queue.Count > 0)
+            {
+                var (t, d) = queue.Dequeue();
+                if (d > 8) break;
+                if (d > 0 && !triggerTiles.Contains(t))
+                {
+                    if (!foundAnySafe)
+                    {
+                        bestSafe = t;
+                        foundAnySafe = true;
+                    }
+                    if (d >= 2)
+                    {
+                        bestSafe = t;
+                        break;
+                    }
+                }
+                for (int k = 0; k < 4; k++)
+                {
+                    var nt = new Vector2Int(t.x + dx[k], t.y + dy[k]);
+                    if (visited.Contains(nt)) continue;
+                    if (!_map.IsWalkable(nt.x, nt.y) || blockedNpcs.Contains(nt)) continue;
+                    visited.Add(nt);
+                    queue.Enqueue((nt, d + 1));
+                }
+            }
+
+            if (foundAnySafe)
+            {
+                PlayerController.SnapToTile(bestSafe.x, bestSafe.y);
+                _state.PlayerX = bestSafe.x;
+                _state.PlayerY = bestSafe.y;
+                _ui?.UpdatePlayerMinimapDot(bestSafe);
+                CameraRig?.SnapToTarget();
+            }
+        }
+
+        private void RestorePartyForPrototype()
+        {
+            foreach (var p in _state.Party)
+            {
+                p.CurrentHp = p.MaxHp;
+                p.CurrentMp = p.MaxMp;
+            }
+        }
+
+        private void RollNextEncounterThreshold()
+        {
+            int min = _db?.Rules != null ? _db.Rules.EncounterStepMin : 16;
+            int max = _db?.Rules != null ? _db.Rules.EncounterStepMax : 21;
+            _nextEncounterThreshold = _encounterRng.Next(min, max + 1);
+        }
+    }
+}

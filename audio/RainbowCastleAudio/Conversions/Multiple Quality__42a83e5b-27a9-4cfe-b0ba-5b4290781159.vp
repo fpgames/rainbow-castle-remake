@@ -1,0 +1,52 @@
+{
+    "content": {
+        "components": {
+            "conversion": {
+                "rules": [
+                    {
+                        "format": "Vorbis",
+                        "maxBytes": 65536,
+                        "quality": 10,
+                        "sampleRate": 44100
+                    },
+                    {
+                        "format": "Vorbis",
+                        "maxBytes": 262144,
+                        "quality": 8,
+                        "sampleRate": 44100
+                    },
+                    {
+                        "format": "Vorbis",
+                        "maxBytes": 1048576,
+                        "quality": 6,
+                        "sampleRate": 44100
+                    },
+                    {
+                        "format": "Vorbis",
+                        "maxBytes": 4194304,
+                        "quality": 4,
+                        "sampleRate": 44100
+                    },
+                    {
+                        "format": "Vorbis",
+                        "maxBytes": null,
+                        "quality": 2,
+                        "sampleRate": 44100
+                    }
+                ]
+            }
+        },
+        "guid": "42a83e5b-27a9-4cfe-b0ba-5b4290781159",
+        "name": "Multiple Quality",
+        "parentRef": {
+            "kind": "root"
+        },
+        "type": "Conversion"
+    },
+    "harkenDocument": {
+        "id": "42a83e5b-27a9-4cfe-b0ba-5b4290781159",
+        "projectId": "4e8ca3de-204c-4cec-9066-692613ce0579",
+        "schemaVersion": 10,
+        "type": "project.conversion"
+    }
+}

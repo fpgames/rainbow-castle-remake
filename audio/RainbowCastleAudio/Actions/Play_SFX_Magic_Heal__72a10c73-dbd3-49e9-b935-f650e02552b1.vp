@@ -1,0 +1,26 @@
+{
+    "content": {
+        "actions": [
+            {
+                "delay": 0,
+                "targetRef": {
+                    "documentId": "16e53fef-33f2-4142-b1c0-4d9f217eaeb9",
+                    "id": "16e53fef-33f2-4142-b1c0-4d9f217eaeb9"
+                },
+                "type": "Play"
+            }
+        ],
+        "guid": "72a10c73-dbd3-49e9-b935-f650e02552b1",
+        "name": "Play_SFX_Magic_Heal",
+        "parentRef": {
+            "kind": "root"
+        },
+        "type": "Action"
+    },
+    "harkenDocument": {
+        "id": "72a10c73-dbd3-49e9-b935-f650e02552b1",
+        "projectId": "4e8ca3de-204c-4cec-9066-692613ce0579",
+        "schemaVersion": 10,
+        "type": "project.action"
+    }
+}

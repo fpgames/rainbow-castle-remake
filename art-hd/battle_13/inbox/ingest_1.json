@@ -1,0 +1,63 @@
+{
+  "job": "battle_13",
+  "stage": "key_review",
+  "results": [
+    {
+      "frame": "r0c0",
+      "ok": true,
+      "pass": false,
+      "failed": [
+        "colorBalance"
+      ],
+      "metrics": {
+        "silhouette": 0.993,
+        "colorMatch": 0.982,
+        "colorBalance": 0.793,
+        "palette": 1,
+        "detail": 0.528
+      },
+      "cleanup": {
+        "background": [
+          0,
+          5,
+          254
+        ],
+        "aiBox": {
+          "x": 163,
+          "y": 125,
+          "w": 650,
+          "h": 838
+        },
+        "baseBox": {
+          "x": 0,
+          "y": 0,
+          "w": 76,
+          "h": 98
+        },
+        "filledFromBase": 0,
+        "outlinePixels": 591,
+        "droppedOutside": 0
+      }
+    }
+  ],
+  "review": {
+    "file": "art-hd/battle_13/review/review.json",
+    "sheets": {
+      "orig": "art-hd/battle_13/review/sheet_orig.png",
+      "hd": "art-hd/battle_13/review/sheet_hd.png"
+    }
+  },
+  "summary": {
+    "job": "battle_13",
+    "name": "森林守护者 / 树精",
+    "label": "战斗图",
+    "stage": "key_review",
+    "keyFrame": "r0c0",
+    "frames": 1,
+    "hd": 1,
+    "qaPassed": 0,
+    "approved": 0,
+    "rejected": 0,
+    "dir": "art-hd/battle_13"
+  }
+}

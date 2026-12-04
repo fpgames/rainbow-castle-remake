@@ -1,0 +1,97 @@
+# ==============================================================================
+# Unity generated directories & build artifacts
+# ==============================================================================
+unity/[Ll]ibrary/
+unity/[Tt]emp/
+unity/[Oo]bj/
+unity/[Bb]uild/
+unity/[Bb]uilds/
+unity/[Ll]ogs/
+unity/[Uu]ser[Ss]ettings/
+unity/MemoryCaptures/
+unity/Recordings/
+unity/ExportedObj/
+unity/.vs/
+unity/.idea/
+unity/.gradle/
+unity/.consulo/
+unity/*.csproj
+unity/*.unityproj
+unity/*.sln
+unity/*.suo
+unity/*.tmp
+unity/*.user
+unity/*.userprefs
+unity/*.pidb
+unity/*.booproj
+unity/*.svd
+unity/*.pdb
+unity/*.mdb
+unity/*.opendb
+unity/*.VC.db
+unity/*.pidb.meta
+unity/*.pdb.meta
+unity/*.mdb.meta
+unity/sysinfo.txt
+unity/*.apk
+unity/*.aab
+unity/*.unitypackage
+unity/*.app
+unity/crashlytics-build.properties
+unity/Assets/AssetStoreTools*
+unity/Assets/Plugins/Editor/JetBrains*
+
+# ==============================================================================
+# Node / Python / Cindy plugin build outputs
+# ==============================================================================
+**/node_modules/
+**/__pycache__/
+*.py[cod]
+**/*.cindy
+
+# ==============================================================================
+# Local runtime state, logs, OS & Windows shortcuts
+# ==============================================================================
+*.log
+*.lnk
+.env
+.env.local
+.env.*.local
+.DS_Store
+Thumbs.db
+desktop.ini
+artifacts/**/.artifact-server.json
+artifacts/**/.artifact-server.log
+artifacts/**/_agent/
+art-hd/board/_agent/
+
+# ==============================================================================
+# Audio build caches & regenerated intermediate raw WAVs
+# (Rebuilt via `node tools/audio/synth_rainbow_audio.mjs` & Harken Studio)
+# ==============================================================================
+audio/RainbowCastleAudio/.cache/
+audio/raw_wav/
+
+# ==============================================================================
+# External downloaded/cloned offline VFX baking toolchains
+# (Baked runtime assets are already committed under unity/Assets/Resources/VFX
+#  and unity/Assets/Resources/Effekseer; see README.md to re-fetch tools)
+# ==============================================================================
+tools/vendor/
+
+# ==============================================================================
+# Temporary bulk frame dumps & batch audit screenshots
+# (Curated showcase screenshots remain tracked under project-hub/screenshots/)
+# ==============================================================================
+project-hub/screenshots/battle_frames_v8/
+project-hub/screenshots/effekseer_audit/
+project-hub/screenshots/audit_abc/
+project-hub/screenshots/set_c_showcase/
+project-hub/screenshots/ab_3d/
+project-hub/screenshots/ab_3d_exact/
+project-hub/screenshots/camera_compare/
+project-hub/screenshots/ui_v9/
+project-hub/screenshots/_winrect.txt
+project-hub/playtest-reports/
+artifacts/rainbow-castle-studio/assets/playtest/
+artifacts/rainbow-castle-studio/data/playtest_runs.json

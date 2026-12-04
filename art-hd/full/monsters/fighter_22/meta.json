@@ -1,0 +1,100 @@
+{
+  "id": "fighter_22",
+  "category": "monsters",
+  "kind": "single",
+  "name": "黑暗精灵王",
+  "fighterImgId": 22,
+  "sourceFile": "unity/Assets/Resources/Retro/fighter/22.png",
+  "w": 41,
+  "h": 53,
+  "cols": 1,
+  "rows": 1,
+  "bg": [
+    0,
+    255,
+    0
+  ],
+  "layout": {
+    "x": 0.14035087719298245,
+    "y": 0.11594202898550725,
+    "w": 0.7192982456140351,
+    "h": 0.7681159420289855
+  },
+  "ref": "art-hd/full/monsters/fighter_22/ref.png",
+  "status": "done",
+  "prompt": "Identified subject: 黑暗精灵王 (gelatinous/elemental RPG monster sprite) [monster_slime_elemental].\nMust preserve: exact silhouette, playful eye/core placement, and original color family.\nTarget HD-2D detail: glossy translucent gel specular highlights, inner volume depth, crisp pixel-art rim shine (no soft airbrush blur).\nStrictly avoid: no text, no frame, no ground shadow, no outer glow, no blur, no soft anti-aliased fringes; never draw double outlines or shifted ghost edges inside the silhouette.\nPixel art sprite redraw. The image shows ONE game battle monster sprite on a flat pure green background, drawn as big square pixels: a 82x106 pixel grid where every pixel is a 11x11 block.\nRedraw this exact battle monster as a higher-quality HD-2D style pixel art sprite on the SAME 82x106 pixel grid (same block size, same position in the image).\nKeep: identical pose, silhouette, proportions, shape, outfit/armor/features and their colors; keep the dark outline exactly where it is; keep the flat pure green background (#00ff00) everywhere outside the battle monster; no new accessories or weapons, no text, no frame, no ground shadow, no glow, no gradients, no blur, no soft anti-aliased edges, no painterly brushwork.\nImprove: cleaner shading with 2-3 tone ramps of the existing colors, crisp highlights, clearer eyes/details, material texture and depth — it must stay clearly recognizable as the exact same battle monster.\nOutput must be crisp pixel art made of uniform square blocks.\nProject art direction: Modern HD-2D JRPG pixel art for a remake of a 2006 mobile JRPG: bright anime-style colors, crisp pixel clusters, hue-shifted shading, readable at small size. Faithful to the original design.",
+  "qa": {
+    "metrics": {
+      "silhouette": 0.997,
+      "colorMatch": 0.935,
+      "colorBalance": 0.922,
+      "palette": 1,
+      "detail": 0.476
+    },
+    "pass": true,
+    "failed": []
+  },
+  "profile": {
+    "archetype": "monster_humanoid",
+    "label": "软体 / 史莱姆 / 元素魔法体（通透高光）",
+    "subject": "黑暗精灵王 — regal Dark Elf King boss with crown, flowing cape, elven armor and arcane aura",
+    "materials": [
+      "translucent_gel",
+      "specular_core"
+    ],
+    "features": {
+      "frameW": 41,
+      "frameH": 53,
+      "cols": 1,
+      "rows": 1,
+      "sizeClass": "medium",
+      "hasFace": false,
+      "isChibi": false,
+      "isAnimated": false,
+      "staticRatio": 0,
+      "bobRatio": 0,
+      "hasHeadBob": false,
+      "lrMirrorRatio": 0,
+      "signals": {
+        "opaque": 985,
+        "uniqueColors": 31,
+        "skinTopRatio": 0.016,
+        "eyeWhitePx": 7,
+        "metallicRatio": 0.345,
+        "foliageRatio": 0.436,
+        "vibrantRatio": 0.053,
+        "darkOutlineRatio": 0,
+        "fillRatio": 0.453
+      }
+    },
+    "promptDirectives": {
+      "identity": "黑暗精灵王 — regal Dark Elf King boss with crown, flowing cape, elven armor and arcane aura",
+      "mustKeep": [
+        "exact silhouette, playful eye/core placement, and original color family"
+      ],
+      "enhance": [
+        "glossy translucent gel specular highlights, inner volume depth, crisp pixel-art rim shine (no soft airbrush blur)"
+      ],
+      "forbid": [
+        "no text, no frame, no ground shadow, no outer glow, no blur, no soft anti-aliased fringes",
+        "never draw double outlines or shifted ghost edges inside the silhouette"
+      ]
+    },
+    "lockConfig": {
+      "lockSilhouette": true,
+      "lockOutline": true,
+      "optimalAlign": true,
+      "sameFamilyLock": true,
+      "regionLock": true,
+      "regionRadius": 1,
+      "familyDist": 0.28,
+      "neighborSwapDist": 0.18,
+      "shadeColors": 48
+    },
+    "postProcess": {
+      "temporalStabilize": false,
+      "headBobLock": false,
+      "lrMirrorLock": false
+    }
+  }
+}

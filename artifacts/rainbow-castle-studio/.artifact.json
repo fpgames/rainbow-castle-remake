@@ -1,0 +1,13 @@
+{
+  "type": "page",
+  "id": "art_0mx49zuqp0a3f998af7a6f6e0",
+  "release": "0.1.0",
+  "capabilities": {
+    "assets": true,
+    "comments": true,
+    "db": true,
+    "downloads": true,
+    "room": true,
+    "user": true
+  }
+}

@@ -1,0 +1,100 @@
+{
+  "id": "fighter_50",
+  "category": "monsters",
+  "kind": "single",
+  "name": "暗夜幽灵王",
+  "fighterImgId": 50,
+  "sourceFile": "unity/Assets/Resources/Retro/fighter/50.png",
+  "w": 23,
+  "h": 36,
+  "cols": 1,
+  "rows": 1,
+  "bg": [
+    255,
+    255,
+    0
+  ],
+  "layout": {
+    "x": 0.140625,
+    "y": 0.11702127659574468,
+    "w": 0.71875,
+    "h": 0.7659574468085106
+  },
+  "ref": "art-hd/full/monsters/fighter_50/ref.png",
+  "status": "done",
+  "prompt": "Identified subject: 暗夜幽灵王 (gelatinous/elemental RPG monster sprite) [monster_slime_elemental].\nMust preserve: exact silhouette, playful eye/core placement, and original color family.\nTarget HD-2D detail: glossy translucent gel specular highlights, inner volume depth, crisp pixel-art rim shine (no soft airbrush blur).\nStrictly avoid: no text, no frame, no ground shadow, no outer glow, no blur, no soft anti-aliased fringes; never draw double outlines or shifted ghost edges inside the silhouette.\nPixel art sprite redraw. The image shows ONE game battle monster sprite on a flat yellow background, drawn as big square pixels: a 46x72 pixel grid where every pixel is a 16x16 block.\nRedraw this exact battle monster as a higher-quality HD-2D style pixel art sprite on the SAME 46x72 pixel grid (same block size, same position in the image).\nKeep: identical pose, silhouette, proportions, shape, outfit/armor/features and their colors; keep the dark outline exactly where it is; keep the flat yellow background (#ffff00) everywhere outside the battle monster; no new accessories or weapons, no text, no frame, no ground shadow, no glow, no gradients, no blur, no soft anti-aliased edges, no painterly brushwork.\nImprove: cleaner shading with 2-3 tone ramps of the existing colors, crisp highlights, clearer eyes/details, material texture and depth — it must stay clearly recognizable as the exact same battle monster.\nOutput must be crisp pixel art made of uniform square blocks.\nProject art direction: Modern HD-2D JRPG pixel art for a remake of a 2006 mobile JRPG: bright anime-style colors, crisp pixel clusters, hue-shifted shading, readable at small size. Faithful to the original design.",
+  "qa": {
+    "metrics": {
+      "silhouette": 0.997,
+      "colorMatch": 0.945,
+      "colorBalance": 0.947,
+      "palette": 1,
+      "detail": 0.357
+    },
+    "pass": true,
+    "failed": []
+  },
+  "profile": {
+    "archetype": "monster_slime_elemental",
+    "label": "软体 / 史莱姆 / 元素魔法体（通透高光）",
+    "subject": "暗夜幽灵王 — spectral Dark Phantom King wraith with glowing eyes and wispy shadow-flame cloak",
+    "materials": [
+      "translucent_gel",
+      "specular_core"
+    ],
+    "features": {
+      "frameW": 23,
+      "frameH": 36,
+      "cols": 1,
+      "rows": 1,
+      "sizeClass": "small",
+      "hasFace": false,
+      "isChibi": false,
+      "isAnimated": false,
+      "staticRatio": 0,
+      "bobRatio": 0,
+      "hasHeadBob": false,
+      "lrMirrorRatio": 0,
+      "signals": {
+        "opaque": 344,
+        "uniqueColors": 31,
+        "skinTopRatio": 0,
+        "eyeWhitePx": 0,
+        "metallicRatio": 0.892,
+        "foliageRatio": 0,
+        "vibrantRatio": 0,
+        "darkOutlineRatio": 0.067,
+        "fillRatio": 0.415
+      }
+    },
+    "promptDirectives": {
+      "identity": "暗夜幽灵王 — spectral Dark Phantom King wraith with glowing eyes and wispy shadow-flame cloak",
+      "mustKeep": [
+        "exact silhouette, playful eye/core placement, and original color family"
+      ],
+      "enhance": [
+        "glossy translucent gel specular highlights, inner volume depth, crisp pixel-art rim shine (no soft airbrush blur)"
+      ],
+      "forbid": [
+        "no text, no frame, no ground shadow, no outer glow, no blur, no soft anti-aliased fringes",
+        "never draw double outlines or shifted ghost edges inside the silhouette"
+      ]
+    },
+    "lockConfig": {
+      "lockSilhouette": true,
+      "lockOutline": true,
+      "optimalAlign": true,
+      "sameFamilyLock": true,
+      "regionLock": true,
+      "regionRadius": 1,
+      "familyDist": 0.28,
+      "neighborSwapDist": 0.18,
+      "shadeColors": 48
+    },
+    "postProcess": {
+      "temporalStabilize": false,
+      "headBobLock": false,
+      "lrMirrorLock": false
+    }
+  }
+}

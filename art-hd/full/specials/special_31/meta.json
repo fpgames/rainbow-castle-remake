@@ -1,0 +1,99 @@
+{
+  "id": "special_31",
+  "category": "specials",
+  "kind": "single",
+  "name": "大型精灵 #31 (Boss/雕像)",
+  "spriteId": 31,
+  "sourceFile": "unity/Assets/Resources/Retro/sprite/31.png",
+  "w": 96,
+  "h": 96,
+  "cols": 1,
+  "rows": 1,
+  "bg": [
+    0,
+    255,
+    255
+  ],
+  "layout": {
+    "x": 0.09663865546218488,
+    "y": 0.09663865546218488,
+    "w": 0.8067226890756303,
+    "h": 0.8067226890756303
+  },
+  "ref": "art-hd/full/specials/special_31/ref.png",
+  "status": "done",
+  "prompt": "Identified subject: 大型精灵 #31 (Boss/雕像) (large HD-2D statue/airship/giant boss sprite) [large_special].\nMust preserve: exact architectural/mechanical/boss geometry, symmetry, and silhouette outline.\nTarget HD-2D detail: fine carved stonework, wood/metal hull rivets, sail weave, or dramatic boss shading in crisp pixel clusters.\nStrictly avoid: no text, no frame, no ground shadow, no outer glow, no blur, no soft anti-aliased fringes; never draw double outlines or shifted ghost edges inside the silhouette.\nPixel art sprite redraw. The image shows ONE game RPG sprite / animation strip sprite on a flat cyan background, drawn as big square pixels: a 192x192 pixel grid where every pixel is a 5x5 block.\nRedraw this exact RPG sprite / animation strip as a higher-quality HD-2D style pixel art sprite on the SAME 192x192 pixel grid (same block size, same position in the image).\nKeep: identical pose, silhouette, proportions, shape, outfit/armor/features and their colors; keep the dark outline exactly where it is; keep the flat cyan background (#00ffff) everywhere outside the RPG sprite / animation strip; no new accessories or weapons, no text, no frame, no ground shadow, no glow, no gradients, no blur, no soft anti-aliased edges, no painterly brushwork.\nImprove: cleaner shading with 2-3 tone ramps of the existing colors, crisp highlights, clearer eyes/details, material texture and depth — it must stay clearly recognizable as the exact same RPG sprite / animation strip.\nOutput must be crisp pixel art made of uniform square blocks.\nProject art direction: Modern HD-2D JRPG pixel art for a remake of a 2006 mobile JRPG: bright anime-style colors, crisp pixel clusters, hue-shifted shading, readable at small size. Faithful to the original design.",
+  "qa": {
+    "metrics": {
+      "silhouette": 1,
+      "colorMatch": 0.983,
+      "colorBalance": 0.961,
+      "palette": 1,
+      "detail": 0.414
+    },
+    "pass": true,
+    "failed": []
+  },
+  "profile": {
+    "archetype": "large_special",
+    "label": "大型雕像 / 载具 / 巨型 Boss（大画幅精细结构）",
+    "subject": "Radiant 7-Color Rainbow Arch (96x96 smooth glowing pixel-art rainbow arc transitioning blue, cyan, green, yellow, orange, and red)",
+    "materials": [
+      "architecture_vehicle_boss"
+    ],
+    "features": {
+      "frameW": 96,
+      "frameH": 96,
+      "cols": 1,
+      "rows": 1,
+      "sizeClass": "large",
+      "hasFace": false,
+      "isChibi": false,
+      "isAnimated": false,
+      "staticRatio": 0,
+      "bobRatio": 0,
+      "hasHeadBob": false,
+      "lrMirrorRatio": 0,
+      "signals": {
+        "opaque": 3461,
+        "uniqueColors": 63,
+        "skinTopRatio": 0.128,
+        "eyeWhitePx": 0,
+        "metallicRatio": 0.006,
+        "foliageRatio": 0.089,
+        "vibrantRatio": 0.522,
+        "darkOutlineRatio": 0,
+        "fillRatio": 0.376
+      }
+    },
+    "promptDirectives": {
+      "identity": "Radiant 7-Color Rainbow Arch (96x96 smooth glowing pixel-art rainbow arc transitioning blue, cyan, green, yellow, orange, and red)",
+      "mustKeep": [
+        "exact architectural/mechanical/boss geometry, symmetry, and silhouette outline"
+      ],
+      "enhance": [
+        "fine carved stonework, wood/metal hull rivets, sail weave, or dramatic boss shading in crisp pixel clusters"
+      ],
+      "forbid": [
+        "no text, no frame, no ground shadow, no outer glow, no blur, no soft anti-aliased fringes",
+        "never draw double outlines or shifted ghost edges inside the silhouette"
+      ]
+    },
+    "lockConfig": {
+      "lockSilhouette": true,
+      "lockOutline": true,
+      "optimalAlign": true,
+      "sameFamilyLock": true,
+      "regionLock": true,
+      "regionRadius": 1,
+      "familyDist": 0.26,
+      "neighborSwapDist": 0.16,
+      "shadeColors": 48
+    },
+    "postProcess": {
+      "temporalStabilize": false,
+      "headBobLock": false,
+      "lrMirrorLock": false
+    }
+  }
+}

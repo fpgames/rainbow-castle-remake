@@ -1,0 +1,25 @@
+{
+  "name": "RainbowEngine.Editor",
+  "rootNamespace": "RainbowEngine.Editor",
+  "references": [
+    "RainbowEngine.Core",
+    "RainbowEngine.Unity",
+    "Effekseer",
+    "EffekseerEditor",
+    "Harken.Core",
+    "Harken.Unity",
+    "Harken.Unity.Editor",
+    "Unity.Pipeline.Attributes"
+  ],
+  "includePlatforms": [
+    "Editor"
+  ],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "overrideReferences": false,
+  "precompiledReferences": [],
+  "autoReferenced": true,
+  "defineConstraints": [],
+  "versionDefines": [],
+  "noEngineReferences": false
+}

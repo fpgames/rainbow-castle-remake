@@ -1,0 +1,1141 @@
+{
+  "generatedAt": "2026-12-04T14:30:39.865Z",
+  "buildVer": "mx92zj61",
+  "summary": {
+    "arenaCount": 4,
+    "totalTextures": 15,
+    "totalEncounterScenes": 49,
+    "totalScriptedFights": 22,
+    "scenesConfigUntouched": true
+  },
+  "arenas": [
+    {
+      "id": 1,
+      "code": "bg_1",
+      "name": "野外草原",
+      "subtitle": "阳光草地 · 林地野道 · 远山蓝天",
+      "themeKey": "MeadowField",
+      "accentColor": "#34c77b",
+      "originalRef": "extracted/raw/effect/1.png",
+      "originalNote": "2006 原版 effect/1.png（176×40）：蓝天白云、左侧青翠树林、右侧浅紫远山与明快草原。",
+      "dioramaHighlights": [
+        "林荫深绿高清像素草坪 + 44%~54% 明度林间土路战道（告别刺眼荧光绿，让血条与技能特效跃然屏上）",
+        "原木牧场矮栅栏 + 6 棵错落手绘阳光橡树 + 后景灌木自然过渡至像素化远山森林天幕",
+        "全单位脚下平贴深色接地阴影 + 魔法/必杀动态舞台聚光压暗（Battle Dim）"
+      ],
+      "verifyCommand": "UNITY_PROJECT_PATH=./unity unity command rc preview_battle_arena --id 1",
+      "orig": {
+        "path": "assets/battle-arenas/orig_1.png?v=mx92zj61",
+        "width": 176,
+        "height": 40,
+        "bytes": 2335,
+        "hasAlpha": false
+      },
+      "live": {
+        "path": "assets/battle-arenas/live_1.png?v=mx92zj61",
+        "width": 1280,
+        "height": 720,
+        "bytes": 1298201,
+        "hasAlpha": false
+      },
+      "textures": [
+        {
+          "role": "floor",
+          "label": "草地地表",
+          "resourcePath": "BattleArt/MeadowField/arena_floor_meadow",
+          "alphaCutout": false,
+          "path": "assets/battle-arenas/MeadowField/arena_floor_meadow.png?v=mx92zj61",
+          "width": 1024,
+          "height": 1024,
+          "bytes": 2071810,
+          "hasAlpha": false
+        },
+        {
+          "role": "sky",
+          "label": "远山林地天幕",
+          "resourcePath": "BattleArt/MeadowField/arena_sky_meadow",
+          "alphaCutout": false,
+          "path": "assets/battle-arenas/MeadowField/arena_sky_meadow.png?v=mx92zj61",
+          "width": 1264,
+          "height": 848,
+          "bytes": 1291113,
+          "hasAlpha": false
+        },
+        {
+          "role": "prop",
+          "label": "3D 手绘阳光橡树",
+          "resourcePath": "BattleArt/MeadowField/arena_prop_meadow_tree",
+          "alphaCutout": true,
+          "path": "assets/battle-arenas/MeadowField/arena_prop_meadow_tree.png?v=mx92zj61",
+          "width": 512,
+          "height": 512,
+          "bytes": 293338,
+          "hasAlpha": true
+        }
+      ],
+      "lighting": {
+        "stoneTint": {
+          "rgb": [
+            0.92,
+            0.95,
+            0.88
+          ],
+          "hex": "#ebf2e0",
+          "label": "建筑材质染色"
+        },
+        "ambientSky": {
+          "rgb": [
+            0.52,
+            0.7,
+            0.88
+          ],
+          "hex": "#85b3e0",
+          "label": "天空环境光"
+        },
+        "ambientEquator": {
+          "rgb": [
+            0.64,
+            0.7,
+            0.58
+          ],
+          "hex": "#a3b394",
+          "label": "赤道反弹光"
+        },
+        "ambientGround": {
+          "rgb": [
+            0.3,
+            0.38,
+            0.26
+          ],
+          "hex": "#4d6142",
+          "label": "地面暗部光"
+        },
+        "sunColor": {
+          "rgb": [
+            1,
+            0.95,
+            0.82
+          ],
+          "hex": "#fff2d1",
+          "label": "主光方向色"
+        },
+        "skyTint": {
+          "rgb": [
+            0.96,
+            0.97,
+            0.98
+          ],
+          "hex": "#f5f7fa",
+          "label": "天幕色调"
+        }
+      },
+      "encounterScenes": [
+        {
+          "id": 1006,
+          "name": "第一章·东亚大陆（北部大地图）",
+          "enemyTypes": 5
+        },
+        {
+          "id": 1008,
+          "name": "第一章·迷雾森林入口（1层）",
+          "enemyTypes": 5
+        },
+        {
+          "id": 1009,
+          "name": "第一章·迷雾森林深处（森林守护者/百灵树油）",
+          "enemyTypes": 5
+        },
+        {
+          "id": 1011,
+          "name": "第一章·东亚大陆（中部大地图）",
+          "enemyTypes": 5
+        },
+        {
+          "id": 1017,
+          "name": "第一章·东亚大陆（南部大地图/远古神殿）",
+          "enemyTypes": 5
+        },
+        {
+          "id": 1021,
+          "name": "第一章·女巫森林1层",
+          "enemyTypes": 5
+        },
+        {
+          "id": 1022,
+          "name": "第一章·女巫森林2层",
+          "enemyTypes": 5
+        },
+        {
+          "id": 1023,
+          "name": "第一章·女巫森林深处（女巫Boss）",
+          "enemyTypes": 5
+        },
+        {
+          "id": 1027,
+          "name": "第二章·西北大陆（大地图）",
+          "enemyTypes": 4
+        },
+        {
+          "id": 1040,
+          "name": "第三章·西南大陆（大地图/远古神殿）",
+          "enemyTypes": 4
+        },
+        {
+          "id": 1059,
+          "name": "第四章·中心大陆（大地图）",
+          "enemyTypes": 4
+        }
+      ],
+      "scriptedFights": [
+        {
+          "sceneId": 1009,
+          "sceneName": "第一章·迷雾森林深处（森林守护者/百灵树油）",
+          "source": "触发事件",
+          "canRun": false,
+          "loseGo": true,
+          "enemyCount": 1,
+          "enemies": [
+            {
+              "id": 13,
+              "name": "森林守护者",
+              "isBoss": true
+            }
+          ]
+        },
+        {
+          "sceneId": 1017,
+          "sceneName": "第一章·东亚大陆（南部大地图/远古神殿）",
+          "source": "触发事件",
+          "canRun": false,
+          "loseGo": true,
+          "enemyCount": 3,
+          "enemies": [
+            {
+              "id": 15,
+              "name": "弓箭手",
+              "isBoss": true
+            }
+          ]
+        },
+        {
+          "sceneId": 1023,
+          "sceneName": "第一章·女巫森林深处（女巫Boss）",
+          "source": "触发事件",
+          "canRun": false,
+          "loseGo": true,
+          "enemyCount": 1,
+          "enemies": [
+            {
+              "id": 25,
+              "name": "女巫",
+              "isBoss": true
+            }
+          ]
+        },
+        {
+          "sceneId": 1023,
+          "sceneName": "第一章·女巫森林深处（女巫Boss）",
+          "source": "触发事件",
+          "canRun": false,
+          "loseGo": true,
+          "enemyCount": 1,
+          "enemies": [
+            {
+              "id": 16,
+              "name": "女巫",
+              "isBoss": true
+            }
+          ]
+        },
+        {
+          "sceneId": 1027,
+          "sceneName": "第二章·西北大陆（大地图）",
+          "source": "触发事件",
+          "canRun": false,
+          "loseGo": true,
+          "enemyCount": 3,
+          "enemies": [
+            {
+              "id": 19,
+              "name": "安多鲁战士",
+              "isBoss": true
+            },
+            {
+              "id": 20,
+              "name": "安多鲁将军",
+              "isBoss": true
+            }
+          ]
+        },
+        {
+          "sceneId": 1027,
+          "sceneName": "第二章·西北大陆（大地图）",
+          "source": "触发事件",
+          "canRun": false,
+          "loseGo": true,
+          "enemyCount": 3,
+          "enemies": [
+            {
+              "id": 17,
+              "name": "安多鲁战士",
+              "isBoss": true
+            }
+          ]
+        },
+        {
+          "sceneId": 1027,
+          "sceneName": "第二章·西北大陆（大地图）",
+          "source": "触发事件",
+          "canRun": false,
+          "loseGo": true,
+          "enemyCount": 3,
+          "enemies": [
+            {
+              "id": 18,
+              "name": "安多鲁战士",
+              "isBoss": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "code": "bg_2",
+      "name": "幽暗钟乳洞窟",
+      "subtitle": "地下岩窟 · 悬垂钟乳 · 幽蓝晶簇",
+      "themeKey": "CavernDepths",
+      "accentColor": "#38bdf8",
+      "originalRef": "extracted/raw/effect/2.png",
+      "originalNote": "2006 原版 effect/2.png（176×40）：幽暗地下溶洞、嶙峋钟乳岩壁与冷蓝微光深窟。",
+      "dioramaHighlights": [
+        "裂纹灰岩溶洞地坪 + 前后景层次岩台与双侧天然石柱（清理顶边穿帮几何块，保留有机手绘钟乳穹顶）",
+        "4 组青蓝荧光水晶簇（平衡外扩站位与柔光强度，不抢左排怪物与菜单重心）",
+        "冷调地下幽光 + 角色暖色补光 + 技能施放全舞台联动压暗"
+      ],
+      "verifyCommand": "UNITY_PROJECT_PATH=./unity unity command rc preview_battle_arena --id 2",
+      "orig": {
+        "path": "assets/battle-arenas/orig_2.png?v=mx92zj61",
+        "width": 176,
+        "height": 40,
+        "bytes": 2442,
+        "hasAlpha": false
+      },
+      "live": {
+        "path": "assets/battle-arenas/live_2.png?v=mx92zj61",
+        "width": 1280,
+        "height": 720,
+        "bytes": 1070772,
+        "hasAlpha": false
+      },
+      "textures": [
+        {
+          "role": "floor",
+          "label": "溶洞裂岩地表",
+          "resourcePath": "BattleArt/CavernDepths/arena_floor_cavern",
+          "alphaCutout": false,
+          "path": "assets/battle-arenas/CavernDepths/arena_floor_cavern.png?v=mx92zj61",
+          "width": 1024,
+          "height": 1024,
+          "bytes": 1764620,
+          "hasAlpha": false
+        },
+        {
+          "role": "wall",
+          "label": "层状洞窟岩壁",
+          "resourcePath": "BattleArt/CavernDepths/arena_rock_cavern",
+          "alphaCutout": false,
+          "path": "assets/battle-arenas/CavernDepths/arena_rock_cavern.png?v=mx92zj61",
+          "width": 1584,
+          "height": 672,
+          "bytes": 1860936,
+          "hasAlpha": false
+        },
+        {
+          "role": "sky",
+          "label": "钟乳溶洞天幕",
+          "resourcePath": "BattleArt/CavernDepths/arena_sky_cavern",
+          "alphaCutout": false,
+          "path": "assets/battle-arenas/CavernDepths/arena_sky_cavern.png?v=mx92zj61",
+          "width": 1376,
+          "height": 768,
+          "bytes": 1377169,
+          "hasAlpha": false
+        },
+        {
+          "role": "prop",
+          "label": "3D 荧光晶簇立牌",
+          "resourcePath": "BattleArt/CavernDepths/arena_prop_crystal",
+          "alphaCutout": true,
+          "path": "assets/battle-arenas/CavernDepths/arena_prop_crystal.png?v=mx92zj61",
+          "width": 512,
+          "height": 512,
+          "bytes": 252781,
+          "hasAlpha": true
+        }
+      ],
+      "lighting": {
+        "stoneTint": {
+          "rgb": [
+            0.88,
+            0.9,
+            0.96
+          ],
+          "hex": "#e0e6f5",
+          "label": "建筑材质染色"
+        },
+        "ambientSky": {
+          "rgb": [
+            0.32,
+            0.46,
+            0.6
+          ],
+          "hex": "#527599",
+          "label": "天空环境光"
+        },
+        "ambientEquator": {
+          "rgb": [
+            0.4,
+            0.44,
+            0.54
+          ],
+          "hex": "#66708a",
+          "label": "赤道反弹光"
+        },
+        "ambientGround": {
+          "rgb": [
+            0.26,
+            0.25,
+            0.3
+          ],
+          "hex": "#42404d",
+          "label": "地面暗部光"
+        },
+        "sunColor": {
+          "rgb": [
+            0.76,
+            0.88,
+            1
+          ],
+          "hex": "#c2e0ff",
+          "label": "主光方向色"
+        },
+        "skyTint": {
+          "rgb": [
+            0.96,
+            0.98,
+            1.02
+          ],
+          "hex": "#f5faff",
+          "label": "天幕色调"
+        }
+      },
+      "encounterScenes": [
+        {
+          "id": 1010,
+          "name": "第一章·亚古山洞（通道）",
+          "enemyTypes": 4
+        },
+        {
+          "id": 1024,
+          "name": "第一章·藏宝山洞1层（需宝藏地图一）",
+          "enemyTypes": 5
+        },
+        {
+          "id": 1025,
+          "name": "第一章·藏宝山洞2层（宝藏室）",
+          "enemyTypes": 5
+        },
+        {
+          "id": 1036,
+          "name": "第二章·西北藏宝洞1层（需宝藏地图二）",
+          "enemyTypes": 4
+        },
+        {
+          "id": 1037,
+          "name": "第二章·西北藏宝洞2层（宝藏室）",
+          "enemyTypes": 4
+        },
+        {
+          "id": 1049,
+          "name": "第三章·神秘山洞1层（城西北）",
+          "enemyTypes": 5
+        },
+        {
+          "id": 1050,
+          "name": "第三章·神秘山洞2层",
+          "enemyTypes": 5
+        },
+        {
+          "id": 1051,
+          "name": "第三章·神秘山洞3层",
+          "enemyTypes": 5
+        },
+        {
+          "id": 1052,
+          "name": "第三章·神秘山洞深处（橙宝石/银铁矿石）",
+          "enemyTypes": 5
+        },
+        {
+          "id": 1053,
+          "name": "第三章·西南藏宝洞1层（需宝藏地图三）",
+          "enemyTypes": 4
+        },
+        {
+          "id": 1054,
+          "name": "第三章·西南藏宝洞2层（海王剑等宝藏）",
+          "enemyTypes": 4
+        }
+      ],
+      "scriptedFights": [
+        {
+          "sceneId": 1052,
+          "sceneName": "第三章·神秘山洞深处（橙宝石/银铁矿石）",
+          "source": "触发事件",
+          "canRun": false,
+          "loseGo": true,
+          "enemyCount": 3,
+          "enemies": [
+            {
+              "id": 59,
+              "name": "金属蜈蚣",
+              "isBoss": true
+            },
+            {
+              "id": 64,
+              "name": "暗夜法师",
+              "isBoss": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "code": "bg_3",
+      "name": "古堡高塔露台",
+      "subtitle": "彩虹古堡 · 高塔露台 · 暮色火盆",
+      "themeKey": "CastleCourtyard",
+      "accentColor": "#f59e0b",
+      "originalRef": "extracted/raw/effect/3.png",
+      "originalNote": "2006 原版 effect/3.png（176×40）：古堡与各章魔塔内部石砖回廊，全作覆盖最广（23 遇敌场景）。",
+      "dioramaHighlights": [
+        "皇家暖砂岩石砖高塔露台 + 深绛红丝绒金边红毯（彻底解决红血条与火系大招同色融化问题）",
+        "4 根古典石柱 + 修复白块 Bug 后的 4 座熊熊燃烧 3D 石火盆与平衡暖光",
+        "暮色紫金霞光天幕 + 魔法/奥义全舞台与天幕同步压暗聚光"
+      ],
+      "verifyCommand": "UNITY_PROJECT_PATH=./unity unity command rc preview_battle_arena --id 3",
+      "orig": {
+        "path": "assets/battle-arenas/orig_3.png?v=mx92zj61",
+        "width": 176,
+        "height": 40,
+        "bytes": 1957,
+        "hasAlpha": false
+      },
+      "live": {
+        "path": "assets/battle-arenas/live_3.png?v=mx92zj61",
+        "width": 1280,
+        "height": 720,
+        "bytes": 1207626,
+        "hasAlpha": false
+      },
+      "textures": [
+        {
+          "role": "floor",
+          "label": "古堡石砖地表",
+          "resourcePath": "BattleArt/CastleCourtyard/arena_floor_castle",
+          "alphaCutout": false,
+          "path": "assets/battle-arenas/CastleCourtyard/arena_floor_castle.png?v=mx92zj61",
+          "width": 1024,
+          "height": 1024,
+          "bytes": 1777032,
+          "hasAlpha": false
+        },
+        {
+          "role": "wall",
+          "label": "砂岩城墙石柱",
+          "resourcePath": "BattleArt/CastleCourtyard/arena_wall_castle",
+          "alphaCutout": false,
+          "path": "assets/battle-arenas/CastleCourtyard/arena_wall_castle.png?v=mx92zj61",
+          "width": 1024,
+          "height": 512,
+          "bytes": 986074,
+          "hasAlpha": false
+        },
+        {
+          "role": "sky",
+          "label": "暮色古堡天幕",
+          "resourcePath": "BattleArt/CastleCourtyard/arena_sky_twilight",
+          "alphaCutout": false,
+          "path": "assets/battle-arenas/CastleCourtyard/arena_sky_twilight.png?v=mx92zj61",
+          "width": 1344,
+          "height": 768,
+          "bytes": 1501348,
+          "hasAlpha": false
+        },
+        {
+          "role": "prop",
+          "label": "3D 圣焰石火盆",
+          "resourcePath": "BattleArt/CastleCourtyard/arena_prop_brazier",
+          "alphaCutout": true,
+          "path": "assets/battle-arenas/CastleCourtyard/arena_prop_brazier.png?v=mx92zj61",
+          "width": 512,
+          "height": 512,
+          "bytes": 245977,
+          "hasAlpha": true
+        }
+      ],
+      "lighting": {
+        "stoneTint": {
+          "rgb": [
+            0.88,
+            0.84,
+            0.8
+          ],
+          "hex": "#e0d6cc",
+          "label": "建筑材质染色"
+        },
+        "ambientSky": {
+          "rgb": [
+            0.48,
+            0.52,
+            0.74
+          ],
+          "hex": "#7a85bd",
+          "label": "天空环境光"
+        },
+        "ambientEquator": {
+          "rgb": [
+            0.7,
+            0.58,
+            0.52
+          ],
+          "hex": "#b39485",
+          "label": "赤道反弹光"
+        },
+        "ambientGround": {
+          "rgb": [
+            0.36,
+            0.3,
+            0.28
+          ],
+          "hex": "#5c4d47",
+          "label": "地面暗部光"
+        },
+        "sunColor": {
+          "rgb": [
+            1,
+            0.88,
+            0.72
+          ],
+          "hex": "#ffe0b8",
+          "label": "主光方向色"
+        },
+        "skyTint": {
+          "rgb": [
+            1.02,
+            1,
+            0.96
+          ],
+          "hex": "#fffff5",
+          "label": "天幕色调"
+        }
+      },
+      "encounterScenes": [
+        {
+          "id": 1001,
+          "name": "序章·萨班帝都（阿达远征与索蒙初遇）",
+          "enemyTypes": 1
+        },
+        {
+          "id": 1014,
+          "name": "第一章·强盗高塔1层",
+          "enemyTypes": 5
+        },
+        {
+          "id": 1015,
+          "name": "第一章·强盗高塔2层",
+          "enemyTypes": 5
+        },
+        {
+          "id": 1016,
+          "name": "第一章·强盗高塔顶层（扎鲁/国王印章）",
+          "enemyTypes": 5
+        },
+        {
+          "id": 1033,
+          "name": "第二章·魔塔1层（通往巴拉姆）",
+          "enemyTypes": 4
+        },
+        {
+          "id": 1034,
+          "name": "第二章·魔塔2层",
+          "enemyTypes": 4
+        },
+        {
+          "id": 1035,
+          "name": "第二章·魔塔顶层（巴拉姆Boss/心灵镜子/紫宝石）",
+          "enemyTypes": 4
+        },
+        {
+          "id": 1045,
+          "name": "第三章·魔幻之塔1层",
+          "enemyTypes": 5
+        },
+        {
+          "id": 1046,
+          "name": "第三章·魔幻之塔2层",
+          "enemyTypes": 5
+        },
+        {
+          "id": 1047,
+          "name": "第三章·魔幻之塔3层",
+          "enemyTypes": 5
+        },
+        {
+          "id": 1048,
+          "name": "第三章·魔幻之塔顶层（迪奥斯Boss）",
+          "enemyTypes": 5
+        },
+        {
+          "id": 1065,
+          "name": "第四章·幻天塔1层",
+          "enemyTypes": 4
+        },
+        {
+          "id": 1066,
+          "name": "第四章·幻天塔迷宫-节点1",
+          "enemyTypes": 4
+        },
+        {
+          "id": 1067,
+          "name": "第四章·幻天塔迷宫-节点2",
+          "enemyTypes": 4
+        },
+        {
+          "id": 1068,
+          "name": "第四章·幻天塔迷宫-节点3",
+          "enemyTypes": 4
+        },
+        {
+          "id": 1069,
+          "name": "第四章·幻天塔迷宫-节点4（四神头盔宝箱）",
+          "enemyTypes": 4
+        },
+        {
+          "id": 1070,
+          "name": "第四章·幻天塔迷宫-节点5（四神盾牌宝箱）",
+          "enemyTypes": 4
+        },
+        {
+          "id": 1071,
+          "name": "第四章·幻天塔迷宫-节点6（四神铠甲宝箱）",
+          "enemyTypes": 4
+        },
+        {
+          "id": 1072,
+          "name": "第四章·幻天塔迷宫-守卫层（四神武器宝箱/岔路）",
+          "enemyTypes": 4
+        },
+        {
+          "id": 1073,
+          "name": "第四章·幻天塔顶·中央大殿（最终Boss索蒙/蓝宝石）",
+          "enemyTypes": 4
+        },
+        {
+          "id": 1074,
+          "name": "第四章·幻天塔迷宫-隐藏支路1",
+          "enemyTypes": 4
+        },
+        {
+          "id": 1075,
+          "name": "第四章·幻天塔隐藏房间（策划者/终极神装彩蛋）",
+          "enemyTypes": 4
+        },
+        {
+          "id": 1076,
+          "name": "第四章·幻天塔迷宫-隐藏支路2",
+          "enemyTypes": 4
+        }
+      ],
+      "scriptedFights": [
+        {
+          "sceneId": 1001,
+          "sceneName": "序章·萨班帝都（阿达远征与索蒙初遇）",
+          "source": "触发事件",
+          "canRun": false,
+          "loseGo": true,
+          "enemyCount": 3,
+          "enemies": [
+            {
+              "id": 12,
+              "name": "卫兵",
+              "isBoss": true
+            },
+            {
+              "id": 11,
+              "name": "卫兵队长",
+              "isBoss": true
+            }
+          ]
+        },
+        {
+          "sceneId": 1001,
+          "sceneName": "序章·萨班帝都（阿达远征与索蒙初遇）",
+          "source": "触发事件",
+          "canRun": false,
+          "loseGo": false,
+          "enemyCount": 1,
+          "enemies": [
+            {
+              "id": 23,
+              "name": "索蒙",
+              "isBoss": true
+            }
+          ]
+        },
+        {
+          "sceneId": 1016,
+          "sceneName": "第一章·强盗高塔顶层（扎鲁/国王印章）",
+          "source": "触发事件",
+          "canRun": false,
+          "loseGo": true,
+          "enemyCount": 1,
+          "enemies": [
+            {
+              "id": 14,
+              "name": "扎鲁",
+              "isBoss": true
+            }
+          ]
+        },
+        {
+          "sceneId": 1035,
+          "sceneName": "第二章·魔塔顶层（巴拉姆Boss/心灵镜子/紫宝石）",
+          "source": "触发事件",
+          "canRun": false,
+          "loseGo": true,
+          "enemyCount": 1,
+          "enemies": [
+            {
+              "id": 21,
+              "name": "巴拉姆",
+              "isBoss": true
+            }
+          ]
+        },
+        {
+          "sceneId": 1048,
+          "sceneName": "第三章·魔幻之塔顶层（迪奥斯Boss）",
+          "source": "触发事件",
+          "canRun": false,
+          "loseGo": true,
+          "enemyCount": 1,
+          "enemies": [
+            {
+              "id": 22,
+              "name": "迪奥斯",
+              "isBoss": true
+            }
+          ]
+        },
+        {
+          "sceneId": 1072,
+          "sceneName": "第四章·幻天塔迷宫-守卫层（四神武器宝箱/岔路）",
+          "source": "触发事件",
+          "canRun": false,
+          "loseGo": true,
+          "enemyCount": 3,
+          "enemies": [
+            {
+              "id": 9,
+              "name": "暗夜战士",
+              "isBoss": true
+            },
+            {
+              "id": 8,
+              "name": "暗夜祭司",
+              "isBoss": true
+            }
+          ]
+        },
+        {
+          "sceneId": 1075,
+          "sceneName": "第四章·幻天塔隐藏房间（策划者/终极神装彩蛋）",
+          "source": "触发事件",
+          "canRun": false,
+          "loseGo": true,
+          "enemyCount": 2,
+          "enemies": [
+            {
+              "id": 8,
+              "name": "暗夜祭司",
+              "isBoss": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": 6,
+      "code": "bg_6",
+      "name": "古代神殿遗迹",
+      "subtitle": "白色大理石 · 希腊柱廊 · 圣坛遗迹",
+      "themeKey": "AncientTemple",
+      "accentColor": "#a78bfa",
+      "originalRef": "extracted/raw/effect/6.png",
+      "originalNote": "2006 原版 effect/6.png（176×40）：晴朗湛蓝天空、洁白古希腊神殿柱廊与断柱遗迹，专用于七彩祭坛与核心 Boss 战。",
+      "dioramaHighlights": [
+        "月白青岩高清像素圣殿地砖（45%~56% 托戏明度）+ 皇家青金石镶金七彩天球圣印，白/金/冰系特效与血条清晰锐利",
+        "与古堡同源的手绘像素雕石柱廊 + 云海悬浮神殿天幕（彻底消除写实油画跳戏感，回归童话奇幻圣坛）",
+        "4 座白大理石镶金圣火铜鼎 + 角色接地影 + 技能演出全舞台瞬时压暗聚光"
+      ],
+      "verifyCommand": "UNITY_PROJECT_PATH=./unity unity command rc preview_battle_arena --id 6",
+      "orig": {
+        "path": "assets/battle-arenas/orig_6.png?v=mx92zj61",
+        "width": 176,
+        "height": 40,
+        "bytes": 2019,
+        "hasAlpha": false
+      },
+      "live": {
+        "path": "assets/battle-arenas/live_6.png?v=mx92zj61",
+        "width": 1280,
+        "height": 720,
+        "bytes": 1129353,
+        "hasAlpha": false
+      },
+      "textures": [
+        {
+          "role": "floor",
+          "label": "大理石金纹地表",
+          "resourcePath": "BattleArt/AncientTemple/arena_floor_temple",
+          "alphaCutout": false,
+          "path": "assets/battle-arenas/AncientTemple/arena_floor_temple.png?v=mx92zj61",
+          "width": 1024,
+          "height": 1024,
+          "bytes": 1488438,
+          "hasAlpha": false
+        },
+        {
+          "role": "wall",
+          "label": "古典柱廊檐壁",
+          "resourcePath": "BattleArt/AncientTemple/arena_marble_temple",
+          "alphaCutout": false,
+          "path": "assets/battle-arenas/AncientTemple/arena_marble_temple.png?v=mx92zj61",
+          "width": 1264,
+          "height": 848,
+          "bytes": 1454440,
+          "hasAlpha": false
+        },
+        {
+          "role": "sky",
+          "label": "晴空神殿天幕",
+          "resourcePath": "BattleArt/AncientTemple/arena_sky_temple",
+          "alphaCutout": false,
+          "path": "assets/battle-arenas/AncientTemple/arena_sky_temple.png?v=mx92zj61",
+          "width": 1264,
+          "height": 848,
+          "bytes": 1320620,
+          "hasAlpha": false
+        },
+        {
+          "role": "prop",
+          "label": "3D 圣殿金火鼎",
+          "resourcePath": "BattleArt/AncientTemple/arena_prop_temple_brazier",
+          "alphaCutout": true,
+          "path": "assets/battle-arenas/AncientTemple/arena_prop_temple_brazier.png?v=mx92zj61",
+          "width": 512,
+          "height": 512,
+          "bytes": 124083,
+          "hasAlpha": true
+        }
+      ],
+      "lighting": {
+        "stoneTint": {
+          "rgb": [
+            0.86,
+            0.88,
+            0.94
+          ],
+          "hex": "#dbe0f0",
+          "label": "建筑材质染色"
+        },
+        "ambientSky": {
+          "rgb": [
+            0.5,
+            0.64,
+            0.86
+          ],
+          "hex": "#80a3db",
+          "label": "天空环境光"
+        },
+        "ambientEquator": {
+          "rgb": [
+            0.68,
+            0.68,
+            0.7
+          ],
+          "hex": "#adadb3",
+          "label": "赤道反弹光"
+        },
+        "ambientGround": {
+          "rgb": [
+            0.36,
+            0.38,
+            0.44
+          ],
+          "hex": "#5c6170",
+          "label": "地面暗部光"
+        },
+        "sunColor": {
+          "rgb": [
+            1,
+            0.94,
+            0.84
+          ],
+          "hex": "#fff0d6",
+          "label": "主光方向色"
+        },
+        "skyTint": {
+          "rgb": [
+            0.94,
+            0.96,
+            1
+          ],
+          "hex": "#f0f5ff",
+          "label": "天幕色调"
+        }
+      },
+      "encounterScenes": [
+        {
+          "id": 1060,
+          "name": "第四章·黑暗祭坛1（黑暗骑士/黄宝石）",
+          "enemyTypes": 4
+        },
+        {
+          "id": 1061,
+          "name": "第四章·黑暗祭坛2（黑暗将军/红宝石）",
+          "enemyTypes": 4
+        },
+        {
+          "id": 1062,
+          "name": "第四章·黑暗祭坛3（黑暗祭司/紫宝石）",
+          "enemyTypes": 4
+        },
+        {
+          "id": 1063,
+          "name": "第四章·黑暗祭坛4（黑暗精灵王/绿宝石）",
+          "enemyTypes": 4
+        }
+      ],
+      "scriptedFights": [
+        {
+          "sceneId": 1017,
+          "sceneName": "第一章·东亚大陆（南部大地图/远古神殿）",
+          "source": "触发事件",
+          "canRun": false,
+          "loseGo": false,
+          "enemyCount": 1,
+          "enemies": [
+            {
+              "id": 24,
+              "name": "亚辛守护神",
+              "isBoss": true
+            }
+          ]
+        },
+        {
+          "sceneId": 1040,
+          "sceneName": "第三章·西南大陆（大地图/远古神殿）",
+          "source": "触发事件",
+          "canRun": false,
+          "loseGo": false,
+          "enemyCount": 1,
+          "enemies": [
+            {
+              "id": 24,
+              "name": "亚辛守护神",
+              "isBoss": true
+            }
+          ]
+        },
+        {
+          "sceneId": 1060,
+          "sceneName": "第四章·黑暗祭坛1（黑暗骑士/黄宝石）",
+          "source": "NPC:黑暗骑士",
+          "canRun": false,
+          "loseGo": true,
+          "enemyCount": 1,
+          "enemies": [
+            {
+              "id": 27,
+              "name": "黑暗骑士",
+              "isBoss": true
+            }
+          ]
+        },
+        {
+          "sceneId": 1061,
+          "sceneName": "第四章·黑暗祭坛2（黑暗将军/红宝石）",
+          "source": "NPC:黑暗将军",
+          "canRun": false,
+          "loseGo": true,
+          "enemyCount": 1,
+          "enemies": [
+            {
+              "id": 28,
+              "name": "黑暗将军",
+              "isBoss": true
+            }
+          ]
+        },
+        {
+          "sceneId": 1062,
+          "sceneName": "第四章·黑暗祭坛3（黑暗祭司/紫宝石）",
+          "source": "NPC:黑暗祭司",
+          "canRun": false,
+          "loseGo": true,
+          "enemyCount": 1,
+          "enemies": [
+            {
+              "id": 29,
+              "name": "黑暗祭司",
+              "isBoss": true
+            }
+          ]
+        },
+        {
+          "sceneId": 1063,
+          "sceneName": "第四章·黑暗祭坛4（黑暗精灵王/绿宝石）",
+          "source": "NPC:黑暗精灵王",
+          "canRun": false,
+          "loseGo": true,
+          "enemyCount": 1,
+          "enemies": [
+            {
+              "id": 30,
+              "name": "黑暗精灵王",
+              "isBoss": true
+            }
+          ]
+        },
+        {
+          "sceneId": 1073,
+          "sceneName": "第四章·幻天塔顶·中央大殿（最终Boss索蒙/蓝宝石）",
+          "source": "触发事件",
+          "canRun": false,
+          "loseGo": true,
+          "enemyCount": 1,
+          "enemies": [
+            {
+              "id": 10,
+              "name": "黑暗魔神索蒙",
+              "isBoss": true
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

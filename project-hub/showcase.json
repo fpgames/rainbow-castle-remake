@@ -1,0 +1,182 @@
+{
+  "updatedAt": "2026-11-30T12:50:57.542Z",
+  "items": [
+    {
+      "id": "SH-011",
+      "category": "HD-2D 实机",
+      "title": "M3.2a：3D HD-2D 战斗舞台 + 正式 UGUI 战斗 HUD 实机上线",
+      "date": "2026-11-30",
+      "status": "可试玩",
+      "summary": "告别原型 OnGUI，建成真正的 3D HD-2D 区域化微缩战斗场 + 动态运镜/受击震屏闪白 + 4 层特效引擎（伴生 URP 实时点光源 + HDR Bloom 粒子 + 预留 Flipbook 零代码热替换槽位）+ 正式 16:9 UGUI 战斗 HUD（速度行动条/指令栏/技能抽屉/3D 跟随血条与弹跳飘字）。PlayMode 实机 0 报错通过。",
+      "previewAsset": "assets/game/sprite/30.png",
+      "tags": [
+        "Unity 6",
+        "HD-2D Battle",
+        "UGUI",
+        "VFX Pipeline"
+      ]
+    },
+    {
+      "id": "SH-010",
+      "category": "现代底座升级",
+      "title": "M3.1 现代 360° 手感 + 正式 16:9 UGUI 框架与触屏摇杆",
+      "date": "2026-11-30",
+      "status": "M3.1 已落地",
+      "summary": "全面按 2026 现代 HD-2D 标准升级操作手感与正式 UGUI 框架：360°/8向自由分轴滑墙移动 + Shift 疾跑 + 范围感应 NPC 3D 头顶交互气泡 + 1920×1080 正式 UGUI（地名条/左下像素头像血蓝条/右上小地图与快捷栏/打字机 AVG 对话框/七彩宝石与背包暂停菜单/移动端 360° 虚拟摇杆），Unity 6 PlayMode 实测 0 报错。",
+      "previewAsset": "assets/game/sprite/30.png",
+      "tags": [
+        "M3.1",
+        "360°滑墙移动",
+        "正式UGUI框架",
+        "移动端虚拟摇杆"
+      ]
+    },
+    {
+      "id": "SH-009",
+      "category": "HD-2D 实机",
+      "title": "M2.4 首个 16:9 HD-2D 完整可玩垂直切片闭环（橙宝石 100%）",
+      "date": "2026-11-30",
+      "status": "M2 100% 达成",
+      "summary": "橙宝石点亮 100%！全系列正式锁死 16:9 横屏主画幅，完成首个完整可玩 HD-2D 垂直切片闭环：Unity 6 内直接按 Play 即可操控阿凯在彩虹城堡行走、触发原版剧情与丽莎入队、经传送门无缝切至东亚大地图与亚古太村、并体验 16:9 左敌右我 1:1 原版公式回合制战斗（含 2× 倍速）。",
+      "previewAsset": "assets/game/fighter/60.png",
+      "tags": [
+        "M2里程碑完成",
+        "16:9横屏",
+        "完整可玩切片",
+        "橙宝石100%"
+      ]
+    },
+    {
+      "id": "SH-008",
+      "category": "HD-2D 实机",
+      "title": "M2.2+M2.3 双引擎全绿 & 彩虹城堡 HD-2D 首版实机场景",
+      "date": "2026-11-30",
+      "status": "首版实机已出图",
+      "summary": "在 Unity 6 URP 中完成双引擎（ScriptVM + BattleEngine 5/5 单测全绿）与经典 HD-2D 3D 场景建造器，一键立体化生成「彩虹城堡 SC1003」（38×35 立体建筑+30 名像素立牌 NPC+彩虹神坛/城灯点光源+移轴景深），可直接按 Play 键操控阿凯行走并与所有 NPC 触发原版脚本对话！实机渲染图已存至 project-hub/screenshots/。",
+      "previewAsset": "assets/game/sprite/30.png",
+      "tags": [
+        "HD-2D实机",
+        "SC1003彩虹城堡",
+        "Unity 6 URP",
+        "双引擎全绿"
+      ]
+    },
+    {
+      "id": "SH-007",
+      "category": "引擎底座",
+      "title": "M2.1 HD-2D 通用底座架构 + Unity 6 建库 & 单测全绿",
+      "date": "2026-11-30",
+      "status": "M2.1 单测全绿",
+      "summary": "输出《HD-2D RPG 通用引擎与人机协同工具链架构规格》(docs/06)，编译并 0 错校验跨代标准内容包 content/rc1/，初始化 Unity 6 (6000.4.10f1) URP 工程与四层 asmdef，RainbowEngine.Core 纯 C# 内核实测通过 3/3 EditMode 单元测试。",
+      "previewAsset": "assets/game/sprite/30.png",
+      "tags": [
+        "Unity 6 URP",
+        "跨代内容包",
+        "纯C#内核",
+        "M2.1"
+      ]
+    },
+    {
+      "id": "SH-006",
+      "category": "互动演示",
+      "title": "分章剧情阅读器 & 全量时间线剧本",
+      "date": "2026-11-30",
+      "status": "v1.3 已上线",
+      "summary": "将原版 82 个场景与 154 个事件按游玩时间线重组为 6 大篇章、41 幕剧情节点、297 句主支线对白与 21 场剧情战斗（含角色像素头像、Boss 试打入口、城镇风物闲聊折叠），并同步导出 docs/05_story_script_by_chapter.md。",
+      "previewAsset": "assets/game/fighter/60.png",
+      "tags": [
+        "分章剧本",
+        "剧情阅读器",
+        "v1.3.0"
+      ]
+    },
+    {
+      "id": "SH-001",
+      "category": "互动演示",
+      "title": "全 82 场景 / 59 张原版瓦片地图实时漫游器",
+      "date": "2026-11-30",
+      "status": "已上线",
+      "summary": "直接在插件「地图漫游」页签用原版 mappic/1~3.png 渲染全部 59 张地图，支持缩放、碰撞/NPC/宝箱/传送点叠加层，点击传送门一键穿越亚辛大陆。",
+      "actionTab": "maps",
+      "actionPayload": {
+        "sceneId": 1003
+      },
+      "previewAsset": "assets/game/sprite/30.png",
+      "tags": [
+        "Canvas渲染",
+        "59张地图",
+        "传送跳转"
+      ]
+    },
+    {
+      "id": "SH-002",
+      "category": "核心公式验证",
+      "title": "1:1 反编译战斗公式与成长模拟器",
+      "date": "2026-11-30",
+      "status": "已上线",
+      "summary": "完整复刻 l.java 与 j.java 伤害、暴击（奋力攻击×2）、魔法减伤及 Lv1–28 四职业成长算法，可实时对比阿凯/丽莎/雷曼/艾亚挑战任意 Boss 的伤害期望。",
+      "actionTab": "codex",
+      "actionPayload": {
+        "subTab": "sim"
+      },
+      "previewAsset": "assets/game/fighter/23.png",
+      "tags": [
+        "战斗公式",
+        "数值验算",
+        "Lv1-28"
+      ]
+    },
+    {
+      "id": "SH-003",
+      "category": "音乐试听",
+      "title": "2006 原版 16 首 MIDI 配乐实时解析试听",
+      "date": "2026-11-30",
+      "status": "已上线",
+      "summary": "内置纯前端 MIDI 解析与 Web Audio 合成器，无需外部依赖即可在「素材与音乐」页签直接播放标题曲、彩虹城堡、大地图、Boss 战与胜利号角。",
+      "actionTab": "assets",
+      "actionPayload": {
+        "subTab": "audio"
+      },
+      "previewAsset": "assets/game/other/3.png",
+      "tags": [
+        "16首MIDI",
+        "WebAudio",
+        "原版旋律"
+      ]
+    },
+    {
+      "id": "SH-004",
+      "category": "隐藏彩蛋档案",
+      "title": "幻天塔迷宫走法 & 隐藏「策划者」毕业神装房",
+      "date": "2026-11-30",
+      "status": "已归档",
+      "summary": "已从 SC1066–SC1076 源码验证完整迷宫走法（上上下下左左→下上右进 SC1075），完整保留太阳神之剑/战神之刀/雷神之杖/风神之弓与原班开发名单。",
+      "actionTab": "story",
+      "actionPayload": {
+        "sceneId": 1075
+      },
+      "previewAsset": "assets/game/sprite/31.png",
+      "tags": [
+        "幻天塔",
+        "策划者房间",
+        "3张藏宝图"
+      ]
+    },
+    {
+      "id": "SH-005",
+      "category": "下一步里程碑",
+      "title": "Unity 6 URP HD-2D 首个可玩垂直切片（待接入）",
+      "date": "规划中",
+      "status": "规划中",
+      "summary": "完成 Unity 6 URP 场景光照与 2D 精灵法线渲染后，可随时通过 AI 工具 `add_showcase_item` 将实机截图、视频演示与构建记录直接推上本陈列室。",
+      "actionTab": "tasks",
+      "actionPayload": {},
+      "previewAsset": "assets/game/fighter/60.png",
+      "tags": [
+        "Unity 6",
+        "URP",
+        "HD-2D"
+      ]
+    }
+  ]
+}

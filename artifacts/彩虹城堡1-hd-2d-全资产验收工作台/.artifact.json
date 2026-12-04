@@ -1,0 +1,9 @@
+{
+  "type": "page",
+  "id": "art_0mx5kryur78a64c8b70d3ba8a",
+  "release": "0.1.0",
+  "capabilities": {
+    "comments": true,
+    "db": true
+  }
+}

@@ -1,0 +1,104 @@
+{
+  "id": "fighter_62",
+  "category": "hero_fighters",
+  "kind": "single",
+  "name": "雷曼",
+  "fighterImgId": 62,
+  "sourceFile": "unity/Assets/Resources/Retro/fighter/62.png",
+  "w": 41,
+  "h": 25,
+  "cols": 1,
+  "rows": 1,
+  "bg": [
+    0,
+    0,
+    255
+  ],
+  "layout": {
+    "x": 0.14035087719298245,
+    "y": 0.12121212121212122,
+    "w": 0.7192982456140351,
+    "h": 0.7575757575757576
+  },
+  "ref": "art-hd/full/hero_fighters/fighter_62/ref.png",
+  "status": "done",
+  "prompt": "Identified subject: 雷曼 (playable hero battle portrait sprite) [hero_battle].\nMust preserve: same character face, hairstyle, outfit palette, and signature weapon as the original hero; round classic JRPG facial proportions — do NOT distort into a narrow pointy chin; crisp readable eyes and clean single outer dark outline.\nTarget HD-2D detail: metallic weapon glint, layered armor plates, crisp cape/dress folds, expressive pixel eyes.\nStrictly avoid: no text, no frame, no ground shadow, no outer glow, no blur, no soft anti-aliased fringes; never draw double outlines or shifted ghost edges inside the silhouette.\nPixel art sprite redraw. The image shows ONE game battle hero character sprite on a flat pure blue background, drawn as big square pixels: a 82x50 pixel grid where every pixel is a 13x13 block.\nRedraw this exact battle hero character as a higher-quality HD-2D style pixel art sprite on the SAME 82x50 pixel grid (same block size, same position in the image).\nKeep: identical pose, silhouette, proportions, shape, outfit/armor/features and their colors; keep the dark outline exactly where it is; keep the flat pure blue background (#0000ff) everywhere outside the battle hero character; no new accessories or weapons, no text, no frame, no ground shadow, no glow, no gradients, no blur, no soft anti-aliased edges, no painterly brushwork.\nImprove: cleaner shading with 2-3 tone ramps of the existing colors, crisp highlights, clearer eyes/details, material texture and depth — it must stay clearly recognizable as the exact same battle hero character.\nOutput must be crisp pixel art made of uniform square blocks.\nProject art direction: Modern HD-2D JRPG pixel art for a remake of a 2006 mobile JRPG: bright anime-style colors, crisp pixel clusters, hue-shifted shading, readable at small size. Faithful to the original design.",
+  "qa": {
+    "metrics": {
+      "silhouette": 1,
+      "colorMatch": 0.936,
+      "colorBalance": 0.979,
+      "palette": 1,
+      "detail": 0.293
+    },
+    "pass": true,
+    "failed": []
+  },
+  "profile": {
+    "archetype": "hero_battle",
+    "label": "主角战斗立绘（保持人设 + 武器甲胄）",
+    "subject": "雷曼 (Leiman) — side-view JRPG chibi swordsman battle sprite with dark hair, round chibi face, dark-and-crimson battle armor and blade",
+    "materials": [
+      "skin_face",
+      "eyes",
+      "hair",
+      "weapon_armor"
+    ],
+    "features": {
+      "frameW": 41,
+      "frameH": 25,
+      "cols": 1,
+      "rows": 1,
+      "sizeClass": "medium",
+      "hasFace": true,
+      "isChibi": true,
+      "isAnimated": false,
+      "staticRatio": 0,
+      "bobRatio": 0,
+      "hasHeadBob": false,
+      "lrMirrorRatio": 0,
+      "signals": {
+        "opaque": 1025,
+        "uniqueColors": 32,
+        "skinTopRatio": 0.193,
+        "eyeWhitePx": 3,
+        "metallicRatio": 0.033,
+        "foliageRatio": 0,
+        "vibrantRatio": 0,
+        "darkOutlineRatio": 0.13,
+        "fillRatio": 1
+      }
+    },
+    "promptDirectives": {
+      "identity": "雷曼 (Leiman) — side-view JRPG chibi swordsman battle sprite with dark hair, round chibi face, dark-and-crimson battle armor and blade",
+      "mustKeep": [
+        "same character face, hairstyle, outfit palette, and signature weapon as the original hero",
+        "round classic JRPG facial proportions — do NOT distort into a narrow pointy chin",
+        "crisp readable eyes and clean single outer dark outline"
+      ],
+      "enhance": [
+        "metallic weapon glint, layered armor plates, crisp cape/dress folds, expressive pixel eyes"
+      ],
+      "forbid": [
+        "no text, no frame, no ground shadow, no outer glow, no blur, no soft anti-aliased fringes",
+        "never draw double outlines or shifted ghost edges inside the silhouette"
+      ]
+    },
+    "lockConfig": {
+      "lockSilhouette": true,
+      "lockOutline": true,
+      "optimalAlign": true,
+      "sameFamilyLock": true,
+      "regionLock": true,
+      "regionRadius": 1,
+      "familyDist": 0.26,
+      "neighborSwapDist": 0.17,
+      "shadeColors": 48
+    },
+    "postProcess": {
+      "temporalStabilize": false,
+      "headBobLock": false,
+      "lrMirrorLock": false
+    }
+  }
+}

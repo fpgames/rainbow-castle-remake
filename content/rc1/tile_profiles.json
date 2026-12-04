@@ -1,0 +1,338 @@
+{
+  "defaultWalkableHeight": 0.0,
+  "defaultBlockedHeight": 0.44,
+  "waterHeight": -0.14,
+  "furnitureHeight": 0.42,
+  "wallHeight": 0.96,
+  "tilesets": {
+    "1": {
+      "name": "overworld",
+      "wallHeight": 0.56,
+      "tallWallHeight": 0.62,
+      "furnitureHeight": 0.4,
+      "water": [
+        5,
+        6,
+        7,
+        10,
+        11,
+        12,
+        13,
+        18,
+        19,
+        20,
+        21
+      ],
+      "furniture": [
+        61
+      ],
+      "solidFurniture": [
+        30,
+        31
+      ],
+      "fences": [],
+      "walls": [
+        38,
+        54,
+        55
+      ],
+      "tallWalls": [
+        23
+      ],
+      "blockedOnlyWalls": [],
+      "billboardProps": []
+    },
+    "2": {
+      "name": "town_castle_interior",
+      "wallHeight": 0.96,
+      "tallWallHeight": 1.14,
+      "fenceHeight": 0.5,
+      "furnitureHeight": 0.42,
+      "water": [
+        5,
+        6,
+        7,
+        12,
+        13,
+        14,
+        15,
+        20,
+        21,
+        22,
+        23
+      ],
+      "furniture": [
+        67,
+        79,
+        80,
+        83,
+        85,
+        86,
+        87,
+        125
+      ],
+      "solidFurniture": [
+        74,
+        76,
+        78,
+        84,
+        93,
+        94,
+        95,
+        96,
+        99,
+        100,
+        101,
+        124
+      ],
+      "fences": [
+        104,
+        105,
+        106,
+        107,
+        108,
+        109,
+        110,
+        111
+      ],
+      "walls": [
+        56,
+        57
+      ],
+      "tallWalls": [
+        24,
+        25,
+        26,
+        27,
+        28,
+        29,
+        32,
+        33,
+        102,
+        103,
+        118,
+        119
+      ],
+      "blockedOnlyWalls": [],
+      "billboardProps": [
+        {
+          "tileId": 30,
+          "bgTile": 1,
+          "scaleW": 1.05,
+          "scaleH": 1.05,
+          "name": "Bush_Hedge"
+        },
+        {
+          "tileId": 31,
+          "bgTile": 1,
+          "scaleW": 1.05,
+          "scaleH": 1.05,
+          "name": "Bush_Dark"
+        },
+        {
+          "tileId": 39,
+          "bgTile": 1,
+          "scaleW": 0.94,
+          "scaleH": 0.72,
+          "name": "Flowers_Purple"
+        },
+        {
+          "tileId": 47,
+          "bgTile": 1,
+          "scaleW": 0.94,
+          "scaleH": 0.72,
+          "name": "Flowers_Red"
+        },
+        {
+          "tileId": 54,
+          "bgTile": 1,
+          "scaleW": 1.1,
+          "scaleH": 1.12,
+          "name": "Bush_Round"
+        },
+        {
+          "tileId": 55,
+          "bgTile": 1,
+          "scaleW": 1.1,
+          "scaleH": 1.12,
+          "name": "Bush_Tall"
+        },
+        {
+          "tileId": 58,
+          "bgTile": 3,
+          "scaleW": 0.96,
+          "scaleH": 1.08,
+          "name": "Sign_Inn"
+        },
+        {
+          "tileId": 59,
+          "bgTile": 3,
+          "scaleW": 0.96,
+          "scaleH": 1.08,
+          "name": "Sign_Armor"
+        },
+        {
+          "tileId": 60,
+          "bgTile": 3,
+          "scaleW": 0.96,
+          "scaleH": 1.08,
+          "name": "Sign_Weapon"
+        },
+        {
+          "tileId": 61,
+          "bgTile": 3,
+          "scaleW": 0.96,
+          "scaleH": 1.08,
+          "name": "Sign_Item"
+        },
+        {
+          "tileId": 75,
+          "bgTile": 4,
+          "scaleW": 1.04,
+          "scaleH": 1.08,
+          "name": "Stone_Well"
+        },
+        {
+          "tileId": 63,
+          "bgTile": 53,
+          "scaleW": 0.96,
+          "scaleH": 0.96,
+          "name": "Firewood_Stack"
+        },
+        {
+          "tileId": 66,
+          "bgTile": 53,
+          "scaleW": 0.96,
+          "scaleH": 1.04,
+          "name": "Wooden_Barrel"
+        },
+        {
+          "tileId": 68,
+          "bgTile": 53,
+          "scaleW": 1.02,
+          "scaleH": 0.98,
+          "name": "Round_Table"
+        },
+        {
+          "tileId": 69,
+          "bgTile": 53,
+          "scaleW": 1.02,
+          "scaleH": 0.98,
+          "name": "Square_Table"
+        },
+        {
+          "tileId": 70,
+          "bgTile": 53,
+          "scaleW": 0.86,
+          "scaleH": 0.94,
+          "name": "Chair_Left"
+        },
+        {
+          "tileId": 71,
+          "bgTile": 53,
+          "scaleW": 0.86,
+          "scaleH": 0.94,
+          "name": "Chair_Right"
+        },
+        {
+          "tileId": 77,
+          "bgTile": 53,
+          "scaleW": 0.92,
+          "scaleH": 0.98,
+          "name": "Flour_Sack"
+        },
+        {
+          "tileId": 79,
+          "bgTile": 53,
+          "scaleW": 0.96,
+          "scaleH": 1.06,
+          "name": "Crystal_Altar"
+        },
+        {
+          "tileId": 85,
+          "bgTile": 53,
+          "scaleW": 0.94,
+          "scaleH": 0.98,
+          "name": "Treasure_Chest"
+        },
+        {
+          "tileId": 91,
+          "bgTile": 53,
+          "scaleW": 0.86,
+          "scaleH": 0.94,
+          "name": "Chair_Up"
+        },
+        {
+          "tileId": 92,
+          "bgTile": 53,
+          "scaleW": 0.86,
+          "scaleH": 0.94,
+          "name": "Chair_Down"
+        },
+        {
+          "tileId": 125,
+          "bgTile": 53,
+          "scaleW": 0.98,
+          "scaleH": 1.02,
+          "name": "Potion_Table"
+        }
+      ]
+    },
+    "3": {
+      "name": "dungeon_tower",
+      "wallHeight": 0.9,
+      "furnitureHeight": 0.42,
+      "water": [],
+      "furniture": [],
+      "solidFurniture": [
+        53,
+        54
+      ],
+      "fences": [],
+      "walls": [
+        2,
+        3,
+        4,
+        8,
+        9,
+        10,
+        11,
+        12,
+        18,
+        19,
+        20,
+        24,
+        25,
+        26,
+        27,
+        28,
+        29,
+        32,
+        33,
+        34,
+        35,
+        37,
+        38,
+        39,
+        40,
+        41,
+        42,
+        43,
+        44,
+        45,
+        46,
+        48,
+        49,
+        50,
+        51,
+        52,
+        55
+      ],
+      "tallWalls": [],
+      "blockedOnlyWalls": [
+        47
+      ],
+      "billboardProps": []
+    }
+  }
+}

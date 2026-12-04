@@ -1,0 +1,99 @@
+{
+  "id": "special_24",
+  "category": "specials",
+  "kind": "single",
+  "name": "特殊精灵 #24 (地图事件)",
+  "spriteId": 24,
+  "sourceFile": "unity/Assets/Resources/Retro/sprite/24.png",
+  "w": 80,
+  "h": 24,
+  "cols": 1,
+  "rows": 1,
+  "bg": [
+    0,
+    0,
+    255
+  ],
+  "layout": {
+    "x": 0.09595959595959595,
+    "y": 0.125,
+    "w": 0.8080808080808081,
+    "h": 0.75
+  },
+  "ref": "art-hd/full/specials/special_24/ref.png",
+  "status": "done",
+  "prompt": "Identified subject: 特殊精灵 #24 (地图事件) (multi-frame event/effect sprite strip) [animated_special].\nMust preserve: exact frame strip order, per-frame spacing, shared object scale, and consistent base alignment across all frames.\nTarget HD-2D detail: consistent pixel-art shading and surface detail shared across every frame without frame-to-frame flicker.\nStrictly avoid: no text, no frame, no ground shadow, no outer glow, no blur, no soft anti-aliased fringes; never draw double outlines or shifted ghost edges inside the silhouette.\nPixel art sprite redraw. The image shows ONE game RPG sprite / animation strip sprite on a flat pure blue background, drawn as big square pixels: a 160x48 pixel grid where every pixel is a 6x6 block.\nRedraw this exact RPG sprite / animation strip as a higher-quality HD-2D style pixel art sprite on the SAME 160x48 pixel grid (same block size, same position in the image).\nKeep: identical pose, silhouette, proportions, shape, outfit/armor/features and their colors; keep the dark outline exactly where it is; keep the flat pure blue background (#0000ff) everywhere outside the RPG sprite / animation strip; no new accessories or weapons, no text, no frame, no ground shadow, no glow, no gradients, no blur, no soft anti-aliased edges, no painterly brushwork.\nImprove: cleaner shading with 2-3 tone ramps of the existing colors, crisp highlights, clearer eyes/details, material texture and depth — it must stay clearly recognizable as the exact same RPG sprite / animation strip.\nOutput must be crisp pixel art made of uniform square blocks.\nProject art direction: Modern HD-2D JRPG pixel art for a remake of a 2006 mobile JRPG: bright anime-style colors, crisp pixel clusters, hue-shifted shading, readable at small size. Faithful to the original design.",
+  "qa": {
+    "metrics": {
+      "silhouette": 1,
+      "colorMatch": 0.937,
+      "colorBalance": 0.939,
+      "palette": 1,
+      "detail": 0.396
+    },
+    "pass": true,
+    "failed": []
+  },
+  "profile": {
+    "archetype": "animated_special",
+    "label": "多帧特殊事件动画条（逐帧锁格 + 防抖）",
+    "subject": "5-slot 16x24 RPG map event prop strip (warm wooden shop counters, doors, ornate red/gold chests and indoor markers)",
+    "materials": [
+      "event_sprite_animation"
+    ],
+    "features": {
+      "frameW": 80,
+      "frameH": 24,
+      "cols": 1,
+      "rows": 1,
+      "sizeClass": "large",
+      "hasFace": false,
+      "isChibi": false,
+      "isAnimated": false,
+      "staticRatio": 0,
+      "bobRatio": 0,
+      "hasHeadBob": false,
+      "lrMirrorRatio": 0,
+      "signals": {
+        "opaque": 1024,
+        "uniqueColors": 49,
+        "skinTopRatio": 0.154,
+        "eyeWhitePx": 3,
+        "metallicRatio": 0.114,
+        "foliageRatio": 0,
+        "vibrantRatio": 0.133,
+        "darkOutlineRatio": 0.075,
+        "fillRatio": 0.533
+      }
+    },
+    "promptDirectives": {
+      "identity": "5-slot 16x24 RPG map event prop strip (warm wooden shop counters, doors, ornate red/gold chests and indoor markers)",
+      "mustKeep": [
+        "exact frame strip order, per-frame spacing, shared object scale, and consistent base alignment across all frames"
+      ],
+      "enhance": [
+        "consistent pixel-art shading and surface detail shared across every frame without frame-to-frame flicker"
+      ],
+      "forbid": [
+        "no text, no frame, no ground shadow, no outer glow, no blur, no soft anti-aliased fringes",
+        "never draw double outlines or shifted ghost edges inside the silhouette"
+      ]
+    },
+    "lockConfig": {
+      "lockSilhouette": true,
+      "lockOutline": true,
+      "optimalAlign": true,
+      "sameFamilyLock": true,
+      "regionLock": true,
+      "regionRadius": 1,
+      "familyDist": 0.25,
+      "neighborSwapDist": 0.16,
+      "shadeColors": 48
+    },
+    "postProcess": {
+      "temporalStabilize": true,
+      "headBobLock": false,
+      "lrMirrorLock": false
+    }
+  }
+}

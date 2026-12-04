@@ -1,0 +1,99 @@
+{
+  "id": "fighter_34",
+  "category": "monsters",
+  "kind": "single",
+  "name": "绿蝙蝠 / 绿蝙蝠",
+  "fighterImgId": 34,
+  "sourceFile": "unity/Assets/Resources/Retro/fighter/34.png",
+  "w": 34,
+  "h": 25,
+  "cols": 1,
+  "rows": 1,
+  "bg": [
+    255,
+    255,
+    0
+  ],
+  "layout": {
+    "x": 0.14583333333333334,
+    "y": 0.12121212121212122,
+    "w": 0.7083333333333334,
+    "h": 0.7575757575757576
+  },
+  "ref": "art-hd/full/monsters/fighter_34/ref.png",
+  "status": "done",
+  "prompt": "Identified subject: 绿蝙蝠 / 绿蝙蝠 (fantasy beast/winged/botanical RPG monster sprite) [monster_beast_winged].\nMust preserve: exact wing/limb silhouette, eye placement, and original color zones.\nTarget HD-2D detail: crisp feather/wing-vein or scale/fur/leaf pixel clusters, distinct claws/fangs highlights, clean tonal depth.\nStrictly avoid: no text, no frame, no ground shadow, no outer glow, no blur, no soft anti-aliased fringes; never draw double outlines or shifted ghost edges inside the silhouette.\nPixel art sprite redraw. The image shows ONE game battle monster sprite on a flat yellow background, drawn as big square pixels: a 68x50 pixel grid where every pixel is a 16x16 block.\nRedraw this exact battle monster as a higher-quality HD-2D style pixel art sprite on the SAME 68x50 pixel grid (same block size, same position in the image).\nKeep: identical pose, silhouette, proportions, shape, outfit/armor/features and their colors; keep the dark outline exactly where it is; keep the flat yellow background (#ffff00) everywhere outside the battle monster; no new accessories or weapons, no text, no frame, no ground shadow, no glow, no gradients, no blur, no soft anti-aliased edges, no painterly brushwork.\nImprove: cleaner shading with 2-3 tone ramps of the existing colors, crisp highlights, clearer eyes/details, material texture and depth — it must stay clearly recognizable as the exact same battle monster.\nOutput must be crisp pixel art made of uniform square blocks.\nProject art direction: Modern HD-2D JRPG pixel art for a remake of a 2006 mobile JRPG: bright anime-style colors, crisp pixel clusters, hue-shifted shading, readable at small size. Faithful to the original design.",
+  "qa": {
+    "metrics": {
+      "silhouette": 0.996,
+      "colorMatch": 0.889,
+      "colorBalance": 0.946,
+      "palette": 1,
+      "detail": 0.574
+    },
+    "pass": true,
+    "failed": []
+  },
+  "profile": {
+    "archetype": "monster_beast_winged",
+    "label": "飞兽 / 魔兽 / 植物系怪物（羽鳞植纹）",
+    "subject": "绿蝙蝠 — emerald-green cave bat monster with spread leathery wings, pointed ears and fangs",
+    "materials": [
+      "botanical_leaves"
+    ],
+    "features": {
+      "frameW": 34,
+      "frameH": 25,
+      "cols": 1,
+      "rows": 1,
+      "sizeClass": "small",
+      "hasFace": false,
+      "isChibi": false,
+      "isAnimated": false,
+      "staticRatio": 0,
+      "bobRatio": 0,
+      "hasHeadBob": false,
+      "lrMirrorRatio": 0,
+      "signals": {
+        "opaque": 253,
+        "uniqueColors": 15,
+        "skinTopRatio": 0,
+        "eyeWhitePx": 0,
+        "metallicRatio": 0.15,
+        "foliageRatio": 0.47,
+        "vibrantRatio": 0.012,
+        "darkOutlineRatio": 0,
+        "fillRatio": 0.298
+      }
+    },
+    "promptDirectives": {
+      "identity": "绿蝙蝠 — emerald-green cave bat monster with spread leathery wings, pointed ears and fangs",
+      "mustKeep": [
+        "exact wing/limb silhouette, eye placement, and original color zones"
+      ],
+      "enhance": [
+        "crisp feather/wing-vein or scale/fur/leaf pixel clusters, distinct claws/fangs highlights, clean tonal depth"
+      ],
+      "forbid": [
+        "no text, no frame, no ground shadow, no outer glow, no blur, no soft anti-aliased fringes",
+        "never draw double outlines or shifted ghost edges inside the silhouette"
+      ]
+    },
+    "lockConfig": {
+      "lockSilhouette": true,
+      "lockOutline": true,
+      "optimalAlign": true,
+      "sameFamilyLock": true,
+      "regionLock": true,
+      "regionRadius": 1,
+      "familyDist": 0.28,
+      "neighborSwapDist": 0.18,
+      "shadeColors": 48
+    },
+    "postProcess": {
+      "temporalStabilize": false,
+      "headBobLock": false,
+      "lrMirrorLock": false
+    }
+  }
+}

@@ -1,0 +1,26 @@
+{
+    "content": {
+        "actions": [
+            {
+                "delay": 0,
+                "targetRef": {
+                    "documentId": "9be7ac1b-f711-47ec-b3d3-9f728d2f97f8",
+                    "id": "9be7ac1b-f711-47ec-b3d3-9f728d2f97f8"
+                },
+                "type": "Play"
+            }
+        ],
+        "guid": "37575081-a963-4d99-9b5c-fd931a7a5ed8",
+        "name": "Play_SFX_UI_Cancel",
+        "parentRef": {
+            "kind": "root"
+        },
+        "type": "Action"
+    },
+    "harkenDocument": {
+        "id": "37575081-a963-4d99-9b5c-fd931a7a5ed8",
+        "projectId": "4e8ca3de-204c-4cec-9066-692613ce0579",
+        "schemaVersion": 10,
+        "type": "project.action"
+    }
+}

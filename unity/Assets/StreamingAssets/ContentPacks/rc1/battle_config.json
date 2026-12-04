@@ -1,0 +1,320 @@
+{
+  "cameraDefaultPos": [
+    0.0,
+    3.85,
+    -13.2
+  ],
+  "cameraDefaultLook": [
+    0.0,
+    0.72,
+    0.35
+  ],
+  "cameraDefaultFov": 28.0,
+  "cameraSkillFov": 27.5,
+  "cameraCritFov": 27.0,
+  "heroFormations": {
+    "1": [
+      [
+        2.25,
+        0.02,
+        0.0
+      ]
+    ],
+    "2": [
+      [
+        1.85,
+        0.02,
+        0.28
+      ],
+      [
+        2.9,
+        0.02,
+        -0.42
+      ]
+    ],
+    "3": [
+      [
+        1.6,
+        0.02,
+        0.55
+      ],
+      [
+        2.45,
+        0.02,
+        -0.02
+      ],
+      [
+        3.3,
+        0.02,
+        -0.58
+      ]
+    ],
+    "4": [
+      [
+        1.45,
+        0.02,
+        0.72
+      ],
+      [
+        2.2,
+        0.02,
+        0.22
+      ],
+      [
+        2.95,
+        0.02,
+        -0.28
+      ],
+      [
+        3.7,
+        0.02,
+        -0.78
+      ]
+    ]
+  },
+  "enemyFormations": {
+    "1": [
+      [
+        -2.45,
+        0.02,
+        0.0
+      ]
+    ],
+    "2": [
+      [
+        -3.45,
+        0.02,
+        -0.35
+      ],
+      [
+        -1.5,
+        0.02,
+        0.55
+      ]
+    ],
+    "3": [
+      [
+        -3.85,
+        0.02,
+        -0.25
+      ],
+      [
+        -2.35,
+        0.02,
+        0.85
+      ],
+      [
+        -1.05,
+        0.02,
+        -0.55
+      ]
+    ],
+    "4": [
+      [
+        -3.95,
+        0.02,
+        0.85
+      ],
+      [
+        -3.05,
+        0.02,
+        -0.65
+      ],
+      [
+        -1.85,
+        0.02,
+        0.9
+      ],
+      [
+        -0.95,
+        0.02,
+        -0.5
+      ]
+    ],
+    "5": [
+      [
+        -4.05,
+        0.02,
+        0.85
+      ],
+      [
+        -3.25,
+        0.02,
+        -0.65
+      ],
+      [
+        -2.35,
+        0.02,
+        1.0
+      ],
+      [
+        -1.6,
+        0.02,
+        -0.5
+      ],
+      [
+        -0.8,
+        0.02,
+        0.4
+      ]
+    ]
+  },
+  "arenas": [
+    {
+      "id": 1,
+      "name": "野外草原",
+      "floorTex": "BattleArt/MeadowField/arena_floor_meadow",
+      "wallTex": "BattleArt/MeadowField/arena_prop_meadow_tree",
+      "skyTex": "BattleArt/MeadowField/arena_sky_meadow",
+      "stoneTint": [
+        0.92,
+        0.95,
+        0.88
+      ],
+      "ambientSky": [
+        0.52,
+        0.70,
+        0.88
+      ],
+      "ambientEquator": [
+        0.64,
+        0.70,
+        0.58
+      ],
+      "ambientGround": [
+        0.30,
+        0.38,
+        0.26
+      ],
+      "sunColor": [
+        1.0,
+        0.95,
+        0.82
+      ],
+      "skyTint": [
+        0.96,
+        0.97,
+        0.98
+      ]
+    },
+    {
+      "id": 2,
+      "name": "幽暗钟乳洞窟",
+      "floorTex": "BattleArt/CavernDepths/arena_floor_cavern",
+      "wallTex": "BattleArt/CavernDepths/arena_rock_cavern",
+      "skyTex": "BattleArt/CavernDepths/arena_sky_cavern",
+      "stoneTint": [
+        0.88,
+        0.90,
+        0.96
+      ],
+      "ambientSky": [
+        0.32,
+        0.46,
+        0.60
+      ],
+      "ambientEquator": [
+        0.40,
+        0.44,
+        0.54
+      ],
+      "ambientGround": [
+        0.26,
+        0.25,
+        0.30
+      ],
+      "sunColor": [
+        0.76,
+        0.88,
+        1.0
+      ],
+      "skyTint": [
+        0.96,
+        0.98,
+        1.02
+      ]
+    },
+    {
+      "id": 3,
+      "name": "古堡高塔露台",
+      "floorTex": "BattleArt/CastleCourtyard/arena_floor_castle",
+      "wallTex": "BattleArt/CastleCourtyard/arena_wall_castle",
+      "skyTex": "BattleArt/CastleCourtyard/arena_sky_twilight",
+      "stoneTint": [
+        0.88,
+        0.84,
+        0.80
+      ],
+      "ambientSky": [
+        0.48,
+        0.52,
+        0.74
+      ],
+      "ambientEquator": [
+        0.70,
+        0.58,
+        0.52
+      ],
+      "ambientGround": [
+        0.36,
+        0.30,
+        0.28
+      ],
+      "sunColor": [
+        1.0,
+        0.88,
+        0.72
+      ],
+      "skyTint": [
+        1.02,
+        1.00,
+        0.96
+      ]
+    },
+    {
+      "id": 6,
+      "name": "古代神殿遗迹",
+      "floorTex": "BattleArt/AncientTemple/arena_floor_temple",
+      "wallTex": "BattleArt/AncientTemple/arena_marble_temple",
+      "skyTex": "BattleArt/AncientTemple/arena_sky_temple",
+      "stoneTint": [
+        0.86,
+        0.88,
+        0.94
+      ],
+      "ambientSky": [
+        0.50,
+        0.64,
+        0.86
+      ],
+      "ambientEquator": [
+        0.68,
+        0.68,
+        0.70
+      ],
+      "ambientGround": [
+        0.36,
+        0.38,
+        0.44
+      ],
+      "sunColor": [
+        1.0,
+        0.94,
+        0.84
+      ],
+      "skyTint": [
+        0.94,
+        0.96,
+        1.0
+      ]
+    }
+  ],
+  "demoHeroIds": [
+    1,
+    2
+  ],
+  "demoEnemyIds": [
+    13,
+    26
+  ]
+}

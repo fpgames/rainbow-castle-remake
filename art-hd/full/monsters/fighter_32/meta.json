@@ -1,0 +1,99 @@
+{
+  "id": "fighter_32",
+  "category": "monsters",
+  "kind": "single",
+  "name": "飞蛾",
+  "fighterImgId": 32,
+  "sourceFile": "unity/Assets/Resources/Retro/fighter/32.png",
+  "w": 30,
+  "h": 25,
+  "cols": 1,
+  "rows": 1,
+  "bg": [
+    255,
+    0,
+    255
+  ],
+  "layout": {
+    "x": 0.14285714285714285,
+    "y": 0.12121212121212122,
+    "w": 0.7142857142857143,
+    "h": 0.7575757575757576
+  },
+  "ref": "art-hd/full/monsters/fighter_32/ref.png",
+  "status": "done",
+  "prompt": "Identified subject: 飞蛾 (fantasy beast/winged/botanical RPG monster sprite) [monster_beast_winged].\nMust preserve: exact wing/limb silhouette, eye placement, and original color zones.\nTarget HD-2D detail: crisp feather/wing-vein or scale/fur/leaf pixel clusters, distinct claws/fangs highlights, clean tonal depth.\nStrictly avoid: no text, no frame, no ground shadow, no outer glow, no blur, no soft anti-aliased fringes; never draw double outlines or shifted ghost edges inside the silhouette.\nPixel art sprite redraw. The image shows ONE game battle monster sprite on a flat magenta background, drawn as big square pixels: a 60x50 pixel grid where every pixel is a 18x18 block.\nRedraw this exact battle monster as a higher-quality HD-2D style pixel art sprite on the SAME 60x50 pixel grid (same block size, same position in the image).\nKeep: identical pose, silhouette, proportions, shape, outfit/armor/features and their colors; keep the dark outline exactly where it is; keep the flat magenta background (#ff00ff) everywhere outside the battle monster; no new accessories or weapons, no text, no frame, no ground shadow, no glow, no gradients, no blur, no soft anti-aliased edges, no painterly brushwork.\nImprove: cleaner shading with 2-3 tone ramps of the existing colors, crisp highlights, clearer eyes/details, material texture and depth — it must stay clearly recognizable as the exact same battle monster.\nOutput must be crisp pixel art made of uniform square blocks.\nProject art direction: Modern HD-2D JRPG pixel art for a remake of a 2006 mobile JRPG: bright anime-style colors, crisp pixel clusters, hue-shifted shading, readable at small size. Faithful to the original design.",
+  "qa": {
+    "metrics": {
+      "silhouette": 0.991,
+      "colorMatch": 0.906,
+      "colorBalance": 0.935,
+      "palette": 1,
+      "detail": 0.425
+    },
+    "pass": true,
+    "failed": []
+  },
+  "profile": {
+    "archetype": "monster_beast_winged",
+    "label": "飞兽 / 魔兽 / 植物系怪物（羽鳞植纹）",
+    "subject": "飞蛾 — giant fantasy moth monster with patterned powdery wings and fuzzy thorax",
+    "materials": [
+      "fur_scales_wings"
+    ],
+    "features": {
+      "frameW": 30,
+      "frameH": 25,
+      "cols": 1,
+      "rows": 1,
+      "sizeClass": "small",
+      "hasFace": false,
+      "isChibi": false,
+      "isAnimated": false,
+      "staticRatio": 0,
+      "bobRatio": 0,
+      "hasHeadBob": false,
+      "lrMirrorRatio": 0,
+      "signals": {
+        "opaque": 331,
+        "uniqueColors": 32,
+        "skinTopRatio": 0.021,
+        "eyeWhitePx": 0,
+        "metallicRatio": 0.139,
+        "foliageRatio": 0.021,
+        "vibrantRatio": 0.335,
+        "darkOutlineRatio": 0.151,
+        "fillRatio": 0.441
+      }
+    },
+    "promptDirectives": {
+      "identity": "飞蛾 — giant fantasy moth monster with patterned powdery wings and fuzzy thorax",
+      "mustKeep": [
+        "exact wing/limb silhouette, eye placement, and original color zones"
+      ],
+      "enhance": [
+        "crisp feather/wing-vein or scale/fur/leaf pixel clusters, distinct claws/fangs highlights, clean tonal depth"
+      ],
+      "forbid": [
+        "no text, no frame, no ground shadow, no outer glow, no blur, no soft anti-aliased fringes",
+        "never draw double outlines or shifted ghost edges inside the silhouette"
+      ]
+    },
+    "lockConfig": {
+      "lockSilhouette": true,
+      "lockOutline": true,
+      "optimalAlign": true,
+      "sameFamilyLock": true,
+      "regionLock": true,
+      "regionRadius": 1,
+      "familyDist": 0.28,
+      "neighborSwapDist": 0.18,
+      "shadeColors": 48
+    },
+    "postProcess": {
+      "temporalStabilize": false,
+      "headBobLock": false,
+      "lrMirrorLock": false
+    }
+  }
+}

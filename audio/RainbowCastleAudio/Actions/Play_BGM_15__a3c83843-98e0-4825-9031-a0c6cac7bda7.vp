@@ -1,0 +1,26 @@
+{
+    "content": {
+        "actions": [
+            {
+                "delay": 0,
+                "targetRef": {
+                    "documentId": "acaf3135-5dcc-483a-a193-f34af26bd7e4",
+                    "id": "acaf3135-5dcc-483a-a193-f34af26bd7e4"
+                },
+                "type": "Play"
+            }
+        ],
+        "guid": "a3c83843-98e0-4825-9031-a0c6cac7bda7",
+        "name": "Play_BGM_15",
+        "parentRef": {
+            "kind": "root"
+        },
+        "type": "Action"
+    },
+    "harkenDocument": {
+        "id": "a3c83843-98e0-4825-9031-a0c6cac7bda7",
+        "projectId": "4e8ca3de-204c-4cec-9066-692613ce0579",
+        "schemaVersion": 10,
+        "type": "project.action"
+    }
+}

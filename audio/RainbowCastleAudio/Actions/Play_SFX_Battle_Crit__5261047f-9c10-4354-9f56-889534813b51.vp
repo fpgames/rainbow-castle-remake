@@ -1,0 +1,26 @@
+{
+    "content": {
+        "actions": [
+            {
+                "delay": 0,
+                "targetRef": {
+                    "documentId": "870b8cc4-8fd0-433c-a0b2-98df83f1b754",
+                    "id": "870b8cc4-8fd0-433c-a0b2-98df83f1b754"
+                },
+                "type": "Play"
+            }
+        ],
+        "guid": "5261047f-9c10-4354-9f56-889534813b51",
+        "name": "Play_SFX_Battle_Crit",
+        "parentRef": {
+            "kind": "root"
+        },
+        "type": "Action"
+    },
+    "harkenDocument": {
+        "id": "5261047f-9c10-4354-9f56-889534813b51",
+        "projectId": "4e8ca3de-204c-4cec-9066-692613ce0579",
+        "schemaVersion": 10,
+        "type": "project.action"
+    }
+}

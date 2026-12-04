@@ -1,0 +1,1166 @@
+{
+  "id": "props_atlas_2",
+  "category": "props",
+  "kind": "props_atlas",
+  "name": "3D 场景立体道具图集 #2 (13件)",
+  "w": 400,
+  "h": 240,
+  "cols": 5,
+  "rows": 3,
+  "bg": [
+    255,
+    0,
+    255
+  ],
+  "entries": [
+    {
+      "name": "m2_t69",
+      "file": "m2_t69.png",
+      "sourceFile": "unity/Assets/Resources/Retro/props/m2_t69.png",
+      "w": 16,
+      "h": 16,
+      "col": 0,
+      "row": 0,
+      "x": 0.06,
+      "y": 0.1,
+      "rw": 0.08,
+      "rh": 0.13333333333333333,
+      "profile": {
+        "archetype": "prop_3d",
+        "label": "3D 场景立体道具（材质定向 + 单层净边）",
+        "subject": "m2_t69 (HD-2D 3D scene prop: 木质纹理与金属包边)",
+        "materials": [
+          "wood"
+        ],
+        "features": {
+          "frameW": 16,
+          "frameH": 16,
+          "cols": 1,
+          "rows": 1,
+          "sizeClass": "tiny",
+          "hasFace": false,
+          "isChibi": false,
+          "isAnimated": false,
+          "staticRatio": 0,
+          "bobRatio": 0,
+          "hasHeadBob": false,
+          "lrMirrorRatio": 0,
+          "signals": {
+            "opaque": 236,
+            "uniqueColors": 10,
+            "skinTopRatio": 0.381,
+            "eyeWhitePx": 0,
+            "metallicRatio": 0,
+            "foliageRatio": 0,
+            "vibrantRatio": 0,
+            "darkOutlineRatio": 0.212,
+            "fillRatio": 0.922
+          }
+        },
+        "promptDirectives": {
+          "identity": "m2_t69 (HD-2D 3D scene prop: 木质纹理与金属包边)",
+          "mustKeep": [
+            "exact 3D perspective footprint, silhouette contour, and transparent outer bounds",
+            "clean single outer dark outline — never double-outline small props"
+          ],
+          "enhance": [
+            "warm wood grain planks, beveled edges, subtle iron brackets/nails"
+          ],
+          "forbid": [
+            "no text, no frame, no ground shadow, no outer glow, no blur, no soft anti-aliased fringes",
+            "never draw double outlines or shifted ghost edges inside the silhouette"
+          ]
+        },
+        "lockConfig": {
+          "lockSilhouette": true,
+          "lockOutline": true,
+          "optimalAlign": true,
+          "sameFamilyLock": true,
+          "regionLock": true,
+          "regionRadius": 1,
+          "familyDist": 0.26,
+          "neighborSwapDist": 0.17,
+          "shadeColors": 48
+        },
+        "postProcess": {
+          "temporalStabilize": false,
+          "headBobLock": false,
+          "lrMirrorLock": false
+        }
+      }
+    },
+    {
+      "name": "m2_t70",
+      "file": "m2_t70.png",
+      "sourceFile": "unity/Assets/Resources/Retro/props/m2_t70.png",
+      "w": 16,
+      "h": 16,
+      "col": 1,
+      "row": 0,
+      "x": 0.26,
+      "y": 0.1,
+      "rw": 0.08,
+      "rh": 0.13333333333333333,
+      "profile": {
+        "archetype": "prop_3d",
+        "label": "3D 场景立体道具（材质定向 + 单层净边）",
+        "subject": "m2_t70 (HD-2D 3D scene prop: 木质纹理与金属包边)",
+        "materials": [
+          "wood"
+        ],
+        "features": {
+          "frameW": 16,
+          "frameH": 16,
+          "cols": 1,
+          "rows": 1,
+          "sizeClass": "tiny",
+          "hasFace": false,
+          "isChibi": false,
+          "isAnimated": false,
+          "staticRatio": 0,
+          "bobRatio": 0,
+          "hasHeadBob": false,
+          "lrMirrorRatio": 0,
+          "signals": {
+            "opaque": 60,
+            "uniqueColors": 8,
+            "skinTopRatio": 0.117,
+            "eyeWhitePx": 0,
+            "metallicRatio": 0,
+            "foliageRatio": 0,
+            "vibrantRatio": 0.017,
+            "darkOutlineRatio": 0,
+            "fillRatio": 0.234
+          }
+        },
+        "promptDirectives": {
+          "identity": "m2_t70 (HD-2D 3D scene prop: 木质纹理与金属包边)",
+          "mustKeep": [
+            "exact 3D perspective footprint, silhouette contour, and transparent outer bounds",
+            "clean single outer dark outline — never double-outline small props"
+          ],
+          "enhance": [
+            "warm wood grain planks, beveled edges, subtle iron brackets/nails"
+          ],
+          "forbid": [
+            "no text, no frame, no ground shadow, no outer glow, no blur, no soft anti-aliased fringes",
+            "never draw double outlines or shifted ghost edges inside the silhouette"
+          ]
+        },
+        "lockConfig": {
+          "lockSilhouette": true,
+          "lockOutline": true,
+          "optimalAlign": true,
+          "sameFamilyLock": true,
+          "regionLock": true,
+          "regionRadius": 1,
+          "familyDist": 0.26,
+          "neighborSwapDist": 0.17,
+          "shadeColors": 48
+        },
+        "postProcess": {
+          "temporalStabilize": false,
+          "headBobLock": false,
+          "lrMirrorLock": false
+        }
+      }
+    },
+    {
+      "name": "m2_t71",
+      "file": "m2_t71.png",
+      "sourceFile": "unity/Assets/Resources/Retro/props/m2_t71.png",
+      "w": 16,
+      "h": 16,
+      "col": 2,
+      "row": 0,
+      "x": 0.46,
+      "y": 0.1,
+      "rw": 0.08,
+      "rh": 0.13333333333333333,
+      "profile": {
+        "archetype": "prop_3d",
+        "label": "3D 场景立体道具（材质定向 + 单层净边）",
+        "subject": "m2_t71 (HD-2D 3D scene prop: 木质纹理与金属包边)",
+        "materials": [
+          "wood"
+        ],
+        "features": {
+          "frameW": 16,
+          "frameH": 16,
+          "cols": 1,
+          "rows": 1,
+          "sizeClass": "tiny",
+          "hasFace": false,
+          "isChibi": false,
+          "isAnimated": false,
+          "staticRatio": 0,
+          "bobRatio": 0,
+          "hasHeadBob": false,
+          "lrMirrorRatio": 0,
+          "signals": {
+            "opaque": 62,
+            "uniqueColors": 7,
+            "skinTopRatio": 0.113,
+            "eyeWhitePx": 0,
+            "metallicRatio": 0,
+            "foliageRatio": 0,
+            "vibrantRatio": 0,
+            "darkOutlineRatio": 0,
+            "fillRatio": 0.242
+          }
+        },
+        "promptDirectives": {
+          "identity": "m2_t71 (HD-2D 3D scene prop: 木质纹理与金属包边)",
+          "mustKeep": [
+            "exact 3D perspective footprint, silhouette contour, and transparent outer bounds",
+            "clean single outer dark outline — never double-outline small props"
+          ],
+          "enhance": [
+            "warm wood grain planks, beveled edges, subtle iron brackets/nails"
+          ],
+          "forbid": [
+            "no text, no frame, no ground shadow, no outer glow, no blur, no soft anti-aliased fringes",
+            "never draw double outlines or shifted ghost edges inside the silhouette"
+          ]
+        },
+        "lockConfig": {
+          "lockSilhouette": true,
+          "lockOutline": true,
+          "optimalAlign": true,
+          "sameFamilyLock": true,
+          "regionLock": true,
+          "regionRadius": 1,
+          "familyDist": 0.26,
+          "neighborSwapDist": 0.17,
+          "shadeColors": 48
+        },
+        "postProcess": {
+          "temporalStabilize": false,
+          "headBobLock": false,
+          "lrMirrorLock": false
+        }
+      }
+    },
+    {
+      "name": "m2_t75",
+      "file": "m2_t75.png",
+      "sourceFile": "unity/Assets/Resources/Retro/props/m2_t75.png",
+      "w": 16,
+      "h": 16,
+      "col": 3,
+      "row": 0,
+      "x": 0.66,
+      "y": 0.1,
+      "rw": 0.08,
+      "rh": 0.13333333333333333,
+      "profile": {
+        "archetype": "prop_3d",
+        "label": "3D 场景立体道具（材质定向 + 单层净边）",
+        "subject": "m2_t75 (HD-2D 3D scene prop: 石雕砖纹与风化质感)",
+        "materials": [
+          "stone"
+        ],
+        "features": {
+          "frameW": 16,
+          "frameH": 16,
+          "cols": 1,
+          "rows": 1,
+          "sizeClass": "tiny",
+          "hasFace": false,
+          "isChibi": false,
+          "isAnimated": false,
+          "staticRatio": 0,
+          "bobRatio": 0,
+          "hasHeadBob": false,
+          "lrMirrorRatio": 0,
+          "signals": {
+            "opaque": 204,
+            "uniqueColors": 23,
+            "skinTopRatio": 0.02,
+            "eyeWhitePx": 13,
+            "metallicRatio": 0.745,
+            "foliageRatio": 0,
+            "vibrantRatio": 0,
+            "darkOutlineRatio": 0,
+            "fillRatio": 0.797
+          }
+        },
+        "promptDirectives": {
+          "identity": "m2_t75 (HD-2D 3D scene prop: 石雕砖纹与风化质感)",
+          "mustKeep": [
+            "exact 3D perspective footprint, silhouette contour, and transparent outer bounds",
+            "clean single outer dark outline — never double-outline small props"
+          ],
+          "enhance": [
+            "chiseled stone blocks, subtle moss/weathering cracks, crisp architectural highlights"
+          ],
+          "forbid": [
+            "no text, no frame, no ground shadow, no outer glow, no blur, no soft anti-aliased fringes",
+            "never draw double outlines or shifted ghost edges inside the silhouette"
+          ]
+        },
+        "lockConfig": {
+          "lockSilhouette": true,
+          "lockOutline": true,
+          "optimalAlign": true,
+          "sameFamilyLock": true,
+          "regionLock": true,
+          "regionRadius": 1,
+          "familyDist": 0.26,
+          "neighborSwapDist": 0.17,
+          "shadeColors": 48
+        },
+        "postProcess": {
+          "temporalStabilize": false,
+          "headBobLock": false,
+          "lrMirrorLock": false
+        }
+      }
+    },
+    {
+      "name": "m2_t77",
+      "file": "m2_t77.png",
+      "sourceFile": "unity/Assets/Resources/Retro/props/m2_t77.png",
+      "w": 16,
+      "h": 16,
+      "col": 4,
+      "row": 0,
+      "x": 0.86,
+      "y": 0.1,
+      "rw": 0.08,
+      "rh": 0.13333333333333333,
+      "profile": {
+        "archetype": "prop_3d",
+        "label": "3D 场景立体道具（材质定向 + 单层净边）",
+        "subject": "m2_t77 (HD-2D 3D scene prop: 石雕砖纹与风化质感)",
+        "materials": [
+          "stone"
+        ],
+        "features": {
+          "frameW": 16,
+          "frameH": 16,
+          "cols": 1,
+          "rows": 1,
+          "sizeClass": "tiny",
+          "hasFace": false,
+          "isChibi": false,
+          "isAnimated": false,
+          "staticRatio": 0,
+          "bobRatio": 0,
+          "hasHeadBob": false,
+          "lrMirrorRatio": 0,
+          "signals": {
+            "opaque": 188,
+            "uniqueColors": 12,
+            "skinTopRatio": 0.186,
+            "eyeWhitePx": 26,
+            "metallicRatio": 0.41,
+            "foliageRatio": 0,
+            "vibrantRatio": 0,
+            "darkOutlineRatio": 0,
+            "fillRatio": 0.734
+          }
+        },
+        "promptDirectives": {
+          "identity": "m2_t77 (HD-2D 3D scene prop: 石雕砖纹与风化质感)",
+          "mustKeep": [
+            "exact 3D perspective footprint, silhouette contour, and transparent outer bounds",
+            "clean single outer dark outline — never double-outline small props"
+          ],
+          "enhance": [
+            "chiseled stone blocks, subtle moss/weathering cracks, crisp architectural highlights"
+          ],
+          "forbid": [
+            "no text, no frame, no ground shadow, no outer glow, no blur, no soft anti-aliased fringes",
+            "never draw double outlines or shifted ghost edges inside the silhouette"
+          ]
+        },
+        "lockConfig": {
+          "lockSilhouette": true,
+          "lockOutline": true,
+          "optimalAlign": true,
+          "sameFamilyLock": true,
+          "regionLock": true,
+          "regionRadius": 1,
+          "familyDist": 0.26,
+          "neighborSwapDist": 0.17,
+          "shadeColors": 48
+        },
+        "postProcess": {
+          "temporalStabilize": false,
+          "headBobLock": false,
+          "lrMirrorLock": false
+        }
+      }
+    },
+    {
+      "name": "m2_t79",
+      "file": "m2_t79.png",
+      "sourceFile": "unity/Assets/Resources/Retro/props/m2_t79.png",
+      "w": 16,
+      "h": 16,
+      "col": 0,
+      "row": 1,
+      "x": 0.06,
+      "y": 0.43333333333333335,
+      "rw": 0.08,
+      "rh": 0.13333333333333333,
+      "profile": {
+        "archetype": "prop_3d",
+        "label": "3D 场景立体道具（材质定向 + 单层净边）",
+        "subject": "m2_t79 (HD-2D 3D scene prop: 木质纹理与金属包边)",
+        "materials": [
+          "wood"
+        ],
+        "features": {
+          "frameW": 16,
+          "frameH": 16,
+          "cols": 1,
+          "rows": 1,
+          "sizeClass": "tiny",
+          "hasFace": false,
+          "isChibi": false,
+          "isAnimated": false,
+          "staticRatio": 0,
+          "bobRatio": 0,
+          "hasHeadBob": false,
+          "lrMirrorRatio": 0,
+          "signals": {
+            "opaque": 256,
+            "uniqueColors": 16,
+            "skinTopRatio": 0.008,
+            "eyeWhitePx": 8,
+            "metallicRatio": 0.004,
+            "foliageRatio": 0,
+            "vibrantRatio": 0.281,
+            "darkOutlineRatio": 0.109,
+            "fillRatio": 1
+          }
+        },
+        "promptDirectives": {
+          "identity": "m2_t79 (HD-2D 3D scene prop: 木质纹理与金属包边)",
+          "mustKeep": [
+            "exact 3D perspective footprint, silhouette contour, and transparent outer bounds",
+            "clean single outer dark outline — never double-outline small props"
+          ],
+          "enhance": [
+            "warm wood grain planks, beveled edges, subtle iron brackets/nails"
+          ],
+          "forbid": [
+            "no text, no frame, no ground shadow, no outer glow, no blur, no soft anti-aliased fringes",
+            "never draw double outlines or shifted ghost edges inside the silhouette"
+          ]
+        },
+        "lockConfig": {
+          "lockSilhouette": true,
+          "lockOutline": true,
+          "optimalAlign": true,
+          "sameFamilyLock": true,
+          "regionLock": true,
+          "regionRadius": 1,
+          "familyDist": 0.26,
+          "neighborSwapDist": 0.17,
+          "shadeColors": 48
+        },
+        "postProcess": {
+          "temporalStabilize": false,
+          "headBobLock": false,
+          "lrMirrorLock": false
+        }
+      }
+    },
+    {
+      "name": "m2_t85",
+      "file": "m2_t85.png",
+      "sourceFile": "unity/Assets/Resources/Retro/props/m2_t85.png",
+      "w": 16,
+      "h": 16,
+      "col": 1,
+      "row": 1,
+      "x": 0.26,
+      "y": 0.43333333333333335,
+      "rw": 0.08,
+      "rh": 0.13333333333333333,
+      "profile": {
+        "archetype": "prop_3d",
+        "label": "3D 场景立体道具（材质定向 + 单层净边）",
+        "subject": "m2_t85 (HD-2D 3D scene prop: 木质纹理与金属包边)",
+        "materials": [
+          "wood"
+        ],
+        "features": {
+          "frameW": 16,
+          "frameH": 16,
+          "cols": 1,
+          "rows": 1,
+          "sizeClass": "tiny",
+          "hasFace": false,
+          "isChibi": false,
+          "isAnimated": false,
+          "staticRatio": 0,
+          "bobRatio": 0,
+          "hasHeadBob": false,
+          "lrMirrorRatio": 0,
+          "signals": {
+            "opaque": 255,
+            "uniqueColors": 26,
+            "skinTopRatio": 0.102,
+            "eyeWhitePx": 2,
+            "metallicRatio": 0.051,
+            "foliageRatio": 0.004,
+            "vibrantRatio": 0.216,
+            "darkOutlineRatio": 0.2,
+            "fillRatio": 0.996
+          }
+        },
+        "promptDirectives": {
+          "identity": "m2_t85 (HD-2D 3D scene prop: 木质纹理与金属包边)",
+          "mustKeep": [
+            "exact 3D perspective footprint, silhouette contour, and transparent outer bounds",
+            "clean single outer dark outline — never double-outline small props"
+          ],
+          "enhance": [
+            "warm wood grain planks, beveled edges, subtle iron brackets/nails"
+          ],
+          "forbid": [
+            "no text, no frame, no ground shadow, no outer glow, no blur, no soft anti-aliased fringes",
+            "never draw double outlines or shifted ghost edges inside the silhouette"
+          ]
+        },
+        "lockConfig": {
+          "lockSilhouette": true,
+          "lockOutline": true,
+          "optimalAlign": true,
+          "sameFamilyLock": true,
+          "regionLock": true,
+          "regionRadius": 1,
+          "familyDist": 0.26,
+          "neighborSwapDist": 0.17,
+          "shadeColors": 48
+        },
+        "postProcess": {
+          "temporalStabilize": false,
+          "headBobLock": false,
+          "lrMirrorLock": false
+        }
+      }
+    },
+    {
+      "name": "m2_t91",
+      "file": "m2_t91.png",
+      "sourceFile": "unity/Assets/Resources/Retro/props/m2_t91.png",
+      "w": 16,
+      "h": 16,
+      "col": 2,
+      "row": 1,
+      "x": 0.46,
+      "y": 0.43333333333333335,
+      "rw": 0.08,
+      "rh": 0.13333333333333333,
+      "profile": {
+        "archetype": "prop_3d",
+        "label": "3D 场景立体道具（材质定向 + 单层净边）",
+        "subject": "m2_t91 (HD-2D 3D scene prop: 木质纹理与金属包边)",
+        "materials": [
+          "wood"
+        ],
+        "features": {
+          "frameW": 16,
+          "frameH": 16,
+          "cols": 1,
+          "rows": 1,
+          "sizeClass": "tiny",
+          "hasFace": false,
+          "isChibi": false,
+          "isAnimated": false,
+          "staticRatio": 0,
+          "bobRatio": 0,
+          "hasHeadBob": false,
+          "lrMirrorRatio": 0,
+          "signals": {
+            "opaque": 103,
+            "uniqueColors": 8,
+            "skinTopRatio": 0.233,
+            "eyeWhitePx": 0,
+            "metallicRatio": 0,
+            "foliageRatio": 0,
+            "vibrantRatio": 0,
+            "darkOutlineRatio": 0.272,
+            "fillRatio": 0.402
+          }
+        },
+        "promptDirectives": {
+          "identity": "m2_t91 (HD-2D 3D scene prop: 木质纹理与金属包边)",
+          "mustKeep": [
+            "exact 3D perspective footprint, silhouette contour, and transparent outer bounds",
+            "clean single outer dark outline — never double-outline small props"
+          ],
+          "enhance": [
+            "warm wood grain planks, beveled edges, subtle iron brackets/nails"
+          ],
+          "forbid": [
+            "no text, no frame, no ground shadow, no outer glow, no blur, no soft anti-aliased fringes",
+            "never draw double outlines or shifted ghost edges inside the silhouette"
+          ]
+        },
+        "lockConfig": {
+          "lockSilhouette": true,
+          "lockOutline": true,
+          "optimalAlign": true,
+          "sameFamilyLock": true,
+          "regionLock": true,
+          "regionRadius": 1,
+          "familyDist": 0.26,
+          "neighborSwapDist": 0.17,
+          "shadeColors": 48
+        },
+        "postProcess": {
+          "temporalStabilize": false,
+          "headBobLock": false,
+          "lrMirrorLock": false
+        }
+      }
+    },
+    {
+      "name": "m2_t92",
+      "file": "m2_t92.png",
+      "sourceFile": "unity/Assets/Resources/Retro/props/m2_t92.png",
+      "w": 16,
+      "h": 16,
+      "col": 3,
+      "row": 1,
+      "x": 0.66,
+      "y": 0.43333333333333335,
+      "rw": 0.08,
+      "rh": 0.13333333333333333,
+      "profile": {
+        "archetype": "prop_3d",
+        "label": "3D 场景立体道具（材质定向 + 单层净边）",
+        "subject": "m2_t92 (HD-2D 3D scene prop: 木质纹理与金属包边)",
+        "materials": [
+          "wood"
+        ],
+        "features": {
+          "frameW": 16,
+          "frameH": 16,
+          "cols": 1,
+          "rows": 1,
+          "sizeClass": "tiny",
+          "hasFace": false,
+          "isChibi": false,
+          "isAnimated": false,
+          "staticRatio": 0,
+          "bobRatio": 0,
+          "hasHeadBob": false,
+          "lrMirrorRatio": 0,
+          "signals": {
+            "opaque": 81,
+            "uniqueColors": 9,
+            "skinTopRatio": 0.235,
+            "eyeWhitePx": 0,
+            "metallicRatio": 0,
+            "foliageRatio": 0,
+            "vibrantRatio": 0,
+            "darkOutlineRatio": 0.383,
+            "fillRatio": 0.316
+          }
+        },
+        "promptDirectives": {
+          "identity": "m2_t92 (HD-2D 3D scene prop: 木质纹理与金属包边)",
+          "mustKeep": [
+            "exact 3D perspective footprint, silhouette contour, and transparent outer bounds",
+            "clean single outer dark outline — never double-outline small props"
+          ],
+          "enhance": [
+            "warm wood grain planks, beveled edges, subtle iron brackets/nails"
+          ],
+          "forbid": [
+            "no text, no frame, no ground shadow, no outer glow, no blur, no soft anti-aliased fringes",
+            "never draw double outlines or shifted ghost edges inside the silhouette"
+          ]
+        },
+        "lockConfig": {
+          "lockSilhouette": true,
+          "lockOutline": true,
+          "optimalAlign": true,
+          "sameFamilyLock": true,
+          "regionLock": true,
+          "regionRadius": 1,
+          "familyDist": 0.26,
+          "neighborSwapDist": 0.17,
+          "shadeColors": 48
+        },
+        "postProcess": {
+          "temporalStabilize": false,
+          "headBobLock": false,
+          "lrMirrorLock": false
+        }
+      }
+    },
+    {
+      "name": "m2_t125",
+      "file": "m2_t125.png",
+      "sourceFile": "unity/Assets/Resources/Retro/props/m2_t125.png",
+      "w": 16,
+      "h": 16,
+      "col": 4,
+      "row": 1,
+      "x": 0.86,
+      "y": 0.43333333333333335,
+      "rw": 0.08,
+      "rh": 0.13333333333333333,
+      "profile": {
+        "archetype": "prop_3d",
+        "label": "3D 场景立体道具（材质定向 + 单层净边）",
+        "subject": "m2_t125 (HD-2D 3D scene prop: 木质纹理与金属包边)",
+        "materials": [
+          "wood"
+        ],
+        "features": {
+          "frameW": 16,
+          "frameH": 16,
+          "cols": 1,
+          "rows": 1,
+          "sizeClass": "tiny",
+          "hasFace": false,
+          "isChibi": false,
+          "isAnimated": false,
+          "staticRatio": 0,
+          "bobRatio": 0,
+          "hasHeadBob": false,
+          "lrMirrorRatio": 0,
+          "signals": {
+            "opaque": 154,
+            "uniqueColors": 15,
+            "skinTopRatio": 0.058,
+            "eyeWhitePx": 4,
+            "metallicRatio": 0.065,
+            "foliageRatio": 0,
+            "vibrantRatio": 0.013,
+            "darkOutlineRatio": 0,
+            "fillRatio": 0.602
+          }
+        },
+        "promptDirectives": {
+          "identity": "m2_t125 (HD-2D 3D scene prop: 木质纹理与金属包边)",
+          "mustKeep": [
+            "exact 3D perspective footprint, silhouette contour, and transparent outer bounds",
+            "clean single outer dark outline — never double-outline small props"
+          ],
+          "enhance": [
+            "warm wood grain planks, beveled edges, subtle iron brackets/nails"
+          ],
+          "forbid": [
+            "no text, no frame, no ground shadow, no outer glow, no blur, no soft anti-aliased fringes",
+            "never draw double outlines or shifted ghost edges inside the silhouette"
+          ]
+        },
+        "lockConfig": {
+          "lockSilhouette": true,
+          "lockOutline": true,
+          "optimalAlign": true,
+          "sameFamilyLock": true,
+          "regionLock": true,
+          "regionRadius": 1,
+          "familyDist": 0.26,
+          "neighborSwapDist": 0.17,
+          "shadeColors": 48
+        },
+        "postProcess": {
+          "temporalStabilize": false,
+          "headBobLock": false,
+          "lrMirrorLock": false
+        }
+      }
+    },
+    {
+      "name": "m2_tall_86_87",
+      "file": "m2_tall_86_87.png",
+      "sourceFile": "unity/Assets/Resources/Retro/props/m2_tall_86_87.png",
+      "w": 16,
+      "h": 32,
+      "col": 0,
+      "row": 2,
+      "x": 0.06,
+      "y": 0.7,
+      "rw": 0.08,
+      "rh": 0.26666666666666666,
+      "profile": {
+        "archetype": "prop_3d",
+        "label": "3D 场景立体道具（材质定向 + 单层净边）",
+        "subject": "m2_tall_86_87 (HD-2D 3D scene prop: 木质纹理与金属包边)",
+        "materials": [
+          "wood"
+        ],
+        "features": {
+          "frameW": 16,
+          "frameH": 32,
+          "cols": 1,
+          "rows": 1,
+          "sizeClass": "small",
+          "hasFace": false,
+          "isChibi": false,
+          "isAnimated": false,
+          "staticRatio": 0,
+          "bobRatio": 0,
+          "hasHeadBob": false,
+          "lrMirrorRatio": 0,
+          "signals": {
+            "opaque": 183,
+            "uniqueColors": 14,
+            "skinTopRatio": 0,
+            "eyeWhitePx": 28,
+            "metallicRatio": 0.055,
+            "foliageRatio": 0,
+            "vibrantRatio": 0.377,
+            "darkOutlineRatio": 0,
+            "fillRatio": 0.357
+          }
+        },
+        "promptDirectives": {
+          "identity": "m2_tall_86_87 (HD-2D 3D scene prop: 木质纹理与金属包边)",
+          "mustKeep": [
+            "exact 3D perspective footprint, silhouette contour, and transparent outer bounds",
+            "clean single outer dark outline — never double-outline small props"
+          ],
+          "enhance": [
+            "warm wood grain planks, beveled edges, subtle iron brackets/nails"
+          ],
+          "forbid": [
+            "no text, no frame, no ground shadow, no outer glow, no blur, no soft anti-aliased fringes",
+            "never draw double outlines or shifted ghost edges inside the silhouette"
+          ]
+        },
+        "lockConfig": {
+          "lockSilhouette": true,
+          "lockOutline": true,
+          "optimalAlign": true,
+          "sameFamilyLock": true,
+          "regionLock": true,
+          "regionRadius": 1,
+          "familyDist": 0.26,
+          "neighborSwapDist": 0.17,
+          "shadeColors": 48
+        },
+        "postProcess": {
+          "temporalStabilize": false,
+          "headBobLock": false,
+          "lrMirrorLock": false
+        }
+      }
+    },
+    {
+      "name": "m2_wide_80_81",
+      "file": "m2_wide_80_81.png",
+      "sourceFile": "unity/Assets/Resources/Retro/props/m2_wide_80_81.png",
+      "w": 32,
+      "h": 16,
+      "col": 1,
+      "row": 2,
+      "x": 0.22,
+      "y": 0.7666666666666667,
+      "rw": 0.16,
+      "rh": 0.13333333333333333,
+      "profile": {
+        "archetype": "prop_3d",
+        "label": "3D 场景立体道具（材质定向 + 单层净边）",
+        "subject": "m2_wide_80_81 (HD-2D 3D scene prop: 木质纹理与金属包边)",
+        "materials": [
+          "wood"
+        ],
+        "features": {
+          "frameW": 32,
+          "frameH": 16,
+          "cols": 1,
+          "rows": 1,
+          "sizeClass": "small",
+          "hasFace": false,
+          "isChibi": false,
+          "isAnimated": false,
+          "staticRatio": 0,
+          "bobRatio": 0,
+          "hasHeadBob": false,
+          "lrMirrorRatio": 0,
+          "signals": {
+            "opaque": 377,
+            "uniqueColors": 18,
+            "skinTopRatio": 0.021,
+            "eyeWhitePx": 101,
+            "metallicRatio": 0.016,
+            "foliageRatio": 0,
+            "vibrantRatio": 0.042,
+            "darkOutlineRatio": 0.061,
+            "fillRatio": 0.736
+          }
+        },
+        "promptDirectives": {
+          "identity": "m2_wide_80_81 (HD-2D 3D scene prop: 木质纹理与金属包边)",
+          "mustKeep": [
+            "exact 3D perspective footprint, silhouette contour, and transparent outer bounds",
+            "clean single outer dark outline — never double-outline small props"
+          ],
+          "enhance": [
+            "warm wood grain planks, beveled edges, subtle iron brackets/nails"
+          ],
+          "forbid": [
+            "no text, no frame, no ground shadow, no outer glow, no blur, no soft anti-aliased fringes",
+            "never draw double outlines or shifted ghost edges inside the silhouette"
+          ]
+        },
+        "lockConfig": {
+          "lockSilhouette": true,
+          "lockOutline": true,
+          "optimalAlign": true,
+          "sameFamilyLock": true,
+          "regionLock": true,
+          "regionRadius": 1,
+          "familyDist": 0.26,
+          "neighborSwapDist": 0.17,
+          "shadeColors": 48
+        },
+        "postProcess": {
+          "temporalStabilize": false,
+          "headBobLock": false,
+          "lrMirrorLock": false
+        }
+      }
+    },
+    {
+      "name": "m2_wide_82_83",
+      "file": "m2_wide_82_83.png",
+      "sourceFile": "unity/Assets/Resources/Retro/props/m2_wide_82_83.png",
+      "w": 32,
+      "h": 16,
+      "col": 2,
+      "row": 2,
+      "x": 0.42,
+      "y": 0.7666666666666667,
+      "rw": 0.16,
+      "rh": 0.13333333333333333,
+      "profile": {
+        "archetype": "prop_3d",
+        "label": "3D 场景立体道具（材质定向 + 单层净边）",
+        "subject": "m2_wide_82_83 (HD-2D 3D scene prop: 木质纹理与金属包边)",
+        "materials": [
+          "wood"
+        ],
+        "features": {
+          "frameW": 32,
+          "frameH": 16,
+          "cols": 1,
+          "rows": 1,
+          "sizeClass": "small",
+          "hasFace": false,
+          "isChibi": false,
+          "isAnimated": false,
+          "staticRatio": 0,
+          "bobRatio": 0,
+          "hasHeadBob": false,
+          "lrMirrorRatio": 0,
+          "signals": {
+            "opaque": 377,
+            "uniqueColors": 18,
+            "skinTopRatio": 0.019,
+            "eyeWhitePx": 100,
+            "metallicRatio": 0.013,
+            "foliageRatio": 0,
+            "vibrantRatio": 0.042,
+            "darkOutlineRatio": 0.066,
+            "fillRatio": 0.736
+          }
+        },
+        "promptDirectives": {
+          "identity": "m2_wide_82_83 (HD-2D 3D scene prop: 木质纹理与金属包边)",
+          "mustKeep": [
+            "exact 3D perspective footprint, silhouette contour, and transparent outer bounds",
+            "clean single outer dark outline — never double-outline small props"
+          ],
+          "enhance": [
+            "warm wood grain planks, beveled edges, subtle iron brackets/nails"
+          ],
+          "forbid": [
+            "no text, no frame, no ground shadow, no outer glow, no blur, no soft anti-aliased fringes",
+            "never draw double outlines or shifted ghost edges inside the silhouette"
+          ]
+        },
+        "lockConfig": {
+          "lockSilhouette": true,
+          "lockOutline": true,
+          "optimalAlign": true,
+          "sameFamilyLock": true,
+          "regionLock": true,
+          "regionRadius": 1,
+          "familyDist": 0.26,
+          "neighborSwapDist": 0.17,
+          "shadeColors": 48
+        },
+        "postProcess": {
+          "temporalStabilize": false,
+          "headBobLock": false,
+          "lrMirrorLock": false
+        }
+      }
+    }
+  ],
+  "ref": "art-hd/full/props/props_atlas_2/ref.png",
+  "prompt": "Pixel art RPG props sheet redraw. The image shows a 5 columns x 3 rows grid of retro JRPG environment prop sprites (trees, pillars, chests, doors, signs, statues, furniture) on a flat magenta background (#ff00ff), each cell is a 80x80 pixel grid where every pixel is a 3x3 square block.\nRedraw EVERY prop in its EXACT cell position and silhouette as crisp HD-2D JRPG pixel art on the SAME pixel grid.\nKeep: exact position, size, silhouette, dark outline, and original colors of every prop; keep the flat magenta background (#ff00ff) everywhere outside each prop; no text, no borders, no ground shadows, no blur, no soft anti-aliasing.\nImprove: crisp wood/stone/metal/foliage pixel textures, 2-3 tone shading ramps, highlights, and depth — clearly recognizable as the exact same props.\nOutput must be crisp pixel art made of uniform square blocks. Project art direction: Modern HD-2D JRPG pixel art for a remake of a 2006 mobile JRPG: bright anime-style colors, crisp pixel clusters, hue-shifted shading, readable at small size. Faithful to the original design.",
+  "status": "done",
+  "qa": {
+    "pass": true,
+    "passedProps": 13,
+    "totalProps": 13,
+    "results": [
+      {
+        "name": "m2_t69",
+        "pass": true,
+        "metrics": {
+          "silhouette": 1,
+          "colorMatch": 0.996,
+          "colorBalance": 0.932,
+          "palette": 1,
+          "detail": 0.268
+        }
+      },
+      {
+        "name": "m2_t70",
+        "pass": true,
+        "metrics": {
+          "silhouette": 1,
+          "colorMatch": 0.967,
+          "colorBalance": 0.983,
+          "palette": 1,
+          "detail": 0.212
+        }
+      },
+      {
+        "name": "m2_t71",
+        "pass": true,
+        "metrics": {
+          "silhouette": 1,
+          "colorMatch": 0.984,
+          "colorBalance": 0.952,
+          "palette": 1,
+          "detail": 0.23
+        }
+      },
+      {
+        "name": "m2_t75",
+        "pass": true,
+        "metrics": {
+          "silhouette": 1,
+          "colorMatch": 0.917,
+          "colorBalance": 0.966,
+          "palette": 1,
+          "detail": 0.426
+        }
+      },
+      {
+        "name": "m2_t77",
+        "pass": true,
+        "metrics": {
+          "silhouette": 0.989,
+          "colorMatch": 0.872,
+          "colorBalance": 0.924,
+          "palette": 1,
+          "detail": 0.61
+        }
+      },
+      {
+        "name": "m2_t79",
+        "pass": true,
+        "metrics": {
+          "silhouette": 1,
+          "colorMatch": 1,
+          "colorBalance": 0.949,
+          "palette": 1,
+          "detail": 0.196
+        }
+      },
+      {
+        "name": "m2_t85",
+        "pass": true,
+        "metrics": {
+          "silhouette": 1,
+          "colorMatch": 0.988,
+          "colorBalance": 0.98,
+          "palette": 1,
+          "detail": 0.173
+        }
+      },
+      {
+        "name": "m2_t91",
+        "pass": true,
+        "metrics": {
+          "silhouette": 0.99,
+          "colorMatch": 0.942,
+          "colorBalance": 0.956,
+          "palette": 1,
+          "detail": 0.284
+        }
+      },
+      {
+        "name": "m2_t92",
+        "pass": true,
+        "metrics": {
+          "silhouette": 0.988,
+          "colorMatch": 0.938,
+          "colorBalance": 0.908,
+          "palette": 1,
+          "detail": 0.352
+        }
+      },
+      {
+        "name": "m2_t125",
+        "pass": true,
+        "metrics": {
+          "silhouette": 0.975,
+          "colorMatch": 0.987,
+          "colorBalance": 0.923,
+          "palette": 1,
+          "detail": 0.216
+        }
+      },
+      {
+        "name": "m2_tall_86_87",
+        "pass": true,
+        "metrics": {
+          "silhouette": 1,
+          "colorMatch": 0.929,
+          "colorBalance": 0.902,
+          "palette": 1,
+          "detail": 0.376
+        }
+      },
+      {
+        "name": "m2_wide_80_81",
+        "pass": true,
+        "metrics": {
+          "silhouette": 0.997,
+          "colorMatch": 0.947,
+          "colorBalance": 0.962,
+          "palette": 1,
+          "detail": 0.254
+        }
+      },
+      {
+        "name": "m2_wide_82_83",
+        "pass": true,
+        "metrics": {
+          "silhouette": 0.997,
+          "colorMatch": 0.867,
+          "colorBalance": 0.975,
+          "palette": 1,
+          "detail": 0.207
+        }
+      }
+    ]
+  },
+  "profile": {
+    "archetype": "prop_3d",
+    "label": "3D 场景立体道具图集（按件材质定向 + 单层净边）",
+    "materials": [
+      "wood",
+      "stone"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+    "content": {
+        "components": {
+            "conversion": {
+                "rules": [
+                    {
+                        "format": "PCM",
+                        "maxBytes": null,
+                        "sampleRate": 0
+                    }
+                ]
+            }
+        },
+        "guid": "c947ff1f-4d83-46ef-bd8c-8048ad2e9a48",
+        "name": "Default Quality",
+        "parentRef": {
+            "kind": "root"
+        },
+        "type": "Conversion"
+    },
+    "harkenDocument": {
+        "id": "c947ff1f-4d83-46ef-bd8c-8048ad2e9a48",
+        "projectId": "4e8ca3de-204c-4cec-9066-692613ce0579",
+        "schemaVersion": 10,
+        "type": "project.conversion"
+    }
+}

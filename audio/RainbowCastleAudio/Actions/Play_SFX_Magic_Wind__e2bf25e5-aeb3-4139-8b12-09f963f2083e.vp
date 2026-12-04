@@ -1,0 +1,26 @@
+{
+    "content": {
+        "actions": [
+            {
+                "delay": 0,
+                "targetRef": {
+                    "documentId": "42a4ca3e-2d2c-42e7-aa28-c2ab22975da5",
+                    "id": "42a4ca3e-2d2c-42e7-aa28-c2ab22975da5"
+                },
+                "type": "Play"
+            }
+        ],
+        "guid": "e2bf25e5-aeb3-4139-8b12-09f963f2083e",
+        "name": "Play_SFX_Magic_Wind",
+        "parentRef": {
+            "kind": "root"
+        },
+        "type": "Action"
+    },
+    "harkenDocument": {
+        "id": "e2bf25e5-aeb3-4139-8b12-09f963f2083e",
+        "projectId": "4e8ca3de-204c-4cec-9066-692613ce0579",
+        "schemaVersion": 10,
+        "type": "project.action"
+    }
+}

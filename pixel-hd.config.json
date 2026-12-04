@@ -1,0 +1,61 @@
+{
+  "project": "彩虹城堡1·七彩宝石篇 HD-2D 重制",
+  "scale": 2,
+  "workDir": "art-hd",
+  "style": "Modern HD-2D JRPG pixel art for a remake of a 2006 mobile JRPG: bright anime-style colors, crisp pixel clusters, hue-shifted shading, readable at small size. Faithful to the original character design.",
+  "ai": {
+    "model": "gemini-3-pro-image",
+    "provider": "xd",
+    "quality": "high",
+    "note": "用户 2026-12-01 选定：参考图保真度最好"
+  },
+  "lockSilhouette": true,
+  "lockOutline": true,
+  "thresholds": {
+    "silhouette": 0.9,
+    "colorMatch": 0.75,
+    "colorBalance": 0.8,
+    "palette": 0.99
+  },
+  "actors": {
+    "files": [
+      "content/rc1/actors.json",
+      "unity/Assets/StreamingAssets/ContentPacks/rc1/actors.json"
+    ],
+    "playableField": "isPlayable"
+  },
+  "sources": [
+    {
+      "kind": "walk",
+      "label": "行走图",
+      "when": "playable",
+      "file": "unity/Assets/Resources/Retro/sprite/{spriteId}.png",
+      "cols": 3,
+      "rows": 4,
+      "keyFrame": [2, 1],
+      "rowNames": ["walking away (back view)", "walking right (side view)", "walking toward camera (front view)", "walking left (side view)"],
+      "rowLabels": ["背面", "朝右", "正面", "朝左"],
+      "colLabels": ["迈步 1", "站立", "迈步 2"],
+      "publish": {
+        "file": "unity/Assets/Resources/HD/sprite/{slug}.png",
+        "resourcePath": "HD/sprite/{slug}",
+        "fields": { "fieldSprite": "{resourcePath}", "spritePixelScale": "{scale}" }
+      }
+    },
+    {
+      "kind": "battle",
+      "label": "战斗图",
+      "when": "enemy",
+      "file": "unity/Assets/Resources/Retro/fighter/{fighterImgId}.png",
+      "cols": 1,
+      "rows": 1,
+      "keyFrame": [0, 0],
+      "rowLabels": ["战斗图"],
+      "publish": {
+        "file": "unity/Assets/Resources/HD/fighter/{slug}.png",
+        "resourcePath": "HD/fighter/{slug}",
+        "fields": { "battleSprite": "{resourcePath}", "spritePixelScale": "{scale}" }
+      }
+    }
+  ]
+}

@@ -1,0 +1,119 @@
+{
+    "content": {
+        "children": [
+        ],
+        "components": {
+            "sound": {
+                "sources": {
+                    "localized": {
+                    },
+                    "plain": {
+                        "active": "fafe5a5e-118d-4a82-88e6-3c6342fecfc0",
+                        "entries": [
+                            {
+                                "entryId": "fafe5a5e-118d-4a82-88e6-3c6342fecfc0",
+                                "name": "bgm_3",
+                                "sourceId": 2781222181
+                            }
+                        ],
+                        "platforms": {
+                        }
+                    }
+                }
+            },
+            "spatial": {
+                "spatializationMix": 1
+            }
+        },
+        "fieldGroups": {
+            "platforms": {
+                "3c0fefda-73e4-4338-81c2-d7d42bbcd5b3": {
+                    "conversion": {
+                        "inherit": false,
+                        "values": {
+                            "settingsRef": "c0bc1504-bd1a-4540-a0b2-8d7b5af47ff1"
+                        }
+                    }
+                },
+                "6483ab08-96df-4c27-a652-5669d22078e9": {
+                    "conversion": {
+                        "inherit": false,
+                        "values": {
+                            "settingsRef": "c0bc1504-bd1a-4540-a0b2-8d7b5af47ff1"
+                        }
+                    }
+                },
+                "b33b9f12-2ad0-4b47-a458-8274aa598895": {
+                    "conversion": {
+                        "inherit": false,
+                        "values": {
+                            "settingsRef": "c0bc1504-bd1a-4540-a0b2-8d7b5af47ff1"
+                        }
+                    }
+                },
+                "e3a65234-f427-422b-8e4c-23526cf8c995": {
+                    "conversion": {
+                        "inherit": false,
+                        "values": {
+                            "settingsRef": "c0bc1504-bd1a-4540-a0b2-8d7b5af47ff1"
+                        }
+                    }
+                }
+            },
+            "shared": {
+                "conversion": {
+                    "inherit": false,
+                    "values": {
+                        "settingsRef": "00000000-0000-0000-0000-000000000000"
+                    }
+                },
+                "effect": {
+                    "inherit": true,
+                    "values": {
+                        "effects": [
+                        ]
+                    }
+                },
+                "output": {
+                    "inherit": true,
+                    "values": {
+                        "outputBusRef": "96685572-05c4-4e4c-af71-aeb3cd3a2ca0",
+                        "outputBusVolume": 0
+                    }
+                },
+                "send": {
+                    "inherit": true,
+                    "values": {
+                        "sends": [
+                        ]
+                    }
+                },
+                "spatialRating": {
+                    "inherit": true,
+                    "values": {
+                        "spatialAttenuationDistanceScaling": 1,
+                        "spatialAttenuationRef": "00000000-0000-0000-0000-000000000000",
+                        "spatialIs3DEnabled": false,
+                        "spatialPanning": 0
+                    }
+                }
+            }
+        },
+        "guid": "165e6f45-4ad5-4b1f-92a3-b03e5f438a15",
+        "name": "bgm_3",
+        "order": 3,
+        "parentRef": {
+            "kind": "root"
+        },
+        "playableProperties": {
+            "presence": "0000000000000000"
+        },
+        "type": "Sound"
+    },
+    "harkenDocument": {
+        "id": "165e6f45-4ad5-4b1f-92a3-b03e5f438a15",
+        "projectId": "4e8ca3de-204c-4cec-9066-692613ce0579",
+        "schemaVersion": 10,
+        "type": "project.layer"
+    }
+}

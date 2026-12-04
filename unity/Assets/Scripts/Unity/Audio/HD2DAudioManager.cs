@@ -1,0 +1,336 @@
+using System;
+using System.Collections.Generic;
+using System.Text.RegularExpressions;
+using Harken;
+using Harken.Unity;
+using UnityEngine;
+
+namespace RainbowEngine.Unity.Audio
+{
+    /// <summary>
+    /// Formal HD-2D Audio Manager powered by XD's Harken Audio Engine (com.harken.core 0.10.0).
+    /// - Drives all 16 authentic Rainbow Castle BGM tracks (Play_BGM_0..18) with smooth crossfading.
+    /// - Preloads all 15 HD-2D JRPG SFX packs (UI / Footsteps / Combat / Magic) for zero-latency playback.
+    /// - Supports Harken Studio live profiler connection & PlayerPrefs volume/mute persistence.
+    /// </summary>
+    public sealed class HD2DAudioManager : MonoBehaviour
+    {
+        public const string PrefMasterVolume = "RainbowCastle.Audio.MasterVolume";
+        public const string PrefMuted = "RainbowCastle.Audio.Muted";
+
+        private static readonly HashSet<int> ValidBgmTracks = new HashSet<int>
+        {
+            0, 1, 2, 3, 4, 5, 7, 8, 10, 11, 12, 13, 15, 16, 17, 18
+        };
+
+        private static readonly string[] PreloadSfxActions =
+        {
+            "Play_SFX_UI_Cursor",
+            "Play_SFX_UI_Confirm",
+            "Play_SFX_UI_Cancel",
+            "Play_SFX_Dialog_Blip",
+            "Play_SFX_Footstep",
+            "Play_SFX_Chest_Open",
+            "Play_SFX_Battle_Encounter",
+            "Play_SFX_Battle_Slash",
+            "Play_SFX_Battle_Crit",
+            "Play_SFX_Battle_Hit",
+            "Play_SFX_Magic_Fire",
+            "Play_SFX_Magic_Wind",
+            "Play_SFX_Magic_Thunder",
+            "Play_SFX_Magic_Explode",
+            "Play_SFX_Magic_Heal",
+        };
+
+        public static HD2DAudioManager Instance { get; private set; }
+
+        public bool IsHarkenReady => _harken != null && _harken.IsReady;
+        public int CurrentBgmTrackId => _currentBgmTrackId;
+        public int FieldBgmTrackId => _fieldBgmTrackId;
+        public float MasterVolume => _masterVolume;
+        public bool IsMuted => _isMuted;
+        public string LastPlayedAction => _lastPlayedAction;
+        public int SfxPlayedCount => _sfxPlayedCount;
+
+        private HarkenAudioSystem _harken;
+        private ActionPreparation _sfxPreload;
+        private ActionFiring _activeBgmFiring;
+        private int _currentBgmTrackId = -1;
+        private int _fieldBgmTrackId = 4; // Default SC1003 Rainbow Castle theme
+        private int _pendingBgmTrackId = -1;
+        private bool _pendingIsFieldBgm = true;
+        private float _masterVolume = 0.85f;
+        private bool _isMuted;
+        private float _lastFootstepTime = -10f;
+        private string _lastPlayedAction = string.Empty;
+        private int _sfxPlayedCount;
+
+        public static HD2DAudioManager EnsureInstance()
+        {
+            if (Instance != null) return Instance;
+            var existing = FindFirstObjectByType<HD2DAudioManager>();
+            if (existing != null)
+            {
+                Instance = existing;
+                return existing;
+            }
+
+            var go = new GameObject("HD2D_HarkenAudioManager");
+            DontDestroyOnLoad(go);
+            Instance = go.AddComponent<HD2DAudioManager>();
+            return Instance;
+        }
+
+        private void Awake()
+        {
+            if (Instance != null && Instance != this)
+            {
+                Destroy(gameObject);
+                return;
+            }
+            Instance = this;
+            DontDestroyOnLoad(gameObject);
+
+            _masterVolume = Mathf.Clamp01(PlayerPrefs.GetFloat(PrefMasterVolume, 0.85f));
+            _isMuted = PlayerPrefs.GetInt(PrefMuted, 0) != 0;
+
+            InitializeHarken();
+        }
+
+        private void OnDestroy()
+        {
+            if (_harken != null)
+            {
+                _harken.BecameReady -= HandleHarkenReady;
+            }
+            if (_activeBgmFiring.IsValid)
+            {
+                _activeBgmFiring.Stop(100);
+                _activeBgmFiring = default;
+            }
+            if (_sfxPreload != null)
+            {
+                _sfxPreload.Release();
+                _sfxPreload = null;
+            }
+            if (Instance == this) Instance = null;
+        }
+
+        private void InitializeHarken()
+        {
+            _harken = HarkenAudioSystem.Instance;
+            if (_harken == null)
+            {
+                _harken = FindFirstObjectByType<HarkenAudioSystem>();
+            }
+            if (_harken == null)
+            {
+                // Configure platform (Windows / macOS) cleanly on a root GameObject before Awake runs
+                var hostGo = new GameObject("HarkenAudioSystem");
+                hostGo.SetActive(false);
+                _harken = hostGo.AddComponent<HarkenAudioSystem>();
+                string platform = HarkenAudioSystem.CurrentPackBasePlatform();
+                if (!string.IsNullOrEmpty(platform))
+                {
+                    _harken.ConfigurePlatformBeforeStartup(platform);
+                }
+                hostGo.SetActive(true);
+            }
+
+            _harken.BecameReady += HandleHarkenReady;
+            if (_harken.IsReady)
+            {
+                HandleHarkenReady(_harken);
+            }
+        }
+
+        private void HandleHarkenReady(HarkenAudioSystem system)
+        {
+            ApplyMasterVolume();
+
+            // Preload all 15 SFX packs so combat & UI hits have zero cold I/O delay
+            if (system.Session != null && system.Session.IsActive && _sfxPreload == null)
+            {
+                var prepRes = system.Session.PrepareActions(PreloadSfxActions, system.Session.ProjectId, out _sfxPreload);
+                if (prepRes != VnResult.VN_OK)
+                {
+                    Debug.LogWarning($"[HD2DAudioManager] Harken SFX preload returned {prepRes}");
+                }
+            }
+
+            if (_pendingBgmTrackId >= 0)
+            {
+                int track = _pendingBgmTrackId;
+                bool isField = _pendingIsFieldBgm;
+                _pendingBgmTrackId = -1;
+                PlayBgmInternal(track, isField, 250);
+            }
+        }
+
+        public void SetMasterVolume(float volume)
+        {
+            _masterVolume = Mathf.Clamp01(volume);
+            PlayerPrefs.SetFloat(PrefMasterVolume, _masterVolume);
+            PlayerPrefs.Save();
+            ApplyMasterVolume();
+        }
+
+        public void SetMuted(bool muted)
+        {
+            _isMuted = muted;
+            PlayerPrefs.SetInt(PrefMuted, _isMuted ? 1 : 0);
+            PlayerPrefs.Save();
+            ApplyMasterVolume();
+        }
+
+        public bool ToggleMute()
+        {
+            SetMuted(!_isMuted);
+            return _isMuted;
+        }
+
+        private void ApplyMasterVolume()
+        {
+            if (!IsHarkenReady) return;
+            _harken.SetMasterVolume(_isMuted ? 0f : _masterVolume);
+        }
+
+        /// <summary>
+        /// Parses original script sound references like "4.mid", "12.mid", or "4" and plays the BGM.
+        /// </summary>
+        public void PlayBgmFromFile(string soundFile, uint fadeMs = 450)
+        {
+            if (string.IsNullOrWhiteSpace(soundFile)) return;
+            var m = Regex.Match(soundFile, @"(\d+)");
+            if (!m.Success || !int.TryParse(m.Groups[1].Value, out int trackId)) return;
+            PlayFieldBgm(trackId, fadeMs);
+        }
+
+        public void PlayFieldBgm(int trackId, uint fadeMs = 450)
+        {
+            if (!ValidBgmTracks.Contains(trackId)) return;
+            _fieldBgmTrackId = trackId;
+            PlayBgmInternal(trackId, true, fadeMs);
+        }
+
+        public void PlayBattleBgm(bool isBossBattle)
+        {
+            // Authentic Rainbow Castle 1: 1.mid = Boss/Forced Battle, 2.mid = Normal Battle
+            PlayBgmInternal(isBossBattle ? 1 : 2, false, 220);
+        }
+
+        public void PlayVictoryFanfare()
+        {
+            // Authentic Rainbow Castle 1: 3.mid = Victory Fanfare (one-shot)
+            PlayBgmInternal(3, false, 180);
+        }
+
+        public void RestoreFieldBgm(uint fadeMs = 450)
+        {
+            if (ValidBgmTracks.Contains(_fieldBgmTrackId))
+            {
+                PlayBgmInternal(_fieldBgmTrackId, true, fadeMs);
+            }
+        }
+
+        public void StopBgm(uint fadeMs = 350)
+        {
+            if (_activeBgmFiring.IsValid)
+            {
+                _activeBgmFiring.Stop(fadeMs);
+                _activeBgmFiring = default;
+            }
+            _currentBgmTrackId = -1;
+        }
+
+        private void PlayBgmInternal(int trackId, bool recordAsField, uint fadeMs)
+        {
+            if (!ValidBgmTracks.Contains(trackId)) return;
+            if (recordAsField) _fieldBgmTrackId = trackId;
+
+            if (!IsHarkenReady)
+            {
+                _pendingBgmTrackId = trackId;
+                _pendingIsFieldBgm = recordAsField;
+                return;
+            }
+
+            if (_currentBgmTrackId == trackId && _activeBgmFiring.IsValid)
+            {
+                return;
+            }
+
+            if (_activeBgmFiring.IsValid)
+            {
+                _activeBgmFiring.Stop(fadeMs);
+                _activeBgmFiring = default;
+            }
+
+            string actionName = $"Play_BGM_{trackId}";
+            string projectId = _harken.Session?.ProjectId;
+            var res = _harken.PlayAction(actionName, projectId, out ActionFiring firing);
+            if (res == VnResult.VN_OK)
+            {
+                _activeBgmFiring = firing;
+                _currentBgmTrackId = trackId;
+                _lastPlayedAction = actionName;
+            }
+            else
+            {
+                Debug.LogWarning($"[HD2DAudioManager] Harken PlayAction({actionName}) failed: {res} ({_harken.LastStartupError})");
+            }
+        }
+
+        public void PlaySfx(string actionName)
+        {
+            if (string.IsNullOrEmpty(actionName) || !IsHarkenReady) return;
+            var res = _harken.PlayAction(actionName, _harken.Session?.ProjectId, out _);
+            if (res == VnResult.VN_OK)
+            {
+                _lastPlayedAction = actionName;
+                _sfxPlayedCount++;
+            }
+        }
+
+        public void PlayUiCursor() => PlaySfx("Play_SFX_UI_Cursor");
+        public void PlayUiConfirm() => PlaySfx("Play_SFX_UI_Confirm");
+        public void PlayUiCancel() => PlaySfx("Play_SFX_UI_Cancel");
+        public void PlayDialogBlip() => PlaySfx("Play_SFX_Dialog_Blip");
+        public void PlayChestOpen() => PlaySfx("Play_SFX_Chest_Open");
+        public void PlayBattleEncounter() => PlaySfx("Play_SFX_Battle_Encounter");
+
+        public void PlayFootstep()
+        {
+            if (Time.unscaledTime - _lastFootstepTime < 0.24f) return;
+            _lastFootstepTime = Time.unscaledTime;
+            PlaySfx("Play_SFX_Footstep");
+        }
+
+        public void PlaySkillSfx(string vfxKey, bool isCrit, bool isHeal)
+        {
+            if (isHeal)
+            {
+                PlaySfx("Play_SFX_Magic_Heal");
+                return;
+            }
+
+            string key = (vfxKey ?? string.Empty).ToLowerInvariant();
+            if (key.Contains("fire") || key.Contains("flame") || key.Contains("burn"))
+                PlaySfx("Play_SFX_Magic_Fire");
+            else if (key.Contains("wind") || key.Contains("storm") || key.Contains("tornado"))
+                PlaySfx("Play_SFX_Magic_Wind");
+            else if (key.Contains("thunder") || key.Contains("lightning") || key.Contains("bolt"))
+                PlaySfx("Play_SFX_Magic_Thunder");
+            else if (key.Contains("explode") || key.Contains("blast") || key.Contains("meteor") || key.Contains("dark"))
+                PlaySfx("Play_SFX_Magic_Explode");
+            else if (key.Contains("heal") || key.Contains("cure") || key.Contains("holy") || key.Contains("buff"))
+                PlaySfx("Play_SFX_Magic_Heal");
+            else if (isCrit)
+                PlaySfx("Play_SFX_Battle_Crit");
+            else if (key.Contains("slash") || key.Contains("sword") || key.Contains("claw"))
+                PlaySfx("Play_SFX_Battle_Slash");
+            else
+                PlaySfx("Play_SFX_Battle_Hit");
+        }
+    }
+}

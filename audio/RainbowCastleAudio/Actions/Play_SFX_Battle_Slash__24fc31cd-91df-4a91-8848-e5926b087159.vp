@@ -1,0 +1,26 @@
+{
+    "content": {
+        "actions": [
+            {
+                "delay": 0,
+                "targetRef": {
+                    "documentId": "0dcf7324-5e56-4520-8706-ad9a9f6c12c6",
+                    "id": "0dcf7324-5e56-4520-8706-ad9a9f6c12c6"
+                },
+                "type": "Play"
+            }
+        ],
+        "guid": "24fc31cd-91df-4a91-8848-e5926b087159",
+        "name": "Play_SFX_Battle_Slash",
+        "parentRef": {
+            "kind": "root"
+        },
+        "type": "Action"
+    },
+    "harkenDocument": {
+        "id": "24fc31cd-91df-4a91-8848-e5926b087159",
+        "projectId": "4e8ca3de-204c-4cec-9066-692613ce0579",
+        "schemaVersion": 10,
+        "type": "project.action"
+    }
+}

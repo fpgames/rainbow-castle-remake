@@ -1,0 +1,102 @@
+{
+  "id": "fighter_21",
+  "category": "monsters",
+  "kind": "single",
+  "name": "黑暗祭司",
+  "fighterImgId": 21,
+  "sourceFile": "unity/Assets/Resources/Retro/fighter/21.png",
+  "w": 30,
+  "h": 47,
+  "cols": 1,
+  "rows": 1,
+  "bg": [
+    0,
+    255,
+    0
+  ],
+  "layout": {
+    "x": 0.14285714285714285,
+    "y": 0.11475409836065574,
+    "w": 0.7142857142857143,
+    "h": 0.7704918032786885
+  },
+  "ref": "art-hd/full/monsters/fighter_21/ref.png",
+  "status": "done",
+  "prompt": "Identified subject: 黑暗祭司 (humanoid RPG enemy/boss battle sprite) [monster_humanoid].\nMust preserve: exact stance, weapon/shield geometry, helmet/face proportions, and original color zones; clean readable face/visor and single outer dark outline without double-edge ghosting.\nTarget HD-2D detail: brushed armor speculars, cloth cloak folds, ornate trim highlights using 2-3 tone ramps of existing colors.\nStrictly avoid: no text, no frame, no ground shadow, no outer glow, no blur, no soft anti-aliased fringes; never draw double outlines or shifted ghost edges inside the silhouette.\nPixel art sprite redraw. The image shows ONE game battle monster sprite on a flat pure green background, drawn as big square pixels: a 60x94 pixel grid where every pixel is a 12x12 block.\nRedraw this exact battle monster as a higher-quality HD-2D style pixel art sprite on the SAME 60x94 pixel grid (same block size, same position in the image).\nKeep: identical pose, silhouette, proportions, shape, outfit/armor/features and their colors; keep the dark outline exactly where it is; keep the flat pure green background (#00ff00) everywhere outside the battle monster; no new accessories or weapons, no text, no frame, no ground shadow, no glow, no gradients, no blur, no soft anti-aliased edges, no painterly brushwork.\nImprove: cleaner shading with 2-3 tone ramps of the existing colors, crisp highlights, clearer eyes/details, material texture and depth — it must stay clearly recognizable as the exact same battle monster.\nOutput must be crisp pixel art made of uniform square blocks.\nProject art direction: Modern HD-2D JRPG pixel art for a remake of a 2006 mobile JRPG: bright anime-style colors, crisp pixel clusters, hue-shifted shading, readable at small size. Faithful to the original design.",
+  "qa": {
+    "metrics": {
+      "silhouette": 0.998,
+      "colorMatch": 0.973,
+      "colorBalance": 0.979,
+      "palette": 1,
+      "detail": 0.218
+    },
+    "pass": true,
+    "failed": []
+  },
+  "profile": {
+    "archetype": "monster_humanoid",
+    "label": "人形怪物 / 骑士 / 祭司（护脸护甲）",
+    "subject": "黑暗祭司 — hooded dark cultist priest in shadowed cloak wielding dark magic",
+    "materials": [
+      "armor_metal",
+      "cloth",
+      "skin_face"
+    ],
+    "features": {
+      "frameW": 30,
+      "frameH": 47,
+      "cols": 1,
+      "rows": 1,
+      "sizeClass": "medium",
+      "hasFace": true,
+      "isChibi": false,
+      "isAnimated": false,
+      "staticRatio": 0,
+      "bobRatio": 0,
+      "hasHeadBob": false,
+      "lrMirrorRatio": 0,
+      "signals": {
+        "opaque": 837,
+        "uniqueColors": 31,
+        "skinTopRatio": 0.065,
+        "eyeWhitePx": 9,
+        "metallicRatio": 0.116,
+        "foliageRatio": 0.008,
+        "vibrantRatio": 0.022,
+        "darkOutlineRatio": 0.081,
+        "fillRatio": 0.594
+      }
+    },
+    "promptDirectives": {
+      "identity": "黑暗祭司 — hooded dark cultist priest in shadowed cloak wielding dark magic",
+      "mustKeep": [
+        "exact stance, weapon/shield geometry, helmet/face proportions, and original color zones",
+        "clean readable face/visor and single outer dark outline without double-edge ghosting"
+      ],
+      "enhance": [
+        "brushed armor speculars, cloth cloak folds, ornate trim highlights using 2-3 tone ramps of existing colors"
+      ],
+      "forbid": [
+        "no text, no frame, no ground shadow, no outer glow, no blur, no soft anti-aliased fringes",
+        "never draw double outlines or shifted ghost edges inside the silhouette"
+      ]
+    },
+    "lockConfig": {
+      "lockSilhouette": true,
+      "lockOutline": true,
+      "optimalAlign": true,
+      "sameFamilyLock": true,
+      "regionLock": true,
+      "regionRadius": 1,
+      "familyDist": 0.26,
+      "neighborSwapDist": 0.18,
+      "shadeColors": 48
+    },
+    "postProcess": {
+      "temporalStabilize": false,
+      "headBobLock": false,
+      "lrMirrorLock": false
+    }
+  }
+}

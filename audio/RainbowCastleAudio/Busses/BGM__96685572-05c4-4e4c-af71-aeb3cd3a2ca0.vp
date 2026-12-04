@@ -1,0 +1,27 @@
+{
+    "content": {
+        "components": {
+            "bus": {
+                "pan": 0
+            }
+        },
+        "guid": "96685572-05c4-4e4c-af71-aeb3cd3a2ca0",
+        "name": "BGM",
+        "parentRef": {
+            "documentId": "f3d2cb64-7290-49d4-9976-413a0e7b1ff5",
+            "id": "f3d2cb64-7290-49d4-9976-413a0e7b1ff5",
+            "kind": "bus"
+        },
+        "playableProperties": {
+            "presence": "0000000000000001",
+            "volume": -3.5
+        },
+        "type": "Bus"
+    },
+    "harkenDocument": {
+        "id": "96685572-05c4-4e4c-af71-aeb3cd3a2ca0",
+        "projectId": "4e8ca3de-204c-4cec-9066-692613ce0579",
+        "schemaVersion": 10,
+        "type": "project.bus"
+    }
+}

@@ -1,0 +1,193 @@
+name: PR Issue Gate
+
+on:
+  pull_request:
+    branches:
+      - main
+    types:
+      - opened
+      - edited
+      - reopened
+      - synchronize
+      - ready_for_review
+
+permissions:
+  contents: read
+  issues: read
+  pull-requests: read
+
+concurrency:
+  group: pr-issue-gate-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  issue-gate:
+    name: issue-gate
+    runs-on: ubuntu-latest
+    steps:
+      - name: Validate linked confirmed Issue & PR template
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const { owner, repo } = context.repo;
+            const pr = context.payload.pull_request;
+            const rawBody = pr.body || '';
+
+            // 去掉 HTML 注释，避免匹配到模板注释里的示例文本
+            const strippedBody = rawBody.replace(/<!--[\s\S]*?-->/g, '').trim();
+
+            const escapeRegex = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+            const issueRegex = new RegExp(
+              `(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?|refs?)\\s*:?\\s*(?:#(\\d+)|https:\\/\\/github\\.com\\/${escapeRegex(owner)}\\/${escapeRegex(repo)}\\/issues\\/(\\d+))`,
+              'gi'
+            );
+
+            const issueNumbers = [];
+            let match;
+            while ((match = issueRegex.exec(strippedBody)) !== null) {
+              const num = Number(match[1] || match[2]);
+              if (Number.isInteger(num) && !issueNumbers.includes(num)) {
+                issueNumbers.push(num);
+              }
+            }
+
+            if (issueNumbers.length === 0) {
+              const msg = [
+                '❌ 未检测到有效的关联 Issue。',
+                '',
+                '本仓库实行 **Issue 先行** 规则：所有 Bug 修复与新功能提交都必须先创建 Issue 讨论，并由维护者打上 `confirmed` 标签后再提 PR。',
+                '请在 PR 描述的「关联 Issue」一节填写 `Closes #<Issue编号>`（或 `Fixes #编号` / `Refs #编号`）。'
+              ].join('\n');
+              await core.summary.addRaw(`### PR Issue Gate 未通过\n\n${msg}`).write();
+              core.setFailed('PR 描述未关联 Issue（请填写 Closes #<Issue编号>）。');
+              return;
+            }
+
+            // 从 base 分支（main）读取 CODEOWNERS 作为授权确认人唯一来源，防止 PR 自改绕过
+            let approvers = ['magiclizi'];
+            let approverDisplay = ['@MagicLizi'];
+            try {
+              const { data: codeownersFile } = await github.rest.repos.getContent({
+                owner,
+                repo,
+                path: '.github/CODEOWNERS',
+                ref: pr.base.ref,
+              });
+              if ('content' in codeownersFile && codeownersFile.content) {
+                const text = Buffer.from(codeownersFile.content, 'base64').toString('utf8');
+                const parsed = [];
+                for (const line of text.split(/\r?\n/)) {
+                  const clean = line.replace(/#.*$/, '').trim();
+                  if (!clean) continue;
+                  const handles = clean.match(/@[A-Za-z0-9-]+(?!\/)/g) || [];
+                  for (const h of handles) {
+                    if (!parsed.includes(h)) parsed.push(h);
+                  }
+                }
+                if (parsed.length > 0) {
+                  approverDisplay = parsed;
+                  approvers = parsed.map((h) => h.slice(1).toLowerCase());
+                }
+              }
+            } catch (err) {
+              core.warning(`读取 base 分支 .github/CODEOWNERS 失败，回退默认维护者名单：${err.message}`);
+            }
+
+            const validIssues = [];
+            const errors = [];
+
+            for (const issueNumber of issueNumbers) {
+              let issue;
+              try {
+                const res = await github.rest.issues.get({
+                  owner,
+                  repo,
+                  issue_number: issueNumber,
+                });
+                issue = res.data;
+              } catch (err) {
+                errors.push(`- \`#${issueNumber}\`：未找到该 Issue（${err.status || err.message}）。`);
+                continue;
+              }
+
+              if (issue.pull_request) {
+                errors.push(`- \`#${issueNumber}\` 是一个 Pull Request，不是 Issue，请关联对应的 Issue。`);
+                continue;
+              }
+
+              if (issue.state !== 'open') {
+                errors.push(`- Issue \`#${issueNumber}\` 当前状态为 \`${issue.state}\`，请关联进行中（Open）且已确认的 Issue。`);
+                continue;
+              }
+
+              const hasConfirmedLabel = (issue.labels || []).some(
+                (label) => (typeof label === 'string' ? label : label.name || '').toLowerCase() === 'confirmed'
+              );
+
+              if (!hasConfirmedLabel) {
+                errors.push(`- Issue \`#${issueNumber}\` 尚未获得 \`confirmed\` 标签。请先在 Issue 中讨论确认方案，等待维护者（${approverDisplay.join(' / ')}）打上 \`confirmed\` 标签。`);
+                continue;
+              }
+
+              // 核验 confirmed 标签由 CODEOWNERS 授权维护者添加
+              const events = await github.paginate(github.rest.issues.listEvents, {
+                owner,
+                repo,
+                issue_number: issueNumber,
+                per_page: 100,
+              });
+
+              const confirmedEvents = events.filter(
+                (ev) =>
+                  ev.event === 'labeled' &&
+                  ev.label &&
+                  (ev.label.name || '').toLowerCase() === 'confirmed'
+              );
+              const latestConfirmedEvent = confirmedEvents[confirmedEvents.length - 1];
+              const confirmer = (latestConfirmedEvent?.actor?.login || issue.user?.login || '').trim();
+
+              if (!confirmer || !approvers.includes(confirmer.toLowerCase())) {
+                errors.push(
+                  `- Issue \`#${issueNumber}\` 的 \`confirmed\` 标签由 \`@${confirmer || 'unknown'}\` 添加，不在维护者名单（${approverDisplay.join(' / ')}）中。需由维护者重新确认并添加 \`confirmed\` 标签。`
+                );
+                continue;
+              }
+
+              validIssues.push({
+                number: issueNumber,
+                title: issue.title,
+                confirmer,
+              });
+            }
+
+            // 检查 PR 模板说明是否实质填写（排除标题、复选框占位和 Closes #数字）
+            const contentOnly = strippedBody
+              .replace(/^#{1,6}\s+.*$/gm, '')
+              .replace(/^-\s*\[[ xX]?\]\s*.*$/gm, '')
+              .replace(issueRegex, '')
+              .replace(/[-*`\s]/g, '');
+
+            if (contentOnly.length < 10) {
+              errors.push('- PR 描述缺少实质性的改动摘要或验证说明，请按 `.github/pull_request_template.md` 模板补充完整。');
+            }
+
+            if (validIssues.length === 0 || contentOnly.length < 10) {
+              const summaryText = [
+                '### ❌ PR Issue Gate 未通过',
+                '',
+                ...errors,
+                '',
+                `> 提示：维护者在对应 Issue 上打上 \`confirmed\` 标签后，本检查会自动重跑；修改 PR 描述也会自动触发重新校验。`
+              ].join('\n');
+              await core.summary.addRaw(summaryText).write();
+              core.setFailed(errors.join(' | '));
+              return;
+            }
+
+            const okLines = validIssues.map(
+              (item) => `- ✅ Issue \`#${item.number}\`（${item.title}）— 已由 \`@${item.confirmer}\` 确认（\`confirmed\`）`
+            );
+            await core.summary
+              .addRaw(['### ✅ PR Issue Gate 通过', '', ...okLines].join('\n'))
+              .write();
+            core.info(`Validated confirmed issue(s): ${validIssues.map((i) => `#${i.number}`).join(', ')}`);

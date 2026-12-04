@@ -1,0 +1,86 @@
+=== KEY EVENTS (non-empty commands) ===
+EV   0 (rep=0, init=0): aplayer 6 | stage 4 0 | scene 100 24 17 0
+
+=== ALL 82 SCENES OVERVIEW ===
+SC  100 | map= 0(50x50) pic=2 save=0 | bgm=['15.mid'] | ->[101] | npcs=[] | fights=[] | enc=
+SC  101 | map=29(35x32) pic=2 save=0 | bgm=['16.mid'] | ->[102] | npcs=[] | fights=[] | enc=
+SC  102 | map= 0(50x50) pic=2 save=0 | bgm=['17.mid'] | ->[103] | npcs=[] | fights=[] | enc=
+SC  103 | map=29(35x32) pic=2 save=0 | bgm=['18.mid'] | ->[104] | npcs=[] | fights=[] | enc=
+SC  104 | map= 3(38x35) pic=2 save=0 | bgm=['11.mid'] | ->[1001] | npcs=['国王', '大臣'] | fights=[] | enc=
+SC 1001 | map= 1(35x35) pic=2 save=1 | bgm=['13.mid'] | ->[1002] | npcs=['卫兵队长'] | fights=['卫兵,卫兵队长,卫兵', '索蒙'] | enc=bg=3 [卫兵]
+SC 1002 | map= 2( 9x 9) pic=2 save=1 | bgm=[] | ->[1003] | npcs=[] | fights=[] | enc=
+SC 1003 | map= 3(38x35) pic=2 save=1 | bgm=['4.mid', '13.mid'] | ->[1002, 1004, 1005, 1026, 1039, 1058] | npcs=['平民', '母亲', '国王', '丽莎', '少女', '卫兵'] | fights=[] | enc=
+SC 1004 | map= 4(11x13) pic=2 save=1 | bgm=['4.mid'] | ->[1003] | npcs=['智者', '学者'] | fights=[] | enc=
+SC 1005 | map= 5( 7x 8) pic=2 save=1 | bgm=['8.mid'] | ->[1003, 1006] | npcs=[] | fights=[] | enc=
+SC 1006 | map= 6(35x30) pic=1 save=1 | bgm=['12.mid'] | ->[1005, 1007, 1008, 1010, 1011] | npcs=['士兵'] | fights=[] | enc=bg=1 [毒黄蜂,飞蛾,食虫蚯蚓,绿蝙蝠,食人花]
+SC 1007 | map= 7(25x30) pic=2 save=1 | bgm=['7.mid'] | ->[1006] | npcs=['旅店老板', '武器店老板', '防具店老板', '道具店老板', '切亚', '士兵'] | fights=[] | enc=
+SC 1008 | map= 8(25x20) pic=3 save=1 | bgm=['10.mid'] | ->[1006, 1009] | npcs=[] | fights=[] | enc=bg=1 [毒黄蜂,飞蛾,食虫蚯蚓,绿蝙蝠,食人花]
+SC 1009 | map= 9(26x22) pic=3 save=1 | bgm=['10.mid'] | ->[1006, 1008] | npcs=['森林守护者'] | fights=['森林守护者'] | enc=bg=1 [毒黄蜂,飞蛾,食虫蚯蚓,绿蝙蝠,食人花]
+SC 1010 | map=10(18x40) pic=3 save=1 | bgm=['10.mid'] | ->[1006, 1011] | npcs=[] | fights=[] | enc=bg=2 [绿蝙蝠,食人花,血蜈蚣,绿斑毒蛇]
+SC 1011 | map=11(35x30) pic=1 save=1 | bgm=['12.mid'] | ->[1006, 1010, 1012, 1013, 1014, 1017] | npcs=['士兵'] | fights=[] | enc=bg=1 [血蜈蚣,绿斑毒蛇,巫狼,巨型蜘蛛,食人花]
+SC 1012 | map=12(30x36) pic=2 save=1 | bgm=['5.mid'] | ->[1011] | npcs=['旅店老板', '武器店老板', '防具店老板', '道具店老板', '国王', '大臣'] | fights=[] | enc=
+SC 1013 | map=13(30x25) pic=2 save=1 | bgm=['7.mid'] | ->[1011] | npcs=['旅店老板', '武器店老板', '防具店老板', '道具店老板', '雷曼', '平民'] | fights=[] | enc=
+SC 1014 | map=14(20x24) pic=3 save=1 | bgm=['11.mid'] | ->[1011, 1015] | npcs=[] | fights=[] | enc=bg=3 [血蜈蚣,绿斑毒蛇,巫狼,巨型蜘蛛,炎灵]
+SC 1015 | map=15(20x24) pic=3 save=1 | bgm=['11.mid'] | ->[1014, 1016] | npcs=[] | fights=[] | enc=bg=3 [血蜈蚣,绿斑毒蛇,巫狼,巨型蜘蛛,炎灵]
+SC 1016 | map=16(20x24) pic=3 save=1 | bgm=['11.mid'] | ->[1011, 1015] | npcs=[] | fights=['扎鲁'] | enc=bg=3 [血蜈蚣,绿斑毒蛇,巫狼,巨型蜘蛛,炎灵]
+SC 1017 | map=17(35x30) pic=1 save=1 | bgm=['12.mid'] | ->[1011, 1018, 1019, 1020, 1021, 1024] | npcs=[] | fights=['弓箭手,弓箭手,弓箭手', '亚辛守护神'] | enc=bg=1 [巨型蜘蛛,炎灵,树精,蝎子王,绿袍巫师]
+SC 1018 | map=18( 9x11) pic=2 save=1 | bgm=['7.mid'] | ->[1017] | npcs=['旅店老板', '平民'] | fights=[] | enc=
+SC 1019 | map=19(30x25) pic=2 save=1 | bgm=['7.mid'] | ->[1003, 1017] | npcs=['旅店老板', '武器店老板', '防具店老板', '道具店老板', '村长', '小孩'] | fights=[] | enc=
+SC 1020 | map=20(20x16) pic=2 save=1 | bgm=['7.mid'] | ->[1017] | npcs=['精灵族长', '精灵'] | fights=[] | enc=
+SC 1021 | map=21(28x22) pic=3 save=1 | bgm=['10.mid'] | ->[1017, 1022] | npcs=[] | fights=[] | enc=bg=1 [树精,蝎子王,绿袍巫师,火焰鸟,复古兽]
+SC 1022 | map=22(28x22) pic=3 save=1 | bgm=['10.mid'] | ->[1021, 1023] | npcs=[] | fights=[] | enc=bg=1 [树精,蝎子王,绿袍巫师,火焰鸟,复古兽]
+SC 1023 | map=23(16x16) pic=3 save=1 | bgm=['10.mid'] | ->[1017, 1022] | npcs=[] | fights=['女巫', '女巫'] | enc=bg=1 [树精,蝎子王,绿袍巫师,火焰鸟,复古兽]
+SC 1024 | map=24(26x20) pic=3 save=1 | bgm=['10.mid'] | ->[1017, 1025] | npcs=[] | fights=[] | enc=bg=2 [绿袍巫师,火焰鸟,复古兽,蟾蜍精,风月魔]
+SC 1025 | map=25(26x20) pic=3 save=1 | bgm=['10.mid'] | ->[1017, 1024] | npcs=[] | fights=[] | enc=bg=2 [绿袍巫师,火焰鸟,复古兽,蟾蜍精,风月魔]
+SC 1026 | map=26( 7x 8) pic=2 save=1 | bgm=['8.mid'] | ->[1003, 1027] | npcs=[] | fights=[] | enc=
+SC 1027 | map=27(35x45) pic=1 save=1 | bgm=['12.mid'] | ->[1026, 1028, 1029, 1030, 1031, 1033, 1036, 1038] | npcs=['村民'] | fights=['安多鲁战士,安多鲁将军,安多鲁战士', '安多鲁战士,安多鲁战士,安多鲁战士', '安多鲁战士,安多鲁战士,安多鲁战士'] | enc=bg=1 [蟾蜍精,风月魔,精灵弓手,狂暴战士]
+SC 1028 | map=28(26x28) pic=2 save=1 | bgm=['7.mid'] | ->[1027] | npcs=['旅店老板', '武器店老板', '防具店老板', '道具店老板', '平民', '村长'] | fights=[] | enc=
+SC 1029 | map=29(35x32) pic=2 save=1 | bgm=['5.mid'] | ->[1003, 1027] | npcs=['旅店老板', '武器店老板', '防具店老板', '道具店老板', '卫兵', '平民'] | fights=[] | enc=
+SC 1030 | map=30(25x30) pic=2 save=1 | bgm=['7.mid'] | ->[1027, 1032] | npcs=['旅店老板', '道具店老板', '防具店老板', '武器店老板', '平民', '士兵'] | fights=[] | enc=
+SC 1031 | map=31(35x35) pic=2 save=1 | bgm=['5.mid'] | ->[1027, 1038] | npcs=['旅店老板', '道具店老板', '武器店老板', '防具店老板', '卫兵', '国王'] | fights=[] | enc=
+SC 1032 | map=32( 5x 7) pic=2 save=1 | bgm=[] | ->[1030] | npcs=[] | fights=[] | enc=
+SC 1033 | map=33(24x20) pic=3 save=1 | bgm=['11.mid'] | ->[1027, 1034] | npcs=[] | fights=[] | enc=bg=3 [精灵弓手,狂暴战士,恶魔使者,地灵]
+SC 1034 | map=34(24x20) pic=3 save=1 | bgm=['11.mid'] | ->[1033, 1035] | npcs=[] | fights=[] | enc=bg=3 [精灵弓手,狂暴战士,恶魔使者,地灵]
+SC 1035 | map=35(18x20) pic=3 save=1 | bgm=['11.mid'] | ->[1027, 1034] | npcs=[] | fights=['巴拉姆'] | enc=bg=3 [精灵弓手,狂暴战士,恶魔使者,地灵]
+SC 1036 | map=36(28x25) pic=3 save=1 | bgm=['10.mid'] | ->[1027, 1037] | npcs=[] | fights=[] | enc=bg=2 [精灵弓手,狂暴战士,恶魔使者,地灵]
+SC 1037 | map=37(28x25) pic=3 save=1 | bgm=['10.mid'] | ->[1027, 1036] | npcs=[] | fights=[] | enc=bg=2 [精灵弓手,狂暴战士,恶魔使者,地灵]
+SC 1038 | map=38(16x 5) pic=2 save=1 | bgm=['5.mid'] | ->[1027, 1031] | npcs=['地下旅店老板'] | fights=[] | enc=
+SC 1039 | map= 5( 7x 8) pic=2 save=1 | bgm=['8.mid'] | ->[1003, 1040] | npcs=[] | fights=[] | enc=
+SC 1040 | map=39(35x45) pic=1 save=1 | bgm=['12.mid'] | ->[1039, 1041, 1043, 1044, 1045, 1049, 1053, 1055, 1057] | npcs=[] | fights=['亚辛守护神'] | enc=bg=1 [亡灵士兵,骑匹狼,精灵法师,财]
+SC 1041 | map= 1(35x35) pic=2 save=1 | bgm=['0.mid'] | ->[1040, 1042] | npcs=['空柜台'] | fights=[] | enc=
+SC 1042 | map=40( 7x 7) pic=2 save=1 | bgm=[] | ->[1041] | npcs=[] | fights=[] | enc=
+SC 1043 | map=41(35x26) pic=2 save=1 | bgm=[] | ->[1040] | npcs=['空柜台'] | fights=[] | enc=
+SC 1044 | map=42( 9x11) pic=2 save=1 | bgm=['0.mid'] | ->[1040] | npcs=['贤者'] | fights=[] | enc=
+SC 1045 | map=43(26x22) pic=3 save=1 | bgm=['11.mid'] | ->[1040, 1046] | npcs=[] | fights=[] | enc=bg=3 [骑匹狼,精灵法师,财,猛,金属蚯蚓]
+SC 1046 | map=44(26x22) pic=3 save=1 | bgm=['11.mid'] | ->[1045, 1047] | npcs=[] | fights=[] | enc=bg=3 [骑匹狼,精灵法师,财,猛,金属蚯蚓]
+SC 1047 | map=45(26x22) pic=3 save=1 | bgm=['11.mid'] | ->[1046, 1048] | npcs=[] | fights=[] | enc=bg=3 [骑匹狼,精灵法师,财,猛,金属蚯蚓]
+SC 1048 | map=46(11x13) pic=3 save=1 | bgm=['13.mid'] | ->[1040, 1047] | npcs=['迪奥斯'] | fights=['迪奥斯'] | enc=bg=3 [骑匹狼,精灵法师,财,猛,金属蚯蚓]
+SC 1049 | map=47(28x25) pic=3 save=1 | bgm=['10.mid'] | ->[1040, 1050] | npcs=[] | fights=[] | enc=bg=2 [骑匹狼,精灵法师,猛,金属蚯蚓,金属蜈蚣]
+SC 1050 | map=48(28x25) pic=3 save=1 | bgm=['10.mid'] | ->[1049, 1051] | npcs=[] | fights=[] | enc=bg=2 [骑匹狼,精灵法师,猛,金属蚯蚓,金属蜈蚣]
+SC 1051 | map=49(28x25) pic=3 save=1 | bgm=['10.mid'] | ->[1050, 1052] | npcs=[] | fights=[] | enc=bg=2 [骑匹狼,精灵法师,猛,金属蚯蚓,金属蜈蚣]
+SC 1052 | map=50(11x16) pic=3 save=1 | bgm=['10.mid'] | ->[1040, 1051] | npcs=[] | fights=['金属蜈蚣,暗夜法师,金属蜈蚣'] | enc=bg=2 [骑匹狼,精灵法师,猛,金属蚯蚓,金属蜈蚣]
+SC 1053 | map=51(17x25) pic=3 save=1 | bgm=['10.mid'] | ->[1040, 1054] | npcs=[] | fights=[] | enc=bg=2 [精灵法师,猛,金属蚯蚓,金属蜈蚣]
+SC 1054 | map=52(17x25) pic=3 save=1 | bgm=['10.mid'] | ->[1053] | npcs=[] | fights=[] | enc=bg=2 [精灵法师,猛,金属蚯蚓,金属蜈蚣]
+SC 1055 | map= 1(35x35) pic=2 save=1 | bgm=['5.mid'] | ->[1040, 1056] | npcs=['旅店老板', '武器店老板', '防具店老板', '道具店老板', '卫兵', '国王'] | fights=[] | enc=
+SC 1056 | map=40( 7x 7) pic=2 save=1 | bgm=[] | ->[1055] | npcs=[] | fights=[] | enc=
+SC 1057 | map=41(35x26) pic=2 save=1 | bgm=['7.mid'] | ->[1003, 1040] | npcs=['旅店老板', '武器店老板', '防具店老板', '道具店老板', '铁匠', '木匠'] | fights=[] | enc=
+SC 1058 | map= 5( 7x 8) pic=2 save=1 | bgm=['8.mid'] | ->[1003, 1059] | npcs=[] | fights=[] | enc=
+SC 1059 | map=53(19x13) pic=1 save=1 | bgm=['12.mid'] | ->[1058, 1060, 1061, 1062, 1063, 1064, 1065] | npcs=[] | fights=[] | enc=bg=1 [黑暗蜈蚣,黑暗蚯蚓,黑暗法师,黑暗蝎子王]
+SC 1060 | map=54(13x15) pic=3 save=1 | bgm=['13.mid'] | ->[1059] | npcs=['黑暗骑士'] | fights=['黑暗骑士'] | enc=bg=6 [黑暗蜈蚣,黑暗蚯蚓,黑暗法师,黑暗蝎子王]
+SC 1061 | map=54(13x15) pic=3 save=1 | bgm=['13.mid'] | ->[1059] | npcs=['黑暗将军'] | fights=['黑暗将军'] | enc=bg=6 [黑暗蜈蚣,黑暗蚯蚓,黑暗法师,黑暗蝎子王]
+SC 1062 | map=54(13x15) pic=3 save=0 | bgm=['13.mid'] | ->[1059] | npcs=['黑暗祭司'] | fights=['黑暗祭司'] | enc=bg=6 [黑暗蜈蚣,黑暗蚯蚓,黑暗法师,黑暗蝎子王]
+SC 1063 | map=54(13x15) pic=3 save=1 | bgm=['13.mid'] | ->[1059] | npcs=['黑暗精灵王'] | fights=['黑暗精灵王'] | enc=bg=6 [黑暗蜈蚣,黑暗蚯蚓,黑暗法师,黑暗蝎子王]
+SC 1064 | map=18( 9x11) pic=2 save=1 | bgm=['0.mid'] | ->[1059] | npcs=['旅店主人', '贤者', '亚辛战士'] | fights=[] | enc=
+SC 1065 | map=55(15x17) pic=3 save=1 | bgm=['11.mid'] | ->[1059, 1066] | npcs=[] | fights=[] | enc=bg=3 [暗夜幽灵王,暗夜蝎子王,暗夜法王,暗夜野猪王]
+SC 1066 | map=56(15x17) pic=3 save=1 | bgm=['11.mid'] | ->[1065, 1066, 1067] | npcs=[] | fights=[] | enc=bg=3 [暗夜幽灵王,暗夜蝎子王,暗夜法王,暗夜野猪王]
+SC 1067 | map=56(15x17) pic=3 save=1 | bgm=['11.mid'] | ->[1065, 1066, 1068] | npcs=[] | fights=[] | enc=bg=3 [暗夜幽灵王,暗夜蝎子王,暗夜法王,暗夜野猪王]
+SC 1068 | map=56(15x17) pic=3 save=1 | bgm=['11.mid'] | ->[1065, 1066, 1069] | npcs=[] | fights=[] | enc=bg=3 [暗夜幽灵王,暗夜蝎子王,暗夜法王,暗夜野猪王]
+SC 1069 | map=56(15x17) pic=3 save=1 | bgm=['11.mid'] | ->[1065, 1066, 1070] | npcs=[] | fights=[] | enc=bg=3 [暗夜幽灵王,暗夜蝎子王,暗夜法王,暗夜野猪王]
+SC 1070 | map=56(15x17) pic=3 save=1 | bgm=['11.mid'] | ->[1065, 1066, 1071] | npcs=[] | fights=[] | enc=bg=3 [暗夜幽灵王,暗夜蝎子王,暗夜法王,暗夜野猪王]
+SC 1071 | map=56(15x17) pic=3 save=1 | bgm=['11.mid'] | ->[1065, 1066, 1072] | npcs=[] | fights=[] | enc=bg=3 [暗夜幽灵王,暗夜蝎子王,暗夜法王,暗夜野猪王]
+SC 1072 | map=56(15x17) pic=3 save=1 | bgm=['11.mid'] | ->[1065, 1066, 1073, 1074] | npcs=['幻天塔守卫'] | fights=['暗夜战士,暗夜祭司,暗夜战士'] | enc=bg=3 [暗夜幽灵王,暗夜蝎子王,暗夜法王,暗夜野猪王]
+SC 1073 | map=57(17x21) pic=3 save=1 | bgm=['13.mid'] | ->[1072, 1077] | npcs=[] | fights=['黑暗魔神索蒙'] | enc=bg=3 [暗夜幽灵王,暗夜蝎子王,暗夜法王,暗夜野猪王]
+SC 1074 | map=56(15x17) pic=3 save=1 | bgm=['11.mid'] | ->[1065, 1066, 1076] | npcs=[] | fights=[] | enc=bg=3 [暗夜幽灵王,暗夜蝎子王,暗夜法王,暗夜野猪王]
+SC 1075 | map=58(11x13) pic=3 save=1 | bgm=['0.mid'] | ->[1076] | npcs=['策划者'] | fights=['暗夜祭司,暗夜祭司'] | enc=bg=3 [暗夜幽灵王,暗夜蝎子王,暗夜法王,暗夜野猪王]
+SC 1076 | map=56(15x17) pic=3 save=1 | bgm=['11.mid'] | ->[1065, 1066, 1075] | npcs=[] | fights=[] | enc=bg=3 [暗夜幽灵王,暗夜蝎子王,暗夜法王,暗夜野猪王]
+SC 1077 | map=57(17x21) pic=3 save=0 | bgm=['11.mid', '0.mid'] | ->[] | npcs=['丽莎', '雷曼', '艾亚'] | fights=[] | enc=

@@ -1,0 +1,824 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using NUnit.Framework;
+using RainbowEngine.Core.Combat;
+using RainbowEngine.Core.Database;
+using RainbowEngine.Core.Scripting;
+using RainbowEngine.Core.State;
+using RainbowEngine.Unity.HD2D;
+using RainbowEngine.Unity.UI;
+using UnityEngine;
+
+namespace RainbowEngine.Core.Tests
+{
+    public sealed class Chapter1LoopTests
+    {
+        private ContentDatabase _db;
+
+        [OneTimeSetUp]
+        public void Setup()
+        {
+            var packPath = Path.Combine(Application.streamingAssetsPath, "ContentPacks", "rc1");
+            _db = ContentDatabase.LoadFromDirectory(packPath);
+        }
+
+        [Test]
+        public void SaveSystem_RoundTrip_PreservesScenePartyEquipInventoryFlagsAndHiddenNpcs()
+        {
+            string tmpDir = Path.Combine(Path.GetTempPath(), "rc1_save_test_" + Guid.NewGuid().ToString("N"));
+            try
+            {
+                var state = new GameState("rc1", _db.Manifest.FlagCount)
+                {
+                    CurrentSceneId = 1012,
+                    PlayerX = 14,
+                    PlayerY = 18,
+                    PlayerDir = 1,
+                    Gold = 1234,
+                };
+
+                var akai = PartyMemberState.FromActorDef(_db.GetActor(1));
+                akai.Level = 6;
+                akai.Exp = 420;
+                akai.EquipItem(_db.GetItem(75), _db.Items); // Iron Sword
+                akai.CurrentHp = Math.Max(1, akai.MaxHp - 10);
+                state.Party.Add(akai);
+                state.Party.Add(PartyMemberState.FromActorDef(_db.GetActor(2))); // Lisa
+
+                state.AddItem(30, 7); // Healing Herb
+                state.AddItem(5, 1);  // Yellow Gem
+                state.SetFlag(15, true);
+                state.SetFlag(16, true);
+                state.MarkSceneNpcHidden(1009, 3);
+
+                SaveSystem.SaveToDirectory(tmpDir, 1, state, _db);
+                Assert.IsTrue(SaveSystem.HasAnySave(tmpDir));
+
+                var slots = SaveSystem.ListSlots(tmpDir);
+                Assert.AreEqual(4, slots.Count); // Auto + 1..3
+                Assert.IsTrue(slots[1].Exists);
+                Assert.AreEqual(1234, slots[1].Gold);
+
+                var loaded = SaveSystem.LoadFromDirectory(tmpDir, 1, _db);
+                Assert.IsNotNull(loaded?.State);
+                Assert.AreEqual(1012, loaded.State.CurrentSceneId);
+                Assert.AreEqual(14, loaded.State.PlayerX);
+                Assert.AreEqual(18, loaded.State.PlayerY);
+                Assert.AreEqual(1234, loaded.State.Gold);
+                Assert.AreEqual(2, loaded.State.Party.Count);
+                Assert.AreEqual(akai.Atk, loaded.State.Party[0].Atk);
+                Assert.AreEqual(7, loaded.State.GetItemCount(30));
+                Assert.AreEqual(1, loaded.State.GetItemCount(5));
+                Assert.IsTrue(loaded.State.GetFlag(15));
+                Assert.IsTrue(loaded.State.IsSceneNpcHidden(1009, 3));
+            }
+            finally
+            {
+                if (Directory.Exists(tmpDir)) Directory.Delete(tmpDir, true);
+            }
+        }
+
+        [Test]
+        public void FieldOperations_BuySellEquipUnequipAndHeal_WorkEndToEnd()
+        {
+            var state = new GameState("rc1", _db.Manifest.FlagCount) { Gold = 500 };
+            var akai = PartyMemberState.FromActorDef(_db.GetActor(1));
+            akai.CurrentHp = 10;
+            state.Party.Add(akai);
+
+            // Buy Iron Sword (75) and Healing Herb (30)
+            Assert.IsTrue(SaveSystem.TryBuyItem(state, _db, 75, out _));
+            Assert.IsTrue(SaveSystem.TryBuyItem(state, _db, 30, out _));
+            Assert.AreEqual(1, state.GetItemCount(75));
+            Assert.AreEqual(1, state.GetItemCount(30));
+
+            // Equip Iron Sword -> ATK increases & item moves from bag to slot 0
+            int atkBefore = akai.Atk;
+            Assert.IsTrue(SaveSystem.TryEquipFromInventory(state, _db, 0, 75, out _));
+            Assert.Greater(akai.Atk, atkBefore);
+            Assert.AreEqual(0, state.GetItemCount(75));
+
+            // Unequip back to bag -> ATK returns & item back in bag
+            Assert.IsTrue(SaveSystem.TryUnequipToInventory(state, _db, 0, 0, out _));
+            Assert.AreEqual(atkBefore, akai.Atk);
+            Assert.AreEqual(1, state.GetItemCount(75));
+
+            // Sell Iron Sword -> gold increases by 50%
+            int goldBeforeSell = state.Gold;
+            Assert.IsTrue(SaveSystem.TrySellItem(state, _db, 75, out _));
+            Assert.Greater(state.Gold, goldBeforeSell);
+            Assert.AreEqual(0, state.GetItemCount(75));
+
+            // Key item (Yellow Gem id=5) cannot be sold
+            state.AddItem(5, 1);
+            Assert.IsFalse(SaveSystem.TrySellItem(state, _db, 5, out _));
+            Assert.AreEqual(1, state.GetItemCount(5));
+
+            // Use Healing Herb in field -> HP restores
+            Assert.IsTrue(SaveSystem.TryUseFieldConsumable(state, _db, 30, 0, out _));
+            Assert.Greater(akai.CurrentHp, 10);
+            Assert.AreEqual(0, state.GetItemCount(30));
+        }
+
+        [Test]
+        public void ScriptVM_HandlesDplayerFplayerSsoundBackwardAndShopYield()
+        {
+            var state = new GameState("rc1", _db.Manifest.FlagCount);
+            state.Party.Add(PartyMemberState.FromActorDef(_db.GetActor(5))); // Ada
+            state.Party.Add(PartyMemberState.FromActorDef(_db.GetActor(6))); // Sprite
+
+            var vm = new ScriptVM(_db, state, _db.GetScene(1003));
+            vm.Load(new List<List<string>>
+            {
+                new List<string> { "dplayer", "6" },
+                new List<string> { "fplayer", "5" },
+                new List<string> { "aplayer", "1" },
+                new List<string> { "ssound" },
+                new List<string> { "backward" },
+                new List<string> { "shop", "0", "75", "88", "97" },
+            });
+
+            var y1 = vm.Step();
+            Assert.AreEqual(ScriptYieldKind.StopSound, y1.Kind);
+            Assert.AreEqual(1, state.Party.Count);
+            Assert.AreEqual(1, state.Party[0].ActorId);
+
+            var y2 = vm.Step();
+            Assert.AreEqual(ScriptYieldKind.Backward, y2.Kind);
+
+            var y3 = vm.Step();
+            Assert.AreEqual(ScriptYieldKind.Shop, y3.Kind);
+            Assert.AreEqual(0, y3.ShopMode);
+            Assert.AreEqual(3, y3.ShopItemIds.Length);
+
+            var y4 = vm.Step();
+            Assert.AreEqual(ScriptYieldKind.Completed, y4.Kind);
+        }
+
+        [Test]
+        public void Chapter1_All30Scenes_ValidMapsShopsAndQuestGuideProgression()
+        {
+            int[] sceneIds =
+            {
+                100, 101, 102, 103, 104,
+                1001, 1002, 1003, 1004, 1005,
+                1006, 1007, 1008, 1009, 1010,
+                1011, 1012, 1013, 1014, 1015,
+                1016, 1017, 1018, 1019, 1020,
+                1021, 1022, 1023, 1024, 1025,
+            };
+
+            int shopCommandCount = 0;
+            foreach (int sid in sceneIds)
+            {
+                var sc = _db.GetScene(sid);
+                Assert.IsNotNull(sc, $"Missing Chapter 1 scene SC{sid}");
+                Assert.IsNotNull(_db.GetMap(sc.MapId), $"SC{sid} references missing MapId={sc.MapId}");
+
+                if (sc.Npcs != null)
+                {
+                    foreach (var npc in sc.Npcs)
+                    {
+                        if (npc.InteractCommands == null) continue;
+                        foreach (var cmd in npc.InteractCommands)
+                        {
+                            if (cmd != null && cmd.Count >= 2 && cmd[0] == "shop")
+                            {
+                                shopCommandCount++;
+                                for (int i = 2; i < cmd.Count; i++)
+                                {
+                                    if (int.TryParse(cmd[i], out int gid))
+                                        Assert.IsNotNull(_db.GetItem(gid), $"SC{sid} shop references missing item #{gid}");
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            Assert.GreaterOrEqual(shopCommandCount, 20, "Chapter 1 should have 20+ valid shop scripts.");
+
+            // Verify QuestGuideResolver covers every Chapter 1 progression milestone
+            var state = new GameState("rc1", _db.Manifest.FlagCount) { CurrentSceneId = 1003 };
+            state.Party.Add(PartyMemberState.FromActorDef(_db.GetActor(1)));
+            Assert.IsTrue(QuestGuideResolver.Resolve(state, _db).Objective.Contains("国王"));
+
+            state.SetFlag(15, true);
+            Assert.IsTrue(QuestGuideResolver.Resolve(state, _db).Objective.Contains("丽莎"));
+
+            state.Party.Add(PartyMemberState.FromActorDef(_db.GetActor(2)));
+            Assert.IsTrue(QuestGuideResolver.Resolve(state, _db).Objective.Contains("迷雾森林"));
+
+            state.Party.Add(PartyMemberState.FromActorDef(_db.GetActor(3)));
+            Assert.IsTrue(QuestGuideResolver.Resolve(state, _db).Objective.Contains("扎鲁"));
+
+            state.AddItem(5, 1); // Yellow Gem
+            Assert.IsTrue(QuestGuideResolver.Resolve(state, _db).Objective.Contains("布兰卡"));
+
+            state.Party.Add(PartyMemberState.FromActorDef(_db.GetActor(4))); // Aya -> 4-hero party complete
+            Assert.IsTrue(QuestGuideResolver.Resolve(state, _db).Objective.Contains("女巫"));
+
+            state.AddItem(8, 1); // Green Gem
+            Assert.IsTrue(QuestGuideResolver.Resolve(state, _db).Objective.Contains("彩虹城堡"));
+        }
+
+        [Test]
+        public void BlackNarrationOverlay_CleanMarkup_StripsControlTagsAndRedundantWhitespace()
+        {
+            Assert.AreEqual("第一章：", RainbowBlackNarrationOverlay.CleanMarkup(@"\b第一章：     "));
+            Assert.AreEqual("序章：", RainbowBlackNarrationOverlay.CleanMarkup(@"\b序章：     "));
+            Assert.AreEqual("得到２００枚银币", RainbowBlackNarrationOverlay.CleanMarkup(@"得到\b２００\c枚银币"));
+            Assert.AreEqual("丽莎加入队伍", RainbowBlackNarrationOverlay.CleanMarkup(@"\b丽莎\c加入队伍"));
+            Assert.AreEqual("", RainbowBlackNarrationOverlay.CleanMarkup(null));
+        }
+
+        [Test]
+        public void CameraRig_ComputeClampedLookPoint_PreventsEdgeVoidAndCentersSmallRooms()
+        {
+            // Large outdoor map (35x30 like SC1006): player at top-left edge (0.5, 0.5, 29.5) must clamp inward
+            var edgeLook = new Vector3(0.5f, 0.5f, 29.5f);
+            var clamped = HD2DCameraRig.ComputeClampedLookPoint(edgeLook, 35, 30, 23.5f, 52f, 34f, 16f / 9f);
+            Assert.Greater(clamped.x, 8f, "Left edge look point should clamp inside map bounds");
+            Assert.Less(clamped.z, 24f, "North edge look point should clamp inside map bounds");
+            Assert.AreEqual(edgeLook.y, clamped.y, 0.001f);
+
+            // Medium village map (25x30 like SC1007): player at left spawn (0.5, 0.5, 20.5) clamps inward
+            var villageEdge = new Vector3(0.5f, 0.5f, 20.5f);
+            var villageClamped = HD2DCameraRig.ComputeClampedLookPoint(villageEdge, 25, 30, 23.5f, 52f, 34f, 16f / 9f);
+            Assert.Greater(villageClamped.x, 9f, "Village left spawn should clamp inward to eliminate left-half void");
+
+            // Small interior room (7x8 like SC1005): centers cleanly on room midpoint
+            var smallRoom = HD2DCameraRig.ComputeClampedLookPoint(new Vector3(1f, 0.5f, 1f), 7, 8, 23.5f, 52f, 34f, 16f / 9f);
+            Assert.AreEqual(3.5f, smallRoom.x, 0.01f);
+            Assert.AreEqual(4.0f, smallRoom.z, 0.01f);
+        }
+
+        [Test]
+        public void Chapter1_Scene1007_UnifiedVillageNameInSceneAndQuestGuide()
+        {
+            var sc1007 = _db.GetScene(1007);
+            Assert.IsNotNull(sc1007);
+            Assert.IsTrue(sc1007.Name.Contains("亚古太村"), $"Expected SC1007 name to include 亚古太村, got: {sc1007.Name}");
+
+            var state = new GameState("rc1", _db.Manifest.FlagCount) { CurrentSceneId = 1007 };
+            state.Party.Add(PartyMemberState.FromActorDef(_db.GetActor(1)));
+            state.Party.Add(PartyMemberState.FromActorDef(_db.GetActor(2)));
+            var guide = QuestGuideResolver.Resolve(state, _db);
+            Assert.IsTrue(guide.Objective.Contains("亚古太村"), $"Expected quest objective to use 亚古太村, got: {guide.Objective}");
+            Assert.IsTrue(guide.Objective.Contains("切亚"), $"Expected quest objective to mention 切亚, got: {guide.Objective}");
+
+            // After consuming 引路火把 at SC1006 (event[22] = true), quest guide must stay on 亚古山洞/太和古城 (never revert to 迷雾森林!)
+            state.SetFlag(17, true);
+            state.SetFlag(21, true);
+            state.SetFlag(22, true);
+            var afterTorchGuide = QuestGuideResolver.Resolve(state, _db);
+            Assert.IsTrue(afterTorchGuide.Objective.Contains("亚古山洞") || afterTorchGuide.Objective.Contains("太和古城"),
+                $"Quest guide regressed after torch consumption (event[22]): {afterTorchGuide.Objective}");
+
+            // After defeating Witch (event[37] = true), quest guide must direct player back to 布兰卡村 for Green Gem
+            state.AddItem(5, 1); // Yellow Gem
+            state.Party.Add(PartyMemberState.FromActorDef(_db.GetActor(3))); // Reiman
+            state.Party.Add(PartyMemberState.FromActorDef(_db.GetActor(4))); // Aya
+            state.SetFlag(37, true);
+            var afterWitchGuide = QuestGuideResolver.Resolve(state, _db);
+            Assert.IsTrue(afterWitchGuide.Objective.Contains("布兰卡村") && afterWitchGuide.Objective.Contains("绿宝石"),
+                $"Quest guide should point to 布兰卡村 Green Gem after Witch defeat: {afterWitchGuide.Objective}");
+        }
+
+        [Test]
+        public void EncounterSampling_MatchesOriginal120Minus20N_PreventsTripleHighTierMonsters()
+        {
+            // SC1023 Witch Forest table: [42:10, 43:10, 41:20, 44:25, 45:35] -> enemy 45 (复古兽) starts at cumulative weight 65
+            var sc1023 = _db.GetScene(1023);
+            Assert.IsNotNull(sc1023?.EncounterTable?.Entries);
+
+            var rng = new SeededRandomSource(20061207);
+            int singleCount = 0, tripleCount = 0;
+            int singleHighTierHits = 0, tripleHighTierHits = 0;
+
+            for (int i = 0; i < 600; i++)
+            {
+                var ids = BattleCalculator.RollRandomEncounterEnemies(sc1023.EncounterTable, _db.Rules, rng);
+                Assert.GreaterOrEqual(ids.Length, 1);
+                Assert.LessOrEqual(ids.Length, 3);
+                if (ids.Length == 1)
+                {
+                    singleCount++;
+                    if (ids[0] == 45) singleHighTierHits++;
+                }
+                else if (ids.Length == 3)
+                {
+                    tripleCount++;
+                    foreach (int id in ids)
+                    {
+                        if (id == 45) tripleHighTierHits++;
+                    }
+                }
+            }
+
+            Assert.Greater(singleCount, 120, "1-enemy encounters should occur ~1/3 of the time");
+            Assert.Greater(tripleCount, 120, "3-enemy encounters should occur ~1/3 of the time");
+            Assert.Greater(singleHighTierHits, 25, "1-enemy packs (ceiling 100) must still spawn tail-tier 复古兽");
+            Assert.AreEqual(0, tripleHighTierHits, "3-enemy packs (ceiling 60) must NEVER spawn tail-tier 复古兽 (cumWeight 65..100)");
+        }
+
+        [Test]
+        public void ScriptVM_EquipCommand_ConsumesInventoryItem_NoPhantomDuplicates()
+        {
+            var sc1003 = _db.GetScene(1003);
+            var lisaNpc = sc1003.Npcs.Find(n => n.Id == 11);
+            Assert.IsNotNull(lisaNpc);
+
+            var state = new GameState("rc1", _db.Manifest.FlagCount) { CurrentSceneId = 1003 };
+            state.Party.Add(PartyMemberState.FromActorDef(_db.GetActor(1)));
+            var vm = new ScriptVM(_db, state, sc1003);
+            vm.Load(lisaNpc.InteractCommands);
+
+            int guard = 0;
+            while (guard++ < 64)
+            {
+                var y = vm.Step();
+                if (y.Kind == ScriptYieldKind.Completed) break;
+            }
+
+            var lisa = state.Party.Find(m => m.ActorId == 2);
+            Assert.IsNotNull(lisa, "Lisa should join the party");
+            Assert.AreEqual(97, lisa.EquippedItems[0], "Lisa should equip 术士之杖 (97)");
+            Assert.AreEqual(136, lisa.EquippedItems[1], "Lisa should equip 皮盔 (136)");
+            Assert.AreEqual(114, lisa.EquippedItems[2], "Lisa should equip 皮甲 (114)");
+            Assert.AreEqual(125, lisa.EquippedItems[3], "Lisa should equip 木盾 (125)");
+
+            // Inventory must have 0 phantom duplicate copies left behind!
+            Assert.AreEqual(0, state.GetItemCount(97), "Equipped starter weapon must not duplicate in inventory");
+            Assert.AreEqual(0, state.GetItemCount(114), "Equipped starter armor must not duplicate in inventory");
+            Assert.AreEqual(0, state.GetItemCount(125), "Equipped starter shield must not duplicate in inventory");
+            Assert.AreEqual(0, state.GetItemCount(136), "Equipped starter helmet must not duplicate in inventory");
+        }
+
+        [Test]
+        public void Chapter1_AltarGemReturn_UnlocksChapter2NorthwestPortal()
+        {
+            var sc1003 = _db.GetScene(1003);
+            var altarZone = sc1003.TriggerZones.Find(z => z.Coords != null && z.Coords.Exists(c => c.X == 7 && c.Y == 13));
+            var ch2PortalZone = sc1003.TriggerZones.Find(z => z.Coords != null && z.Coords.Exists(c => c.X == 14 && c.Y == 5));
+            Assert.IsNotNull(altarZone, "SC1003 (7,13) gem altar trigger zone must exist");
+            Assert.IsNotNull(ch2PortalZone, "SC1003 (14,5) Chapter 2 portal trigger zone must exist");
+
+            var state = new GameState("rc1", _db.Manifest.FlagCount) { CurrentSceneId = 1003 };
+            state.Party.Add(PartyMemberState.FromActorDef(_db.GetActor(1)));
+            state.SetFlag(38, true); // Green Gem received in Branca Village
+            state.AddItem(5, 1);     // Yellow Gem
+            state.AddItem(8, 1);     // Green Gem
+
+            // Before returning gems to altar, Chapter 2 portal does not trigger
+            var vmBefore = new ScriptVM(_db, state, sc1003);
+            vmBefore.Load(ch2PortalZone.Commands);
+            Assert.AreEqual(ScriptYieldKind.Completed, vmBefore.Step().Kind);
+
+            // Step on SC1003 (7,13) altar -> returns Yellow & Green Gems and triggers event[47]
+            var vmAltar = new ScriptVM(_db, state, sc1003);
+            vmAltar.Load(altarZone.Commands);
+            var texts = new System.Collections.Generic.List<string>();
+            int guard = 0;
+            while (guard++ < 32)
+            {
+                var y = vmAltar.Step();
+                if (!string.IsNullOrEmpty(y.Text)) texts.Add(y.Text);
+                if (y.Kind == ScriptYieldKind.Completed) break;
+            }
+
+            Assert.IsTrue(state.GetFlag(47), "Altar must trigger event[47] after returning both gems");
+            Assert.AreEqual(0, state.GetItemCount(5), "Yellow Gem must be placed on altar");
+            Assert.AreEqual(0, state.GetItemCount(8), "Green Gem must be placed on altar");
+            Assert.IsTrue(texts.Exists(t => t.Contains("黄宝石")), "Altar cutscene must show 黄宝石 placement");
+            Assert.IsTrue(texts.Exists(t => t.Contains("绿宝石")), "Altar cutscene must show 绿宝石 placement");
+
+            // Now SC1003 (14,5) transitions cleanly to SC1026 (Northwest Continent portal)
+            var vmAfter = new ScriptVM(_db, state, sc1003);
+            vmAfter.Load(ch2PortalZone.Commands);
+            var portalYield = vmAfter.Step();
+            Assert.AreEqual(ScriptYieldKind.SceneTransition, portalYield.Kind);
+            Assert.AreEqual(1026, portalYield.TargetSceneId);
+        }
+
+        [Test]
+        public void CutsceneVM_SC100_EmitsFilmBarsSpritesSerialsAndRainbow()
+        {
+            var sc100 = _db.GetScene(100);
+            Assert.IsNotNull(sc100);
+
+            var state = new GameState("rc1", _db.Manifest.FlagCount) { CurrentSceneId = 100 };
+            var sharedSerials = new System.Collections.Generic.Dictionary<int, System.Collections.Generic.List<SerialStep>>();
+            var vm = new ScriptVM(_db, state, sc100, emitCutsceneCues: true, sharedSerialPaths: sharedSerials);
+            vm.Load(sc100.EnterCommands);
+
+            bool sawFilmOn = false;
+            bool sawHidePlayer = false;
+            bool sawCastle = false;
+            bool sawRainbow = false;
+            bool sawFairyWithSerial = false;
+            int partingCloudCount = 0;
+            int delayCount = 0;
+            int finalScene = -1;
+
+            int guard = 0;
+            while (guard++ < 128)
+            {
+                var y = vm.Step();
+                if (y.Kind == ScriptYieldKind.SetFilmBars && y.BoolFlag) sawFilmOn = true;
+                else if (y.Kind == ScriptYieldKind.SetActorVisible && y.NpcId == 0 && !y.BoolFlag) sawHidePlayer = true;
+                else if (y.Kind == ScriptYieldKind.SpawnCutsceneSprite)
+                {
+                    if (y.CutsceneSpriteId == 30 && y.SpritePixelW == 112 && y.SpritePixelH == 112) sawCastle = true;
+                    if (y.CutsceneSpriteId == 31 && y.SpritePixelW == 96 && y.SpritePixelH == 96) sawRainbow = true;
+                    if (y.CutsceneSpriteId == 41 && y.SerialSteps != null && y.SerialSteps.Count > 0) partingCloudCount++;
+                    if (y.CutsceneSpriteId == 43 && y.SpriteAnimType == "4*2*2" && y.SerialSteps != null && y.SerialSteps.Count >= 4)
+                        sawFairyWithSerial = true;
+                }
+                else if (y.Kind == ScriptYieldKind.Delay) delayCount++;
+                else if (y.Kind == ScriptYieldKind.SceneTransition)
+                {
+                    finalScene = y.TargetSceneId;
+                    break;
+                }
+                else if (y.Kind == ScriptYieldKind.Completed) break;
+            }
+
+            Assert.IsTrue(sawFilmOn, "SC100 must activate cinematic film bars");
+            Assert.IsTrue(sawHidePlayer, "SC100 must hide player actor during sky opening");
+            Assert.IsTrue(sawCastle, "SC100 must spawn Sky Castle (sprite 30, 112x112)");
+            Assert.IsTrue(sawRainbow, "SC100 must spawn Rainbow arc (sprite 31, 96x96)");
+            Assert.IsTrue(sawFairyWithSerial, "SC100 must spawn animated Fairy (sprite 43) with serial path");
+            Assert.AreEqual(8, partingCloudCount, "SC100 must spawn all 8 parting clouds (sprite 41) with serial paths");
+            Assert.GreaterOrEqual(delayCount, 3, "SC100 must emit cinematic timing delays");
+            Assert.AreEqual(101, finalScene, "SC100 must transition cleanly into SC101");
+        }
+
+        [Test]
+        public void CutsceneVM_SC1003_SharedSerialPathsAcrossEnterAndTriggerZones()
+        {
+            var sc1003 = _db.GetScene(1003);
+            Assert.IsNotNull(sc1003);
+            var kingZone = sc1003.TriggerZones.Find(z => z.Coords != null && z.Coords.Exists(c => c.X == 13 && c.Y == 32));
+            Assert.IsNotNull(kingZone);
+
+            var state = new GameState("rc1", _db.Manifest.FlagCount) { CurrentSceneId = 1003 };
+            state.Party.Add(PartyMemberState.FromActorDef(_db.GetActor(1)));
+
+            var sharedSerials = new System.Collections.Generic.Dictionary<int, System.Collections.Generic.List<SerialStep>>();
+            var vmEnter = new ScriptVM(_db, state, sc1003, emitCutsceneCues: true, sharedSerialPaths: sharedSerials);
+            vmEnter.Load(sc1003.EnterCommands);
+            int g1 = 0;
+            while (g1++ < 64 && vmEnter.Step().Kind != ScriptYieldKind.Completed) { }
+
+            Assert.GreaterOrEqual(sharedSerials.Count, 3, "SC1003 enterCommands must populate shared scene serial paths");
+
+            var vmZone = new ScriptVM(_db, state, sc1003, emitCutsceneCues: true, sharedSerialPaths: sharedSerials);
+            vmZone.Load(kingZone.Commands);
+
+            bool sawFilmOn = false;
+            bool sawFilmOff = false;
+            bool sawBlockingPlayerWalk = false;
+            int g2 = 0;
+            while (g2++ < 128)
+            {
+                var y = vmZone.Step();
+                if (y.Kind == ScriptYieldKind.SetFilmBars && y.BoolFlag) sawFilmOn = true;
+                else if (y.Kind == ScriptYieldKind.SetFilmBars && !y.BoolFlag) sawFilmOff = true;
+                else if (y.Kind == ScriptYieldKind.RunSerialPath && y.NpcId == 0 && y.SerialBlocksScript && y.SerialSteps != null && y.SerialSteps.Count > 0)
+                    sawBlockingPlayerWalk = true;
+                else if (y.Kind == ScriptYieldKind.Completed) break;
+            }
+
+            Assert.IsTrue(sawFilmOn, "King commission cutscene must turn film bars ON");
+            Assert.IsTrue(sawFilmOff, "King commission cutscene must turn film bars OFF at end");
+            Assert.IsTrue(sawBlockingPlayerWalk, "King commission cutscene must walk player via shared serial path");
+            Assert.IsTrue(state.GetFlag(15), "King commission cutscene must still grant event[15]");
+        }
+
+        [Test]
+        public void CutsceneVM_SPlayer_SwitchesVisualHeroAndUpdatesState()
+        {
+            var sc104 = _db.GetScene(104);
+            var sc1001 = _db.GetScene(1001);
+            Assert.IsNotNull(sc104);
+            Assert.IsNotNull(sc1001);
+
+            var state = new GameState("rc1", _db.Manifest.FlagCount) { CurrentSceneId = 104 };
+            var vm1 = new ScriptVM(_db, state, sc104, emitCutsceneCues: true);
+            vm1.Load(sc104.EnterCommands);
+
+            bool sawAdaSprite = false;
+            int g = 0;
+            while (g++ < 128)
+            {
+                var y = vm1.Step();
+                if (y.Kind == ScriptYieldKind.SetPlayerSprite && y.CutsceneSpriteId == 5) sawAdaSprite = true;
+                if (y.Kind == ScriptYieldKind.SceneTransition || y.Kind == ScriptYieldKind.Completed) break;
+            }
+
+            Assert.IsTrue(sawAdaSprite, "SC104 must emit SetPlayerSprite(5) for Ada before entering SC1001");
+            Assert.AreEqual(5, state.PlayerSpriteId, "GameState.PlayerSpriteId must track Ada (5)");
+
+            // Verify SC1001 Somon trigger zone restores Akai (sprite 1) before SC1002
+            var somonZone = sc1001.TriggerZones.Find(z => z.Commands != null && z.Commands.Exists(c => c != null && c.Count >= 2 && c[0] == "splayer" && c[1] == "1"));
+            Assert.IsNotNull(somonZone, "SC1001 must contain the Somon trigger zone restoring splayer 1");
+            var vm2 = new ScriptVM(_db, state, sc1001, emitCutsceneCues: true);
+            vm2.Load(somonZone.Commands);
+            bool sawAkaiSprite = false;
+            g = 0;
+            while (g++ < 128)
+            {
+                var y = vm2.Step();
+                if (y.Kind == ScriptYieldKind.Fight) vm2.ProvideBattleResult(false);
+                if (y.Kind == ScriptYieldKind.SetPlayerSprite && y.CutsceneSpriteId == 1) sawAkaiSprite = true;
+                if (y.Kind == ScriptYieldKind.Completed || y.Kind == ScriptYieldKind.SceneTransition) break;
+            }
+            Assert.IsTrue(sawAkaiSprite, "SC1001 Somon sequence must emit SetPlayerSprite(1) for Akai");
+            Assert.AreEqual(1, state.PlayerSpriteId, "GameState.PlayerSpriteId must restore to Akai (1)");
+        }
+
+        [Test]
+        public void CutsceneVM_SC1077_EmitsCameraPanAndStageEndingOverlay()
+        {
+            var sc1077 = _db.GetScene(1077);
+            Assert.IsNotNull(sc1077, "SC1077 final ending scene must exist");
+
+            var state = new GameState("rc1", _db.Manifest.FlagCount) { CurrentSceneId = 1077 };
+            state.SetFlag(132, true); // Final boss cleared -> triggers ending pan + stage 0 2
+            state.Party.Add(PartyMemberState.FromActorDef(_db.GetActor(1)));
+
+            var vm = new ScriptVM(_db, state, sc1077, emitCutsceneCues: true);
+            vm.Load(sc1077.EnterCommands);
+
+            bool sawPan = false;
+            bool sawEndingStage = false;
+            int endTitleCount = 0;
+            bool sawMultiLineCredit = false;
+            int g = 0;
+            while (g++ < 256)
+            {
+                var y = vm.Step();
+                if (y.Kind == ScriptYieldKind.PanCameraToTile && y.TargetX == 8 && y.TargetY == 16) sawPan = true;
+                else if (y.Kind == ScriptYieldKind.BlackNarration && !string.IsNullOrEmpty(y.Text))
+                {
+                    if (y.Text.Contains("——完")) endTitleCount++;
+                    if (y.Text.Contains("制作人：") && y.Text.Contains("\n") && y.Text.Contains("周")) sawMultiLineCredit = true;
+                }
+                else if (y.Kind == ScriptYieldKind.StageTransition && y.StageId == 0 && y.StageSubId == 2)
+                {
+                    sawEndingStage = true;
+                    break;
+                }
+                else if (y.Kind == ScriptYieldKind.Completed) break;
+            }
+
+            Assert.IsTrue(sawPan, "SC1077 must emit PanCameraToTile(8, 16) for ending pan");
+            Assert.AreEqual(1, endTitleCount, "SC1077 8 sliding 1-frame '——完' cards must deduplicate to a single clean end card");
+            Assert.IsTrue(sawMultiLineCredit, "SC1077 credits must preserve newline separation between role and author");
+            Assert.IsTrue(sawEndingStage, "SC1077 must emit StageTransition(0, 2) for formal Ending screen");
+        }
+
+        [Test]
+        public void CutsceneVM_SC1027_ScenterFollowsMessengerNpcThenReturnsToPlayer()
+        {
+            var sc1027 = _db.GetScene(1027);
+            Assert.IsNotNull(sc1027);
+            var messengerZone = sc1027.TriggerZones.Find(z => z.Commands != null && z.Commands.Exists(c => c != null && c.Count >= 2 && c[0] == "scenter" && c[1] == "1"));
+            Assert.IsNotNull(messengerZone, "SC1027 messenger cutscene zone must exist");
+
+            var state = new GameState("rc1", _db.Manifest.FlagCount) { CurrentSceneId = 1027 };
+            var shared = new Dictionary<int, List<SerialStep>>();
+            var vmEnter = new ScriptVM(_db, state, sc1027, emitCutsceneCues: true, sharedSerialPaths: shared);
+            vmEnter.Load(sc1027.EnterCommands);
+            int g1 = 0;
+            while (g1++ < 64 && vmEnter.Step().Kind != ScriptYieldKind.Completed) { }
+
+            var vm = new ScriptVM(_db, state, sc1027, emitCutsceneCues: true, sharedSerialPaths: shared);
+            vm.Load(messengerZone.Commands);
+
+            var seq = new List<string>();
+            int g2 = 0;
+            while (g2++ < 128)
+            {
+                var y = vm.Step();
+                if (y.Kind == ScriptYieldKind.SetCameraTarget) seq.Add($"scenter:{y.NpcId}");
+                else if (y.Kind == ScriptYieldKind.RunSerialPath) seq.Add($"sserial:{y.NpcId}:{y.SerialId}");
+                else if (y.Kind == ScriptYieldKind.HideNpc) seq.Add($"dsprite:{y.NpcId}");
+                else if (y.Kind == ScriptYieldKind.Completed) break;
+            }
+
+            Assert.Contains("sserial:1:1", seq, "SC1027 must run NPC #1 approach serial");
+            Assert.Contains("scenter:1", seq, "SC1027 must focus camera on NPC #1");
+            Assert.Contains("sserial:1:2", seq, "SC1027 must run NPC #1 sprint-away serial while camera tracks");
+            Assert.Contains("dsprite:1", seq, "SC1027 must hide NPC #1 after sprinting away");
+            Assert.Contains("scenter:0", seq, "SC1027 must return camera focus to player (0)");
+            Assert.IsTrue(state.GetFlag(49), "SC1027 messenger cutscene must trigger event[49]");
+        }
+
+        [Test]
+        public void CutsceneVM_SC1057_CarpenterSerialMovesNpcOffBridge()
+        {
+            var sc1057 = _db.GetScene(1057);
+            Assert.IsNotNull(sc1057);
+            var carpenter = sc1057.Npcs.Find(n => n.Id == 11);
+            Assert.IsNotNull(carpenter);
+
+            var state = new GameState("rc1", _db.Manifest.FlagCount) { CurrentSceneId = 1057 };
+            state.SetFlag(98, true); // Has axe
+            state.AddItem(21, 1);
+
+            var shared = new Dictionary<int, List<SerialStep>>();
+            var vmEnter = new ScriptVM(_db, state, sc1057, emitCutsceneCues: true, sharedSerialPaths: shared);
+            vmEnter.Load(sc1057.EnterCommands);
+            int g1 = 0;
+            while (g1++ < 64 && vmEnter.Step().Kind != ScriptYieldKind.Completed) { }
+
+            var vm = new ScriptVM(_db, state, sc1057, emitCutsceneCues: true, sharedSerialPaths: shared);
+            vm.Load(carpenter.InteractCommands);
+
+            bool sawCarpenterWalk = false;
+            int g2 = 0;
+            while (g2++ < 64)
+            {
+                var y = vm.Step();
+                if (y.Kind == ScriptYieldKind.RunSerialPath && y.NpcId == 11 && y.SerialBlocksScript && y.SerialSteps.Count >= 6)
+                    sawCarpenterWalk = true;
+                else if (y.Kind == ScriptYieldKind.Completed) break;
+            }
+
+            Assert.IsTrue(sawCarpenterWalk, "SC1057 carpenter must walk off the repaired bridge via shared sserial 11 2");
+            Assert.IsTrue(state.GetFlag(99), "SC1057 bridge repair must trigger event[99]");
+            Assert.AreEqual(0, state.GetItemCount(21), "Axe must be consumed by carpenter");
+        }
+
+        [Test]
+        public void BattleArenas_AllFourOriginalBgIds_HaveDistinctDedicatedThemesAndValidResources()
+        {
+            Assert.IsNotNull(_db.BattleConfig?.Arenas);
+            int[] expectedIds = { 1, 2, 3, 6 };
+            var floorPaths = new HashSet<string>();
+            var skyPaths = new HashSet<string>();
+
+            foreach (int bgId in expectedIds)
+            {
+                var arena = _db.BattleConfig.Arenas.Find(a => a.Id == bgId);
+                Assert.IsNotNull(arena, $"BattleConfig must define arena for original bgId={bgId}");
+                Assert.IsFalse(string.IsNullOrEmpty(arena.FloorTex), $"Arena {bgId} must define FloorTex");
+                Assert.IsFalse(string.IsNullOrEmpty(arena.SkyTex), $"Arena {bgId} must define SkyTex");
+                Assert.IsTrue(floorPaths.Add(arena.FloorTex), $"Arena {bgId} FloorTex must be unique (not shared CastleCourtyard)");
+                Assert.IsTrue(skyPaths.Add(arena.SkyTex), $"Arena {bgId} SkyTex must be unique (not shared CastleCourtyard)");
+                Assert.IsNotNull(Resources.Load<Texture2D>(arena.FloorTex), $"Missing Unity Resource FloorTex: {arena.FloorTex}");
+                Assert.IsNotNull(Resources.Load<Texture2D>(arena.SkyTex), $"Missing Unity Resource SkyTex: {arena.SkyTex}");
+                if (!string.IsNullOrEmpty(arena.WallTex))
+                {
+                    Assert.IsNotNull(Resources.Load<Texture2D>(arena.WallTex), $"Missing Unity Resource WallTex: {arena.WallTex}");
+                }
+            }
+
+            string[] props =
+            {
+                "BattleArt/MeadowField/arena_prop_meadow_tree",
+                "BattleArt/CavernDepths/arena_prop_crystal",
+                "BattleArt/CastleCourtyard/arena_prop_brazier",
+                "BattleArt/AncientTemple/arena_prop_temple_brazier",
+            };
+            foreach (string p in props)
+            {
+                Assert.IsNotNull(Resources.Load<Texture2D>(p), $"Missing BattleArt prop texture: {p}");
+                Assert.IsNotNull(HD2DSpriteSource.LoadProp(p), $"HD2DSpriteSource.LoadProp must resolve BattleArt prop: {p}");
+            }
+
+            StringAssert.Contains("MeadowField", _db.BattleConfig.Arenas.Find(a => a.Id == 1).SkyTex);
+            StringAssert.Contains("CavernDepths", _db.BattleConfig.Arenas.Find(a => a.Id == 2).SkyTex);
+            StringAssert.Contains("CastleCourtyard", _db.BattleConfig.Arenas.Find(a => a.Id == 3).SkyTex);
+            StringAssert.Contains("AncientTemple", _db.BattleConfig.Arenas.Find(a => a.Id == 6).SkyTex);
+        }
+
+        [Test]
+        public void NeoPixel_ShadersAndBakedNormals_ExistAndLoadCleanly()
+        {
+            string[] shaders =
+            {
+                "Shaders/NeoPixelSpriteLit",
+                "Shaders/NeoPixelStageLit",
+                "Shaders/NeoPixelGodRay",
+                "Shaders/HD2DTilemapLit",
+            };
+            foreach (string sp in shaders)
+            {
+                var sh = Resources.Load<Shader>(sp);
+                Assert.IsNotNull(sh, $"Missing NeoPixel shader resource: {sp}");
+                Assert.IsTrue(sh.isSupported, $"NeoPixel shader must compile cleanly without errors: {sp}");
+            }
+
+            bool prevHd = HD2DSpriteSource.UseHDAssets;
+            try
+            {
+                HD2DSpriteSource.SetUseHDAssets(true, notify: false);
+                var akai = HD2DSpriteSource.LoadWalkSheet(1);
+                Assert.IsNotNull(akai.Texture, "HD Akai walk sheet must load");
+                Assert.IsNotNull(akai.NormalMap, "HD Akai baked NeoPixel normal map must load");
+                Assert.IsNotNull(HD2DSpriteSource.LoadMappicNormal(2), "HD town tileset normal map must load");
+                Assert.IsNotNull(HD2DSpriteSource.LoadNormal("BattleArt/MeadowField/arena_floor_meadow", true));
+                Assert.IsNotNull(HD2DSpriteSource.LoadNormal("BattleArt/CavernDepths/arena_floor_cavern", true));
+                Assert.IsNotNull(HD2DSpriteSource.LoadNormal("BattleArt/CastleCourtyard/arena_floor_castle", true));
+                Assert.IsNotNull(HD2DSpriteSource.LoadNormal("BattleArt/AncientTemple/arena_floor_temple", true));
+                Assert.IsNotNull(HD2DSpriteSource.LoadPropNormal("BattleArt/AncientTemple/arena_prop_temple_brazier"));
+            }
+            finally
+            {
+                HD2DSpriteSource.SetUseHDAssets(prevHd, notify: false);
+            }
+        }
+
+        [Test]
+        public void NeoPixel_OcclusionSilhouette_ShaderPropertiesAndPropRules_Valid()
+        {
+            var sh = Resources.Load<Shader>("Shaders/NeoPixelSpriteLit");
+            Assert.IsNotNull(sh, "NeoPixelSpriteLit shader must load");
+            Assert.IsTrue(sh.isSupported, "NeoPixelSpriteLit with OcclusionSilhouette pass must compile cleanly");
+
+            var mat = new Material(sh);
+            try
+            {
+                Assert.IsTrue(mat.HasProperty("_OcclusionSilhouette"), "Missing _OcclusionSilhouette property");
+                Assert.IsTrue(mat.HasProperty("_SilhouetteTint"), "Missing _SilhouetteTint property");
+                Assert.IsTrue(mat.HasProperty("_SilhouetteSat"), "Missing _SilhouetteSat property");
+                Assert.AreEqual(0f, mat.GetFloat("_OcclusionSilhouette"), 0.001f, "Default silhouette must be off unless enabled by entity type");
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(mat);
+            }
+
+            Assert.IsTrue(HD2DPropBillboard.ShouldEnableOcclusionSilhouette("props/m2_t85"), "Treasure chest prop must enable occlusion silhouette");
+            Assert.IsFalse(HD2DPropBillboard.ShouldEnableOcclusionSilhouette("props/m2_t30"), "Decorative bush must not enable occlusion silhouette");
+            Assert.IsFalse(HD2DPropBillboard.ShouldEnableOcclusionSilhouette("props/m2_t68"), "Decorative table must not enable occlusion silhouette");
+            Assert.IsFalse(HD2DPropBillboard.ShouldEnableOcclusionSilhouette("BattleArt/AncientTemple/arena_prop_temple_brazier"), "Battle arena props must not enable occlusion silhouette");
+
+            // HD2DBillboardSprite must strictly opt-in (default OFF) so cutscene/effect overlays never ghost behind clouds
+            var go = new UnityEngine.GameObject("TestBillboardSilhouetteDefault");
+            try
+            {
+                var bb = go.AddComponent<HD2DBillboardSprite>();
+                Assert.IsFalse(bb.EnableOcclusionSilhouette, "HD2DBillboardSprite must default EnableOcclusionSilhouette to false (opt-in whitelist)");
+                var mr = go.GetComponent<UnityEngine.MeshRenderer>();
+                Assert.IsNotNull(mr);
+                Assert.IsNotNull(mr.sharedMaterial);
+                Assert.AreEqual(0f, mr.sharedMaterial.GetFloat("_OcclusionSilhouette"), 0.001f, "Default billboard material must keep _OcclusionSilhouette off");
+
+                bb.SetOcclusionSilhouette(true);
+                Assert.AreEqual(1f, mr.sharedMaterial.GetFloat("_OcclusionSilhouette"), 0.001f, "Explicit character opt-in must enable _OcclusionSilhouette");
+
+                bb.SetOcclusionSilhouette(false);
+                Assert.AreEqual(0f, mr.sharedMaterial.GetFloat("_OcclusionSilhouette"), 0.001f, "Disabling silhouette must reset _OcclusionSilhouette to 0");
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(go);
+            }
+
+            Assert.IsTrue(HD2DCutsceneDirector.ShouldDisableCutsceneShadows(30), "Sky castle cutscene sprite must disable shadows");
+            Assert.IsTrue(HD2DCutsceneDirector.ShouldDisableCutsceneShadows(39), "Cloud cutscene sprite must disable shadows");
+            Assert.IsTrue(HD2DCutsceneDirector.ShouldDisableCutsceneShadows(43), "Floating gem/fairy cutscene sprite must disable shadows");
+            Assert.IsTrue(HD2DCutsceneDirector.ShouldDisableCutsceneShadows(44), "War flame cutscene sprite must disable shadows");
+            Assert.IsFalse(HD2DCutsceneDirector.ShouldDisableCutsceneShadows(1), "Character sprites keep normal ground shadows");
+        }
+
+        [Test]
+        public void NeoPixel_All82Scenes_ResolveValidDistinctLightingProfiles()
+        {
+            var moodsSeen = new HashSet<NeoPixelSceneMood>();
+            foreach (var kv in _db.Scenes)
+            {
+                var scene = kv.Value;
+                var map = _db.GetMap(scene.MapId);
+                var profile = NeoPixelSceneLighting.Resolve(scene, map);
+                moodsSeen.Add(profile.Mood);
+                Assert.Greater(profile.SunIntensity, 0f, $"SC{scene.Id} SunIntensity must be positive");
+                Assert.Greater(profile.BloomThreshold, 0.5f, $"SC{scene.Id} BloomThreshold must stay above midtones");
+            }
+
+            // All 15 NeoPixel lighting profiles must be actively used across the 82 scenes
+            Assert.AreEqual(15, moodsSeen.Count, "Expected all 15 distinct NeoPixel scene lighting moods to be utilized.");
+            Assert.AreEqual(NeoPixelSceneMood.PrologueDawnSky, NeoPixelSceneLighting.ClassifyScene(_db.GetScene(100), null));
+            Assert.AreEqual(NeoPixelSceneMood.PrologueShatterStorm, NeoPixelSceneLighting.ClassifyScene(_db.GetScene(102), null));
+            Assert.AreEqual(NeoPixelSceneMood.DisasterCrimsonDusk, NeoPixelSceneLighting.ClassifyScene(_db.GetScene(103), null));
+            Assert.AreEqual(NeoPixelSceneMood.ImperialGoldenDusk, NeoPixelSceneLighting.ClassifyScene(_db.GetScene(1001), null));
+            Assert.AreEqual(NeoPixelSceneMood.CozyInterior, NeoPixelSceneLighting.ClassifyScene(_db.GetScene(1002), null));
+            Assert.AreEqual(NeoPixelSceneMood.SunlitTown, NeoPixelSceneLighting.ClassifyScene(_db.GetScene(1003), null));
+            Assert.AreEqual(NeoPixelSceneMood.WorldOverworld, NeoPixelSceneLighting.ClassifyScene(_db.GetScene(1006), null));
+            Assert.AreEqual(NeoPixelSceneMood.MistyForest, NeoPixelSceneLighting.ClassifyScene(_db.GetScene(1008), null));
+            Assert.AreEqual(NeoPixelSceneMood.UndergroundCave, NeoPixelSceneLighting.ClassifyScene(_db.GetScene(1010), null));
+            Assert.AreEqual(NeoPixelSceneMood.ImperialGoldenDusk, NeoPixelSceneLighting.ClassifyScene(_db.GetScene(1012), null));
+            Assert.AreEqual(NeoPixelSceneMood.DarkTower, NeoPixelSceneLighting.ClassifyScene(_db.GetScene(1014), null));
+            Assert.AreEqual(NeoPixelSceneMood.EnchantedElfVillage, NeoPixelSceneLighting.ClassifyScene(_db.GetScene(1020), null));
+            Assert.AreEqual(NeoPixelSceneMood.CursedWitchForest, NeoPixelSceneLighting.ClassifyScene(_db.GetScene(1021), null));
+            Assert.AreEqual(NeoPixelSceneMood.TreasureVault, NeoPixelSceneLighting.ClassifyScene(_db.GetScene(1025), null));
+            Assert.AreEqual(NeoPixelSceneMood.SealedCurseTown, NeoPixelSceneLighting.ClassifyScene(_db.GetScene(1041), null));
+            Assert.AreEqual(NeoPixelSceneMood.SunlitTown, NeoPixelSceneLighting.ClassifyScene(_db.GetScene(1055), null));
+            Assert.AreEqual(NeoPixelSceneMood.MysticAltarTower, NeoPixelSceneLighting.ClassifyScene(_db.GetScene(1073), null));
+        }
+    }
+}

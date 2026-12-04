@@ -1,0 +1,3986 @@
+[
+  {
+    "id": 1,
+    "type": 30,
+    "type_name": "特殊/剧情物品",
+    "name": "百灵树油",
+    "desc": "交给猎人切亚",
+    "price": 0,
+    "sell_price": 0,
+    "status_effects_raw": [],
+    "params_raw": [
+      4
+    ],
+    "icon_id": 4
+  },
+  {
+    "id": 2,
+    "type": 30,
+    "type_name": "特殊/剧情物品",
+    "name": "引路火把",
+    "desc": "亚古山洞口使用",
+    "price": 0,
+    "sell_price": 0,
+    "status_effects_raw": [],
+    "params_raw": [
+      4
+    ],
+    "icon_id": 4
+  },
+  {
+    "id": 3,
+    "type": 30,
+    "type_name": "特殊/剧情物品",
+    "name": "书信",
+    "desc": "交给战士雷曼",
+    "price": 0,
+    "sell_price": 0,
+    "status_effects_raw": [],
+    "params_raw": [
+      4
+    ],
+    "icon_id": 4
+  },
+  {
+    "id": 4,
+    "type": 30,
+    "type_name": "特殊/剧情物品",
+    "name": "国王印章",
+    "desc": "交给太和古城国王",
+    "price": 0,
+    "sell_price": 0,
+    "status_effects_raw": [],
+    "params_raw": [
+      4
+    ],
+    "icon_id": 4
+  },
+  {
+    "id": 5,
+    "type": 30,
+    "type_name": "特殊/剧情物品",
+    "name": "黄宝石",
+    "desc": "七色彩虹宝石之一",
+    "price": 0,
+    "sell_price": 0,
+    "status_effects_raw": [],
+    "params_raw": [
+      4
+    ],
+    "icon_id": 4
+  },
+  {
+    "id": 6,
+    "type": 30,
+    "type_name": "特殊/剧情物品",
+    "name": "精灵徽章",
+    "desc": "交给精灵族族长",
+    "price": 0,
+    "sell_price": 0,
+    "status_effects_raw": [],
+    "params_raw": [
+      4
+    ],
+    "icon_id": 4
+  },
+  {
+    "id": 7,
+    "type": 30,
+    "type_name": "特殊/剧情物品",
+    "name": "封魔瓶",
+    "desc": "封女巫超级魔法",
+    "price": 0,
+    "sell_price": 0,
+    "status_effects_raw": [],
+    "params_raw": [
+      4
+    ],
+    "icon_id": 4
+  },
+  {
+    "id": 8,
+    "type": 30,
+    "type_name": "特殊/剧情物品",
+    "name": "绿宝石",
+    "desc": "七色彩虹宝石之一",
+    "price": 0,
+    "sell_price": 0,
+    "status_effects_raw": [],
+    "params_raw": [
+      4
+    ],
+    "icon_id": 4
+  },
+  {
+    "id": 9,
+    "type": 30,
+    "type_name": "特殊/剧情物品",
+    "name": "荣誉勋章",
+    "desc": "交换红宝石",
+    "price": 0,
+    "sell_price": 0,
+    "status_effects_raw": [],
+    "params_raw": [
+      4
+    ],
+    "icon_id": 4
+  },
+  {
+    "id": 10,
+    "type": 30,
+    "type_name": "特殊/剧情物品",
+    "name": "心灵镜子",
+    "desc": "安多鲁国王前使用",
+    "price": 0,
+    "sell_price": 0,
+    "status_effects_raw": [],
+    "params_raw": [
+      4
+    ],
+    "icon_id": 4
+  },
+  {
+    "id": 11,
+    "type": 30,
+    "type_name": "特殊/剧情物品",
+    "name": "紫宝石",
+    "desc": "七色彩虹宝石之一",
+    "price": 0,
+    "sell_price": 0,
+    "status_effects_raw": [],
+    "params_raw": [
+      4
+    ],
+    "icon_id": 4
+  },
+  {
+    "id": 12,
+    "type": 30,
+    "type_name": "特殊/剧情物品",
+    "name": "和平宣言",
+    "desc": "交给索比伊国王",
+    "price": 0,
+    "sell_price": 0,
+    "status_effects_raw": [],
+    "params_raw": [
+      4
+    ],
+    "icon_id": 4
+  },
+  {
+    "id": 13,
+    "type": 30,
+    "type_name": "特殊/剧情物品",
+    "name": "红宝石",
+    "desc": "七色彩虹宝石之一",
+    "price": 0,
+    "sell_price": 0,
+    "status_effects_raw": [],
+    "params_raw": [
+      4
+    ],
+    "icon_id": 4
+  },
+  {
+    "id": 14,
+    "type": 30,
+    "type_name": "特殊/剧情物品",
+    "name": "魔法钥匙",
+    "desc": "打开魔幻之塔大门",
+    "price": 0,
+    "sell_price": 0,
+    "status_effects_raw": [],
+    "params_raw": [
+      4
+    ],
+    "icon_id": 4
+  },
+  {
+    "id": 15,
+    "type": 30,
+    "type_name": "特殊/剧情物品",
+    "name": "橙宝石",
+    "desc": "七色彩虹宝石之一",
+    "price": 0,
+    "sell_price": 0,
+    "status_effects_raw": [],
+    "params_raw": [
+      4
+    ],
+    "icon_id": 4
+  },
+  {
+    "id": 16,
+    "type": 30,
+    "type_name": "特殊/剧情物品",
+    "name": "靛宝石",
+    "desc": "七色彩虹宝石之一",
+    "price": 0,
+    "sell_price": 0,
+    "status_effects_raw": [],
+    "params_raw": [
+      4
+    ],
+    "icon_id": 4
+  },
+  {
+    "id": 17,
+    "type": 30,
+    "type_name": "特殊/剧情物品",
+    "name": "蓝宝石",
+    "desc": "七色彩虹宝石之一",
+    "price": 0,
+    "sell_price": 0,
+    "status_effects_raw": [],
+    "params_raw": [
+      4
+    ],
+    "icon_id": 4
+  },
+  {
+    "id": 18,
+    "type": 30,
+    "type_name": "特殊/剧情物品",
+    "name": "宝藏地图一",
+    "desc": "藏宝山洞使用",
+    "price": 0,
+    "sell_price": 0,
+    "status_effects_raw": [],
+    "params_raw": [
+      4
+    ],
+    "icon_id": 4
+  },
+  {
+    "id": 19,
+    "type": 30,
+    "type_name": "特殊/剧情物品",
+    "name": "宝藏地图二",
+    "desc": "藏宝山洞使用",
+    "price": 0,
+    "sell_price": 0,
+    "status_effects_raw": [],
+    "params_raw": [
+      4
+    ],
+    "icon_id": 4
+  },
+  {
+    "id": 20,
+    "type": 30,
+    "type_name": "特殊/剧情物品",
+    "name": "宝藏地图三",
+    "desc": "藏宝山洞使用",
+    "price": 0,
+    "sell_price": 0,
+    "status_effects_raw": [],
+    "params_raw": [
+      4
+    ],
+    "icon_id": 4
+  },
+  {
+    "id": 21,
+    "type": 30,
+    "type_name": "特殊/剧情物品",
+    "name": "斧头",
+    "desc": "修桥用工具",
+    "price": 0,
+    "sell_price": 0,
+    "status_effects_raw": [],
+    "params_raw": [
+      4
+    ],
+    "icon_id": 4
+  },
+  {
+    "id": 22,
+    "type": 30,
+    "type_name": "特殊/剧情物品",
+    "name": "银铁矿石",
+    "desc": "金属原材料",
+    "price": 0,
+    "sell_price": 0,
+    "status_effects_raw": [],
+    "params_raw": [
+      4
+    ],
+    "icon_id": 4
+  },
+  {
+    "id": 23,
+    "type": 30,
+    "type_name": "特殊/剧情物品",
+    "name": "花的种子",
+    "desc": "可以种出美丽的鲜花",
+    "price": 0,
+    "sell_price": 0,
+    "status_effects_raw": [],
+    "params_raw": [
+      4
+    ],
+    "icon_id": 4
+  },
+  {
+    "id": 24,
+    "type": 30,
+    "type_name": "特殊/剧情物品",
+    "name": "鲜花",
+    "desc": "女孩子喜欢的东西",
+    "price": 0,
+    "sell_price": 0,
+    "status_effects_raw": [],
+    "params_raw": [
+      4
+    ],
+    "icon_id": 4
+  },
+  {
+    "id": 25,
+    "type": 30,
+    "type_name": "特殊/剧情物品",
+    "name": "疯狂的馒头",
+    "desc": "小孩子喜欢的一种食物",
+    "price": 0,
+    "sell_price": 0,
+    "status_effects_raw": [],
+    "params_raw": [
+      4
+    ],
+    "icon_id": 4
+  },
+  {
+    "id": 26,
+    "type": 30,
+    "type_name": "特殊/剧情物品",
+    "name": "精灵树之叶",
+    "desc": "解除邪恶魔法诅咒",
+    "price": 0,
+    "sell_price": 0,
+    "status_effects_raw": [],
+    "params_raw": [
+      4
+    ],
+    "icon_id": 4
+  },
+  {
+    "id": 27,
+    "type": 30,
+    "type_name": "特殊/剧情物品",
+    "name": null,
+    "desc": null,
+    "price": 0,
+    "sell_price": 0,
+    "status_effects_raw": [],
+    "params_raw": []
+  },
+  {
+    "id": 28,
+    "type": 30,
+    "type_name": "特殊/剧情物品",
+    "name": null,
+    "desc": null,
+    "price": 0,
+    "sell_price": 0,
+    "status_effects_raw": [],
+    "params_raw": []
+  },
+  {
+    "id": 29,
+    "type": 1,
+    "type_name": "消耗品-全体恢复",
+    "name": "祝福光环",
+    "desc": "体力值、魔法值全回复",
+    "price": 0,
+    "sell_price": 0,
+    "status_effects_raw": [],
+    "params_raw": [
+      0,
+      0,
+      999,
+      999
+    ],
+    "icon_id": 0,
+    "hp_delta": 999,
+    "mp_delta": 999
+  },
+  {
+    "id": 30,
+    "type": 0,
+    "type_name": "消耗品-单体恢复",
+    "name": "生命药草",
+    "desc": "生命值回复 50",
+    "price": 25,
+    "sell_price": 17,
+    "status_effects_raw": [],
+    "params_raw": [
+      0,
+      0,
+      50,
+      0
+    ],
+    "icon_id": 0,
+    "hp_delta": 50,
+    "mp_delta": 0
+  },
+  {
+    "id": 31,
+    "type": 0,
+    "type_name": "消耗品-单体恢复",
+    "name": "生命果实",
+    "desc": "生命值回复 180",
+    "price": 100,
+    "sell_price": 70,
+    "status_effects_raw": [],
+    "params_raw": [
+      0,
+      0,
+      180,
+      0
+    ],
+    "icon_id": 0,
+    "hp_delta": 180,
+    "mp_delta": 0
+  },
+  {
+    "id": 32,
+    "type": 0,
+    "type_name": "消耗品-单体恢复",
+    "name": "生命泉水",
+    "desc": "生命值回复 300",
+    "price": 200,
+    "sell_price": 140,
+    "status_effects_raw": [],
+    "params_raw": [
+      0,
+      0,
+      300,
+      0
+    ],
+    "icon_id": 0,
+    "hp_delta": 300,
+    "mp_delta": 0
+  },
+  {
+    "id": 33,
+    "type": 0,
+    "type_name": "消耗品-单体恢复",
+    "name": "魔法药水",
+    "desc": "魔法值回复 50",
+    "price": 150,
+    "sell_price": 105,
+    "status_effects_raw": [],
+    "params_raw": [
+      0,
+      0,
+      0,
+      50
+    ],
+    "icon_id": 0,
+    "hp_delta": 0,
+    "mp_delta": 50
+  },
+  {
+    "id": 34,
+    "type": 0,
+    "type_name": "消耗品-单体恢复",
+    "name": "魔法圣水",
+    "desc": "魔法值回复 100",
+    "price": 500,
+    "sell_price": 350,
+    "status_effects_raw": [],
+    "params_raw": [
+      0,
+      0,
+      0,
+      100
+    ],
+    "icon_id": 0,
+    "hp_delta": 0,
+    "mp_delta": 100
+  },
+  {
+    "id": 35,
+    "type": 2,
+    "type_name": "消耗品-单体复活",
+    "name": "神圣果实",
+    "desc": "死亡角色复活",
+    "price": 800,
+    "sell_price": 560,
+    "status_effects_raw": [],
+    "params_raw": [
+      0,
+      0,
+      100,
+      0
+    ],
+    "icon_id": 0,
+    "hp_delta": 100,
+    "mp_delta": 0
+  },
+  {
+    "id": 36,
+    "type": 1,
+    "type_name": "消耗品-全体恢复",
+    "name": "七彩花瓣",
+    "desc": "全体生命值回复 120，魔法值回复 50",
+    "price": 2000,
+    "sell_price": 1400,
+    "status_effects_raw": [],
+    "params_raw": [
+      0,
+      0,
+      120,
+      50
+    ],
+    "icon_id": 0,
+    "hp_delta": 120,
+    "mp_delta": 50
+  },
+  {
+    "id": 37,
+    "type": 1,
+    "type_name": "消耗品-全体恢复",
+    "name": "彩虹泉水",
+    "desc": "全体生命值回复 150",
+    "price": 1200,
+    "sell_price": 840,
+    "status_effects_raw": [],
+    "params_raw": [
+      0,
+      0,
+      150,
+      0
+    ],
+    "icon_id": 0,
+    "hp_delta": 150,
+    "mp_delta": 0
+  },
+  {
+    "id": 38,
+    "type": 2,
+    "type_name": "消耗品-单体复活",
+    "name": "轮回之石",
+    "desc": "死亡角色复活，能力全回复",
+    "price": 10000,
+    "sell_price": 7000,
+    "status_effects_raw": [],
+    "params_raw": [
+      0,
+      0,
+      999,
+      999
+    ],
+    "icon_id": 0,
+    "hp_delta": 999,
+    "mp_delta": 999
+  },
+  {
+    "id": 39,
+    "type": 30,
+    "type_name": "特殊/剧情物品",
+    "name": null,
+    "desc": null,
+    "price": 0,
+    "sell_price": 0,
+    "status_effects_raw": [],
+    "params_raw": []
+  },
+  {
+    "id": 40,
+    "type": 24,
+    "type_name": "魔法-敌单体攻击",
+    "name": "一级火焰",
+    "desc": "单体攻击",
+    "price": 0,
+    "sell_price": 0,
+    "status_effects_raw": [],
+    "params_raw": [
+      3,
+      11,
+      3,
+      -50
+    ],
+    "icon_id": 3,
+    "effect_id": 11,
+    "mp_cost": 3,
+    "power": -50
+  },
+  {
+    "id": 41,
+    "type": 24,
+    "type_name": "魔法-敌单体攻击",
+    "name": "二级火焰",
+    "desc": "单体攻击",
+    "price": 0,
+    "sell_price": 0,
+    "status_effects_raw": [],
+    "params_raw": [
+      3,
+      12,
+      8,
+      -150
+    ],
+    "icon_id": 3,
+    "effect_id": 12,
+    "mp_cost": 8,
+    "power": -150
+  },
+  {
+    "id": 42,
+    "type": 24,
+    "type_name": "魔法-敌单体攻击",
+    "name": "三级火焰",
+    "desc": "单体攻击",
+    "price": 0,
+    "sell_price": 0,
+    "status_effects_raw": [],
+    "params_raw": [
+      3,
+      13,
+      20,
+      -365
+    ],
+    "icon_id": 3,
+    "effect_id": 13,
+    "mp_cost": 20,
+    "power": -365
+  },
+  {
+    "id": 43,
+    "type": 24,
+    "type_name": "魔法-敌单体攻击",
+    "name": "四级火焰",
+    "desc": "单体攻击",
+    "price": 0,
+    "sell_price": 0,
+    "status_effects_raw": [],
+    "params_raw": [
+      3,
+      14,
+      35,
+      -750
+    ],
+    "icon_id": 3,
+    "effect_id": 14,
+    "mp_cost": 35,
+    "power": -750
+  },
+  {
+    "id": 44,
+    "type": 25,
+    "type_name": "魔法-敌全体攻击",
+    "name": "一级风暴",
+    "desc": "群体攻击",
+    "price": 0,
+    "sell_price": 0,
+    "status_effects_raw": [],
+    "params_raw": [
+      3,
+      21,
+      7,
+      -65
+    ],
+    "icon_id": 3,
+    "effect_id": 21,
+    "mp_cost": 7,
+    "power": -65
+  },
+  {
+    "id": 45,
+    "type": 25,
+    "type_name": "魔法-敌全体攻击",
+    "name": "二级风暴",
+    "desc": "群体攻击",
+    "price": 0,
+    "sell_price": 0,
+    "status_effects_raw": [],
+    "params_raw": [
+      3,
+      22,
+      18,
+      -160
+    ],
+    "icon_id": 3,
+    "effect_id": 22,
+    "mp_cost": 18,
+    "power": -160
+  },
+  {
+    "id": 46,
+    "type": 25,
+    "type_name": "魔法-敌全体攻击",
+    "name": "三级风暴",
+    "desc": "群体攻击",
+    "price": 0,
+    "sell_price": 0,
+    "status_effects_raw": [],
+    "params_raw": [
+      3,
+      22,
+      30,
+      -310
+    ],
+    "icon_id": 3,
+    "effect_id": 22,
+    "mp_cost": 30,
+    "power": -310
+  },
+  {
+    "id": 47,
+    "type": 25,
+    "type_name": "魔法-敌全体攻击",
+    "name": "一级雷电",
+    "desc": "群体攻击",
+    "price": 0,
+    "sell_price": 0,
+    "status_effects_raw": [],
+    "params_raw": [
+      3,
+      31,
+      12,
+      -90
+    ],
+    "icon_id": 3,
+    "effect_id": 31,
+    "mp_cost": 12,
+    "power": -90
+  },
+  {
+    "id": 48,
+    "type": 25,
+    "type_name": "魔法-敌全体攻击",
+    "name": "二级雷电",
+    "desc": "群体攻击",
+    "price": 0,
+    "sell_price": 0,
+    "status_effects_raw": [],
+    "params_raw": [
+      3,
+      32,
+      24,
+      -195
+    ],
+    "icon_id": 3,
+    "effect_id": 32,
+    "mp_cost": 24,
+    "power": -195
+  },
+  {
+    "id": 49,
+    "type": 25,
+    "type_name": "魔法-敌全体攻击",
+    "name": "三级雷电",
+    "desc": "群体攻击",
+    "price": 0,
+    "sell_price": 0,
+    "status_effects_raw": [],
+    "params_raw": [
+      3,
+      33,
+      36,
+      -350
+    ],
+    "icon_id": 3,
+    "effect_id": 33,
+    "mp_cost": 36,
+    "power": -350
+  },
+  {
+    "id": 50,
+    "type": 25,
+    "type_name": "魔法-敌全体攻击",
+    "name": "一级爆炸",
+    "desc": "群体攻击",
+    "price": 0,
+    "sell_price": 0,
+    "status_effects_raw": [],
+    "params_raw": [
+      3,
+      41,
+      9,
+      -75
+    ],
+    "icon_id": 3,
+    "effect_id": 41,
+    "mp_cost": 9,
+    "power": -75
+  },
+  {
+    "id": 51,
+    "type": 25,
+    "type_name": "魔法-敌全体攻击",
+    "name": "二级爆炸",
+    "desc": "群体攻击",
+    "price": 0,
+    "sell_price": 0,
+    "status_effects_raw": [],
+    "params_raw": [
+      3,
+      42,
+      18,
+      -175
+    ],
+    "icon_id": 3,
+    "effect_id": 42,
+    "mp_cost": 18,
+    "power": -175
+  },
+  {
+    "id": 52,
+    "type": 25,
+    "type_name": "魔法-敌全体攻击",
+    "name": "三级爆炸",
+    "desc": "群体攻击",
+    "price": 0,
+    "sell_price": 0,
+    "status_effects_raw": [],
+    "params_raw": [
+      3,
+      42,
+      32,
+      -310
+    ],
+    "icon_id": 3,
+    "effect_id": 42,
+    "mp_cost": 32,
+    "power": -310
+  },
+  {
+    "id": 53,
+    "type": 20,
+    "type_name": "魔法-友方单体治疗/增益",
+    "name": "愤怒一击",
+    "desc": "增加角色攻击力2回合",
+    "price": 0,
+    "sell_price": 0,
+    "status_effects_raw": [
+      41,
+      28,
+      -2
+    ],
+    "params_raw": [
+      3,
+      0,
+      5,
+      0
+    ],
+    "icon_id": 3,
+    "effect_id": 0,
+    "mp_cost": 5,
+    "power": 0
+  },
+  {
+    "id": 54,
+    "type": 20,
+    "type_name": "魔法-友方单体治疗/增益",
+    "name": "会心一击",
+    "desc": "增加角色攻击力2回合",
+    "price": 0,
+    "sell_price": 0,
+    "status_effects_raw": [
+      41,
+      80,
+      -2
+    ],
+    "params_raw": [
+      3,
+      0,
+      10,
+      0
+    ],
+    "icon_id": 3,
+    "effect_id": 0,
+    "mp_cost": 10,
+    "power": 0
+  },
+  {
+    "id": 55,
+    "type": 20,
+    "type_name": "魔法-友方单体治疗/增益",
+    "name": "致命一击",
+    "desc": "增加角色攻击力2回合",
+    "price": 0,
+    "sell_price": 0,
+    "status_effects_raw": [
+      41,
+      140,
+      -2
+    ],
+    "params_raw": [
+      3,
+      0,
+      18,
+      0
+    ],
+    "icon_id": 3,
+    "effect_id": 0,
+    "mp_cost": 18,
+    "power": 0
+  },
+  {
+    "id": 56,
+    "type": 20,
+    "type_name": "魔法-友方单体治疗/增益",
+    "name": "追魂一击",
+    "desc": "增加角色攻击力2回合",
+    "price": 0,
+    "sell_price": 0,
+    "status_effects_raw": [
+      41,
+      250,
+      -2
+    ],
+    "params_raw": [
+      3,
+      0,
+      25,
+      0
+    ],
+    "icon_id": 3,
+    "effect_id": 0,
+    "mp_cost": 25,
+    "power": 0
+  },
+  {
+    "id": 57,
+    "type": 20,
+    "type_name": "魔法-友方单体治疗/增益",
+    "name": "一级治疗",
+    "desc": "单体回复",
+    "price": 0,
+    "sell_price": 0,
+    "status_effects_raw": [],
+    "params_raw": [
+      3,
+      0,
+      5,
+      60
+    ],
+    "icon_id": 3,
+    "effect_id": 0,
+    "mp_cost": 5,
+    "power": 60
+  },
+  {
+    "id": 58,
+    "type": 20,
+    "type_name": "魔法-友方单体治疗/增益",
+    "name": "二级治疗",
+    "desc": "单体回复",
+    "price": 0,
+    "sell_price": 0,
+    "status_effects_raw": [],
+    "params_raw": [
+      3,
+      0,
+      10,
+      150
+    ],
+    "icon_id": 3,
+    "effect_id": 0,
+    "mp_cost": 10,
+    "power": 150
+  },
+  {
+    "id": 59,
+    "type": 20,
+    "type_name": "魔法-友方单体治疗/增益",
+    "name": "三级治疗",
+    "desc": "单体回复",
+    "price": 0,
+    "sell_price": 0,
+    "status_effects_raw": [],
+    "params_raw": [
+      3,
+      0,
+      18,
+      300
+    ],
+    "icon_id": 3,
+    "effect_id": 0,
+    "mp_cost": 18,
+    "power": 300
+  },
+  {
+    "id": 60,
+    "type": 21,
+    "type_name": "魔法-友方全体治疗/增益",
+    "name": "四级回复",
+    "desc": null,
+    "price": 0,
+    "sell_price": 0,
+    "status_effects_raw": [],
+    "params_raw": [
+      3,
+      51,
+      2,
+      3000
+    ],
+    "icon_id": 3,
+    "effect_id": 51,
+    "mp_cost": 2,
+    "power": 3000
+  },
+  {
+    "id": 61,
+    "type": 21,
+    "type_name": "魔法-友方全体治疗/增益",
+    "name": "一级回复",
+    "desc": "群体回复",
+    "price": 0,
+    "sell_price": 0,
+    "status_effects_raw": [],
+    "params_raw": [
+      3,
+      0,
+      10,
+      45
+    ],
+    "icon_id": 3,
+    "effect_id": 0,
+    "mp_cost": 10,
+    "power": 45
+  },
+  {
+    "id": 62,
+    "type": 21,
+    "type_name": "魔法-友方全体治疗/增益",
+    "name": "二级回复",
+    "desc": "群体回复",
+    "price": 0,
+    "sell_price": 0,
+    "status_effects_raw": [],
+    "params_raw": [
+      3,
+      0,
+      25,
+      100
+    ],
+    "icon_id": 3,
+    "effect_id": 0,
+    "mp_cost": 25,
+    "power": 100
+  },
+  {
+    "id": 63,
+    "type": 21,
+    "type_name": "魔法-友方全体治疗/增益",
+    "name": "三级回复",
+    "desc": "群体回复",
+    "price": 0,
+    "sell_price": 0,
+    "status_effects_raw": [],
+    "params_raw": [
+      3,
+      0,
+      35,
+      200
+    ],
+    "icon_id": 3,
+    "effect_id": 0,
+    "mp_cost": 35,
+    "power": 200
+  },
+  {
+    "id": 64,
+    "type": 20,
+    "type_name": "魔法-友方单体治疗/增益",
+    "name": "一级防御",
+    "desc": "增加角色防御力2回合",
+    "price": 0,
+    "sell_price": 0,
+    "status_effects_raw": [
+      42,
+      20,
+      -2
+    ],
+    "params_raw": [
+      3,
+      0,
+      6,
+      0
+    ],
+    "icon_id": 3,
+    "effect_id": 0,
+    "mp_cost": 6,
+    "power": 0
+  },
+  {
+    "id": 65,
+    "type": 20,
+    "type_name": "魔法-友方单体治疗/增益",
+    "name": "二级防御",
+    "desc": "增加角色防御力2回合",
+    "price": 0,
+    "sell_price": 0,
+    "status_effects_raw": [
+      42,
+      35,
+      -2
+    ],
+    "params_raw": [
+      3,
+      0,
+      12,
+      0
+    ],
+    "icon_id": 3,
+    "effect_id": 0,
+    "mp_cost": 12,
+    "power": 0
+  },
+  {
+    "id": 66,
+    "type": 20,
+    "type_name": "魔法-友方单体治疗/增益",
+    "name": "三级防御",
+    "desc": "增加角色防御力2回合",
+    "price": 0,
+    "sell_price": 0,
+    "status_effects_raw": [
+      42,
+      60,
+      -2
+    ],
+    "params_raw": [
+      3,
+      0,
+      20,
+      0
+    ],
+    "icon_id": 3,
+    "effect_id": 0,
+    "mp_cost": 20,
+    "power": 0
+  },
+  {
+    "id": 67,
+    "type": 21,
+    "type_name": "魔法-友方全体治疗/增益",
+    "name": "一级守护",
+    "desc": "增加角色防御力2回合",
+    "price": 0,
+    "sell_price": 0,
+    "status_effects_raw": [
+      42,
+      15,
+      -2
+    ],
+    "params_raw": [
+      3,
+      0,
+      12,
+      0
+    ],
+    "icon_id": 3,
+    "effect_id": 0,
+    "mp_cost": 12,
+    "power": 0
+  },
+  {
+    "id": 68,
+    "type": 21,
+    "type_name": "魔法-友方全体治疗/增益",
+    "name": "二级守护",
+    "desc": "增加角色防御力2回合",
+    "price": 0,
+    "sell_price": 0,
+    "status_effects_raw": [
+      42,
+      30,
+      -2
+    ],
+    "params_raw": [
+      3,
+      0,
+      24,
+      0
+    ],
+    "icon_id": 3,
+    "effect_id": 0,
+    "mp_cost": 24,
+    "power": 0
+  },
+  {
+    "id": 69,
+    "type": 21,
+    "type_name": "魔法-友方全体治疗/增益",
+    "name": "三级守护",
+    "desc": "增加角色防御力2回合",
+    "price": 0,
+    "sell_price": 0,
+    "status_effects_raw": [
+      42,
+      50,
+      -2
+    ],
+    "params_raw": [
+      3,
+      0,
+      36,
+      0
+    ],
+    "icon_id": 3,
+    "effect_id": 0,
+    "mp_cost": 36,
+    "power": 0
+  },
+  {
+    "id": 70,
+    "type": 30,
+    "type_name": "特殊/剧情物品",
+    "name": null,
+    "desc": null,
+    "price": 0,
+    "sell_price": 0,
+    "status_effects_raw": [],
+    "params_raw": []
+  },
+  {
+    "id": 71,
+    "type": 30,
+    "type_name": "特殊/剧情物品",
+    "name": null,
+    "desc": null,
+    "price": 0,
+    "sell_price": 0,
+    "status_effects_raw": [],
+    "params_raw": []
+  },
+  {
+    "id": 72,
+    "type": 22,
+    "type_name": "魔法-友方单体复活",
+    "name": "灵魂召唤",
+    "desc": "单个角色复活",
+    "price": 0,
+    "sell_price": 0,
+    "status_effects_raw": [],
+    "params_raw": [
+      3,
+      0,
+      25,
+      100
+    ],
+    "icon_id": 3,
+    "effect_id": 0,
+    "mp_cost": 25,
+    "power": 100
+  },
+  {
+    "id": 73,
+    "type": 30,
+    "type_name": "特殊/剧情物品",
+    "name": null,
+    "desc": null,
+    "price": 0,
+    "sell_price": 0,
+    "status_effects_raw": [],
+    "params_raw": []
+  },
+  {
+    "id": 74,
+    "type": 30,
+    "type_name": "特殊/剧情物品",
+    "name": null,
+    "desc": null,
+    "price": 0,
+    "sell_price": 0,
+    "status_effects_raw": [],
+    "params_raw": []
+  },
+  {
+    "id": 75,
+    "type": 10,
+    "type_name": "装备-武器",
+    "name": "铁剑",
+    "desc": "攻击力加 15，剑士用",
+    "price": 100,
+    "sell_price": 70,
+    "status_effects_raw": [],
+    "params_raw": [
+      1,
+      1,
+      6,
+      15,
+      1
+    ],
+    "icon_id": 1,
+    "class_req": 1,
+    "equip_mods": [
+      {
+        "stat_idx": 6,
+        "stat_name": "atk",
+        "value": 15,
+        "slot_mode": 1
+      }
+    ]
+  },
+  {
+    "id": 76,
+    "type": 10,
+    "type_name": "装备-武器",
+    "name": "钢剑",
+    "desc": "攻击力加 32，剑士用",
+    "price": 500,
+    "sell_price": 350,
+    "status_effects_raw": [],
+    "params_raw": [
+      1,
+      1,
+      6,
+      32,
+      1
+    ],
+    "icon_id": 1,
+    "class_req": 1,
+    "equip_mods": [
+      {
+        "stat_idx": 6,
+        "stat_name": "atk",
+        "value": 32,
+        "slot_mode": 1
+      }
+    ]
+  },
+  {
+    "id": 77,
+    "type": 10,
+    "type_name": "装备-武器",
+    "name": "紫光剑",
+    "desc": "攻击力加 48，剑士用",
+    "price": 1800,
+    "sell_price": 1260,
+    "status_effects_raw": [],
+    "params_raw": [
+      1,
+      1,
+      6,
+      48,
+      1
+    ],
+    "icon_id": 1,
+    "class_req": 1,
+    "equip_mods": [
+      {
+        "stat_idx": 6,
+        "stat_name": "atk",
+        "value": 48,
+        "slot_mode": 1
+      }
+    ]
+  },
+  {
+    "id": 78,
+    "type": 10,
+    "type_name": "装备-武器",
+    "name": "闪电剑",
+    "desc": "攻击力加 60，剑士用",
+    "price": 3000,
+    "sell_price": 2100,
+    "status_effects_raw": [],
+    "params_raw": [
+      1,
+      1,
+      6,
+      60,
+      1
+    ],
+    "icon_id": 1,
+    "class_req": 1,
+    "equip_mods": [
+      {
+        "stat_idx": 6,
+        "stat_name": "atk",
+        "value": 60,
+        "slot_mode": 1
+      }
+    ]
+  },
+  {
+    "id": 79,
+    "type": 10,
+    "type_name": "装备-武器",
+    "name": "奔雷剑",
+    "desc": "攻击力加 77，剑士用",
+    "price": 4800,
+    "sell_price": 3360,
+    "status_effects_raw": [],
+    "params_raw": [
+      1,
+      1,
+      6,
+      77,
+      1
+    ],
+    "icon_id": 1,
+    "class_req": 1,
+    "equip_mods": [
+      {
+        "stat_idx": 6,
+        "stat_name": "atk",
+        "value": 77,
+        "slot_mode": 1
+      }
+    ]
+  },
+  {
+    "id": 80,
+    "type": 10,
+    "type_name": "装备-武器",
+    "name": "破天剑",
+    "desc": "攻击力加 90，剑士用",
+    "price": 12000,
+    "sell_price": 8400,
+    "status_effects_raw": [],
+    "params_raw": [
+      1,
+      1,
+      6,
+      90,
+      1
+    ],
+    "icon_id": 1,
+    "class_req": 1,
+    "equip_mods": [
+      {
+        "stat_idx": 6,
+        "stat_name": "atk",
+        "value": 90,
+        "slot_mode": 1
+      }
+    ]
+  },
+  {
+    "id": 81,
+    "type": 10,
+    "type_name": "装备-武器",
+    "name": "冥王剑",
+    "desc": "攻击力加 108，剑士用",
+    "price": 20000,
+    "sell_price": 14000,
+    "status_effects_raw": [],
+    "params_raw": [
+      1,
+      1,
+      6,
+      108,
+      1
+    ],
+    "icon_id": 1,
+    "class_req": 1,
+    "equip_mods": [
+      {
+        "stat_idx": 6,
+        "stat_name": "atk",
+        "value": 108,
+        "slot_mode": 1
+      }
+    ]
+  },
+  {
+    "id": 82,
+    "type": 10,
+    "type_name": "装备-武器",
+    "name": "海王剑",
+    "desc": "攻击力加 108，剑士用",
+    "price": 1,
+    "sell_price": 0,
+    "status_effects_raw": [],
+    "params_raw": [
+      1,
+      1,
+      6,
+      108,
+      1
+    ],
+    "icon_id": 1,
+    "class_req": 1,
+    "equip_mods": [
+      {
+        "stat_idx": 6,
+        "stat_name": "atk",
+        "value": 108,
+        "slot_mode": 1
+      }
+    ]
+  },
+  {
+    "id": 83,
+    "type": 14,
+    "type_name": "装备-饰品",
+    "name": "光明项链",
+    "desc": "所有属性加 100",
+    "price": 0,
+    "sell_price": 0,
+    "status_effects_raw": [],
+    "params_raw": [
+      4,
+      0,
+      2,
+      100,
+      1,
+      4,
+      100,
+      1,
+      6,
+      100,
+      1,
+      7,
+      100,
+      1,
+      8,
+      100,
+      1
+    ],
+    "icon_id": 4,
+    "class_req": 0,
+    "equip_mods": [
+      {
+        "stat_idx": 2,
+        "stat_name": "max_hp",
+        "value": 100,
+        "slot_mode": 1
+      },
+      {
+        "stat_idx": 4,
+        "stat_name": "max_mp",
+        "value": 100,
+        "slot_mode": 1
+      },
+      {
+        "stat_idx": 6,
+        "stat_name": "atk",
+        "value": 100,
+        "slot_mode": 1
+      },
+      {
+        "stat_idx": 7,
+        "stat_name": "def",
+        "value": 100,
+        "slot_mode": 1
+      },
+      {
+        "stat_idx": 8,
+        "stat_name": "spd",
+        "value": 100,
+        "slot_mode": 1
+      }
+    ]
+  },
+  {
+    "id": 84,
+    "type": 14,
+    "type_name": "装备-饰品",
+    "name": "黑暗手镯",
+    "desc": "攻击力加300，防御力减50",
+    "price": 0,
+    "sell_price": 0,
+    "status_effects_raw": [],
+    "params_raw": [
+      4,
+      0,
+      6,
+      300,
+      1,
+      7,
+      -50,
+      1
+    ],
+    "icon_id": 4,
+    "class_req": 0,
+    "equip_mods": [
+      {
+        "stat_idx": 6,
+        "stat_name": "atk",
+        "value": 300,
+        "slot_mode": 1
+      },
+      {
+        "stat_idx": 7,
+        "stat_name": "def",
+        "value": -50,
+        "slot_mode": 1
+      }
+    ]
+  },
+  {
+    "id": 85,
+    "type": 30,
+    "type_name": "特殊/剧情物品",
+    "name": null,
+    "desc": null,
+    "price": 0,
+    "sell_price": 0,
+    "status_effects_raw": [],
+    "params_raw": []
+  },
+  {
+    "id": 86,
+    "type": 10,
+    "type_name": "装备-武器",
+    "name": "太阳神之剑",
+    "desc": "攻击力加 150",
+    "price": 0,
+    "sell_price": 0,
+    "status_effects_raw": [],
+    "params_raw": [
+      1,
+      1,
+      6,
+      150,
+      1
+    ],
+    "icon_id": 1,
+    "class_req": 1,
+    "equip_mods": [
+      {
+        "stat_idx": 6,
+        "stat_name": "atk",
+        "value": 150,
+        "slot_mode": 1
+      }
+    ]
+  },
+  {
+    "id": 87,
+    "type": 10,
+    "type_name": "装备-武器",
+    "name": "幻天神剑",
+    "desc": "攻击力加 135，剑士用",
+    "price": 0,
+    "sell_price": 0,
+    "status_effects_raw": [],
+    "params_raw": [
+      1,
+      1,
+      6,
+      135,
+      1
+    ],
+    "icon_id": 1,
+    "class_req": 1,
+    "equip_mods": [
+      {
+        "stat_idx": 6,
+        "stat_name": "atk",
+        "value": 135,
+        "slot_mode": 1
+      }
+    ]
+  },
+  {
+    "id": 88,
+    "type": 10,
+    "type_name": "装备-武器",
+    "name": "钢刀",
+    "desc": "攻击力加 20，战士用",
+    "price": 100,
+    "sell_price": 70,
+    "status_effects_raw": [],
+    "params_raw": [
+      1,
+      3,
+      6,
+      20,
+      1
+    ],
+    "icon_id": 1,
+    "class_req": 3,
+    "equip_mods": [
+      {
+        "stat_idx": 6,
+        "stat_name": "atk",
+        "value": 20,
+        "slot_mode": 1
+      }
+    ]
+  },
+  {
+    "id": 89,
+    "type": 10,
+    "type_name": "装备-武器",
+    "name": "古铜刀",
+    "desc": "攻击力加 40，战士用",
+    "price": 650,
+    "sell_price": 455,
+    "status_effects_raw": [],
+    "params_raw": [
+      1,
+      3,
+      6,
+      40,
+      1
+    ],
+    "icon_id": 1,
+    "class_req": 3,
+    "equip_mods": [
+      {
+        "stat_idx": 6,
+        "stat_name": "atk",
+        "value": 40,
+        "slot_mode": 1
+      }
+    ]
+  },
+  {
+    "id": 90,
+    "type": 10,
+    "type_name": "装备-武器",
+    "name": "玄铁刀",
+    "desc": "攻击力加 60，战士用",
+    "price": 2200,
+    "sell_price": 1540,
+    "status_effects_raw": [],
+    "params_raw": [
+      1,
+      3,
+      6,
+      60,
+      1
+    ],
+    "icon_id": 1,
+    "class_req": 3,
+    "equip_mods": [
+      {
+        "stat_idx": 6,
+        "stat_name": "atk",
+        "value": 60,
+        "slot_mode": 1
+      }
+    ]
+  },
+  {
+    "id": 91,
+    "type": 10,
+    "type_name": "装备-武器",
+    "name": "断魂刀",
+    "desc": "攻击力加 80，战士用",
+    "price": 3800,
+    "sell_price": 2660,
+    "status_effects_raw": [],
+    "params_raw": [
+      1,
+      3,
+      6,
+      80,
+      1
+    ],
+    "icon_id": 1,
+    "class_req": 3,
+    "equip_mods": [
+      {
+        "stat_idx": 6,
+        "stat_name": "atk",
+        "value": 80,
+        "slot_mode": 1
+      }
+    ]
+  },
+  {
+    "id": 92,
+    "type": 10,
+    "type_name": "装备-武器",
+    "name": "龙牙刀",
+    "desc": "攻击力加 99，战士用",
+    "price": 5800,
+    "sell_price": 4060,
+    "status_effects_raw": [],
+    "params_raw": [
+      1,
+      3,
+      6,
+      99,
+      1
+    ],
+    "icon_id": 1,
+    "class_req": 3,
+    "equip_mods": [
+      {
+        "stat_idx": 6,
+        "stat_name": "atk",
+        "value": 99,
+        "slot_mode": 1
+      }
+    ]
+  },
+  {
+    "id": 93,
+    "type": 10,
+    "type_name": "装备-武器",
+    "name": "望月刀",
+    "desc": "攻击力加 115，战士用",
+    "price": 14500,
+    "sell_price": 10150,
+    "status_effects_raw": [],
+    "params_raw": [
+      1,
+      3,
+      6,
+      115,
+      1
+    ],
+    "icon_id": 1,
+    "class_req": 3,
+    "equip_mods": [
+      {
+        "stat_idx": 6,
+        "stat_name": "atk",
+        "value": 115,
+        "slot_mode": 1
+      }
+    ]
+  },
+  {
+    "id": 94,
+    "type": 10,
+    "type_name": "装备-武器",
+    "name": "会心刀",
+    "desc": "攻击力加 135，战士用",
+    "price": 25000,
+    "sell_price": 17500,
+    "status_effects_raw": [],
+    "params_raw": [
+      1,
+      3,
+      6,
+      135,
+      1
+    ],
+    "icon_id": 1,
+    "class_req": 3,
+    "equip_mods": [
+      {
+        "stat_idx": 6,
+        "stat_name": "atk",
+        "value": 135,
+        "slot_mode": 1
+      }
+    ]
+  },
+  {
+    "id": 95,
+    "type": 10,
+    "type_name": "装备-武器",
+    "name": "斩月刀",
+    "desc": "攻击力加 160，战士用",
+    "price": 0,
+    "sell_price": 0,
+    "status_effects_raw": [],
+    "params_raw": [
+      1,
+      3,
+      6,
+      160,
+      1
+    ],
+    "icon_id": 1,
+    "class_req": 3,
+    "equip_mods": [
+      {
+        "stat_idx": 6,
+        "stat_name": "atk",
+        "value": 160,
+        "slot_mode": 1
+      }
+    ]
+  },
+  {
+    "id": 96,
+    "type": 10,
+    "type_name": "装备-武器",
+    "name": "战神之刀",
+    "desc": "攻击力加 185",
+    "price": 0,
+    "sell_price": 0,
+    "status_effects_raw": [],
+    "params_raw": [
+      1,
+      3,
+      6,
+      185,
+      1
+    ],
+    "icon_id": 1,
+    "class_req": 3,
+    "equip_mods": [
+      {
+        "stat_idx": 6,
+        "stat_name": "atk",
+        "value": 185,
+        "slot_mode": 1
+      }
+    ]
+  },
+  {
+    "id": 97,
+    "type": 10,
+    "type_name": "装备-武器",
+    "name": "术士之杖",
+    "desc": "攻击力加 10，法师用",
+    "price": 80,
+    "sell_price": 56,
+    "status_effects_raw": [],
+    "params_raw": [
+      1,
+      2,
+      6,
+      10,
+      1
+    ],
+    "icon_id": 1,
+    "class_req": 2,
+    "equip_mods": [
+      {
+        "stat_idx": 6,
+        "stat_name": "atk",
+        "value": 10,
+        "slot_mode": 1
+      }
+    ]
+  },
+  {
+    "id": 98,
+    "type": 10,
+    "type_name": "装备-武器",
+    "name": "法师之杖",
+    "desc": "攻击力加 25，法师用",
+    "price": 420,
+    "sell_price": 294,
+    "status_effects_raw": [],
+    "params_raw": [
+      1,
+      2,
+      6,
+      25,
+      1
+    ],
+    "icon_id": 1,
+    "class_req": 2,
+    "equip_mods": [
+      {
+        "stat_idx": 6,
+        "stat_name": "atk",
+        "value": 25,
+        "slot_mode": 1
+      }
+    ]
+  },
+  {
+    "id": 99,
+    "type": 10,
+    "type_name": "装备-武器",
+    "name": "海鸣之杖",
+    "desc": "攻击力加 38，法师用",
+    "price": 1500,
+    "sell_price": 1050,
+    "status_effects_raw": [],
+    "params_raw": [
+      1,
+      2,
+      6,
+      38,
+      1
+    ],
+    "icon_id": 1,
+    "class_req": 2,
+    "equip_mods": [
+      {
+        "stat_idx": 6,
+        "stat_name": "atk",
+        "value": 38,
+        "slot_mode": 1
+      }
+    ]
+  },
+  {
+    "id": 100,
+    "type": 10,
+    "type_name": "装备-武器",
+    "name": "大地之杖",
+    "desc": "攻击力加 50，法师用",
+    "price": 2500,
+    "sell_price": 1750,
+    "status_effects_raw": [],
+    "params_raw": [
+      1,
+      2,
+      6,
+      50,
+      1
+    ],
+    "icon_id": 1,
+    "class_req": 2,
+    "equip_mods": [
+      {
+        "stat_idx": 6,
+        "stat_name": "atk",
+        "value": 50,
+        "slot_mode": 1
+      }
+    ]
+  },
+  {
+    "id": 101,
+    "type": 10,
+    "type_name": "装备-武器",
+    "name": "星耀之杖",
+    "desc": "攻击力加 65，法师用",
+    "price": 4000,
+    "sell_price": 2800,
+    "status_effects_raw": [],
+    "params_raw": [
+      1,
+      2,
+      6,
+      65,
+      1
+    ],
+    "icon_id": 1,
+    "class_req": 2,
+    "equip_mods": [
+      {
+        "stat_idx": 6,
+        "stat_name": "atk",
+        "value": 65,
+        "slot_mode": 1
+      }
+    ]
+  },
+  {
+    "id": 102,
+    "type": 10,
+    "type_name": "装备-武器",
+    "name": "审判之杖",
+    "desc": "攻击力加 78，法师用",
+    "price": 8000,
+    "sell_price": 5600,
+    "status_effects_raw": [],
+    "params_raw": [
+      1,
+      2,
+      6,
+      78,
+      1
+    ],
+    "icon_id": 1,
+    "class_req": 2,
+    "equip_mods": [
+      {
+        "stat_idx": 6,
+        "stat_name": "atk",
+        "value": 78,
+        "slot_mode": 1
+      }
+    ]
+  },
+  {
+    "id": 103,
+    "type": 10,
+    "type_name": "装备-武器",
+    "name": "降魔杖",
+    "desc": "攻击力加 96，法师用",
+    "price": 16800,
+    "sell_price": 11760,
+    "status_effects_raw": [],
+    "params_raw": [
+      1,
+      2,
+      6,
+      96,
+      1
+    ],
+    "icon_id": 1,
+    "class_req": 2,
+    "equip_mods": [
+      {
+        "stat_idx": 6,
+        "stat_name": "atk",
+        "value": 96,
+        "slot_mode": 1
+      }
+    ]
+  },
+  {
+    "id": 104,
+    "type": 10,
+    "type_name": "装备-武器",
+    "name": "天神杖",
+    "desc": "攻击力加 110，法师用",
+    "price": 0,
+    "sell_price": 0,
+    "status_effects_raw": [],
+    "params_raw": [
+      1,
+      2,
+      6,
+      110,
+      1
+    ],
+    "icon_id": 1,
+    "class_req": 2,
+    "equip_mods": [
+      {
+        "stat_idx": 6,
+        "stat_name": "atk",
+        "value": 110,
+        "slot_mode": 1
+      }
+    ]
+  },
+  {
+    "id": 105,
+    "type": 10,
+    "type_name": "装备-武器",
+    "name": "雷神之杖",
+    "desc": "攻击力加 128",
+    "price": 0,
+    "sell_price": 0,
+    "status_effects_raw": [],
+    "params_raw": [
+      1,
+      2,
+      6,
+      128,
+      1
+    ],
+    "icon_id": 1,
+    "class_req": 2,
+    "equip_mods": [
+      {
+        "stat_idx": 6,
+        "stat_name": "atk",
+        "value": 128,
+        "slot_mode": 1
+      }
+    ]
+  },
+  {
+    "id": 106,
+    "type": 10,
+    "type_name": "装备-武器",
+    "name": "银弓",
+    "desc": "攻击力加 30，弓箭手用",
+    "price": 450,
+    "sell_price": 315,
+    "status_effects_raw": [],
+    "params_raw": [
+      1,
+      4,
+      6,
+      30,
+      1
+    ],
+    "icon_id": 1,
+    "class_req": 4,
+    "equip_mods": [
+      {
+        "stat_idx": 6,
+        "stat_name": "atk",
+        "value": 30,
+        "slot_mode": 1
+      }
+    ]
+  },
+  {
+    "id": 107,
+    "type": 10,
+    "type_name": "装备-武器",
+    "name": "冰弓",
+    "desc": "攻击力加 45，弓箭手用",
+    "price": 1650,
+    "sell_price": 1155,
+    "status_effects_raw": [],
+    "params_raw": [
+      1,
+      4,
+      6,
+      45,
+      1
+    ],
+    "icon_id": 1,
+    "class_req": 4,
+    "equip_mods": [
+      {
+        "stat_idx": 6,
+        "stat_name": "atk",
+        "value": 45,
+        "slot_mode": 1
+      }
+    ]
+  },
+  {
+    "id": 108,
+    "type": 10,
+    "type_name": "装备-武器",
+    "name": "火焰弓",
+    "desc": "攻击力加 58，弓箭手用",
+    "price": 2850,
+    "sell_price": 1995,
+    "status_effects_raw": [],
+    "params_raw": [
+      1,
+      4,
+      6,
+      58,
+      1
+    ],
+    "icon_id": 1,
+    "class_req": 4,
+    "equip_mods": [
+      {
+        "stat_idx": 6,
+        "stat_name": "atk",
+        "value": 58,
+        "slot_mode": 1
+      }
+    ]
+  },
+  {
+    "id": 109,
+    "type": 10,
+    "type_name": "装备-武器",
+    "name": "月痕弓",
+    "desc": "攻击力加 72，弓箭手用",
+    "price": 4500,
+    "sell_price": 3150,
+    "status_effects_raw": [],
+    "params_raw": [
+      1,
+      4,
+      6,
+      72,
+      1
+    ],
+    "icon_id": 1,
+    "class_req": 4,
+    "equip_mods": [
+      {
+        "stat_idx": 6,
+        "stat_name": "atk",
+        "value": 72,
+        "slot_mode": 1
+      }
+    ]
+  },
+  {
+    "id": 110,
+    "type": 10,
+    "type_name": "装备-武器",
+    "name": "天羿弓",
+    "desc": "攻击力加 88，弓箭手用",
+    "price": 11800,
+    "sell_price": 8260,
+    "status_effects_raw": [],
+    "params_raw": [
+      1,
+      4,
+      6,
+      88,
+      1
+    ],
+    "icon_id": 1,
+    "class_req": 4,
+    "equip_mods": [
+      {
+        "stat_idx": 6,
+        "stat_name": "atk",
+        "value": 88,
+        "slot_mode": 1
+      }
+    ]
+  },
+  {
+    "id": 111,
+    "type": 10,
+    "type_name": "装备-武器",
+    "name": "彗星弓",
+    "desc": "攻击力加 100，弓箭手用",
+    "price": 18000,
+    "sell_price": 12600,
+    "status_effects_raw": [],
+    "params_raw": [
+      1,
+      4,
+      6,
+      100,
+      1
+    ],
+    "icon_id": 1,
+    "class_req": 4,
+    "equip_mods": [
+      {
+        "stat_idx": 6,
+        "stat_name": "atk",
+        "value": 100,
+        "slot_mode": 1
+      }
+    ]
+  },
+  {
+    "id": 112,
+    "type": 10,
+    "type_name": "装备-武器",
+    "name": "精灵王弓",
+    "desc": "攻击力加 128，弓箭手用",
+    "price": 0,
+    "sell_price": 0,
+    "status_effects_raw": [],
+    "params_raw": [
+      1,
+      4,
+      6,
+      128,
+      1
+    ],
+    "icon_id": 1,
+    "class_req": 4,
+    "equip_mods": [
+      {
+        "stat_idx": 6,
+        "stat_name": "atk",
+        "value": 128,
+        "slot_mode": 1
+      }
+    ]
+  },
+  {
+    "id": 113,
+    "type": 10,
+    "type_name": "装备-武器",
+    "name": "风神之弓",
+    "desc": "攻击力加 142",
+    "price": 0,
+    "sell_price": 0,
+    "status_effects_raw": [],
+    "params_raw": [
+      1,
+      4,
+      6,
+      142,
+      1
+    ],
+    "icon_id": 1,
+    "class_req": 4,
+    "equip_mods": [
+      {
+        "stat_idx": 6,
+        "stat_name": "atk",
+        "value": 142,
+        "slot_mode": 1
+      }
+    ]
+  },
+  {
+    "id": 114,
+    "type": 12,
+    "type_name": "装备-身体",
+    "name": "皮甲",
+    "desc": "防御力加 4",
+    "price": 80,
+    "sell_price": 56,
+    "status_effects_raw": [],
+    "params_raw": [
+      2,
+      0,
+      7,
+      4,
+      1
+    ],
+    "icon_id": 2,
+    "class_req": 0,
+    "equip_mods": [
+      {
+        "stat_idx": 7,
+        "stat_name": "def",
+        "value": 4,
+        "slot_mode": 1
+      }
+    ]
+  },
+  {
+    "id": 115,
+    "type": 12,
+    "type_name": "装备-身体",
+    "name": "锁子甲",
+    "desc": "防御力加 8",
+    "price": 400,
+    "sell_price": 280,
+    "status_effects_raw": [],
+    "params_raw": [
+      2,
+      0,
+      7,
+      8,
+      1
+    ],
+    "icon_id": 2,
+    "class_req": 0,
+    "equip_mods": [
+      {
+        "stat_idx": 7,
+        "stat_name": "def",
+        "value": 8,
+        "slot_mode": 1
+      }
+    ]
+  },
+  {
+    "id": 116,
+    "type": 12,
+    "type_name": "装备-身体",
+    "name": "钢甲",
+    "desc": "防御力加 14",
+    "price": 1200,
+    "sell_price": 840,
+    "status_effects_raw": [],
+    "params_raw": [
+      2,
+      0,
+      7,
+      14,
+      1
+    ],
+    "icon_id": 2,
+    "class_req": 0,
+    "equip_mods": [
+      {
+        "stat_idx": 7,
+        "stat_name": "def",
+        "value": 14,
+        "slot_mode": 1
+      }
+    ]
+  },
+  {
+    "id": 117,
+    "type": 12,
+    "type_name": "装备-身体",
+    "name": "银甲",
+    "desc": "防御力加 22",
+    "price": 2300,
+    "sell_price": 1610,
+    "status_effects_raw": [],
+    "params_raw": [
+      2,
+      0,
+      7,
+      22,
+      1
+    ],
+    "icon_id": 2,
+    "class_req": 0,
+    "equip_mods": [
+      {
+        "stat_idx": 7,
+        "stat_name": "def",
+        "value": 22,
+        "slot_mode": 1
+      }
+    ]
+  },
+  {
+    "id": 118,
+    "type": 12,
+    "type_name": "装备-身体",
+    "name": "白金铠甲",
+    "desc": "防御力加 30",
+    "price": 3600,
+    "sell_price": 2520,
+    "status_effects_raw": [],
+    "params_raw": [
+      2,
+      0,
+      7,
+      30,
+      1
+    ],
+    "icon_id": 2,
+    "class_req": 0,
+    "equip_mods": [
+      {
+        "stat_idx": 7,
+        "stat_name": "def",
+        "value": 30,
+        "slot_mode": 1
+      }
+    ]
+  },
+  {
+    "id": 119,
+    "type": 12,
+    "type_name": "装备-身体",
+    "name": "利刃铠甲",
+    "desc": "防御力加 42",
+    "price": 9000,
+    "sell_price": 6300,
+    "status_effects_raw": [],
+    "params_raw": [
+      2,
+      0,
+      7,
+      42,
+      1
+    ],
+    "icon_id": 2,
+    "class_req": 0,
+    "equip_mods": [
+      {
+        "stat_idx": 7,
+        "stat_name": "def",
+        "value": 42,
+        "slot_mode": 1
+      }
+    ]
+  },
+  {
+    "id": 120,
+    "type": 12,
+    "type_name": "装备-身体",
+    "name": "魔法铠甲",
+    "desc": "防御力加 58",
+    "price": 15000,
+    "sell_price": 10500,
+    "status_effects_raw": [],
+    "params_raw": [
+      2,
+      0,
+      7,
+      58,
+      1
+    ],
+    "icon_id": 2,
+    "class_req": 0,
+    "equip_mods": [
+      {
+        "stat_idx": 7,
+        "stat_name": "def",
+        "value": 58,
+        "slot_mode": 1
+      }
+    ]
+  },
+  {
+    "id": 121,
+    "type": 12,
+    "type_name": "装备-身体",
+    "name": "雷神铠甲",
+    "desc": "防御力加 75",
+    "price": 0,
+    "sell_price": 0,
+    "status_effects_raw": [],
+    "params_raw": [
+      2,
+      0,
+      7,
+      75,
+      1
+    ],
+    "icon_id": 2,
+    "class_req": 0,
+    "equip_mods": [
+      {
+        "stat_idx": 7,
+        "stat_name": "def",
+        "value": 75,
+        "slot_mode": 1
+      }
+    ]
+  },
+  {
+    "id": 122,
+    "type": 12,
+    "type_name": "装备-身体",
+    "name": "风神铠甲",
+    "desc": "防御力加 75",
+    "price": 0,
+    "sell_price": 0,
+    "status_effects_raw": [],
+    "params_raw": [
+      2,
+      0,
+      7,
+      75,
+      1
+    ],
+    "icon_id": 2,
+    "class_req": 0,
+    "equip_mods": [
+      {
+        "stat_idx": 7,
+        "stat_name": "def",
+        "value": 75,
+        "slot_mode": 1
+      }
+    ]
+  },
+  {
+    "id": 123,
+    "type": 12,
+    "type_name": "装备-身体",
+    "name": "战神铠甲",
+    "desc": "防御力加 75",
+    "price": 0,
+    "sell_price": 0,
+    "status_effects_raw": [],
+    "params_raw": [
+      2,
+      0,
+      7,
+      75,
+      1
+    ],
+    "icon_id": 2,
+    "class_req": 0,
+    "equip_mods": [
+      {
+        "stat_idx": 7,
+        "stat_name": "def",
+        "value": 75,
+        "slot_mode": 1
+      }
+    ]
+  },
+  {
+    "id": 124,
+    "type": 12,
+    "type_name": "装备-身体",
+    "name": "太阳神铠甲",
+    "desc": "防御力加 75",
+    "price": 0,
+    "sell_price": 0,
+    "status_effects_raw": [],
+    "params_raw": [
+      2,
+      0,
+      7,
+      75,
+      1
+    ],
+    "icon_id": 2,
+    "class_req": 0,
+    "equip_mods": [
+      {
+        "stat_idx": 7,
+        "stat_name": "def",
+        "value": 75,
+        "slot_mode": 1
+      }
+    ]
+  },
+  {
+    "id": 125,
+    "type": 13,
+    "type_name": "装备-手部",
+    "name": "木盾",
+    "desc": "防御力加 3",
+    "price": 65,
+    "sell_price": 45,
+    "status_effects_raw": [],
+    "params_raw": [
+      2,
+      0,
+      7,
+      3,
+      1
+    ],
+    "icon_id": 2,
+    "class_req": 0,
+    "equip_mods": [
+      {
+        "stat_idx": 7,
+        "stat_name": "def",
+        "value": 3,
+        "slot_mode": 1
+      }
+    ]
+  },
+  {
+    "id": 126,
+    "type": 13,
+    "type_name": "装备-手部",
+    "name": "铜盾",
+    "desc": "防御力加 6",
+    "price": 300,
+    "sell_price": 210,
+    "status_effects_raw": [],
+    "params_raw": [
+      2,
+      0,
+      7,
+      6,
+      1
+    ],
+    "icon_id": 2,
+    "class_req": 0,
+    "equip_mods": [
+      {
+        "stat_idx": 7,
+        "stat_name": "def",
+        "value": 6,
+        "slot_mode": 1
+      }
+    ]
+  },
+  {
+    "id": 127,
+    "type": 13,
+    "type_name": "装备-手部",
+    "name": "钢盾",
+    "desc": "防御力加 12",
+    "price": 1000,
+    "sell_price": 700,
+    "status_effects_raw": [],
+    "params_raw": [
+      2,
+      0,
+      7,
+      12,
+      1
+    ],
+    "icon_id": 2,
+    "class_req": 0,
+    "equip_mods": [
+      {
+        "stat_idx": 7,
+        "stat_name": "def",
+        "value": 12,
+        "slot_mode": 1
+      }
+    ]
+  },
+  {
+    "id": 128,
+    "type": 13,
+    "type_name": "装备-手部",
+    "name": "镜盾",
+    "desc": "防御力加 18",
+    "price": 2000,
+    "sell_price": 1400,
+    "status_effects_raw": [],
+    "params_raw": [
+      2,
+      0,
+      7,
+      18,
+      1
+    ],
+    "icon_id": 2,
+    "class_req": 0,
+    "equip_mods": [
+      {
+        "stat_idx": 7,
+        "stat_name": "def",
+        "value": 18,
+        "slot_mode": 1
+      }
+    ]
+  },
+  {
+    "id": 129,
+    "type": 13,
+    "type_name": "装备-手部",
+    "name": "神力盾",
+    "desc": "防御力加 25",
+    "price": 3100,
+    "sell_price": 2170,
+    "status_effects_raw": [],
+    "params_raw": [
+      2,
+      0,
+      7,
+      25,
+      1
+    ],
+    "icon_id": 2,
+    "class_req": 0,
+    "equip_mods": [
+      {
+        "stat_idx": 7,
+        "stat_name": "def",
+        "value": 25,
+        "slot_mode": 1
+      }
+    ]
+  },
+  {
+    "id": 130,
+    "type": 13,
+    "type_name": "装备-手部",
+    "name": "叹息之盾",
+    "desc": "防御力加 35",
+    "price": 7500,
+    "sell_price": 5250,
+    "status_effects_raw": [],
+    "params_raw": [
+      2,
+      0,
+      7,
+      35,
+      1
+    ],
+    "icon_id": 2,
+    "class_req": 0,
+    "equip_mods": [
+      {
+        "stat_idx": 7,
+        "stat_name": "def",
+        "value": 35,
+        "slot_mode": 1
+      }
+    ]
+  },
+  {
+    "id": 131,
+    "type": 13,
+    "type_name": "装备-手部",
+    "name": "圣者之盾",
+    "desc": "防御力加 48",
+    "price": 12000,
+    "sell_price": 8400,
+    "status_effects_raw": [],
+    "params_raw": [
+      2,
+      0,
+      7,
+      48,
+      1
+    ],
+    "icon_id": 2,
+    "class_req": 0,
+    "equip_mods": [
+      {
+        "stat_idx": 7,
+        "stat_name": "def",
+        "value": 48,
+        "slot_mode": 1
+      }
+    ]
+  },
+  {
+    "id": 132,
+    "type": 13,
+    "type_name": "装备-手部",
+    "name": "风神之盾",
+    "desc": "防御力加 65",
+    "price": 0,
+    "sell_price": 0,
+    "status_effects_raw": [],
+    "params_raw": [
+      2,
+      0,
+      7,
+      65,
+      1
+    ],
+    "icon_id": 2,
+    "class_req": 0,
+    "equip_mods": [
+      {
+        "stat_idx": 7,
+        "stat_name": "def",
+        "value": 65,
+        "slot_mode": 1
+      }
+    ]
+  },
+  {
+    "id": 133,
+    "type": 13,
+    "type_name": "装备-手部",
+    "name": "雷神之盾",
+    "desc": "防御力加 65",
+    "price": 0,
+    "sell_price": 0,
+    "status_effects_raw": [],
+    "params_raw": [
+      2,
+      0,
+      7,
+      65,
+      1
+    ],
+    "icon_id": 2,
+    "class_req": 0,
+    "equip_mods": [
+      {
+        "stat_idx": 7,
+        "stat_name": "def",
+        "value": 65,
+        "slot_mode": 1
+      }
+    ]
+  },
+  {
+    "id": 134,
+    "type": 13,
+    "type_name": "装备-手部",
+    "name": "战神之盾",
+    "desc": "防御力加 65",
+    "price": 0,
+    "sell_price": 0,
+    "status_effects_raw": [],
+    "params_raw": [
+      2,
+      0,
+      7,
+      65,
+      1
+    ],
+    "icon_id": 2,
+    "class_req": 0,
+    "equip_mods": [
+      {
+        "stat_idx": 7,
+        "stat_name": "def",
+        "value": 65,
+        "slot_mode": 1
+      }
+    ]
+  },
+  {
+    "id": 135,
+    "type": 13,
+    "type_name": "装备-手部",
+    "name": "太阳神之盾",
+    "desc": "防御力加 65",
+    "price": 0,
+    "sell_price": 0,
+    "status_effects_raw": [],
+    "params_raw": [
+      2,
+      0,
+      7,
+      65,
+      1
+    ],
+    "icon_id": 2,
+    "class_req": 0,
+    "equip_mods": [
+      {
+        "stat_idx": 7,
+        "stat_name": "def",
+        "value": 65,
+        "slot_mode": 1
+      }
+    ]
+  },
+  {
+    "id": 136,
+    "type": 11,
+    "type_name": "装备-头部",
+    "name": "皮盔",
+    "desc": "防御力加 2",
+    "price": 50,
+    "sell_price": 35,
+    "status_effects_raw": [],
+    "params_raw": [
+      2,
+      0,
+      7,
+      2,
+      1
+    ],
+    "icon_id": 2,
+    "class_req": 0,
+    "equip_mods": [
+      {
+        "stat_idx": 7,
+        "stat_name": "def",
+        "value": 2,
+        "slot_mode": 1
+      }
+    ]
+  },
+  {
+    "id": 137,
+    "type": 11,
+    "type_name": "装备-头部",
+    "name": "铜盔",
+    "desc": "防御力加 4",
+    "price": 250,
+    "sell_price": 175,
+    "status_effects_raw": [],
+    "params_raw": [
+      2,
+      0,
+      7,
+      4,
+      1
+    ],
+    "icon_id": 2,
+    "class_req": 0,
+    "equip_mods": [
+      {
+        "stat_idx": 7,
+        "stat_name": "def",
+        "value": 4,
+        "slot_mode": 1
+      }
+    ]
+  },
+  {
+    "id": 138,
+    "type": 11,
+    "type_name": "装备-头部",
+    "name": "银盔",
+    "desc": "防御力加 8",
+    "price": 750,
+    "sell_price": 525,
+    "status_effects_raw": [],
+    "params_raw": [
+      2,
+      0,
+      7,
+      8,
+      1
+    ],
+    "icon_id": 2,
+    "class_req": 0,
+    "equip_mods": [
+      {
+        "stat_idx": 7,
+        "stat_name": "def",
+        "value": 8,
+        "slot_mode": 1
+      }
+    ]
+  },
+  {
+    "id": 139,
+    "type": 11,
+    "type_name": "装备-头部",
+    "name": "青釭盔",
+    "desc": "防御力加 15",
+    "price": 1850,
+    "sell_price": 1295,
+    "status_effects_raw": [],
+    "params_raw": [
+      2,
+      0,
+      7,
+      15,
+      1
+    ],
+    "icon_id": 2,
+    "class_req": 0,
+    "equip_mods": [
+      {
+        "stat_idx": 7,
+        "stat_name": "def",
+        "value": 15,
+        "slot_mode": 1
+      }
+    ]
+  },
+  {
+    "id": 140,
+    "type": 11,
+    "type_name": "装备-头部",
+    "name": "紫金盔",
+    "desc": "防御力加 21",
+    "price": 2600,
+    "sell_price": 1820,
+    "status_effects_raw": [],
+    "params_raw": [
+      2,
+      0,
+      7,
+      21,
+      1
+    ],
+    "icon_id": 2,
+    "class_req": 0,
+    "equip_mods": [
+      {
+        "stat_idx": 7,
+        "stat_name": "def",
+        "value": 21,
+        "slot_mode": 1
+      }
+    ]
+  },
+  {
+    "id": 141,
+    "type": 11,
+    "type_name": "装备-头部",
+    "name": "天空盔",
+    "desc": "防御力加 28",
+    "price": 6300,
+    "sell_price": 4410,
+    "status_effects_raw": [],
+    "params_raw": [
+      2,
+      0,
+      7,
+      28,
+      1
+    ],
+    "icon_id": 2,
+    "class_req": 0,
+    "equip_mods": [
+      {
+        "stat_idx": 7,
+        "stat_name": "def",
+        "value": 28,
+        "slot_mode": 1
+      }
+    ]
+  },
+  {
+    "id": 142,
+    "type": 11,
+    "type_name": "装备-头部",
+    "name": "七彩头盔",
+    "desc": "防御力加 39",
+    "price": 10000,
+    "sell_price": 7000,
+    "status_effects_raw": [],
+    "params_raw": [
+      2,
+      0,
+      7,
+      39,
+      1
+    ],
+    "icon_id": 2,
+    "class_req": 0,
+    "equip_mods": [
+      {
+        "stat_idx": 7,
+        "stat_name": "def",
+        "value": 39,
+        "slot_mode": 1
+      }
+    ]
+  },
+  {
+    "id": 143,
+    "type": 11,
+    "type_name": "装备-头部",
+    "name": "战神之盔",
+    "desc": "防御力加 55",
+    "price": 0,
+    "sell_price": 0,
+    "status_effects_raw": [],
+    "params_raw": [
+      2,
+      0,
+      7,
+      55,
+      1
+    ],
+    "icon_id": 2,
+    "class_req": 0,
+    "equip_mods": [
+      {
+        "stat_idx": 7,
+        "stat_name": "def",
+        "value": 55,
+        "slot_mode": 1
+      }
+    ]
+  },
+  {
+    "id": 144,
+    "type": 11,
+    "type_name": "装备-头部",
+    "name": "风神之盔",
+    "desc": "防御力加 55",
+    "price": 0,
+    "sell_price": 0,
+    "status_effects_raw": [],
+    "params_raw": [
+      2,
+      0,
+      7,
+      55,
+      1
+    ],
+    "icon_id": 2,
+    "class_req": 0,
+    "equip_mods": [
+      {
+        "stat_idx": 7,
+        "stat_name": "def",
+        "value": 55,
+        "slot_mode": 1
+      }
+    ]
+  },
+  {
+    "id": 145,
+    "type": 11,
+    "type_name": "装备-头部",
+    "name": "雷神之盔",
+    "desc": "防御力加 55",
+    "price": 0,
+    "sell_price": 0,
+    "status_effects_raw": [],
+    "params_raw": [
+      2,
+      0,
+      7,
+      55,
+      1
+    ],
+    "icon_id": 2,
+    "class_req": 0,
+    "equip_mods": [
+      {
+        "stat_idx": 7,
+        "stat_name": "def",
+        "value": 55,
+        "slot_mode": 1
+      }
+    ]
+  },
+  {
+    "id": 146,
+    "type": 11,
+    "type_name": "装备-头部",
+    "name": "太阳神之盔",
+    "desc": "防御力加 55",
+    "price": 0,
+    "sell_price": 0,
+    "status_effects_raw": [],
+    "params_raw": [
+      2,
+      0,
+      7,
+      55,
+      1
+    ],
+    "icon_id": 2,
+    "class_req": 0,
+    "equip_mods": [
+      {
+        "stat_idx": 7,
+        "stat_name": "def",
+        "value": 55,
+        "slot_mode": 1
+      }
+    ]
+  },
+  {
+    "id": 147,
+    "type": 14,
+    "type_name": "装备-饰品",
+    "name": "力量手镯",
+    "desc": "攻击力加 15",
+    "price": 2000,
+    "sell_price": 1400,
+    "status_effects_raw": [],
+    "params_raw": [
+      4,
+      0,
+      6,
+      15,
+      1
+    ],
+    "icon_id": 4,
+    "class_req": 0,
+    "equip_mods": [
+      {
+        "stat_idx": 6,
+        "stat_name": "atk",
+        "value": 15,
+        "slot_mode": 1
+      }
+    ]
+  },
+  {
+    "id": 148,
+    "type": 14,
+    "type_name": "装备-饰品",
+    "name": "生命项链",
+    "desc": "生命值加 60",
+    "price": 2200,
+    "sell_price": 1540,
+    "status_effects_raw": [],
+    "params_raw": [
+      4,
+      0,
+      2,
+      60,
+      1
+    ],
+    "icon_id": 4,
+    "class_req": 0,
+    "equip_mods": [
+      {
+        "stat_idx": 2,
+        "stat_name": "max_hp",
+        "value": 60,
+        "slot_mode": 1
+      }
+    ]
+  },
+  {
+    "id": 149,
+    "type": 14,
+    "type_name": "装备-饰品",
+    "name": "智慧项链",
+    "desc": "魔法值加 50",
+    "price": 3000,
+    "sell_price": 2100,
+    "status_effects_raw": [],
+    "params_raw": [
+      4,
+      0,
+      4,
+      50,
+      1
+    ],
+    "icon_id": 4,
+    "class_req": 0,
+    "equip_mods": [
+      {
+        "stat_idx": 4,
+        "stat_name": "max_mp",
+        "value": 50,
+        "slot_mode": 1
+      }
+    ]
+  },
+  {
+    "id": 150,
+    "type": 14,
+    "type_name": "装备-饰品",
+    "name": "流星项链",
+    "desc": "敏捷力加 20",
+    "price": 3500,
+    "sell_price": 2450,
+    "status_effects_raw": [],
+    "params_raw": [
+      4,
+      0,
+      8,
+      20,
+      1
+    ],
+    "icon_id": 4,
+    "class_req": 0,
+    "equip_mods": [
+      {
+        "stat_idx": 8,
+        "stat_name": "spd",
+        "value": 20,
+        "slot_mode": 1
+      }
+    ]
+  },
+  {
+    "id": 151,
+    "type": 14,
+    "type_name": "装备-饰品",
+    "name": "希望之光",
+    "desc": "生命值加 50，魔法值加 40",
+    "price": 6500,
+    "sell_price": 4550,
+    "status_effects_raw": [],
+    "params_raw": [
+      4,
+      0,
+      2,
+      50,
+      1,
+      4,
+      40,
+      1
+    ],
+    "icon_id": 4,
+    "class_req": 0,
+    "equip_mods": [
+      {
+        "stat_idx": 2,
+        "stat_name": "max_hp",
+        "value": 50,
+        "slot_mode": 1
+      },
+      {
+        "stat_idx": 4,
+        "stat_name": "max_mp",
+        "value": 40,
+        "slot_mode": 1
+      }
+    ]
+  },
+  {
+    "id": 152,
+    "type": 14,
+    "type_name": "装备-饰品",
+    "name": "神圣护手",
+    "desc": "攻击力加 25，防御力加 10",
+    "price": 15000,
+    "sell_price": 10500,
+    "status_effects_raw": [],
+    "params_raw": [
+      4,
+      0,
+      6,
+      25,
+      1,
+      7,
+      10,
+      1
+    ],
+    "icon_id": 4,
+    "class_req": 0,
+    "equip_mods": [
+      {
+        "stat_idx": 6,
+        "stat_name": "atk",
+        "value": 25,
+        "slot_mode": 1
+      },
+      {
+        "stat_idx": 7,
+        "stat_name": "def",
+        "value": 10,
+        "slot_mode": 1
+      }
+    ]
+  },
+  {
+    "id": 153,
+    "type": 14,
+    "type_name": "装备-饰品",
+    "name": "祈祷手镯",
+    "desc": "防御力加 20，生命值加 80",
+    "price": 18000,
+    "sell_price": 12600,
+    "status_effects_raw": [],
+    "params_raw": [
+      4,
+      0,
+      7,
+      20,
+      1,
+      2,
+      80,
+      1
+    ],
+    "icon_id": 4,
+    "class_req": 0,
+    "equip_mods": [
+      {
+        "stat_idx": 7,
+        "stat_name": "def",
+        "value": 20,
+        "slot_mode": 1
+      },
+      {
+        "stat_idx": 2,
+        "stat_name": "max_hp",
+        "value": 80,
+        "slot_mode": 1
+      }
+    ]
+  },
+  {
+    "id": 154,
+    "type": 14,
+    "type_name": "装备-饰品",
+    "name": "风神项链",
+    "desc": "攻击力加 35，魔法值加 50",
+    "price": 0,
+    "sell_price": 0,
+    "status_effects_raw": [],
+    "params_raw": [
+      4,
+      0,
+      6,
+      35,
+      1,
+      4,
+      50,
+      1
+    ],
+    "icon_id": 4,
+    "class_req": 0,
+    "equip_mods": [
+      {
+        "stat_idx": 6,
+        "stat_name": "atk",
+        "value": 35,
+        "slot_mode": 1
+      },
+      {
+        "stat_idx": 4,
+        "stat_name": "max_mp",
+        "value": 50,
+        "slot_mode": 1
+      }
+    ]
+  },
+  {
+    "id": 155,
+    "type": 14,
+    "type_name": "装备-饰品",
+    "name": "雷神项链",
+    "desc": "体力值加 120，魔法值加 100",
+    "price": 0,
+    "sell_price": 0,
+    "status_effects_raw": [],
+    "params_raw": [
+      4,
+      0,
+      2,
+      120,
+      1,
+      4,
+      100,
+      1
+    ],
+    "icon_id": 4,
+    "class_req": 0,
+    "equip_mods": [
+      {
+        "stat_idx": 2,
+        "stat_name": "max_hp",
+        "value": 120,
+        "slot_mode": 1
+      },
+      {
+        "stat_idx": 4,
+        "stat_name": "max_mp",
+        "value": 100,
+        "slot_mode": 1
+      }
+    ]
+  },
+  {
+    "id": 156,
+    "type": 14,
+    "type_name": "装备-饰品",
+    "name": "战神手镯",
+    "desc": "攻击力加 80，防御力加 20",
+    "price": 0,
+    "sell_price": 0,
+    "status_effects_raw": [],
+    "params_raw": [
+      4,
+      0,
+      6,
+      80,
+      1,
+      7,
+      20,
+      1
+    ],
+    "icon_id": 4,
+    "class_req": 0,
+    "equip_mods": [
+      {
+        "stat_idx": 6,
+        "stat_name": "atk",
+        "value": 80,
+        "slot_mode": 1
+      },
+      {
+        "stat_idx": 7,
+        "stat_name": "def",
+        "value": 20,
+        "slot_mode": 1
+      }
+    ]
+  },
+  {
+    "id": 157,
+    "type": 14,
+    "type_name": "装备-饰品",
+    "name": "太阳神手镯",
+    "desc": "攻击力加 50，敏捷力加 40",
+    "price": 0,
+    "sell_price": 0,
+    "status_effects_raw": [],
+    "params_raw": [
+      4,
+      0,
+      6,
+      50,
+      1,
+      8,
+      40,
+      1
+    ],
+    "icon_id": 4,
+    "class_req": 0,
+    "equip_mods": [
+      {
+        "stat_idx": 6,
+        "stat_name": "atk",
+        "value": 50,
+        "slot_mode": 1
+      },
+      {
+        "stat_idx": 8,
+        "stat_name": "spd",
+        "value": 40,
+        "slot_mode": 1
+      }
+    ]
+  },
+  {
+    "id": 160,
+    "type": 25,
+    "type_name": "魔法-敌全体攻击",
+    "name": "恶魔火焰",
+    "desc": null,
+    "price": 0,
+    "sell_price": 0,
+    "status_effects_raw": [],
+    "params_raw": [
+      3,
+      0,
+      3,
+      -30
+    ],
+    "icon_id": 3,
+    "effect_id": 0,
+    "mp_cost": 3,
+    "power": -30
+  },
+  {
+    "id": 161,
+    "type": 25,
+    "type_name": "魔法-敌全体攻击",
+    "name": "恶魔风暴",
+    "desc": null,
+    "price": 0,
+    "sell_price": 0,
+    "status_effects_raw": [],
+    "params_raw": [
+      3,
+      0,
+      3,
+      -45
+    ],
+    "icon_id": 3,
+    "effect_id": 0,
+    "mp_cost": 3,
+    "power": -45
+  },
+  {
+    "id": 162,
+    "type": 21,
+    "type_name": "魔法-友方全体治疗/增益",
+    "name": "初级回复",
+    "desc": null,
+    "price": 0,
+    "sell_price": 0,
+    "status_effects_raw": [],
+    "params_raw": [
+      3,
+      51,
+      5,
+      100
+    ],
+    "icon_id": 3,
+    "effect_id": 51,
+    "mp_cost": 5,
+    "power": 100
+  },
+  {
+    "id": 163,
+    "type": 25,
+    "type_name": "魔法-敌全体攻击",
+    "name": "地狱烈焰",
+    "desc": null,
+    "price": 0,
+    "sell_price": 0,
+    "status_effects_raw": [],
+    "params_raw": [
+      3,
+      0,
+      3,
+      -350
+    ],
+    "icon_id": 3,
+    "effect_id": 0,
+    "mp_cost": 3,
+    "power": -350
+  },
+  {
+    "id": 164,
+    "type": 25,
+    "type_name": "魔法-敌全体攻击",
+    "name": "地狱烈焰",
+    "desc": null,
+    "price": 0,
+    "sell_price": 0,
+    "status_effects_raw": [],
+    "params_raw": [
+      3,
+      0,
+      3,
+      -75
+    ],
+    "icon_id": 3,
+    "effect_id": 0,
+    "mp_cost": 3,
+    "power": -75
+  },
+  {
+    "id": 165,
+    "type": 21,
+    "type_name": "魔法-友方全体治疗/增益",
+    "name": "回复术",
+    "desc": null,
+    "price": 0,
+    "sell_price": 0,
+    "status_effects_raw": [],
+    "params_raw": [
+      3,
+      51,
+      5,
+      350
+    ],
+    "icon_id": 3,
+    "effect_id": 51,
+    "mp_cost": 5,
+    "power": 350
+  },
+  {
+    "id": 166,
+    "type": 25,
+    "type_name": "魔法-敌全体攻击",
+    "name": "气连斩",
+    "desc": null,
+    "price": 0,
+    "sell_price": 0,
+    "status_effects_raw": [],
+    "params_raw": [
+      3,
+      0,
+      5,
+      -110
+    ],
+    "icon_id": 3,
+    "effect_id": 0,
+    "mp_cost": 5,
+    "power": -110
+  },
+  {
+    "id": 167,
+    "type": 21,
+    "type_name": "魔法-友方全体治疗/增益",
+    "name": "回复术",
+    "desc": null,
+    "price": 0,
+    "sell_price": 0,
+    "status_effects_raw": [],
+    "params_raw": [
+      3,
+      51,
+      5,
+      500
+    ],
+    "icon_id": 3,
+    "effect_id": 51,
+    "mp_cost": 5,
+    "power": 500
+  },
+  {
+    "id": 168,
+    "type": 25,
+    "type_name": "魔法-敌全体攻击",
+    "name": "二级雷电",
+    "desc": null,
+    "price": 0,
+    "sell_price": 0,
+    "status_effects_raw": [],
+    "params_raw": [
+      3,
+      0,
+      5,
+      -165
+    ],
+    "icon_id": 3,
+    "effect_id": 0,
+    "mp_cost": 5,
+    "power": -165
+  },
+  {
+    "id": 169,
+    "type": 24,
+    "type_name": "魔法-敌单体攻击",
+    "name": "三级火焰",
+    "desc": null,
+    "price": 0,
+    "sell_price": 0,
+    "status_effects_raw": [],
+    "params_raw": [
+      3,
+      0,
+      5,
+      -230
+    ],
+    "icon_id": 3,
+    "effect_id": 0,
+    "mp_cost": 5,
+    "power": -230
+  },
+  {
+    "id": 170,
+    "type": 25,
+    "type_name": "魔法-敌全体攻击",
+    "name": "雷霆斩",
+    "desc": null,
+    "price": 0,
+    "sell_price": 0,
+    "status_effects_raw": [],
+    "params_raw": [
+      3,
+      0,
+      5,
+      -280
+    ],
+    "icon_id": 3,
+    "effect_id": 0,
+    "mp_cost": 5,
+    "power": -280
+  },
+  {
+    "id": 171,
+    "type": 25,
+    "type_name": "魔法-敌全体攻击",
+    "name": "三级爆炸",
+    "desc": null,
+    "price": 0,
+    "sell_price": 0,
+    "status_effects_raw": [],
+    "params_raw": [
+      3,
+      0,
+      5,
+      -230
+    ],
+    "icon_id": 3,
+    "effect_id": 0,
+    "mp_cost": 5,
+    "power": -230
+  },
+  {
+    "id": 172,
+    "type": 21,
+    "type_name": "魔法-友方全体治疗/增益",
+    "name": "三级回复",
+    "desc": null,
+    "price": 0,
+    "sell_price": 0,
+    "status_effects_raw": [],
+    "params_raw": [
+      3,
+      51,
+      5,
+      1800
+    ],
+    "icon_id": 3,
+    "effect_id": 51,
+    "mp_cost": 5,
+    "power": 1800
+  },
+  {
+    "id": 173,
+    "type": 24,
+    "type_name": "魔法-敌单体攻击",
+    "name": "追魂一击",
+    "desc": null,
+    "price": 0,
+    "sell_price": 0,
+    "status_effects_raw": [],
+    "params_raw": [
+      3,
+      0,
+      5,
+      -400
+    ],
+    "icon_id": 3,
+    "effect_id": 0,
+    "mp_cost": 5,
+    "power": -400
+  },
+  {
+    "id": 174,
+    "type": 25,
+    "type_name": "魔法-敌全体攻击",
+    "name": "三级雷电",
+    "desc": null,
+    "price": 0,
+    "sell_price": 0,
+    "status_effects_raw": [],
+    "params_raw": [
+      3,
+      0,
+      5,
+      -225
+    ],
+    "icon_id": 3,
+    "effect_id": 0,
+    "mp_cost": 5,
+    "power": -225
+  },
+  {
+    "id": 175,
+    "type": 24,
+    "type_name": "魔法-敌单体攻击",
+    "name": "死亡召唤",
+    "desc": null,
+    "price": 0,
+    "sell_price": 0,
+    "status_effects_raw": [],
+    "params_raw": [
+      3,
+      0,
+      5,
+      -480
+    ],
+    "icon_id": 3,
+    "effect_id": 0,
+    "mp_cost": 5,
+    "power": -480
+  },
+  {
+    "id": 176,
+    "type": 25,
+    "type_name": "魔法-敌全体攻击",
+    "name": "天雷斩",
+    "desc": null,
+    "price": 0,
+    "sell_price": 0,
+    "status_effects_raw": [],
+    "params_raw": [
+      3,
+      0,
+      3,
+      -440
+    ],
+    "icon_id": 3,
+    "effect_id": 0,
+    "mp_cost": 3,
+    "power": -440
+  },
+  {
+    "id": 177,
+    "type": 25,
+    "type_name": "魔法-敌全体攻击",
+    "name": "大地之光",
+    "desc": null,
+    "price": 0,
+    "sell_price": 0,
+    "status_effects_raw": [],
+    "params_raw": [
+      3,
+      0,
+      3,
+      -800
+    ],
+    "icon_id": 3,
+    "effect_id": 0,
+    "mp_cost": 3,
+    "power": -800
+  }
+]

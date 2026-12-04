@@ -1,0 +1,289 @@
+{
+  "id": "walk_14",
+  "category": "npcs",
+  "kind": "walk",
+  "name": "NPC #14",
+  "spriteId": 14,
+  "sourceFile": "unity/Assets/Resources/Retro/sprite/14.png",
+  "w": 32,
+  "h": 96,
+  "cols": 2,
+  "rows": 4,
+  "frameW": 16,
+  "frameH": 24,
+  "keyFrame": "r2c1",
+  "bg": [
+    255,
+    0,
+    255
+  ],
+  "keyLayout": {
+    "x": 0.16666666666666666,
+    "y": 0.11290322580645161,
+    "w": 0.6666666666666666,
+    "h": 0.7741935483870968
+  },
+  "sheetLayout": {
+    "cols": 2,
+    "rows": 4,
+    "frames": [
+      {
+        "id": "r0c0",
+        "row": 0,
+        "col": 0,
+        "x": 0.08333333333333333,
+        "y": 0.028225806451612902,
+        "w": 0.3333333333333333,
+        "h": 0.1935483870967742
+      },
+      {
+        "id": "r0c1",
+        "row": 0,
+        "col": 1,
+        "x": 0.5833333333333334,
+        "y": 0.028225806451612902,
+        "w": 0.3333333333333333,
+        "h": 0.1935483870967742
+      },
+      {
+        "id": "r1c0",
+        "row": 1,
+        "col": 0,
+        "x": 0.08333333333333333,
+        "y": 0.2782258064516129,
+        "w": 0.3333333333333333,
+        "h": 0.1935483870967742
+      },
+      {
+        "id": "r1c1",
+        "row": 1,
+        "col": 1,
+        "x": 0.5833333333333334,
+        "y": 0.2782258064516129,
+        "w": 0.3333333333333333,
+        "h": 0.1935483870967742
+      },
+      {
+        "id": "r2c0",
+        "row": 2,
+        "col": 0,
+        "x": 0.08333333333333333,
+        "y": 0.5282258064516129,
+        "w": 0.3333333333333333,
+        "h": 0.1935483870967742
+      },
+      {
+        "id": "r2c1",
+        "row": 2,
+        "col": 1,
+        "x": 0.5833333333333334,
+        "y": 0.5282258064516129,
+        "w": 0.3333333333333333,
+        "h": 0.1935483870967742
+      },
+      {
+        "id": "r3c0",
+        "row": 3,
+        "col": 0,
+        "x": 0.08333333333333333,
+        "y": 0.7782258064516129,
+        "w": 0.3333333333333333,
+        "h": 0.1935483870967742
+      },
+      {
+        "id": "r3c1",
+        "row": 3,
+        "col": 1,
+        "x": 0.5833333333333334,
+        "y": 0.7782258064516129,
+        "w": 0.3333333333333333,
+        "h": 0.1935483870967742
+      }
+    ]
+  },
+  "refKey": "art-hd/full/npcs/walk_14/ref_key.png",
+  "refSheet": "art-hd/full/npcs/walk_14/ref_sheet.png",
+  "status": "done",
+  "keyPrompt": "Identified subject: NPC #14 (classic 2.5-head chibi JRPG character walk sprite) [chibi_humanoid_walk].\nMust preserve: exact round chibi head & plump cheek silhouette from the original sprite — NEVER sharpen or narrow the jaw into a pointy anime V-chin; crisp, unobstructed pixel eyes at the exact original eye coordinates — never let bangs or dark shadow bleed over the eyes; exact chibi head-to-body ratio, hairstyle volume, outfit colors, and single clean outer dark outline; keep non-moving torso/head/face pixels identical across frames (walk animation only moves limbs and subtle 1px head-bob).\nTarget HD-2D detail: layered hair highlights with 2-3 warm tone ramps; soft peach cheek shading without dark outlines inside the face; crisp cloth folds, armor bevels, and boot speculars inside each original color region.\nStrictly avoid: no text, no frame, no ground shadow, no outer glow, no blur, no soft anti-aliased fringes; never draw double outlines or shifted ghost edges inside the silhouette; NO pointy V-shaped chin or narrower head; NO shifting arms or drawing an extra inner dark outline next to sleeves.\nPixel art sprite redraw. The image shows ONE game character sprite on a flat magenta background, drawn as big square pixels: a 32x48 pixel grid where every pixel is a 24x24 block.\nRedraw this exact character as a higher-quality HD-2D style pixel art sprite on the SAME 32x48 pixel grid (same block size, same position in the image).\nKeep: identical pose, silhouette, proportions (chibi head-to-body ratio), hairstyle/shape, outfit pieces and their colors; keep the dark outline exactly where it is; keep the flat magenta background (#ff00ff) everywhere outside the character; no new accessories or weapons, no text, no frame, no ground shadow, no glow, no gradients, no blur, no soft anti-aliased edges, no painterly brushwork.\nImprove: cleaner shading with 2-3 tone ramps of the existing colors, crisp highlights, clearer face and eyes, cloth folds, material shine — it must stay clearly recognizable as the same character.\nOutput must be crisp pixel art made of uniform square blocks.\nProject art direction: Modern HD-2D JRPG pixel art for a remake of a 2006 mobile JRPG: bright anime-style colors, crisp pixel clusters, hue-shifted shading, readable at small size. Faithful to the original design.",
+  "sheetPrompt": "Identified subject: NPC #14 (classic 2.5-head chibi JRPG character walk sprite) [chibi_humanoid_walk].\nMust preserve: exact round chibi head & plump cheek silhouette from the original sprite — NEVER sharpen or narrow the jaw into a pointy anime V-chin; crisp, unobstructed pixel eyes at the exact original eye coordinates — never let bangs or dark shadow bleed over the eyes; exact chibi head-to-body ratio, hairstyle volume, outfit colors, and single clean outer dark outline; keep non-moving torso/head/face pixels identical across frames (walk animation only moves limbs and subtle 1px head-bob).\nTarget HD-2D detail: layered hair highlights with 2-3 warm tone ramps; soft peach cheek shading without dark outlines inside the face; crisp cloth folds, armor bevels, and boot speculars inside each original color region.\nStrictly avoid: no text, no frame, no ground shadow, no outer glow, no blur, no soft anti-aliased fringes; never draw double outlines or shifted ghost edges inside the silhouette; NO pointy V-shaped chin or narrower head; NO shifting arms or drawing an extra inner dark outline next to sleeves.\nImage 1 is a sprite sheet of ONE game character: 2 columns x 4 rows of animation frames (row 1: walking away (back view), row 2: walking right (side view), row 3: walking toward camera (front view), row 4: walking left (side view)), each frame drawn as big square pixels (32x48 pixel grid per frame, every pixel a 4x4 block) on a flat magenta background.\nImage 2 is the approved HD redraw of one frame of this character — use it as the reference for style, shading and detail.\nRedraw EVERY frame of Image 1 in the style of Image 2. Keep the exact sheet layout: same number of frames, same positions, same order, same per-frame pose differences (walk cycle), each frame on the same pixel grid as in Image 1.\nKeep for every frame: identical pose, silhouette, proportions (chibi head-to-body ratio), hairstyle/shape, outfit pieces and their colors; keep the dark outline exactly where it is; keep the flat magenta background (#ff00ff) everywhere outside the character; no new accessories or weapons, no text, no frame, no ground shadow, no glow, no gradients, no blur, no soft anti-aliased edges, no painterly brushwork.\nImprove: cleaner shading with 2-3 tone ramps of the existing colors, crisp highlights, clearer face and eyes, cloth folds, material shine — it must stay clearly recognizable as the same character.\nAll frames must look like the same character drawn by the same artist. Output must be crisp pixel art made of uniform square blocks.\nProject art direction: Modern HD-2D JRPG pixel art for a remake of a 2006 mobile JRPG: bright anime-style colors, crisp pixel clusters, hue-shifted shading, readable at small size. Faithful to the original design.",
+  "qa": {
+    "pass": true,
+    "passedFrames": 8,
+    "totalFrames": 8,
+    "frames": {
+      "r0c0": {
+        "metrics": {
+          "silhouette": 0.978,
+          "colorMatch": 0.91,
+          "colorBalance": 0.875,
+          "palette": 1,
+          "detail": 0.395
+        },
+        "pass": true,
+        "failed": []
+      },
+      "r0c1": {
+        "metrics": {
+          "silhouette": 0.978,
+          "colorMatch": 0.91,
+          "colorBalance": 0.884,
+          "palette": 1,
+          "detail": 0.397
+        },
+        "pass": true,
+        "failed": []
+      },
+      "r1c0": {
+        "metrics": {
+          "silhouette": 0.968,
+          "colorMatch": 0.901,
+          "colorBalance": 0.905,
+          "palette": 1,
+          "detail": 0.373
+        },
+        "pass": true,
+        "failed": []
+      },
+      "r1c1": {
+        "metrics": {
+          "silhouette": 0.972,
+          "colorMatch": 0.905,
+          "colorBalance": 0.921,
+          "palette": 1,
+          "detail": 0.333
+        },
+        "pass": true,
+        "failed": []
+      },
+      "r2c0": {
+        "metrics": {
+          "silhouette": 0.985,
+          "colorMatch": 0.904,
+          "colorBalance": 0.836,
+          "palette": 1,
+          "detail": 0.483
+        },
+        "pass": true,
+        "failed": []
+      },
+      "r2c1": {
+        "metrics": {
+          "silhouette": 0.985,
+          "colorMatch": 0.9,
+          "colorBalance": 0.843,
+          "palette": 1,
+          "detail": 0.479
+        },
+        "pass": true,
+        "failed": []
+      },
+      "r3c0": {
+        "metrics": {
+          "silhouette": 0.986,
+          "colorMatch": 0.915,
+          "colorBalance": 0.92,
+          "palette": 1,
+          "detail": 0.31
+        },
+        "pass": true,
+        "failed": []
+      },
+      "r3c1": {
+        "metrics": {
+          "silhouette": 0.982,
+          "colorMatch": 0.912,
+          "colorBalance": 0.901,
+          "palette": 1,
+          "detail": 0.353
+        },
+        "pass": true,
+        "failed": []
+      }
+    },
+    "temporalStabilized": true,
+    "beforeBoil": {
+      "staticTotal": 858,
+      "staticBoilPct": 36.8,
+      "bobTotal": 0,
+      "bobBoilPct": 0
+    },
+    "afterBoil": {
+      "staticTotal": 858,
+      "staticBoilPct": 0.2,
+      "bobTotal": 0,
+      "bobBoilPct": 0
+    }
+  },
+  "profile": {
+    "archetype": "chibi_humanoid_walk",
+    "label": "Q版人形行走动画（圆脸护眼 + 帧间防抖）",
+    "subject": "母亲 (Village Mother) — classic 2.5-head chibi JRPG gentle woman with reddish-orange hair, round warm face, blue dress and warm apron",
+    "materials": [
+      "skin_face",
+      "eyes",
+      "hair",
+      "cloth_armor"
+    ],
+    "features": {
+      "frameW": 16,
+      "frameH": 24,
+      "cols": 2,
+      "rows": 4,
+      "sizeClass": "tiny",
+      "hasFace": true,
+      "isChibi": true,
+      "isAnimated": true,
+      "staticRatio": 0.917,
+      "bobRatio": 0,
+      "hasHeadBob": false,
+      "lrMirrorRatio": 0.908,
+      "signals": {
+        "opaque": 271,
+        "uniqueColors": 26,
+        "skinTopRatio": 0.185,
+        "eyeWhitePx": 6,
+        "metallicRatio": 0,
+        "foliageRatio": 0.007,
+        "vibrantRatio": 0.207,
+        "darkOutlineRatio": 0.354,
+        "fillRatio": 0.706
+      }
+    },
+    "promptDirectives": {
+      "identity": "母亲 (Village Mother) — classic 2.5-head chibi JRPG gentle woman with reddish-orange hair, round warm face, blue dress and warm apron",
+      "mustKeep": [
+        "exact round chibi head & plump cheek silhouette from the original sprite — NEVER sharpen or narrow the jaw into a pointy anime V-chin",
+        "crisp, unobstructed pixel eyes at the exact original eye coordinates — never let bangs or dark shadow bleed over the eyes",
+        "exact chibi head-to-body ratio, hairstyle volume, outfit colors, and single clean outer dark outline",
+        "keep non-moving torso/head/face pixels identical across frames (walk animation only moves limbs and subtle 1px head-bob)"
+      ],
+      "enhance": [
+        "layered hair highlights with 2-3 warm tone ramps",
+        "soft peach cheek shading without dark outlines inside the face",
+        "crisp cloth folds, armor bevels, and boot speculars inside each original color region"
+      ],
+      "forbid": [
+        "no text, no frame, no ground shadow, no outer glow, no blur, no soft anti-aliased fringes",
+        "never draw double outlines or shifted ghost edges inside the silhouette",
+        "NO pointy V-shaped chin or narrower head",
+        "NO shifting arms or drawing an extra inner dark outline next to sleeves"
+      ]
+    },
+    "lockConfig": {
+      "lockSilhouette": true,
+      "lockOutline": true,
+      "optimalAlign": true,
+      "sameFamilyLock": true,
+      "regionLock": true,
+      "regionRadius": 1,
+      "familyDist": 0.24,
+      "neighborSwapDist": 0.16,
+      "shadeColors": 48
+    },
+    "postProcess": {
+      "temporalStabilize": true,
+      "headBobLock": false,
+      "lrMirrorLock": true
+    }
+  }
+}

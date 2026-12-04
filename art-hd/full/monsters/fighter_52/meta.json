@@ -1,0 +1,99 @@
+{
+  "id": "fighter_52",
+  "category": "monsters",
+  "kind": "single",
+  "name": "黑暗蝎子王 / 暗夜蝎子王",
+  "fighterImgId": 52,
+  "sourceFile": "unity/Assets/Resources/Retro/fighter/52.png",
+  "w": 46,
+  "h": 30,
+  "cols": 1,
+  "rows": 1,
+  "bg": [
+    255,
+    0,
+    255
+  ],
+  "layout": {
+    "x": 0.140625,
+    "y": 0.11538461538461539,
+    "w": 0.71875,
+    "h": 0.7692307692307693
+  },
+  "ref": "art-hd/full/monsters/fighter_52/ref.png",
+  "status": "done",
+  "prompt": "Identified subject: 黑暗蝎子王 / 暗夜蝎子王 (classic JRPG monster sprite) [monster_general].\nMust preserve: exact pose, silhouette, facial features, and original palette zones.\nTarget HD-2D detail: crisp 2-3 tone pixel shading, highlights, and clean surface texture.\nStrictly avoid: no text, no frame, no ground shadow, no outer glow, no blur, no soft anti-aliased fringes; never draw double outlines or shifted ghost edges inside the silhouette.\nPixel art sprite redraw. The image shows ONE game battle monster sprite on a flat magenta background, drawn as big square pixels: a 92x60 pixel grid where every pixel is a 12x12 block.\nRedraw this exact battle monster as a higher-quality HD-2D style pixel art sprite on the SAME 92x60 pixel grid (same block size, same position in the image).\nKeep: identical pose, silhouette, proportions, shape, outfit/armor/features and their colors; keep the dark outline exactly where it is; keep the flat magenta background (#ff00ff) everywhere outside the battle monster; no new accessories or weapons, no text, no frame, no ground shadow, no glow, no gradients, no blur, no soft anti-aliased edges, no painterly brushwork.\nImprove: cleaner shading with 2-3 tone ramps of the existing colors, crisp highlights, clearer eyes/details, material texture and depth — it must stay clearly recognizable as the exact same battle monster.\nOutput must be crisp pixel art made of uniform square blocks.\nProject art direction: Modern HD-2D JRPG pixel art for a remake of a 2006 mobile JRPG: bright anime-style colors, crisp pixel clusters, hue-shifted shading, readable at small size. Faithful to the original design.",
+  "qa": {
+    "metrics": {
+      "silhouette": 0.993,
+      "colorMatch": 0.927,
+      "colorBalance": 0.862,
+      "palette": 1,
+      "detail": 0.512
+    },
+    "pass": true,
+    "failed": []
+  },
+  "profile": {
+    "archetype": "monster_general",
+    "label": "经典 JRPG 怪物战斗图（材质光影增强）",
+    "subject": "黑暗蝎子王 — shadowed Dark Scorpion King boss with obsidian-purple chitin carapace, massive claws and stinger",
+    "materials": [
+      "classic_jrpg_shading"
+    ],
+    "features": {
+      "frameW": 46,
+      "frameH": 30,
+      "cols": 1,
+      "rows": 1,
+      "sizeClass": "medium",
+      "hasFace": false,
+      "isChibi": false,
+      "isAnimated": false,
+      "staticRatio": 0,
+      "bobRatio": 0,
+      "hasHeadBob": false,
+      "lrMirrorRatio": 0,
+      "signals": {
+        "opaque": 591,
+        "uniqueColors": 21,
+        "skinTopRatio": 0,
+        "eyeWhitePx": 0,
+        "metallicRatio": 0.89,
+        "foliageRatio": 0.007,
+        "vibrantRatio": 0.007,
+        "darkOutlineRatio": 0.103,
+        "fillRatio": 0.428
+      }
+    },
+    "promptDirectives": {
+      "identity": "黑暗蝎子王 — shadowed Dark Scorpion King boss with obsidian-purple chitin carapace, massive claws and stinger",
+      "mustKeep": [
+        "exact pose, silhouette, facial features, and original palette zones"
+      ],
+      "enhance": [
+        "crisp 2-3 tone pixel shading, highlights, and clean surface texture"
+      ],
+      "forbid": [
+        "no text, no frame, no ground shadow, no outer glow, no blur, no soft anti-aliased fringes",
+        "never draw double outlines or shifted ghost edges inside the silhouette"
+      ]
+    },
+    "lockConfig": {
+      "lockSilhouette": true,
+      "lockOutline": true,
+      "optimalAlign": true,
+      "sameFamilyLock": true,
+      "regionLock": true,
+      "regionRadius": 1,
+      "familyDist": 0.26,
+      "neighborSwapDist": 0.18,
+      "shadeColors": 48
+    },
+    "postProcess": {
+      "temporalStabilize": false,
+      "headBobLock": false,
+      "lrMirrorLock": false
+    }
+  }
+}

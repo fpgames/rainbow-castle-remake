@@ -1,0 +1,26 @@
+{
+    "content": {
+        "actions": [
+            {
+                "delay": 0,
+                "targetRef": {
+                    "documentId": "be073839-162a-42c8-8ed3-a25b1de7bc0f",
+                    "id": "be073839-162a-42c8-8ed3-a25b1de7bc0f"
+                },
+                "type": "Play"
+            }
+        ],
+        "guid": "8a402f73-4fc6-4d04-a7b1-0796501bcaeb",
+        "name": "Play_SFX_Dialog_Blip",
+        "parentRef": {
+            "kind": "root"
+        },
+        "type": "Action"
+    },
+    "harkenDocument": {
+        "id": "8a402f73-4fc6-4d04-a7b1-0796501bcaeb",
+        "projectId": "4e8ca3de-204c-4cec-9066-692613ce0579",
+        "schemaVersion": 10,
+        "type": "project.action"
+    }
+}

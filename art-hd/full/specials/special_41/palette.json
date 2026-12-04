@@ -1,0 +1,35 @@
+[
+  {
+    "hex": "#fafdfe",
+    "original": true,
+    "count": 5491
+  },
+  {
+    "hex": "#daecf8",
+    "original": true,
+    "count": 4638
+  },
+  {
+    "hex": "#e9f4fb",
+    "original": true,
+    "count": 4210
+  },
+  {
+    "hex": "#e1e4e5",
+    "original": false,
+    "count": 0,
+    "shadeOf": "#fafdfe"
+  },
+  {
+    "hex": "#c3d3de",
+    "original": false,
+    "count": 0,
+    "shadeOf": "#daecf8"
+  },
+  {
+    "hex": "#d1dbe1",
+    "original": false,
+    "count": 0,
+    "shadeOf": "#e9f4fb"
+  }
+]

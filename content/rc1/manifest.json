@@ -1,0 +1,27 @@
+{
+  "schemaVersion": 1,
+  "packId": "rc1",
+  "title": "彩虹城堡1·七彩宝石篇",
+  "subtitle": "HD-2D Remake",
+  "version": "1.0.0-alpha",
+  "ruleset": "rc1_classic",
+  "entryEventId": 0,
+  "entrySceneId": 100,
+  "verticalSliceSceneId": 1003,
+  "verticalSliceSpawn": {
+    "x": 14,
+    "y": 14,
+    "dir": 0
+  },
+  "flagCount": 154,
+  "files": {
+    "rules": "rules.json",
+    "actors": "actors.json",
+    "items": "items.json",
+    "learnTable": "learn_table.json",
+    "maps": "maps.json",
+    "scenes": "scenes.json",
+    "flags": "flags.json",
+    "tileProfiles": "tile_profiles.json"
+  }
+}

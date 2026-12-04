@@ -1,0 +1,99 @@
+{
+  "id": "special_41",
+  "category": "specials",
+  "kind": "single",
+  "name": "巨型Boss/飞艇 #41",
+  "spriteId": 41,
+  "sourceFile": "unity/Assets/Resources/Retro/sprite/41.png",
+  "w": 170,
+  "h": 116,
+  "cols": 1,
+  "rows": 1,
+  "bg": [
+    0,
+    0,
+    255
+  ],
+  "layout": {
+    "x": 0.0971563981042654,
+    "y": 0.09722222222222222,
+    "w": 0.8056872037914692,
+    "h": 0.8055555555555556
+  },
+  "ref": "art-hd/full/specials/special_41/ref.png",
+  "status": "done",
+  "prompt": "Identified subject: 巨型Boss/飞艇 #41 (large HD-2D statue/airship/giant boss sprite) [large_special].\nMust preserve: exact architectural/mechanical/boss geometry, symmetry, and silhouette outline.\nTarget HD-2D detail: fine carved stonework, wood/metal hull rivets, sail weave, or dramatic boss shading in crisp pixel clusters.\nStrictly avoid: no text, no frame, no ground shadow, no outer glow, no blur, no soft anti-aliased fringes; never draw double outlines or shifted ghost edges inside the silhouette.\nPixel art sprite redraw. The image shows ONE game RPG sprite / animation strip sprite on a flat pure blue background, drawn as big square pixels: a 340x232 pixel grid where every pixel is a 3x3 block.\nRedraw this exact RPG sprite / animation strip as a higher-quality HD-2D style pixel art sprite on the SAME 340x232 pixel grid (same block size, same position in the image).\nKeep: identical pose, silhouette, proportions, shape, outfit/armor/features and their colors; keep the dark outline exactly where it is; keep the flat pure blue background (#0000ff) everywhere outside the RPG sprite / animation strip; no new accessories or weapons, no text, no frame, no ground shadow, no glow, no gradients, no blur, no soft anti-aliased edges, no painterly brushwork.\nImprove: cleaner shading with 2-3 tone ramps of the existing colors, crisp highlights, clearer eyes/details, material texture and depth — it must stay clearly recognizable as the exact same RPG sprite / animation strip.\nOutput must be crisp pixel art made of uniform square blocks.\nProject art direction: Modern HD-2D JRPG pixel art for a remake of a 2006 mobile JRPG: bright anime-style colors, crisp pixel clusters, hue-shifted shading, readable at small size. Faithful to the original design.",
+  "qa": {
+    "metrics": {
+      "silhouette": 1,
+      "colorMatch": 1,
+      "colorBalance": 1,
+      "palette": 1,
+      "detail": 0.028
+    },
+    "pass": true,
+    "failed": []
+  },
+  "profile": {
+    "archetype": "large_special",
+    "label": "大型雕像 / 载具 / 巨型 Boss（大画幅精细结构）",
+    "subject": "Fluffy Sky Cloud Bank (170x116 billowy pure white and soft sky-blue pixel-art clouds — NOT a boss or ship!)",
+    "materials": [
+      "architecture_vehicle_boss"
+    ],
+    "features": {
+      "frameW": 170,
+      "frameH": 116,
+      "cols": 1,
+      "rows": 1,
+      "sizeClass": "large",
+      "hasFace": false,
+      "isChibi": false,
+      "isAnimated": false,
+      "staticRatio": 0,
+      "bobRatio": 0,
+      "hasHeadBob": false,
+      "lrMirrorRatio": 0,
+      "signals": {
+        "opaque": 14339,
+        "uniqueColors": 3,
+        "skinTopRatio": 0,
+        "eyeWhitePx": 6537,
+        "metallicRatio": 0,
+        "foliageRatio": 0,
+        "vibrantRatio": 0,
+        "darkOutlineRatio": 0,
+        "fillRatio": 0.727
+      }
+    },
+    "promptDirectives": {
+      "identity": "Fluffy Sky Cloud Bank (170x116 billowy pure white and soft sky-blue pixel-art clouds — NOT a boss or ship!)",
+      "mustKeep": [
+        "exact architectural/mechanical/boss geometry, symmetry, and silhouette outline"
+      ],
+      "enhance": [
+        "fine carved stonework, wood/metal hull rivets, sail weave, or dramatic boss shading in crisp pixel clusters"
+      ],
+      "forbid": [
+        "no text, no frame, no ground shadow, no outer glow, no blur, no soft anti-aliased fringes",
+        "never draw double outlines or shifted ghost edges inside the silhouette"
+      ]
+    },
+    "lockConfig": {
+      "lockSilhouette": true,
+      "lockOutline": true,
+      "optimalAlign": true,
+      "sameFamilyLock": true,
+      "regionLock": true,
+      "regionRadius": 1,
+      "familyDist": 0.26,
+      "neighborSwapDist": 0.16,
+      "shadeColors": 48
+    },
+    "postProcess": {
+      "temporalStabilize": false,
+      "headBobLock": false,
+      "lrMirrorLock": false
+    }
+  }
+}

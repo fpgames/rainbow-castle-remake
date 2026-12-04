@@ -1,0 +1,64 @@
+{
+  "job": "walk_1",
+  "stage": "key_review",
+  "results": [
+    {
+      "frame": "r2c1",
+      "ok": true,
+      "pass": false,
+      "failed": [
+        "colorMatch",
+        "colorBalance"
+      ],
+      "metrics": {
+        "silhouette": 0.993,
+        "colorMatch": 0.703,
+        "colorBalance": 0.604,
+        "palette": 1,
+        "detail": 0.749
+      },
+      "cleanup": {
+        "background": [
+          252,
+          0,
+          252
+        ],
+        "aiBox": {
+          "x": 152,
+          "y": 128,
+          "w": 608,
+          "h": 912
+        },
+        "baseBox": {
+          "x": 0,
+          "y": 0,
+          "w": 32,
+          "h": 48
+        },
+        "filledFromBase": 2,
+        "outlinePixels": 153,
+        "droppedOutside": 4
+      }
+    }
+  ],
+  "review": {
+    "file": "art-hd/walk_1/review/review.json",
+    "sheets": {
+      "orig": "art-hd/walk_1/review/sheet_orig.png",
+      "hd": "art-hd/walk_1/review/sheet_hd.png"
+    }
+  },
+  "summary": {
+    "job": "walk_1",
+    "name": "阿凯",
+    "label": "行走图",
+    "stage": "key_review",
+    "keyFrame": "r2c1",
+    "frames": 12,
+    "hd": 1,
+    "qaPassed": 0,
+    "approved": 0,
+    "rejected": 0,
+    "dir": "art-hd/walk_1"
+  }
+}

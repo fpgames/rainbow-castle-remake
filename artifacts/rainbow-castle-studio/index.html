@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>彩虹城堡重制工坊</title>
+  <link rel="stylesheet" href="ui/main-view.css" />
+  <link rel="stylesheet" href="ui/hd2d-review.css" />
+  <link rel="stylesheet" href="ui/battle-arenas.css" />
+  <link rel="stylesheet" href="ui/playtest-studio.css" />
+  <link rel="stylesheet" href="ui/style-compare.css?v=2" />
+</head>
+<body>
+  <div class="rc-shell">
+    <div class="rc-prism-bar" aria-hidden="true"></div>
+
+    <header class="rc-header">
+      <div class="rc-brand">
+        <div class="rc-brand-emblem">
+          <img src="assets/game/sprite/30.png" alt="彩虹城堡" class="pixel-art" />
+        </div>
+        <div class="rc-brand-text">
+          <div class="rc-title-row">
+            <h1>彩虹城堡重制工坊</h1>
+            <span class="rc-badge rc-badge-gold">七彩宝石篇 · HD-2D</span>
+            <span class="rc-badge">Unity 6 URP</span>
+          </div>
+          <p class="rc-subtitle">2006 原版全量圣经 · 16:9 横屏 + Steam · 实时任务与演示中心</p>
+        </div>
+      </div>
+
+      <div class="rc-header-actions">
+        <div class="rc-font-ctl" title="调节页面字号">
+          <button id="btn-font-dec" class="rc-btn rc-btn-sm" type="button" aria-label="缩小字号">A-</button>
+          <span id="font-size-label" class="rc-font-lbl">15px</span>
+          <button id="btn-font-inc" class="rc-btn rc-btn-sm" type="button" aria-label="放大字号">A+</button>
+        </div>
+        <div id="sync-status" class="rc-sync-pill" title="Open Artifact 数据库实时同步状态">
+          <span class="rc-dot"></span>
+          <span id="sync-status-text">连接实时库...</span>
+        </div>
+        <button id="btn-export-data" class="rc-btn rc-btn-secondary" type="button" title="导出 tasks.json / showcase.json 备份">导出 JSON</button>
+      </div>
+    </header>
+
+    <section class="rc-gems-strip" id="gems-strip" aria-label="七彩宝石里程碑"></section>
+
+    <nav class="rc-nav" role="tablist">
+      <button class="rc-tab active" data-tab="tasks" role="tab" aria-selected="true" type="button">⚔️ 任务与总览</button>
+      <button class="rc-tab" data-tab="showcase" role="tab" aria-selected="false" type="button">✨ 演示陈列室</button>
+      <button class="rc-tab" data-tab="maps" role="tab" aria-selected="false" type="button">🗺️ 地图漫游</button>
+      <button class="rc-tab" data-tab="codex" role="tab" aria-selected="false" type="button">📖 图鉴与模拟</button>
+      <button class="rc-tab" data-tab="story" role="tab" aria-selected="false" type="button">📜 剧情与剧本</button>
+      <button class="rc-tab" data-tab="assets" role="tab" aria-selected="false" type="button">🎨 素材与音乐</button>
+      <button class="rc-tab" data-tab="hd2d" role="tab" aria-selected="false" type="button">💎 HD-2D 资产验收 (97)</button>
+      <button class="rc-tab" data-tab="style-compare" role="tab" aria-selected="false" type="button">🎨 NeoPixel 美术升级对比 (场景+角色)</button>
+      <button class="rc-tab" data-tab="battle-arenas" role="tab" aria-selected="false" type="button">🏟️ 战斗场景 (4)</button>
+      <button class="rc-tab" data-tab="playtest" role="tab" aria-selected="false" type="button">🎮 实机测试</button>
+    </nav>
+
+    <main class="rc-main" id="rc-main">
+      <section class="rc-panel active" id="panel-tasks"></section>
+      <section class="rc-panel" id="panel-showcase"></section>
+      <section class="rc-panel" id="panel-maps"></section>
+      <section class="rc-panel" id="panel-codex"></section>
+      <section class="rc-panel" id="panel-story"></section>
+      <section class="rc-panel" id="panel-assets"></section>
+      <section class="rc-panel" id="panel-hd2d"></section>
+      <section class="rc-panel" id="panel-style-compare"></section>
+      <section class="rc-panel" id="panel-battle-arenas"></section>
+      <section class="rc-panel" id="panel-playtest"></section>
+    </main>
+  </div>
+
+  <div id="rc-modal" class="rc-modal-backdrop" hidden>
+    <div class="rc-modal-card" role="dialog" aria-modal="true">
+      <div class="rc-modal-header">
+        <h3 id="rc-modal-title">新增条目</h3>
+        <button id="rc-modal-close" class="rc-icon-btn" type="button" aria-label="关闭">✕</button>
+      </div>
+      <div id="rc-modal-body" class="rc-modal-body"></div>
+    </div>
+  </div>
+
+  <div id="rc-toast" class="rc-toast" hidden></div>
+
+  <script src="ui/midi-player.js"></script>
+  <script src="ui/battle-sim.js"></script>
+  <script src="ui/map-viewer.js"></script>
+  <script src="ui/hd2d-review.js"></script>
+  <script src="ui/style-compare.js?v=2"></script>
+  <script src="ui/battle-arenas.js"></script>
+  <script src="ui/playtest-studio.js"></script>
+  <script src="ui/app.js"></script>
+</body>
+</html>

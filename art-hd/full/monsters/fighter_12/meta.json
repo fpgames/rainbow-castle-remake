@@ -1,0 +1,100 @@
+{
+  "id": "fighter_12",
+  "category": "monsters",
+  "kind": "single",
+  "name": "卫兵 / 安多鲁战士 / 安多鲁战士 / 安多鲁战士 / 亡灵士兵",
+  "fighterImgId": 12,
+  "sourceFile": "unity/Assets/Resources/Retro/fighter/12.png",
+  "w": 43,
+  "h": 49,
+  "cols": 1,
+  "rows": 1,
+  "bg": [
+    0,
+    0,
+    255
+  ],
+  "layout": {
+    "x": 0.14166666666666666,
+    "y": 0.1171875,
+    "w": 0.7166666666666667,
+    "h": 0.765625
+  },
+  "ref": "art-hd/full/monsters/fighter_12/ref.png",
+  "status": "done",
+  "prompt": "Identified subject: 卫兵 / 安多鲁战士 / 安多鲁战士 / 安多鲁战士 / 亡灵士兵 (gelatinous/elemental RPG monster sprite) [monster_slime_elemental].\nMust preserve: exact silhouette, playful eye/core placement, and original color family.\nTarget HD-2D detail: glossy translucent gel specular highlights, inner volume depth, crisp pixel-art rim shine (no soft airbrush blur).\nStrictly avoid: no text, no frame, no ground shadow, no outer glow, no blur, no soft anti-aliased fringes; never draw double outlines or shifted ghost edges inside the silhouette.\nPixel art sprite redraw. The image shows ONE game battle monster sprite on a flat pure blue background, drawn as big square pixels: a 86x98 pixel grid where every pixel is a 12x12 block.\nRedraw this exact battle monster as a higher-quality HD-2D style pixel art sprite on the SAME 86x98 pixel grid (same block size, same position in the image).\nKeep: identical pose, silhouette, proportions, shape, outfit/armor/features and their colors; keep the dark outline exactly where it is; keep the flat pure blue background (#0000ff) everywhere outside the battle monster; no new accessories or weapons, no text, no frame, no ground shadow, no glow, no gradients, no blur, no soft anti-aliased edges, no painterly brushwork.\nImprove: cleaner shading with 2-3 tone ramps of the existing colors, crisp highlights, clearer eyes/details, material texture and depth — it must stay clearly recognizable as the exact same battle monster.\nOutput must be crisp pixel art made of uniform square blocks.\nProject art direction: Modern HD-2D JRPG pixel art for a remake of a 2006 mobile JRPG: bright anime-style colors, crisp pixel clusters, hue-shifted shading, readable at small size. Faithful to the original design.",
+  "qa": {
+    "metrics": {
+      "silhouette": 0.986,
+      "colorMatch": 0.871,
+      "colorBalance": 0.942,
+      "palette": 1,
+      "detail": 0.364
+    },
+    "pass": true,
+    "failed": []
+  },
+  "profile": {
+    "archetype": "monster_humanoid",
+    "label": "软体 / 史莱姆 / 元素魔法体（通透高光）",
+    "subject": "安多鲁战士 / 亡灵士兵 — armored fantasy foot soldier / undead knight with shield and weapon",
+    "materials": [
+      "translucent_gel",
+      "specular_core"
+    ],
+    "features": {
+      "frameW": 43,
+      "frameH": 49,
+      "cols": 1,
+      "rows": 1,
+      "sizeClass": "medium",
+      "hasFace": false,
+      "isChibi": false,
+      "isAnimated": false,
+      "staticRatio": 0,
+      "bobRatio": 0,
+      "hasHeadBob": false,
+      "lrMirrorRatio": 0,
+      "signals": {
+        "opaque": 917,
+        "uniqueColors": 15,
+        "skinTopRatio": 0,
+        "eyeWhitePx": 31,
+        "metallicRatio": 0.54,
+        "foliageRatio": 0.217,
+        "vibrantRatio": 0.015,
+        "darkOutlineRatio": 0.209,
+        "fillRatio": 0.435
+      }
+    },
+    "promptDirectives": {
+      "identity": "安多鲁战士 / 亡灵士兵 — armored fantasy foot soldier / undead knight with shield and weapon",
+      "mustKeep": [
+        "exact silhouette, playful eye/core placement, and original color family"
+      ],
+      "enhance": [
+        "glossy translucent gel specular highlights, inner volume depth, crisp pixel-art rim shine (no soft airbrush blur)"
+      ],
+      "forbid": [
+        "no text, no frame, no ground shadow, no outer glow, no blur, no soft anti-aliased fringes",
+        "never draw double outlines or shifted ghost edges inside the silhouette"
+      ]
+    },
+    "lockConfig": {
+      "lockSilhouette": true,
+      "lockOutline": true,
+      "optimalAlign": true,
+      "sameFamilyLock": true,
+      "regionLock": true,
+      "regionRadius": 1,
+      "familyDist": 0.28,
+      "neighborSwapDist": 0.18,
+      "shadeColors": 48
+    },
+    "postProcess": {
+      "temporalStabilize": false,
+      "headBobLock": false,
+      "lrMirrorLock": false
+    }
+  }
+}

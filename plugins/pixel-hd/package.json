@@ -1,0 +1,14 @@
+{
+  "name": "pixel-hd-plugin",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Build-time only. The packaged plugin ships the bundled node/worker.cjs; node_modules is never shipped.",
+  "scripts": {
+    "build": "node build.mjs"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2",
+    "jpeg-js": "0.4.4",
+    "pngjs": "7.0.0"
+  }
+}

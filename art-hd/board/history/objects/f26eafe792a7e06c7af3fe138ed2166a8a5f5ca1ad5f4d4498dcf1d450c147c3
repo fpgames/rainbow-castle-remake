@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>森林守护者 / 树精</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+a{color:#2a4fa8}a:hover{color:#1d3a80}
+</style>
+</helmet>
+<div style="width: 1700px; height: 688px; box-sizing: border-box; padding: 40px; display: flex; flex-direction: column; gap: 24px; background: #f3f4f7; font-family: system-ui, -apple-system, 'PingFang SC', 'Microsoft YaHei', 'Noto Sans SC', sans-serif; color: #1d2230">
+<div style="height: 210px; display: flex; flex-direction: column; gap: 10px">
+<p style="margin: 0; font-size: 15px; color: #4a5265">战斗图 · battle_13 · 原图 38×49 → 高清 76×98</p>
+<h1 style="margin: 0; font-size: 40px; line-height: 1.15">森林守护者 / 树精</h1>
+<p style="margin: 0; font-size: 18px; font-weight: 700; color: #2a4fa8">定稿帧待你确认画风</p>
+<p style="margin: 0; font-size: 15px; color: #4a5265">已出高清稿 1 / 1 帧 · 叠图检查：灰色＝与原图一致，黄色＝颜色偏了，红色＝轮廓变了</p>
+<p style="margin: 0; font-size: 15px; color: #1d2230">验收方法：按 C 点在某一帧上留评论，写「通过」或「退回：原因」，然后点 Send to Cindy。</p>
+</div>
+<div style="display: flex; gap: 16px; padding: 0 12px"><div style="width: 138px; flex: none"></div><div style="width: 228px; flex: none; font-size: 15px; font-weight: 600; color: #4a5265; text-align: center">原图</div>
+<div style="width: 228px; flex: none; font-size: 15px; font-weight: 600; color: #4a5265; text-align: center">2 倍底稿</div>
+<div style="width: 228px; flex: none; font-size: 15px; font-weight: 600; color: #4a5265; text-align: center">AI 稿</div>
+<div style="width: 228px; flex: none; font-size: 15px; font-weight: 600; color: #4a5265; text-align: center">高清成品</div>
+<div style="width: 228px; flex: none; font-size: 15px; font-weight: 600; color: #4a5265; text-align: center">叠图检查</div></div>
+<div style="display: flex; gap: 16px; align-items: flex-start; padding: 12px; border-radius: 10px; background: #ffffff; border: 1px solid #d9a441">
+<div style="width: 138px; flex: none; display: flex; flex-direction: column; gap: 6px">
+<p style="margin: 0; font-size: 17px; font-weight: 700">战斗图</p>
+<p style="margin: 0; font-size: 13px; color: #4a5265">帧 r0c0</p>
+<p style="margin: 0; font-size: 13px; font-weight: 700; color: #8a4b00">定稿帧</p>
+<p style="margin: 0; font-size: 13px; font-weight: 600; color: #4a5265">待验收</p>
+
+</div>
+<img src="/_blob/ea2c4f0ccad64617ec7253b805c52934" alt="森林守护者 / 树精 战斗图 原图" style="width: 228px; height: 294px; flex: none; object-fit: none; object-position: -0px -0px; image-rendering: pixelated; border-radius: 6px; background: #3a3d4a">
+<img src="/_blob/ea2c4f0ccad64617ec7253b805c52934" alt="森林守护者 / 树精 战斗图 2 倍底稿" style="width: 228px; height: 294px; flex: none; object-fit: none; object-position: -236px -0px; image-rendering: pixelated; border-radius: 6px; background: #3a3d4a">
+<img src="/_blob/ea2c4f0ccad64617ec7253b805c52934" alt="森林守护者 / 树精 战斗图 AI 稿" style="width: 228px; height: 294px; flex: none; object-fit: none; object-position: -472px -0px; image-rendering: pixelated; border-radius: 6px; background: #3a3d4a">
+<img src="/_blob/ea2c4f0ccad64617ec7253b805c52934" alt="森林守护者 / 树精 战斗图 高清成品" style="width: 228px; height: 294px; flex: none; object-fit: none; object-position: -708px -0px; image-rendering: pixelated; border-radius: 6px; background: #3a3d4a">
+<img src="/_blob/ea2c4f0ccad64617ec7253b805c52934" alt="森林守护者 / 树精 战斗图 叠图检查" style="width: 228px; height: 294px; flex: none; object-fit: none; object-position: -944px -0px; image-rendering: pixelated; border-radius: 6px; background: #3a3d4a">
+<div style="width: 226px; flex: none; display: flex; flex-direction: column; gap: 6px">
+<p style="margin: 0 0 6px; font-size: 15px; font-weight: 700; color: #1f7a3d">自动验收通过</p><div style="display: flex; justify-content: space-between; gap: 12px; font-size: 14px"><span style="color: #4a5265">轮廓重合</span><span style="color: #1f7a3d; font-weight: 600">99.3%</span></div>
+<div style="display: flex; justify-content: space-between; gap: 12px; font-size: 14px"><span style="color: #4a5265">颜色吻合</span><span style="color: #1f7a3d; font-weight: 600">98.2%</span></div>
+<div style="display: flex; justify-content: space-between; gap: 12px; font-size: 14px"><span style="color: #4a5265">色系占比</span><span style="color: #1f7a3d; font-weight: 600">80.5%</span></div>
+<div style="display: flex; justify-content: space-between; gap: 12px; font-size: 14px"><span style="color: #4a5265">色板合规</span><span style="color: #1f7a3d; font-weight: 600">100.0%</span></div>
+<div style="display: flex; justify-content: space-between; gap: 12px; font-size: 14px"><span style="color: #4a5265">新增细节</span><span style="color: #1d2230; font-weight: 600">52.8%</span></div>
+</div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1700,"height":688}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

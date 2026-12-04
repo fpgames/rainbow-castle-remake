@@ -1,0 +1,26 @@
+{
+    "content": {
+        "actions": [
+            {
+                "delay": 0,
+                "targetRef": {
+                    "documentId": "f9e03a29-4276-4f97-a385-062ce18cd98f",
+                    "id": "f9e03a29-4276-4f97-a385-062ce18cd98f"
+                },
+                "type": "Play"
+            }
+        ],
+        "guid": "c368625f-6b5d-4cd1-a848-bab19537df6c",
+        "name": "Play_SFX_Magic_Fire",
+        "parentRef": {
+            "kind": "root"
+        },
+        "type": "Action"
+    },
+    "harkenDocument": {
+        "id": "c368625f-6b5d-4cd1-a848-bab19537df6c",
+        "projectId": "4e8ca3de-204c-4cec-9066-692613ce0579",
+        "schemaVersion": 10,
+        "type": "project.action"
+    }
+}

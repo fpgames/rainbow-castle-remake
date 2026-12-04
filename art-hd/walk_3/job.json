@@ -1,0 +1,115 @@
+{
+  "id": "walk_3",
+  "kind": "walk",
+  "label": "行走图",
+  "sourceId": 3,
+  "name": "雷曼",
+  "actors": [
+    {
+      "id": 3,
+      "name": "雷曼"
+    }
+  ],
+  "source": {
+    "file": "unity/Assets/Resources/Retro/sprite/3.png",
+    "cols": 2,
+    "rows": 4,
+    "frameW": 16,
+    "frameH": 24
+  },
+  "scale": 2,
+  "keyFrame": "r2c1",
+  "background": [
+    255,
+    0,
+    255
+  ],
+  "stage": "key_pending",
+  "frames": [
+    {
+      "id": "r0c0",
+      "row": 0,
+      "col": 0,
+      "status": "base",
+      "attempts": 0
+    },
+    {
+      "id": "r0c1",
+      "row": 0,
+      "col": 1,
+      "status": "base",
+      "attempts": 0
+    },
+    {
+      "id": "r1c0",
+      "row": 1,
+      "col": 0,
+      "status": "base",
+      "attempts": 0
+    },
+    {
+      "id": "r1c1",
+      "row": 1,
+      "col": 1,
+      "status": "base",
+      "attempts": 0
+    },
+    {
+      "id": "r2c0",
+      "row": 2,
+      "col": 0,
+      "status": "base",
+      "attempts": 0
+    },
+    {
+      "id": "r2c1",
+      "row": 2,
+      "col": 1,
+      "status": "base",
+      "attempts": 0
+    },
+    {
+      "id": "r3c0",
+      "row": 3,
+      "col": 0,
+      "status": "base",
+      "attempts": 0
+    },
+    {
+      "id": "r3c1",
+      "row": 3,
+      "col": 1,
+      "status": "base",
+      "attempts": 0
+    }
+  ],
+  "history": [
+    {
+      "at": "2026-12-01T13:56:56.774Z",
+      "event": "start"
+    }
+  ],
+  "createdAt": "2026-12-01T13:56:56.775Z",
+  "updatedAt": "2026-12-01T13:56:56.909Z",
+  "pendingAi": {
+    "scope": "key",
+    "layout": {
+      "scope": "key",
+      "frames": [
+        {
+          "id": "r2c1",
+          "x": 0.16666666666666666,
+          "y": 0.11290322580645161,
+          "w": 0.6666666666666666,
+          "h": 0.7741935483870968
+        }
+      ],
+      "cell": "whole"
+    },
+    "refs": [
+      "art-hd/walk_3/ref/key.png"
+    ],
+    "prompt": "Pixel art sprite redraw. The image shows ONE game character sprite on a flat magenta background, drawn as big square pixels: a 32x48 pixel grid where every pixel is a 24x24 block.\nRedraw this exact character as a higher-quality HD-2D style pixel art sprite on the SAME 32x48 pixel grid (same block size, same position in the image).\nKeep: identical pose, silhouette, proportions (chibi head-to-body ratio), hairstyle/shape, outfit pieces and their colors; keep the dark outline exactly where it is; keep the flat magenta background (#ff00ff) everywhere outside the character; no new accessories or weapons, no text, no frame, no ground shadow, no glow, no gradients, no blur, no soft anti-aliased edges, no painterly brushwork.\nImprove: cleaner shading with 2-3 tone ramps of the existing colors, crisp highlights, clearer face and eyes, cloth folds, material shine — it must stay clearly recognizable as the same character.\nOutput must be crisp pixel art made of uniform square blocks.\nProject art direction: Modern HD-2D JRPG pixel art for a remake of a 2006 mobile JRPG: bright anime-style colors, crisp pixel clusters, hue-shifted shading, readable at small size. Faithful to the original character design.",
+    "preparedAt": "2026-12-01T13:56:56.909Z"
+  }
+}

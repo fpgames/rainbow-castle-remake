@@ -1,0 +1,26 @@
+{
+    "content": {
+        "actions": [
+            {
+                "delay": 0,
+                "targetRef": {
+                    "documentId": "9ef9dfb4-5bc4-4822-b9a2-ade692c1f02a",
+                    "id": "9ef9dfb4-5bc4-4822-b9a2-ade692c1f02a"
+                },
+                "type": "Play"
+            }
+        ],
+        "guid": "9ad3bbf2-9c22-4494-8c6f-68decc96b430",
+        "name": "Play_SFX_Footstep",
+        "parentRef": {
+            "kind": "root"
+        },
+        "type": "Action"
+    },
+    "harkenDocument": {
+        "id": "9ad3bbf2-9c22-4494-8c6f-68decc96b430",
+        "projectId": "4e8ca3de-204c-4cec-9066-692613ce0579",
+        "schemaVersion": 10,
+        "type": "project.action"
+    }
+}

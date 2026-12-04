@@ -1,0 +1,221 @@
+{
+  "id": "walk_1",
+  "kind": "walk",
+  "label": "行走图",
+  "sourceId": 1,
+  "name": "阿凯",
+  "actors": [
+    {
+      "id": 1,
+      "name": "阿凯"
+    }
+  ],
+  "source": {
+    "file": "unity/Assets/Resources/Retro/sprite/1.png",
+    "cols": 3,
+    "rows": 4,
+    "frameW": 16,
+    "frameH": 24
+  },
+  "scale": 2,
+  "keyFrame": "r2c1",
+  "background": [
+    255,
+    0,
+    255
+  ],
+  "stage": "key_review",
+  "frames": [
+    {
+      "id": "r0c0",
+      "row": 0,
+      "col": 0,
+      "status": "base",
+      "attempts": 0
+    },
+    {
+      "id": "r0c1",
+      "row": 0,
+      "col": 1,
+      "status": "base",
+      "attempts": 0
+    },
+    {
+      "id": "r0c2",
+      "row": 0,
+      "col": 2,
+      "status": "base",
+      "attempts": 0
+    },
+    {
+      "id": "r1c0",
+      "row": 1,
+      "col": 0,
+      "status": "base",
+      "attempts": 0
+    },
+    {
+      "id": "r1c1",
+      "row": 1,
+      "col": 1,
+      "status": "base",
+      "attempts": 0
+    },
+    {
+      "id": "r1c2",
+      "row": 1,
+      "col": 2,
+      "status": "base",
+      "attempts": 0
+    },
+    {
+      "id": "r2c0",
+      "row": 2,
+      "col": 0,
+      "status": "base",
+      "attempts": 0
+    },
+    {
+      "id": "r2c1",
+      "row": 2,
+      "col": 1,
+      "status": "hd",
+      "attempts": 7,
+      "qa": {
+        "metrics": {
+          "silhouette": 0.993,
+          "colorMatch": 0.827,
+          "colorBalance": 0.881,
+          "palette": 1,
+          "detail": 0.551
+        },
+        "pass": true,
+        "failed": []
+      },
+      "source": "ai",
+      "review": "pending"
+    },
+    {
+      "id": "r2c2",
+      "row": 2,
+      "col": 2,
+      "status": "base",
+      "attempts": 0
+    },
+    {
+      "id": "r3c0",
+      "row": 3,
+      "col": 0,
+      "status": "base",
+      "attempts": 0
+    },
+    {
+      "id": "r3c1",
+      "row": 3,
+      "col": 1,
+      "status": "base",
+      "attempts": 0
+    },
+    {
+      "id": "r3c2",
+      "row": 3,
+      "col": 2,
+      "status": "base",
+      "attempts": 0
+    }
+  ],
+  "history": [
+    {
+      "at": "2026-12-01T10:21:13.907Z",
+      "event": "start"
+    },
+    {
+      "at": "2026-12-01T10:24:11.789Z",
+      "event": "ingest",
+      "mode": "ai",
+      "frames": [
+        "r2c1"
+      ]
+    },
+    {
+      "at": "2026-12-01T10:26:12.964Z",
+      "event": "reprocess",
+      "frames": [
+        "r2c1"
+      ],
+      "options": {
+        "lockSilhouette": true,
+        "lockOutline": true,
+        "regionLock": true,
+        "regionRadius": 1
+      }
+    },
+    {
+      "at": "2026-12-01T10:26:13.404Z",
+      "event": "reprocess",
+      "frames": [
+        "r2c1"
+      ],
+      "options": {
+        "lockSilhouette": true,
+        "lockOutline": true,
+        "regionLock": true,
+        "regionRadius": 2
+      }
+    },
+    {
+      "at": "2026-12-01T10:27:45.791Z",
+      "event": "reprocess",
+      "frames": [
+        "r2c1"
+      ],
+      "options": {
+        "lockSilhouette": true,
+        "lockOutline": true,
+        "regionLock": false,
+        "regionRadius": 1
+      }
+    },
+    {
+      "at": "2026-12-01T10:27:46.189Z",
+      "event": "reprocess",
+      "frames": [
+        "r2c1"
+      ],
+      "options": {
+        "lockSilhouette": true,
+        "lockOutline": true,
+        "regionLock": true,
+        "regionRadius": 1
+      }
+    },
+    {
+      "at": "2026-12-01T10:28:03.408Z",
+      "event": "reprocess",
+      "frames": [
+        "r2c1"
+      ],
+      "options": {
+        "lockSilhouette": true,
+        "lockOutline": true,
+        "regionLock": false,
+        "regionRadius": 1
+      }
+    },
+    {
+      "at": "2026-12-01T10:28:03.824Z",
+      "event": "reprocess",
+      "frames": [
+        "r2c1"
+      ],
+      "options": {
+        "lockSilhouette": true,
+        "lockOutline": true,
+        "regionLock": true,
+        "regionRadius": 1
+      }
+    }
+  ],
+  "createdAt": "2026-12-01T10:21:13.908Z",
+  "updatedAt": "2026-12-01T10:28:03.825Z"
+}

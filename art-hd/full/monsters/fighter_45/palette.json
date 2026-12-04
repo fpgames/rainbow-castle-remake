@@ -1,0 +1,184 @@
+[
+  {
+    "hex": "#3a273c",
+    "original": true,
+    "count": 232
+  },
+  {
+    "hex": "#553969",
+    "original": true,
+    "count": 116
+  },
+  {
+    "hex": "#724b8a",
+    "original": true,
+    "count": 83
+  },
+  {
+    "hex": "#5f3d74",
+    "original": true,
+    "count": 76
+  },
+  {
+    "hex": "#9a6dbb",
+    "original": true,
+    "count": 75
+  },
+  {
+    "hex": "#7d529c",
+    "original": true,
+    "count": 61
+  },
+  {
+    "hex": "#865fa7",
+    "original": true,
+    "count": 49
+  },
+  {
+    "hex": "#69275c",
+    "original": true,
+    "count": 42
+  },
+  {
+    "hex": "#b68bd9",
+    "original": true,
+    "count": 21
+  },
+  {
+    "hex": "#706789",
+    "original": true,
+    "count": 4
+  },
+  {
+    "hex": "#473052",
+    "original": false,
+    "count": 0,
+    "between": [
+      "#3a273c",
+      "#553969"
+    ]
+  },
+  {
+    "hex": "#51284c",
+    "original": false,
+    "count": 0,
+    "between": [
+      "#3a273c",
+      "#69275c"
+    ]
+  },
+  {
+    "hex": "#684979",
+    "original": false,
+    "count": 0,
+    "between": [
+      "#3a273c",
+      "#9a6dbb"
+    ]
+  },
+  {
+    "hex": "#694582",
+    "original": false,
+    "count": 0,
+    "between": [
+      "#553969",
+      "#7d529c"
+    ]
+  },
+  {
+    "hex": "#9066b1",
+    "original": false,
+    "count": 0,
+    "between": [
+      "#865fa7",
+      "#9a6dbb"
+    ]
+  },
+  {
+    "hex": "#a87cca",
+    "original": false,
+    "count": 0,
+    "between": [
+      "#9a6dbb",
+      "#b68bd9"
+    ]
+  },
+  {
+    "hex": "#775291",
+    "original": false,
+    "count": 0,
+    "between": [
+      "#553969",
+      "#9a6dbb"
+    ]
+  },
+  {
+    "hex": "#9e75c0",
+    "original": false,
+    "count": 0,
+    "between": [
+      "#865fa7",
+      "#b68bd9"
+    ]
+  },
+  {
+    "hex": "#653368",
+    "original": false,
+    "count": 0,
+    "between": [
+      "#5f3d74",
+      "#69275c"
+    ]
+  },
+  {
+    "hex": "#68527f",
+    "original": false,
+    "count": 0,
+    "between": [
+      "#5f3d74",
+      "#706789"
+    ]
+  },
+  {
+    "hex": "#261628",
+    "original": false,
+    "count": 0,
+    "shadeOf": "#3a273c"
+  },
+  {
+    "hex": "#402751",
+    "original": false,
+    "count": 0,
+    "shadeOf": "#553969"
+  },
+  {
+    "hex": "#501545",
+    "original": false,
+    "count": 0,
+    "shadeOf": "#69275c"
+  },
+  {
+    "hex": "#7d366e",
+    "original": false,
+    "count": 0,
+    "shadeOf": "#69275c"
+  },
+  {
+    "hex": "#ca9def",
+    "original": false,
+    "count": 0,
+    "shadeOf": "#b68bd9"
+  },
+  {
+    "hex": "#5b5271",
+    "original": false,
+    "count": 0,
+    "shadeOf": "#706789"
+  },
+  {
+    "hex": "#82789c",
+    "original": false,
+    "count": 0,
+    "shadeOf": "#706789"
+  }
+]

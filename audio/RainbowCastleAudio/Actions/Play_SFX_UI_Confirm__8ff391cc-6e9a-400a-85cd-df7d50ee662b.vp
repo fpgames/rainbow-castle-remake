@@ -1,0 +1,26 @@
+{
+    "content": {
+        "actions": [
+            {
+                "delay": 0,
+                "targetRef": {
+                    "documentId": "2af20c1b-8603-4dd6-9bfa-c55674185fcd",
+                    "id": "2af20c1b-8603-4dd6-9bfa-c55674185fcd"
+                },
+                "type": "Play"
+            }
+        ],
+        "guid": "8ff391cc-6e9a-400a-85cd-df7d50ee662b",
+        "name": "Play_SFX_UI_Confirm",
+        "parentRef": {
+            "kind": "root"
+        },
+        "type": "Action"
+    },
+    "harkenDocument": {
+        "id": "8ff391cc-6e9a-400a-85cd-df7d50ee662b",
+        "projectId": "4e8ca3de-204c-4cec-9066-692613ce0579",
+        "schemaVersion": 10,
+        "type": "project.action"
+    }
+}

@@ -1,0 +1,100 @@
+{
+  "id": "fighter_15",
+  "category": "monsters",
+  "kind": "single",
+  "name": "弓箭手 / 精灵弓手",
+  "fighterImgId": 15,
+  "sourceFile": "unity/Assets/Resources/Retro/fighter/15.png",
+  "w": 28,
+  "h": 41,
+  "cols": 1,
+  "rows": 1,
+  "bg": [
+    255,
+    0,
+    255
+  ],
+  "layout": {
+    "x": 0.14102564102564102,
+    "y": 0.11320754716981132,
+    "w": 0.717948717948718,
+    "h": 0.7735849056603774
+  },
+  "ref": "art-hd/full/monsters/fighter_15/ref.png",
+  "status": "done",
+  "prompt": "Identified subject: 弓箭手 / 精灵弓手 (gelatinous/elemental RPG monster sprite) [monster_slime_elemental].\nMust preserve: exact silhouette, playful eye/core placement, and original color family.\nTarget HD-2D detail: glossy translucent gel specular highlights, inner volume depth, crisp pixel-art rim shine (no soft airbrush blur).\nStrictly avoid: no text, no frame, no ground shadow, no outer glow, no blur, no soft anti-aliased fringes; never draw double outlines or shifted ghost edges inside the silhouette.\nPixel art sprite redraw. The image shows ONE game battle monster sprite on a flat magenta background, drawn as big square pixels: a 56x82 pixel grid where every pixel is a 14x14 block.\nRedraw this exact battle monster as a higher-quality HD-2D style pixel art sprite on the SAME 56x82 pixel grid (same block size, same position in the image).\nKeep: identical pose, silhouette, proportions, shape, outfit/armor/features and their colors; keep the dark outline exactly where it is; keep the flat magenta background (#ff00ff) everywhere outside the battle monster; no new accessories or weapons, no text, no frame, no ground shadow, no glow, no gradients, no blur, no soft anti-aliased edges, no painterly brushwork.\nImprove: cleaner shading with 2-3 tone ramps of the existing colors, crisp highlights, clearer eyes/details, material texture and depth — it must stay clearly recognizable as the exact same battle monster.\nOutput must be crisp pixel art made of uniform square blocks.\nProject art direction: Modern HD-2D JRPG pixel art for a remake of a 2006 mobile JRPG: bright anime-style colors, crisp pixel clusters, hue-shifted shading, readable at small size. Faithful to the original design.",
+  "qa": {
+    "metrics": {
+      "silhouette": 0.996,
+      "colorMatch": 0.89,
+      "colorBalance": 0.908,
+      "palette": 1,
+      "detail": 0.437
+    },
+    "pass": true,
+    "failed": []
+  },
+  "profile": {
+    "archetype": "monster_humanoid",
+    "label": "软体 / 史莱姆 / 元素魔法体（通透高光）",
+    "subject": "精灵弓手 / 弓箭手 — agile fantasy elf archer drawing a bow in ranger tunic",
+    "materials": [
+      "translucent_gel",
+      "specular_core"
+    ],
+    "features": {
+      "frameW": 28,
+      "frameH": 41,
+      "cols": 1,
+      "rows": 1,
+      "sizeClass": "medium",
+      "hasFace": false,
+      "isChibi": false,
+      "isAnimated": false,
+      "staticRatio": 0,
+      "bobRatio": 0,
+      "hasHeadBob": false,
+      "lrMirrorRatio": 0,
+      "signals": {
+        "opaque": 472,
+        "uniqueColors": 31,
+        "skinTopRatio": 0.07,
+        "eyeWhitePx": 8,
+        "metallicRatio": 0.068,
+        "foliageRatio": 0.371,
+        "vibrantRatio": 0.008,
+        "darkOutlineRatio": 0.093,
+        "fillRatio": 0.411
+      }
+    },
+    "promptDirectives": {
+      "identity": "精灵弓手 / 弓箭手 — agile fantasy elf archer drawing a bow in ranger tunic",
+      "mustKeep": [
+        "exact silhouette, playful eye/core placement, and original color family"
+      ],
+      "enhance": [
+        "glossy translucent gel specular highlights, inner volume depth, crisp pixel-art rim shine (no soft airbrush blur)"
+      ],
+      "forbid": [
+        "no text, no frame, no ground shadow, no outer glow, no blur, no soft anti-aliased fringes",
+        "never draw double outlines or shifted ghost edges inside the silhouette"
+      ]
+    },
+    "lockConfig": {
+      "lockSilhouette": true,
+      "lockOutline": true,
+      "optimalAlign": true,
+      "sameFamilyLock": true,
+      "regionLock": true,
+      "regionRadius": 1,
+      "familyDist": 0.28,
+      "neighborSwapDist": 0.18,
+      "shadeColors": 48
+    },
+    "postProcess": {
+      "temporalStabilize": false,
+      "headBobLock": false,
+      "lrMirrorLock": false
+    }
+  }
+}

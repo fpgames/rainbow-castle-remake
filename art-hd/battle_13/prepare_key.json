@@ -1,0 +1,9 @@
+{
+  "job": "battle_13",
+  "scope": "key",
+  "references": [
+    "E:\\RainbowCastleRemake\\art-hd\\battle_13\\ref\\key.png"
+  ],
+  "prompt": "Pixel art sprite redraw. The image shows ONE game monster sprite on a flat pure blue background, drawn as big square pixels: a 76x98 pixel grid where every pixel is a 12x12 block.\nRedraw this exact monster as a higher-quality HD-2D style pixel art sprite on the SAME 76x98 pixel grid (same block size, same position in the image).\nKeep: identical pose, silhouette, proportions, hairstyle/shape, outfit pieces and their colors; keep the dark outline exactly where it is; keep the flat pure blue background (#0000ff) everywhere outside the monster; no new accessories or weapons, no text, no frame, no ground shadow, no glow, no gradients, no blur, no soft anti-aliased edges, no painterly brushwork.\nImprove: cleaner shading with 2-3 tone ramps of the existing colors, crisp highlights, clearer face and eyes, cloth folds, material shine — it must stay clearly recognizable as the same monster.\nOutput must be crisp pixel art made of uniform square blocks.\nProject art direction: Modern HD-2D JRPG pixel art for a remake of a 2006 mobile JRPG: bright anime-style colors, crisp pixel clusters, hue-shifted shading, readable at small size. Faithful to the original character design.",
+  "next": "Import every reference image with the media tool, call the image-edit model with all references and this prompt, then pass the generated image file to ingest with the same job and scope."
+}

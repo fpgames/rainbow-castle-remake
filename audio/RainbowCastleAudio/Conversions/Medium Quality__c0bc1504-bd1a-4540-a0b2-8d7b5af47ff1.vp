@@ -1,0 +1,34 @@
+{
+    "content": {
+        "components": {
+            "conversion": {
+                "rules": [
+                    {
+                        "format": "Vorbis",
+                        "maxBytes": 1048576,
+                        "quality": 6,
+                        "sampleRate": 48000
+                    },
+                    {
+                        "format": "Vorbis",
+                        "maxBytes": null,
+                        "quality": 4,
+                        "sampleRate": 44100
+                    }
+                ]
+            }
+        },
+        "guid": "c0bc1504-bd1a-4540-a0b2-8d7b5af47ff1",
+        "name": "Medium Quality",
+        "parentRef": {
+            "kind": "root"
+        },
+        "type": "Conversion"
+    },
+    "harkenDocument": {
+        "id": "c0bc1504-bd1a-4540-a0b2-8d7b5af47ff1",
+        "projectId": "4e8ca3de-204c-4cec-9066-692613ce0579",
+        "schemaVersion": 10,
+        "type": "project.conversion"
+    }
+}

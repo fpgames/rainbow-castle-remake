@@ -1,0 +1,109 @@
+{
+  "id": "battle_13",
+  "kind": "battle",
+  "label": "战斗图",
+  "sourceId": 13,
+  "name": "森林守护者 / 树精",
+  "actors": [
+    {
+      "id": 13,
+      "name": "森林守护者"
+    },
+    {
+      "id": 42,
+      "name": "树精"
+    }
+  ],
+  "source": {
+    "file": "unity/Assets/Resources/Retro/fighter/13.png",
+    "cols": 1,
+    "rows": 1,
+    "frameW": 38,
+    "frameH": 49
+  },
+  "scale": 2,
+  "keyFrame": "r0c0",
+  "background": [
+    0,
+    0,
+    255
+  ],
+  "stage": "key_review",
+  "frames": [
+    {
+      "id": "r0c0",
+      "row": 0,
+      "col": 0,
+      "status": "hd",
+      "attempts": 4,
+      "qa": {
+        "metrics": {
+          "silhouette": 0.993,
+          "colorMatch": 0.982,
+          "colorBalance": 0.805,
+          "palette": 1,
+          "detail": 0.528
+        },
+        "pass": true,
+        "failed": []
+      },
+      "source": "ai",
+      "review": "pending"
+    }
+  ],
+  "history": [
+    {
+      "at": "2026-12-01T10:27:04.170Z",
+      "event": "start"
+    },
+    {
+      "at": "2026-12-01T10:27:15.192Z",
+      "event": "ingest",
+      "mode": "ai",
+      "frames": [
+        "r0c0"
+      ]
+    },
+    {
+      "at": "2026-12-01T10:27:46.601Z",
+      "event": "reprocess",
+      "frames": [
+        "r0c0"
+      ],
+      "options": {
+        "lockSilhouette": true,
+        "lockOutline": true,
+        "regionLock": true,
+        "regionRadius": 1
+      }
+    },
+    {
+      "at": "2026-12-01T10:28:04.205Z",
+      "event": "reprocess",
+      "frames": [
+        "r0c0"
+      ],
+      "options": {
+        "lockSilhouette": true,
+        "lockOutline": true,
+        "regionLock": false,
+        "regionRadius": 1
+      }
+    },
+    {
+      "at": "2026-12-01T10:28:04.510Z",
+      "event": "reprocess",
+      "frames": [
+        "r0c0"
+      ],
+      "options": {
+        "lockSilhouette": true,
+        "lockOutline": true,
+        "regionLock": true,
+        "regionRadius": 1
+      }
+    }
+  ],
+  "createdAt": "2026-12-01T10:27:04.170Z",
+  "updatedAt": "2026-12-01T10:28:04.511Z"
+}

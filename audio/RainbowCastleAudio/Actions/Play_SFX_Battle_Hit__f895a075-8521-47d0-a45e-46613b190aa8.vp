@@ -1,0 +1,26 @@
+{
+    "content": {
+        "actions": [
+            {
+                "delay": 0,
+                "targetRef": {
+                    "documentId": "8f4ec701-f20c-4cc6-961a-d62f9db536d3",
+                    "id": "8f4ec701-f20c-4cc6-961a-d62f9db536d3"
+                },
+                "type": "Play"
+            }
+        ],
+        "guid": "f895a075-8521-47d0-a45e-46613b190aa8",
+        "name": "Play_SFX_Battle_Hit",
+        "parentRef": {
+            "kind": "root"
+        },
+        "type": "Action"
+    },
+    "harkenDocument": {
+        "id": "f895a075-8521-47d0-a45e-46613b190aa8",
+        "projectId": "4e8ca3de-204c-4cec-9066-692613ce0579",
+        "schemaVersion": 10,
+        "type": "project.action"
+    }
+}
