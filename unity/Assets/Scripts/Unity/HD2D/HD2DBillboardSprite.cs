@@ -16,6 +16,8 @@ namespace RainbowEngine.Unity.HD2D
         public int Direction = 2; // 0=Up, 1=Right, 2=Down, 3=Left (mapped to sheet rows)
         public bool IsWalking;
         public float WalkFrameRate = 6f;
+        public bool EnableIdleAnim = true;
+        public float OverworldIdleRate = 1.65f;
         public bool BattleIdleAnim;
         public float IdleFrameRate = 2.2f;
         public float IdlePhaseOffset;
@@ -43,8 +45,14 @@ namespace RainbowEngine.Unity.HD2D
         private int _rows = 4;
         private int _currentFrame;
         private float _animTimer;
+        private bool _wasWalking;
+        private float _autoIdlePhase;
         private int _lastAppliedCol = -1;
         private int _lastAppliedRow = -1;
+
+        public int Cols => _cols;
+        public int Rows => _rows;
+        public int CurrentCol => _currentFrame;
 
         public float FrameAspect
         {
@@ -60,7 +68,17 @@ namespace RainbowEngine.Unity.HD2D
             }
         }
 
-        private int IdleCol => (_cols == 3 && _rows == 4) ? 1 : 0;
+        public int IdleCol => HD2DSpriteSource.GetIdleCol(_cols, _rows);
+
+        private float EffectiveIdlePhase => Mathf.Abs(IdlePhaseOffset) > 0.0001f ? IdlePhaseOffset : _autoIdlePhase;
+
+        private void RefreshAutoIdlePhase()
+        {
+            // Deterministic per-entity phase so town NPCs breathe organically out of sync
+            Vector3 p = transform.position;
+            float seed = SpriteId * 0.37f + p.x * 0.29f + p.z * 0.43f;
+            _autoIdlePhase = Mathf.Repeat(Mathf.Abs(seed), 2f);
+        }
 
         public void Initialize(int spriteId, int initialDir, string label = null, string customTexturePath = null, int gridCols = 0, int gridRows = 0)
         {
@@ -70,6 +88,7 @@ namespace RainbowEngine.Unity.HD2D
             _overrideCols = gridCols;
             _overrideRows = gridRows;
             if (!string.IsNullOrEmpty(label)) gameObject.name = label;
+            RefreshAutoIdlePhase();
             EnsureVisuals(forceReloadTexture: true);
             UpdateQuadVertices();
             _currentFrame = IdleCol;
@@ -117,6 +136,7 @@ namespace RainbowEngine.Unity.HD2D
         private void OnEnable()
         {
             HD2DSpriteSource.OnAssetModeChanged += HandleAssetModeChanged;
+            RefreshAutoIdlePhase();
             EnsureVisuals();
             _currentFrame = IdleCol;
             ApplyFrame(_currentFrame, MapDirToRow(Direction));
@@ -130,6 +150,7 @@ namespace RainbowEngine.Unity.HD2D
         private void HandleAssetModeChanged(bool _)
         {
             EnsureVisuals(forceReloadTexture: true);
+            _currentFrame = IdleCol;
             _lastAppliedCol = -1;
             _lastAppliedRow = -1;
             ApplyFrame(_currentFrame, MapDirToRow(Direction));
@@ -157,19 +178,17 @@ namespace RainbowEngine.Unity.HD2D
 
             if (Application.isPlaying && IsWalking && _cols > 1)
             {
-                _animTimer += Time.deltaTime * WalkFrameRate;
-                int step = Mathf.FloorToInt(_animTimer);
-                int f;
-                if (_cols == 3 && _rows == 4)
+                if (!_wasWalking)
                 {
-                    // Retro 3-col walk grammar: Col 0 = Left stride, Col 1 = Neutral stand, Col 2 = Right stride
-                    int mod = ((step % 4) + 4) % 4;
-                    f = mod == 0 ? 0 : (mod == 2 ? 2 : 1);
+                    _animTimer = 0f;
+                    _wasWalking = true;
                 }
                 else
                 {
-                    f = ((step % _cols) + _cols) % _cols;
+                    _animTimer += Time.deltaTime * WalkFrameRate;
                 }
+                int step = Mathf.FloorToInt(_animTimer);
+                int f = ResolveWalkCol(step, _cols, _rows);
                 if (f != _currentFrame)
                 {
                     _currentFrame = f;
@@ -178,35 +197,83 @@ namespace RainbowEngine.Unity.HD2D
             }
             else if (Application.isPlaying && BattleIdleAnim && _cols > 1)
             {
-                // Classic JRPG battle-ready idle cadence (returns through neutral Col 1 on 3x4 walk sheets)
-                float beat = Time.time * Mathf.Max(0.4f, IdleFrameRate) + IdlePhaseOffset;
+                _wasWalking = false;
+                // Battle-ready idle cadence: 4x4 HD uses dedicated IdleA/IdleB breathing; 3x4 Retro cycles through Col 1
+                float beat = Time.time * Mathf.Max(0.4f, IdleFrameRate) + EffectiveIdlePhase;
                 int step = Mathf.FloorToInt(beat);
-                int f;
-                if (_cols == 3 && _rows == 4)
-                {
-                    int mod = ((step % 4) + 4) % 4;
-                    f = mod == 1 ? 0 : (mod == 3 ? 2 : 1);
-                }
-                else if (_cols == 3)
-                {
-                    int mod = ((step % 4) + 4) % 4;
-                    f = mod == 1 ? 1 : (mod == 3 ? 2 : 0);
-                }
-                else
-                {
-                    f = ((step % _cols) + _cols) % _cols;
-                }
+                int f = ResolveBattleIdleCol(step, _cols, _rows);
                 if (f != _currentFrame)
                 {
                     _currentFrame = f;
                     ApplyFrame(_currentFrame, MapDirToRow(Direction));
                 }
             }
-            else if (!IsWalking && _currentFrame != IdleCol)
+            else if (Application.isPlaying && !IsWalking && EnableIdleAnim && _cols == 4 && _rows == 4)
             {
-                _currentFrame = IdleCol;
-                ApplyFrame(_currentFrame, MapDirToRow(Direction));
+                _wasWalking = false;
+                // Gentle overworld HD-2D breathing idle (Col 0 IdleA <-> Col 1 IdleB, feet planted on ground)
+                float beat = Time.time * Mathf.Max(0.4f, OverworldIdleRate) + EffectiveIdlePhase;
+                int f = ((Mathf.FloorToInt(beat) % 2) + 2) % 2;
+                if (f != _currentFrame)
+                {
+                    _currentFrame = f;
+                    ApplyFrame(_currentFrame, MapDirToRow(Direction));
+                }
             }
+            else if (!IsWalking)
+            {
+                _wasWalking = false;
+                if (_currentFrame != IdleCol)
+                {
+                    _currentFrame = IdleCol;
+                    ApplyFrame(_currentFrame, MapDirToRow(Direction));
+                }
+            }
+        }
+
+        /// <summary>
+        /// Walk cycle column for step index:
+        /// - 4x4 HD: [2=StrideA, 0=IdleA, 3=StrideB, 0=IdleA] (responsive first step + grounded pass-through)
+        /// - 3x4 Retro: [0=StrideA, 1=Stand, 2=StrideB, 1=Stand]
+        /// - 2x4 / other: [0, 1, ...]
+        /// </summary>
+        public static int ResolveWalkCol(int step, int cols, int rows)
+        {
+            if (cols == 4 && rows == 4)
+            {
+                int mod = ((step % 4) + 4) % 4;
+                return mod == 0 ? 2 : (mod == 2 ? 3 : 0);
+            }
+            if (cols == 3 && rows == 4)
+            {
+                int mod = ((step % 4) + 4) % 4;
+                return mod == 0 ? 0 : (mod == 2 ? 2 : 1);
+            }
+            return cols > 0 ? ((step % cols) + cols) % cols : 0;
+        }
+
+        /// <summary>
+        /// Battle idle column for beat index:
+        /// - 4x4 HD: dedicated breathing frames [0=IdleA, 1=IdleB]
+        /// - 3x4 Retro: [1=Stand, 0=StrideA, 1=Stand, 2=StrideB]
+        /// </summary>
+        public static int ResolveBattleIdleCol(int step, int cols, int rows)
+        {
+            if (cols == 4 && rows == 4)
+            {
+                return ((step % 2) + 2) % 2;
+            }
+            if (cols == 3 && rows == 4)
+            {
+                int mod = ((step % 4) + 4) % 4;
+                return mod == 1 ? 0 : (mod == 3 ? 2 : 1);
+            }
+            if (cols == 3)
+            {
+                int mod = ((step % 4) + 4) % 4;
+                return mod == 1 ? 1 : (mod == 3 ? 2 : 0);
+            }
+            return cols > 0 ? ((step % cols) + cols) % cols : 0;
         }
 
         public void SetDirection(int dir)
@@ -239,7 +306,13 @@ namespace RainbowEngine.Unity.HD2D
                 if (_tex != null)
                 {
                     _tex.filterMode = FilterMode.Point;
-                    if (_overrideCols > 0 && _overrideRows > 0)
+                    if (!usedCustom && walk.IsHd && walk.Cols == 4 && walk.Rows == 4)
+                    {
+                        // Unified 4x4 HD Idle+Walk sheet always takes precedence over legacy 2/3-col animType hints
+                        _cols = 4;
+                        _rows = 4;
+                    }
+                    else if (_overrideCols > 0 && _overrideRows > 0)
                     {
                         _cols = _overrideCols;
                         _rows = _overrideRows;
@@ -252,7 +325,7 @@ namespace RainbowEngine.Unity.HD2D
                     }
                     else
                     {
-                        // Frame layout always follows the original 16x24 grid, whatever the texture scale.
+                        // Frame layout follows the loaded sheet grid (4x4 HD, 3x4 / 2x4 Retro, or special sprite)
                         _cols = Mathf.Max(1, walk.Cols);
                         _rows = Mathf.Max(1, walk.Rows);
                     }

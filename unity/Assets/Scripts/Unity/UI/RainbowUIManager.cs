@@ -1044,11 +1044,13 @@ namespace RainbowEngine.Unity.UI
             int rows = Mathf.Max(1, walk.Rows);
             // Row 2 from top is Front/Down for 4-row character sheets; row 0 for 1-row sheets
             int rowFromTop = rows >= 3 ? 2 : 0;
+            int idleCol = walk.IdleCol;
             float uW = 1f / cols;
             float vH = 1f / rows;
+            float uX = idleCol * uW;
             float vY = 1f - (rowFromTop + 1) * vH;
             target.texture = tex;
-            target.uvRect = new Rect(0f, vY, uW, vH);
+            target.uvRect = new Rect(uX, vY, uW, vH);
             target.color = Color.white;
         }
 

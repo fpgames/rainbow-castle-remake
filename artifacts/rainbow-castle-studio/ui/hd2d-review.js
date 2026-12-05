@@ -78,19 +78,22 @@
       animTick++;
       for (const a of walkAnimators) {
         if (!a.origIm || !a.hdIm) continue;
-        const cols = a.item.cols || 2;
-        const seq = cols === 3 ? [0, 1, 2, 1] : [0, 1];
-        const col = seq[animTick % seq.length];
+        const origCols = a.item.cols || 2;
+        const origSeq = origCols === 3 ? [0, 1, 2, 1] : [0, 1];
+        const origCol = origSeq[animTick % origSeq.length];
         const row = state.walkDir[a.item.id] ?? 2;
         const fw = a.item.frameW;
         const fh = a.item.frameH;
         const ls = a.leftScale || 1;
+        const hdCols = Math.max(1, Math.round(a.hdIm.naturalWidth / (fw * 2)));
+        const hdSeq = hdCols === 4 ? [2, 0, 3, 0] : (hdCols === 3 ? [0, 1, 2, 1] : [0, 1]);
+        const hdCol = hdSeq[animTick % hdSeq.length];
 
         a.cOrig.clearRect(0, 0, a.dispW, a.dispH);
-        a.cOrig.drawImage(a.origIm, col * fw * ls, row * fh * ls, fw * ls, fh * ls, 0, 0, a.dispW, a.dispH);
+        a.cOrig.drawImage(a.origIm, origCol * fw * ls, row * fh * ls, fw * ls, fh * ls, 0, 0, a.dispW, a.dispH);
 
         a.cHd.clearRect(0, 0, a.dispW, a.dispH);
-        a.cHd.drawImage(a.hdIm, col * fw * 2, row * fh * 2, fw * 2, fh * 2, 0, 0, a.dispW, a.dispH);
+        a.cHd.drawImage(a.hdIm, hdCol * fw * 2, row * fh * 2, fw * 2, fh * 2, 0, 0, a.dispW, a.dispH);
       }
     }, 240);
   }

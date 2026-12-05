@@ -354,20 +354,24 @@ function listPngs(dir) {
 }
 
 function resolveSpriteGrid(hdPath) {
+  const hdBuf = fs.readFileSync(hdPath);
+  const w = hdBuf.readUInt32BE(16);
+  const h = hdBuf.readUInt32BE(20);
   const base = path.basename(hdPath);
   const retroPath = path.join(RES_DIR, 'Retro', 'sprite', base);
   if (fs.existsSync(retroPath)) {
     const buf = fs.readFileSync(retroPath);
     const rw = buf.readUInt32BE(16);
     const rh = buf.readUInt32BE(20);
-    return {
-      cols: Math.max(1, Math.floor(rw / 16)),
-      rows: Math.max(1, Math.floor(rh / 24)),
-    };
+    const rows = Math.max(1, Math.floor(rh / 24));
+    const scale = rh > 0 ? h / rh : 2;
+    // Derive columns from actual HD sheet width only when HD expanded columns beyond Retro (e.g., 4-col 128x192 Idle+Walk)
+    const hdFrameW = 16 * scale;
+    const cols = (Math.abs(w - rw * scale) > 1 && hdFrameW > 0.5)
+      ? Math.max(1, Math.round(w / hdFrameW))
+      : Math.max(1, Math.floor(rw / 16));
+    return { cols, rows };
   }
-  const buf = fs.readFileSync(hdPath);
-  const w = buf.readUInt32BE(16);
-  const h = buf.readUInt32BE(20);
   return {
     cols: Math.max(1, Math.round(w / 32)),
     rows: Math.max(1, Math.round(h / 48)),

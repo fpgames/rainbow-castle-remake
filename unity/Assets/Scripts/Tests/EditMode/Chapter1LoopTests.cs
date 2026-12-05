@@ -820,5 +820,73 @@ namespace RainbowEngine.Core.Tests
             Assert.AreEqual(NeoPixelSceneMood.SunlitTown, NeoPixelSceneLighting.ClassifyScene(_db.GetScene(1055), null));
             Assert.AreEqual(NeoPixelSceneMood.MysticAltarTower, NeoPixelSceneLighting.ClassifyScene(_db.GetScene(1073), null));
         }
+
+        [Test]
+        public void HD2D_WalkSheets_Unified4ColIdleAndWalkGrammar_Valid()
+        {
+            int[] charIds = { 1, 2, 3, 4, 5, 11, 12, 13, 14, 15, 16, 17, 19, 20, 21, 22, 23 };
+            bool prevHd = HD2DSpriteSource.UseHDAssets;
+            try
+            {
+                HD2DSpriteSource.ClearCache();
+                HD2DSpriteSource.SetUseHDAssets(true, notify: false);
+                foreach (int sid in charIds)
+                {
+                    var s = HD2DSpriteSource.LoadWalkSheet(sid);
+                    Assert.IsTrue(s.IsHd, $"Sprite #{sid} should load HD sheet");
+                    Assert.IsNotNull(s.Texture, $"Sprite #{sid} HD texture missing");
+                    Assert.AreEqual(4, s.Cols, $"Sprite #{sid} HD sheet must resolve 4 columns (IdleA, IdleB, StrideA, StrideB)");
+                    Assert.AreEqual(4, s.Rows, $"Sprite #{sid} HD sheet must resolve 4 direction rows");
+                    Assert.AreEqual(0, s.IdleCol, $"Sprite #{sid} HD IdleCol must be 0 (first frame is Idle)");
+                    Assert.AreEqual(128, s.Texture.width, $"Sprite #{sid} HD texture width must be 128");
+                    Assert.AreEqual(192, s.Texture.height, $"Sprite #{sid} HD texture height must be 192");
+                    Assert.IsNotNull(s.NormalMap, $"Sprite #{sid} NeoPixel normal map missing");
+                    Assert.AreEqual(128, s.NormalMap.width, $"Sprite #{sid} normal map width must match 128");
+                    Assert.AreEqual(192, s.NormalMap.height, $"Sprite #{sid} normal map height must match 192");
+                }
+
+                // Retro mode preserves 2006 grammar (3-col heroes stand on Col 1; 2-col NPCs stand on Col 0)
+                HD2DSpriteSource.SetUseHDAssets(false, notify: false);
+                var retroAkai = HD2DSpriteSource.LoadWalkSheet(1);
+                Assert.IsFalse(retroAkai.IsHd);
+                Assert.AreEqual(3, retroAkai.Cols);
+                Assert.AreEqual(4, retroAkai.Rows);
+                Assert.AreEqual(1, retroAkai.IdleCol, "Retro 3-col hero IdleCol must be 1");
+
+                var retroGuard = HD2DSpriteSource.LoadWalkSheet(13);
+                Assert.AreEqual(2, retroGuard.Cols);
+                Assert.AreEqual(4, retroGuard.Rows);
+                Assert.AreEqual(0, retroGuard.IdleCol);
+
+                // Verify 4x4 walk & battle-idle frame resolvers
+                Assert.AreEqual(2, HD2DBillboardSprite.ResolveWalkCol(0, 4, 4));
+                Assert.AreEqual(0, HD2DBillboardSprite.ResolveWalkCol(1, 4, 4));
+                Assert.AreEqual(3, HD2DBillboardSprite.ResolveWalkCol(2, 4, 4));
+                Assert.AreEqual(0, HD2DBillboardSprite.ResolveWalkCol(3, 4, 4));
+                Assert.AreEqual(0, HD2DBillboardSprite.ResolveBattleIdleCol(0, 4, 4));
+                Assert.AreEqual(1, HD2DBillboardSprite.ResolveBattleIdleCol(1, 4, 4));
+
+                // Verify HD billboard initializes cleanly onto Col 0 (IdleA) for both Hero #1 and NPC #13
+                HD2DSpriteSource.SetUseHDAssets(true, notify: false);
+                var go = new UnityEngine.GameObject("TestBillboard4ColIdle");
+                try
+                {
+                    var bb = go.AddComponent<HD2DBillboardSprite>();
+                    bb.Initialize(13, 2, "NPC_13");
+                    Assert.AreEqual(4, bb.Cols);
+                    Assert.AreEqual(4, bb.Rows);
+                    Assert.AreEqual(0, bb.IdleCol);
+                    Assert.AreEqual(0, bb.CurrentCol);
+                }
+                finally
+                {
+                    UnityEngine.Object.DestroyImmediate(go);
+                }
+            }
+            finally
+            {
+                HD2DSpriteSource.SetUseHDAssets(prevHd, notify: false);
+            }
+        }
     }
 }

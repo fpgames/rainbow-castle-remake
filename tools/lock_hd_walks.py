@@ -1,39 +1,38 @@
 #!/usr/bin/env python3
 """
-Retro-Motion-Locked HD-2D Walk Cycle Reconstructor (Issue #37)
+Unified 4-Column HD-2D Walk + Breathing Idle Reconstructor (Issue #3)
 
-Preserves 100% of our approved NeoPixel HD-2D character art, faces,
-hairstyles, colors, outlines, and wide chibi proportions while locking every
-character's 4-direction walk animation strictly to the 2006 Retro motion grammar:
+Upgrades all 17 NeoPixel HD-2D character walk sheets (#1-#5 heroes, #11-#17 & #19-#23 NPCs)
+to a single clean 4-column x 4-row layout (128x192, each frame 32x48 HD px):
 
-- All 15 2-col characters (#2,#3,#4,#11-#17,#19-#23):
-    * 0.0% upper-body/head pixel boiling (dy = 0 rigid lock across frames)
-    * Front (Row 2) & Back (Row 0): true alternating Left-Step <-> Right-Step
-      (boot/leg lift + opposite arm swing, or asymmetric skirt/robe hem sway +
-      opposite arm swing; protects #2/#14 braids and #17 staff)
-    * Side (Row 1 Right): head/face/hair/braid hard-locked from standing anchor
-      onto aligned open-stride body on a shared ground line; Row 3 Left = exact
-      horizontal mirror of Row 1 (clean idle stop on Col 0 in both directions)
-- Both 3-col heroes (#1 Akai, #5 Ada):
-    * Exact Retro 3-col grammar: Col 0 = Left Stride (+2 HD px rigid bob),
-      Col 1 = Neutral Standing (0 px tall), Col 2 = Right Stride (+2 HD px bob)
-    * Side Row 1: Col 1 = neutral standing, Col 0 = near-arm-back wide stride,
-      Col 2 = opposite scissor stride (near-arm-forward + swapped leg depth);
-      Row 3 = exact reversed-column horizontal mirror of Row 1
-- Quadruped #23 White Cat:
-    * Locks plump adorable HD-2D head/ears/collar/torso on all 4 rows
-      (zero shrinking/inflating) and animates alternating paws + gentle tail wag
+  Col 0 = Idle Stand A  (grounded neutral standing pose, both feet flat & planted — first frame is ALWAYS Idle!)
+  Col 1 = Idle Breath B (gentle +1 HD px breathing settle, feet 100% locked to ground, subtle hem/tail/arm settle)
+  Col 2 = Walk Stride A (left stride on Front/Back, Stride A on Side)
+  Col 3 = Walk Stride B (right stride on Front/Back, opposite scissor Stride B on Side)
+
+Row convention (matching original RC1 sprite sheets):
+  Row 0 = Up (Back)
+  Row 1 = Right
+  Row 2 = Down (Front)
+  Row 3 = Left (exact horizontal mirror of Row 1, column-for-column)
+
+Supports reading from either:
+  - 2-col (64x192) / 3-col (96x192) NeoPixel HD sheets (recovers neutral standing on 2-col Front/Back
+    from the planted left half of c0 + planted right half of c1 + un-swung neutral arms, and uses c1
+    as neutral standing on 3-col heroes), OR
+  - Existing 4-col (128x192) sheets (idempotent: preserves Col 0 / Col 2 / Col 3 and rebuilds Col 1).
 """
 
+import argparse
 import os
 import sys
 from PIL import Image
 
 REPO_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
-SRC_DIR = os.path.join(REPO_ROOT, "project-hub", "screenshots", "walk_audit", "orig_hd")
-DEFAULT_OUT_DIR = os.path.join(REPO_ROOT, "project-hub", "screenshots", "walk_audit", "fixed_preview")
+DEFAULT_SRC_DIR = os.path.join(REPO_ROOT, "unity", "Assets", "Resources", "HD", "sprite")
+DEFAULT_OUT_DIR = os.path.join(REPO_ROOT, "project-hub", "screenshots", "walk_audit", "preview_4col")
 
-# Per-character anatomical configuration (verified on 4x pixel-ruler sheets)
+# Per-character anatomical configuration (verified on 6x pixel-ruler sheets)
 CHAR_CFG = {
     1:  dict(kind="hero3",       arm_y=25, arm_bot=35, hip_y=36, torso_hw=8, side_head_y=22, bot_y=46),
     5:  dict(kind="hero3",       arm_y=25, arm_bot=35, hip_y=36, torso_hw=8, side_head_y=22, bot_y=46),
@@ -53,7 +52,7 @@ CHAR_CFG = {
     20: dict(kind="legged",      arm_y=26, arm_bot=35, hip_y=35, torso_hw=8, side_head_y=23, bot_y=46),
     21: dict(kind="legged",      arm_y=26, arm_bot=35, hip_y=36, torso_hw=8, side_head_y=23, bot_y=46),
     22: dict(kind="legged",      arm_y=25, arm_bot=35, hip_y=35, torso_hw=8, side_head_y=22, bot_y=46, braid_back_x=9),
-    23: dict(kind="cat",         bot_y=46),
+    23: dict(kind="cat",         arm_y=30, arm_bot=38, hip_y=38, torso_hw=8, side_head_y=28, bot_y=46),
 }
 
 
@@ -70,36 +69,15 @@ def is_dark_outline(px):
     return px[3] > 128 and (0.299 * px[0] + 0.587 * px[1] + 0.114 * px[2]) < 56
 
 
+def is_orange_hair(px):
+    return px[3] > 128 and px[0] > 135 and px[0] > px[2] + 45 and px[1] < px[0]
+
+
 def shift_image(im, dx, dy):
     w, h = im.size
     out = Image.new("RGBA", (w, h), (0, 0, 0, 0))
     out.paste(im, (dx, dy))
     return out
-
-
-def normalize_frame(im, target_bot=46, center_x=True):
-    """Anchor frame bottom to target_bot (exclusive, so max opaque y = target_bot - 1) and center horizontally."""
-    w, h = im.size
-    bb = im.getbbox()
-    if not bb:
-        return im.copy()
-    cur_bot = bb[3]
-    dy = target_bot - cur_bot
-    if bb[1] + dy < 0:
-        dy = -bb[1]
-    dx = 0
-    if center_x:
-        px = im.load()
-        y_split = bb[1] + int((bb[3] - bb[1]) * 0.65)
-        xs = [x for y in range(bb[1], y_split) for x in range(w) if px[x, y][3] > 128]
-        if xs:
-            cx = (min(xs) + max(xs)) / 2.0
-            dx = int(round((w - 1) / 2.0 - cx))
-            if bb[0] + dx < 0:
-                dx = -bb[0]
-            if bb[2] + dx > w:
-                dx = w - bb[2]
-    return shift_image(im, dx, dy)
 
 
 def clean_floating_pixels(im):
@@ -123,76 +101,41 @@ def clean_floating_pixels(im):
     return im
 
 
-def find_best_head_alignment(anchor, target, head_y_max, search_dx=(-4, 5), search_dy=(-3, 4)):
-    """Find integer (dx, dy) aligning target's head/face pixels to anchor's head/face pixels."""
-    w, h = anchor.size
-    pa = anchor.load()
-    pt = target.load()
-    best = (0, 0, 1e18)
-    for dx in range(search_dx[0], search_dx[1]):
-        for dy in range(search_dy[0], search_dy[1]):
-            err = 0.0
-            cnt = 0
-            for y in range(0, min(h, head_y_max + 2)):
-                sy = y - dy
-                for x in range(w):
-                    sx = x - dx
-                    a = pa[x, y]
-                    b = pt[sx, sy] if (0 <= sx < w and 0 <= sy < h) else (0, 0, 0, 0)
-                    oa, ob = a[3] > 128, b[3] > 128
-                    if not (oa or ob):
-                        continue
-                    cnt += 1
-                    if oa != ob:
-                        err += 220.0
-                    else:
-                        err += (abs(a[0] - b[0]) + abs(a[1] - b[1]) + abs(a[2] - b[2])) / 3.0
-            score = err / max(1, cnt)
-            if score < best[2]:
-                best = (dx, dy, score)
-    return best[0], best[1]
+def get_torso_center_x(im, arm_y, hip_y):
+    w, h = im.size
+    px = im.load()
+    txs = [x for y in range(max(0, arm_y - 4), min(h, hip_y)) for x in range(w) if px[x, y][3] > 128]
+    cx = (min(txs) + max(txs)) / 2.0 if txs else 15.5
+    return cx, int(round(cx))
 
 
-def is_orange_hair(px):
-    return px[3] > 128 and px[0] > 135 and px[0] > px[2] + 45 and px[1] < px[0]
-
-
-def synthesize_front_back_step(anchor, cfg, side, row_idx, head_bob=0, leg_lift=3, arm_swing=2):
+def recover_front_back_idle_from_2col(c0, c1, cfg, row_idx, arm_swing=2):
     """
-    Create an anatomically grounded Left-Step (side=-1) or Right-Step (side=+1)
-    frame for Row 0 (Back) or Row 2 (Front) while keeping head/face/upper torso
-    100% pixel-locked to `anchor` (shifted rigidly by `head_bob` on 3-col heroes).
+    Recover a crisp, symmetrical, both-feet-planted Neutral Standing frame (Col 0)
+    from a 2-col Front (Row 2) or Back (Row 0) alternating-step pair [c0(left planted), c1(right planted)]:
+      - Head + inner chest: exact pixels from c0 (identical to c1, zero boiling)
+      - Lower body left half (x < cx_int): planted left leg/hem from c0 (un-boosted)
+      - Lower body right half (x >= cx_int): planted right leg/hem from c1 (un-boosted)
+      - Outer arms: un-swing the downward-swung arm (left arm from c1, right arm from c0)
+        back up to exact neutral hanging height, preserving protected hair/braid/staff pixels!
     """
-    w, h = anchor.size
+    w, h = c0.size
     kind = cfg["kind"]
     arm_y = cfg["arm_y"]
     arm_bot = cfg["arm_bot"]
     hip_y = cfg["hip_y"]
     torso_hw = cfg["torso_hw"]
     braid_hue = cfg.get("braid_hue")
+    is_sage = (kind == "sage")
 
-    apx = anchor.load()
-    bb = anchor.getbbox()
-    if not bb:
-        return anchor.copy()
-    bot_y = bb[3] - 1  # inclusive lowest opaque y
-    txs = [x for y in range(max(0, arm_y - 4), min(h, hip_y)) for x in range(w) if apx[x, y][3] > 128]
-    cx = (min(txs) + max(txs)) / 2.0 if txs else 15.5
-    cx_int = int(round(cx))
+    p0 = c0.load()
+    p1 = c1.load()
+    _, cx_int = get_torso_center_x(c0, arm_y, hip_y)
 
     out = Image.new("RGBA", (w, h), (0, 0, 0, 0))
     opx = out.load()
 
-    # 1. Copy rigid head + upper chest (with head_bob vertical shift)
-    for y in range(0, hip_y):
-        ny = y + head_bob
-        if 0 <= ny < h:
-            for x in range(w):
-                opx[x, ny] = apx[x, y]
-
-    # 2. Articulate outer forearms/hands cleanly in [arm_y .. arm_bot]
-    is_sage = (kind == "sage")
-    def is_protected_pixel(x, y, px):
+    def is_protected(x, y, px):
         if braid_hue == "orange" and row_idx == 2 and x >= cx_int + 3 and y <= 33 and is_orange_hair(px):
             return True
         if is_sage:
@@ -202,406 +145,414 @@ def synthesize_front_back_step(anchor, cfg, side, row_idx, head_bob=0, leg_lift=
                 return True
         return False
 
+    # 1. Copy rigid head + inner upper chest [0 .. hip_y)
+    for y in range(0, hip_y):
+        for x in range(w):
+            opx[x, y] = p0[x, y]
+
+    # 2. Copy planted lower body [hip_y .. h): left half from c0 (planted), right half from c1 (planted)
+    bb0 = c0.getbbox()
+    bot_y = (bb0[3] - 1) if bb0 else (cfg["bot_y"] - 1)
+    for y in range(hip_y, h):
+        for x in range(w):
+            if is_sage and ((row_idx == 2 and x <= 7) or (row_idx == 0 and x >= 23)):
+                opx[x, y] = p0[x, y]
+                continue
+            src_px = p0[x, y] if x < cx_int else p1[x, y]
+            if src_px[3] > 128:
+                # Undo the subtle 1.03x planted-boot brightness lift from previous pass
+                if y >= bot_y - 3 and not is_dark_outline(src_px):
+                    opx[x, y] = scale_rgb(src_px, 1.0 / 1.03)
+                else:
+                    opx[x, y] = src_px
+
+    # 3. Restore neutral symmetrical arms by un-swinging the downward-extended arm
+    #    (left arm was +arm_swing in c1; right arm was +arm_swing in c0)
     for arm_side in (-1, 1):
-        swing_dy = arm_swing if (arm_side != side) else -arm_swing
+        src_arm = p1 if arm_side == -1 else p0
         if arm_side == -1:
             xs = list(range(0, max(0, cx_int - torso_hw + 1)))
         else:
             xs = list(range(min(w, cx_int + torso_hw), w))
 
-        arm_pixels = {}
-        for y in range(arm_y, min(h, arm_bot + 1)):
+        # Clear old swung outer-arm pixels below shoulder hinge arm_y + 1
+        for y in range(arm_y + 2, min(h, arm_bot + arm_swing + 2)):
             for x in xs:
-                p = apx[x, y]
-                if p[3] > 128 and not is_protected_pixel(x, y, p):
-                    arm_pixels[(x, y)] = p
+                if is_protected(x, y, opx[x, y]):
+                    continue
+                if y < hip_y:
+                    opx[x, y] = (0, 0, 0, 0)
+                elif kind != "cloak_boots":
+                    # Only clear arm pixels that bled outside the lower-body hip silhouette
+                    if src_arm[x, y][3] > 128 and (p0[x, y][3] <= 128 or p1[x, y][3] <= 128):
+                        opx[x, y] = (0, 0, 0, 0)
 
-        # Clear old arm pixels (strictly below shoulder hinge arm_y + 1)
-        for (x, y) in arm_pixels:
-            if y < arm_y + 2:
-                continue
-            ny = y + head_bob
-            if 0 <= ny < h and ny < hip_y + head_bob:
-                opx[x, ny] = (0, 0, 0, 0)
-
-        shade = 1.03 if swing_dy > 0 else 0.92
-        for (x, y), p in arm_pixels.items():
-            if y < arm_y + 2:
-                local_dy = 0
-            elif y < arm_y + 4:
-                local_dy = int(round(swing_dy * 0.5))
+        # Re-project forearm pixels back up to neutral position
+        # Forward mapping was: y < arm_y+2 -> dy=0; y in [arm_y+2..arm_y+3] -> dy=+1; y >= arm_y+4 -> dy=+2
+        for y_orig in range(arm_y, min(h, arm_bot + 1)):
+            if y_orig < arm_y + 2:
+                dy = 0
+            elif y_orig < arm_y + 4:
+                dy = int(round(arm_swing * 0.5))
             else:
-                local_dy = swing_dy
-            ny = y + head_bob + local_dy
-            if 0 <= ny < h:
-                if not is_protected_pixel(x, ny, opx[x, ny]):
-                    opx[x, ny] = p if is_dark_outline(p) else scale_rgb(p, shade)
+                dy = arm_swing
+            y_src = y_orig + dy
+            if y_src >= h:
+                continue
+            for x in xs:
+                p = src_arm[x, y_src]
+                if p[3] <= 128 or is_protected(x, y_orig, p) or is_protected(x, y_orig, opx[x, y_orig]):
+                    continue
+                # Avoid overwriting planted leg/dress/cloak pixels inside hip if the arm hangs outside
+                if y_orig >= hip_y and opx[x, y_orig][3] > 128:
+                    continue
+                opx[x, y_orig] = p if is_dark_outline(p) else scale_rgb(p, 1.0 / 1.03)
 
-        # Seam fill: close any 1px vertical tear created at shoulder hinge for BOTH swing directions
+        # Close any 1px vertical hinge gap at shoulder/elbow
         for x in xs:
-            for y in range(max(1, arm_y + head_bob - 1), min(h - 1, arm_bot + head_bob + 2)):
+            for y in range(max(1, arm_y), min(h - 1, arm_bot + 1)):
                 if opx[x, y][3] <= 128:
                     above = opx[x, y - 1]
                     below = opx[x, y + 1]
                     if above[3] > 128 and below[3] > 128:
                         opx[x, y] = above
+        # Clean stray 1px arm tips left right below arm_bot outside lower body
+        if kind == "legged":
+            for x in xs:
+                for y in range(arm_bot + 1, min(h, arm_bot + arm_swing + 2)):
+                    if opx[x, y][3] > 128 and (y - 1 >= 0 and opx[x, y - 1][3] <= 128):
+                        # Disconnected leftover finger/outline pixel below the un-swung hand
+                        opx[x, y] = (0, 0, 0, 0)
 
-    # Sage's wooden staff gentle vertical bob (0 on c0, -1 on c1 — matches Retro #17!)
+    # 4. Re-stamp protected sage staff cleanly from c0 (staff_dy == 0)
     if is_sage:
-        staff_dy = 0 if side == -1 else -1
         staff_xs = range(0, 8) if row_idx == 2 else range(23, w)
-        staff_px = {}
-        for y in range(10, min(h, bot_y + 1)):
+        for y in range(0, h):
             for x in staff_xs:
-                if apx[x, y][3] > 128:
-                    staff_px[(x, y)] = apx[x, y]
-                    if 0 <= y + head_bob < h:
-                        opx[x, y + head_bob] = (0, 0, 0, 0)
-        for (x, y), p in staff_px.items():
-            ny = y + head_bob + staff_dy
-            if 0 <= ny < h:
-                opx[x, ny] = p
+                if p0[x, y][3] > 128:
+                    opx[x, y] = p0[x, y]
 
-    # 3. Synthesize Lower Body [hip_y .. bot_y] with TRUE Left/Right Stride Alternation!
-    hip_dst = hip_y + head_bob
-    for leg_side in (-1, 1):
-        is_planted = (leg_side == side)
-        xs = range(0, cx_int) if leg_side == -1 else range(cx_int, w)
-
-        for x in xs:
-            if is_sage and ((row_idx == 2 and x <= 7) or (row_idx == 0 and x >= 23)):
-                continue
-
-            col_ys = [y for y in range(hip_y, min(h, bot_y + 1)) if apx[x, y][3] > 128]
-            if not col_ys:
-                continue
-            col_bot = max(col_ys)
-
-            if kind in ("dress", "sage"):
-                dist_from_center = abs(x - cx)
-                t_hem = min(1.0, dist_from_center / 5.0)
-                col_lift = 0 if is_planted else int(round(leg_lift * (0.45 + 0.55 * t_hem)))
-            elif kind == "cloak_boots":
-                dist_from_center = abs(x - cx)
-                t_hem = min(1.0, dist_from_center / 3.5)
-                col_lift = 0 if is_planted else int(round(leg_lift * (0.5 + 0.5 * t_hem)))
-            else:
-                col_lift = 0 if is_planted else leg_lift
-
-            dst_bot = min(h - 1, col_bot - col_lift)
-            dst_top = hip_dst
-            if dst_bot <= dst_top + 1:
-                continue
-
-            src_span = max(1, col_bot - hip_y)
-            dst_span = max(1, dst_bot - dst_top)
-            sole_keep = min(3, dst_span // 2)
-            shade = 1.03 if is_planted else 0.89
-
-            for y_dst in range(dst_top, dst_bot + 1):
-                from_bottom = dst_bot - y_dst
-                if from_bottom < sole_keep:
-                    y_src = col_bot - from_bottom
-                else:
-                    u = (y_dst - dst_top) / max(1, dst_span - sole_keep)
-                    y_src = hip_y + int(round(u * max(0, src_span - sole_keep)))
-                y_src = max(hip_y, min(col_bot, y_src))
-                p = apx[x, y_src]
-                if p[3] > 128:
-                    if not is_planted and not is_dark_outline(p) and y_dst >= dst_top + 2:
-                        p_out = scale_rgb(p, shade)
-                    elif is_planted and not is_dark_outline(p) and from_bottom < 4:
-                        p_out = scale_rgb(p, shade)
-                    else:
-                        p_out = p
-                    opx[x, y_dst] = p_out
-
-            if not is_planted and dst_bot + 1 < h and opx[x, dst_bot][3] > 128:
-                if not is_dark_outline(opx[x, dst_bot]):
-                    opx[x, dst_bot] = scale_rgb(opx[x, dst_bot], 0.38)
+    # 5. Re-stamp #2 orange braid cleanly on Front Row 2
+    if braid_hue == "orange" and row_idx == 2:
+        for y in range(0, 34):
+            for x in range(cx_int + 3, w):
+                if is_orange_hair(p0[x, y]):
+                    opx[x, y] = p0[x, y]
 
     return clean_floating_pixels(out)
 
 
-def build_side_2col(r1c0_raw, r1c1_raw, cfg, sid):
-    """Build rock-solid 2-col Row 1 (Right) pair [c0_standing, c1_stride]."""
-    w, h = r1c0_raw.size
-    bot_y = cfg["bot_y"]
+def synthesize_idle_breath(idle_a, cfg, row_idx, sid):
+    """
+    Create Col 1 (Idle Breath B) from Col 0 (Idle Stand A):
+      - Feet & lower legs below waist seam stay 100% PLANTED on the ground (0px shift, 0 jitter)
+      - Head + face + hair + chest + arms settle gently +1 HD pixel downward (clean 1px exhale)
+      - Protected sage staff bottom tip stays planted on the ground while hand/robe breathes
+      - Cat (#23) gets a soft +1px breathing settle + cute 1px tail-tip wag
+    """
+    w, h = idle_a.size
+    kind = cfg["kind"]
+    hip_y = cfg["hip_y"]
+    apx = idle_a.load()
+
+    if kind == "cat":
+        return synthesize_cat_idle_breath(idle_a, row_idx)
+
+    # Waist seam row: compress 1px right at the belt/waist line so legs stay 100% locked
+    if row_idx in (0, 2):
+        seam_y = hip_y
+    else:
+        # Side view: compress 1px right above the legs/boots
+        seam_y = min(h - 7, hip_y + 1)
+
+    out = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+    opx = out.load()
+
+    # 1. Stationary lower body [seam_y + 1 .. h): 100% locked feet & boots!
+    for y in range(seam_y + 1, h):
+        for x in range(w):
+            opx[x, y] = apx[x, y]
+
+    # 2. Gentle +1 HD px downward breath settle for upper body [0 .. seam_y - 1] -> [1 .. seam_y]
+    for y in range(0, seam_y):
+        ny = y + 1
+        if ny < h:
+            for x in range(w):
+                opx[x, ny] = apx[x, y]
+
+    # 3. Handle arms/hands extending slightly below seam_y (e.g., #11/#12/#19 where arm_bot > hip_y)
+    #    Keep outer hanging hand tips moving +1px smoothly with shoulders if they are outside the legs!
+    if row_idx in (0, 2) and cfg["arm_bot"] >= seam_y:
+        _, cx_int = get_torso_center_x(idle_a, cfg["arm_y"], hip_y)
+        torso_hw = cfg["torso_hw"]
+        outer_xs = list(range(0, max(0, cx_int - torso_hw + 1))) + list(range(min(w, cx_int + torso_hw), w))
+        for x in outer_xs:
+            if kind == "sage" and ((row_idx == 2 and x <= 7) or (row_idx == 0 and x >= 23)):
+                continue
+            for y in range(min(h - 2, cfg["arm_bot"]), seam_y - 1, -1):
+                p = apx[x, y]
+                if p[3] > 128 and apx[x, y + 1][3] <= 128:
+                    opx[x, y + 1] = p
+
+    # 4. Keep #17 Sage's wooden staff bottom planted on the ground while top moves gently with hand
+    if kind == "sage":
+        if row_idx == 2:
+            staff_xs = range(0, 8)
+            for y in range(seam_y, h):
+                for x in staff_xs:
+                    opx[x, y] = apx[x, y]
+        elif row_idx == 0:
+            staff_xs = range(23, w)
+            for y in range(seam_y, h):
+                for x in staff_xs:
+                    opx[x, y] = apx[x, y]
+        elif row_idx == 1:
+            # Right side: staff is at the front (x >= 21); keep bottom planted on ground
+            for y in range(seam_y, h):
+                for x in range(21, w):
+                    opx[x, y] = apx[x, y]
+
+    # 5. Seamless waist join: if shifting created a 1px transparent crack at seam_y+1, bridge cleanly
+    for x in range(w):
+        if seam_y + 1 < h and opx[x, seam_y][3] > 128 and opx[x, seam_y + 1][3] <= 128:
+            if seam_y + 2 < h and opx[x, seam_y + 2][3] > 128:
+                opx[x, seam_y + 1] = opx[x, seam_y]
+        if seam_y < h and opx[x, seam_y][3] <= 128 and seam_y > 0 and seam_y + 1 < h:
+            if opx[x, seam_y - 1][3] > 128 and opx[x, seam_y + 1][3] > 128:
+                opx[x, seam_y] = opx[x, seam_y + 1]
+
+    return clean_floating_pixels(out)
+
+
+def synthesize_cat_idle_breath(idle_a, row_idx):
+    """Cute breathing idle for #23 White Cat: paws planted, +1px body/ear settle + gentle 1px tail-tip wag."""
+    w, h = idle_a.size
+    apx = idle_a.load()
+    out = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+    opx = out.load()
+
+    seam_y = 39  # paws are in y=40..45
+
+    # Paws stay 100% planted
+    for y in range(seam_y + 1, h):
+        for x in range(w):
+            opx[x, y] = apx[x, y]
+
+    if row_idx in (0, 2):
+        # Front / Back: gentle +1px head/ears/torso breathing settle
+        for y in range(0, seam_y):
+            for x in range(w):
+                opx[x, y + 1] = apx[x, y]
+    else:
+        # Side Right (Row 1): body/head +1px down, upright tail tip (x<=12, y<=35) wags 1px left!
+        for y in range(0, seam_y):
+            for x in range(w):
+                p = apx[x, y]
+                if p[3] <= 128:
+                    continue
+                if x <= 12 and y <= 34:
+                    # Tail tip gentle 1px wag back
+                    nx = max(0, x - (1 if y <= 31 else 0))
+                    opx[nx, y + 1] = p
+                else:
+                    opx[x, y + 1] = p
+
+    # Close any 1px seam gap
+    for x in range(w):
+        if opx[x, seam_y][3] <= 128 and opx[x, seam_y - 1][3] > 128 and opx[x, seam_y + 1][3] > 128:
+            opx[x, seam_y] = opx[x, seam_y + 1]
+
+    return clean_floating_pixels(out)
+
+
+def build_side_stride_b_2col(idle_a, stride_a, cfg, sid):
+    """
+    Build clean opposite scissor Stride B (Col 3) on Side Row 1 (Right) for the 14 humanoid
+    previously-2-col characters so sideways walking is a true 4-beat alternating walk cycle
+    [Stride A -> Idle A -> Stride B -> Idle A] with 0% head boiling!
+    """
+    w, h = idle_a.size
+    kind = cfg["kind"]
     head_y = cfg["side_head_y"]
+    hip_y = cfg["hip_y"]
     braid_back_x = cfg.get("braid_back_x", None)
 
-    c0 = normalize_frame(r1c0_raw, target_bot=bot_y, center_x=True)
-    # Clamp c0 bottom strictly inside [0, bot_y) in case top clamp prevented full shift
-    bb0 = c0.getbbox()
-    eff_bot = bb0[3] if bb0 else bot_y
+    p_idle = idle_a.load()
+    p_sa = stride_a.load()
+    bb_sa = stride_a.getbbox()
+    ground_bot = bb_sa[3] if bb_sa else cfg["bot_y"]
 
-    dx_h, _ = find_best_head_alignment(c0, r1c1_raw, head_y)
-    bb1 = r1c1_raw.getbbox()
-    dy_foot = (eff_bot - bb1[3]) if bb1 else 0
-    c1 = shift_image(r1c1_raw, dx_h, dy_foot)
+    # Start from Stride A (which already has head locked to Idle A and clean grounded feet)
+    sb = stride_a.copy()
+    psb = sb.load()
 
-    p0 = c0.load()
-    p1 = c1.load()
+    if kind == "legged":
+        # Clean upper torso [head_y .. hip_y) from Idle A first so Stride A's back-swung arm
+        # never leaves a ghost double-arm behind when we swing the near arm forward!
+        for y in range(head_y, hip_y):
+            for x in range(w):
+                psb[x, y] = p_idle[x, y]
 
-    # 1. Hard-lock entire head + hair + face + helmet/crown [0 .. head_y)
+        # Swap near/far leg depth shading in lower stride region [hip_y .. ground_bot)
+        # Forward leg (right side, x >= 17) becomes the FAR leg (tucked 1px closer & shaded darker 0.82)
+        # Rear leg (left side, x <= 14) becomes the NEAR leg (brighter foreground 1.11)
+        for y in range(hip_y, min(h, ground_bot)):
+            for x in range(w):
+                psb[x, y] = (0, 0, 0, 0)
+
+        for y in range(hip_y, min(h, ground_bot)):
+            for x in range(w):
+                sp = p_sa[x, y]
+                if sp[3] <= 128:
+                    continue
+                if x >= 17:
+                    nx = max(0, x - 1)
+                    psb[nx, y] = sp if is_dark_outline(sp) else scale_rgb(sp, 0.82)
+                elif x <= 14:
+                    nx = min(w - 1, x + 1)
+                    psb[nx, y] = sp if is_dark_outline(sp) else scale_rgb(sp, 1.11)
+                else:
+                    psb[x, y] = sp
+
+        # Gentle opposite near-arm forward swing across waist:
+        # Since Idle A's arm is already forward of Stride A's back-swung arm, gently advancing
+        # the lower forearm by +1..2px keeps the torso/sleeve 100% crisp with zero ghosting!
+        arm_y = cfg["arm_y"]
+        arm_bot = min(hip_y, cfg["arm_bot"])
+        span = max(1.0, float(arm_bot - arm_y))
+        for y in range(arm_y + 2, arm_bot + 1):
+            t = (y - arm_y) / span
+            dx_arm = 1 if t < 0.65 else 2
+            for x in range(17, 10, -1):
+                q = p_idle[x, y]
+                if q[3] > 128 and x + dx_arm < w:
+                    psb[x + dx_arm, y] = q if is_dark_outline(q) else scale_rgb(q, 1.03)
+
+    elif kind in ("dress", "cloak_boots", "sage"):
+        # Subtle opposite robe/skirt/cloak hem sway + alternating near-arm forward emphasis
+        for y in range(hip_y + 2, min(h, ground_bot)):
+            for x in range(w):
+                sp = p_sa[x, y]
+                if sp[3] <= 128:
+                    continue
+                if kind == "sage" and x >= 21:
+                    psb[x, y] = sp
+                    continue
+                if x >= 18:
+                    psb[x, y] = sp if is_dark_outline(sp) else scale_rgb(sp, 0.88)
+                elif x <= 13:
+                    psb[x, y] = sp if is_dark_outline(sp) else scale_rgb(sp, 1.07)
+
+        # Slightly tuck forward hem by 1px and extend back hem by 1px to differentiate Stride B from Stride A
+        tmp = sb.copy().load()
+        for y in range(max(hip_y + 3, 38), min(h, ground_bot - 1)):
+            for x in range(w - 2, 18, -1):
+                if kind == "sage" and x >= 21:
+                    continue
+                if tmp[x, y][3] > 128 and tmp[x + 1, y][3] <= 128:
+                    psb[x, y] = (0, 0, 0, 0)
+            for x in range(2, 12):
+                if tmp[x, y][3] > 128 and tmp[x - 1, y][3] <= 128:
+                    psb[x - 1, y] = tmp[x, y]
+
+    # Re-lock entire head/face/hair/braid from Idle A (0% boiling!)
     for y in range(0, head_y):
         for x in range(w):
-            p1[x, y] = p0[x, y]
+            psb[x, y] = p_idle[x, y]
 
-    # 2. Protect long trailing braids/hair hanging behind the back
     if braid_back_x is not None:
         for y in range(head_y, min(h, 34)):
             for x in range(0, braid_back_x + 1):
-                if p0[x, y][3] > 128:
-                    p1[x, y] = p0[x, y]
+                if p_idle[x, y][3] > 128:
+                    psb[x, y] = p_idle[x, y]
     elif cfg.get("braid_hue") == "orange":
         for y in range(head_y, min(h, 35)):
             for x in range(0, 12):
-                if is_orange_hair(p0[x, y]):
-                    p1[x, y] = p0[x, y]
+                if is_orange_hair(p_idle[x, y]):
+                    psb[x, y] = p_idle[x, y]
 
-    # 3. Refined stride polish for #17 Sage (clean stepping boot tucked under forward-flared robe hem + gentle staff advance)
-    if sid == 17:
-        p1_copy = c1.copy().load()
-        # Gently flare front robe hem +2px forward and back hem -1px back on y=37..44
-        for y in range(37, min(h, eff_bot - 1)):
-            for x in range(w - 1, 16, -1):
-                if p1_copy[x - 2, y][3] > 128 and x >= 18:
-                    p1[x, y] = p1_copy[x - 2, y]
-            for x in range(1, 11):
-                if p1_copy[x + 1, y][3] > 128 and x <= 9:
-                    p1[x - 1, y] = p1_copy[x, y]
-        # Sculpted rounded leather boot toe peeking cleanly under front robe at x=21..25, y=42..45
-        boot_px = [
-            (22, 42, (94, 68, 50, 255)), (23, 42, (74, 52, 40, 255)), (24, 42, (36, 26, 28, 255)),
-            (21, 43, (112, 82, 58, 255)), (22, 43, (96, 70, 52, 255)), (23, 43, (78, 56, 42, 255)), (24, 43, (40, 28, 30, 255)),
-            (21, 44, (78, 56, 42, 255)), (22, 44, (64, 46, 36, 255)), (23, 44, (54, 38, 32, 255)), (24, 44, (32, 22, 24, 255)),
-            (21, 45, (28, 20, 24, 255)), (22, 45, (28, 20, 24, 255)), (23, 45, (28, 20, 24, 255)),
-        ]
-        for bx, by, col in boot_px:
-            if by < eff_bot:
-                p1[bx, by] = col
-
-    # 4. Seam cleanup across y = head_y
+    # Seam cleanup across head_y
     for x in range(w):
-        if p1[x, head_y][3] <= 128:
-            above = p1[x, head_y - 1] if head_y > 0 else (0, 0, 0, 0)
-            below = p1[x, head_y + 1] if head_y + 1 < h else (0, 0, 0, 0)
-            if above[3] > 128 and below[3] > 128:
-                p1[x, head_y] = below
+        if head_y < h - 1 and psb[x, head_y][3] <= 128 and psb[x, head_y - 1][3] > 128 and psb[x, head_y + 1][3] > 128:
+            psb[x, head_y] = psb[x, head_y + 1]
 
-    c1 = clean_floating_pixels(c1)
-    return c0, c1
+    return clean_floating_pixels(sb)
 
 
-def build_hero3_side(orig_c0, orig_c2, cfg, sid):
-    """
-    Build Retro-locked 3-col Side Row 1 (Right) for #1 Akai & #5 Ada:
-      - Col 1 (Neutral Standing): orig_c0 tall (topY = 0, botY = 45..46)
-      - Col 0 (Stride A, +2px bob): locked head from Col 1 (+2px) + aligned orig_c2 wide stride
-      - Col 2 (Stride B, +2px bob): locked head from Col 1 (+2px) + clean opposite scissor stride
-        (near arm forward, far leg forward/darker, near leg back/brighter), strictly anchored to same ground botY!
-    """
-    w, h = orig_c0.size
-    head_y = cfg["side_head_y"]
-    bob = 2
-
-    # Col 1: Standing neutral — topY = 0 so +2px bob never clips
-    c1 = normalize_frame(orig_c0, target_bot=45, center_x=True)
-    bb1 = c1.getbbox()
-    if bb1 and bb1[1] > 0:
-        c1 = shift_image(c1, 0, -bb1[1])
-    bb1 = c1.getbbox()
-    ground_bot = min(46, bb1[3] + 1) if bb1 else 46  # exclusive y of ground contact for stride frames
-
-    # Col 0: Stride A — align orig_c2 horizontally to c1, anchor feet at exact ground_bot!
-    dx_h, _ = find_best_head_alignment(c1, orig_c2, head_y)
-    bb2 = orig_c2.getbbox()
-    dy_foot = (ground_bot - bb2[3]) if bb2 else 1
-    c0 = shift_image(orig_c2, dx_h, dy_foot)
-
-    p1 = c1.load()
-    p0 = c0.load()
-    for y in range(0, bob):
-        for x in range(w):
-            p0[x, y] = (0, 0, 0, 0)
-    for y in range(0, head_y):
-        ny = y + bob
-        if 0 <= ny < h:
-            for x in range(w):
-                p0[x, ny] = p1[x, y]
-    seam_y = head_y + bob
-    for x in range(w):
-        if seam_y < h - 1 and p0[x, seam_y][3] <= 128 and p0[x, seam_y - 1][3] > 128 and p0[x, seam_y + 1][3] > 128:
-            p0[x, seam_y] = p0[x, seam_y + 1]
-    c0 = clean_floating_pixels(c0)
-
-    # Col 2: Stride B (OPPOSITE scissor stride!) — strictly clean below y=36 all the way to h=48!
-    c2 = shift_image(c1, 0, bob)
-    p2 = c2.load()
-    p0_ref = c0.load()
-    p1_bob = shift_image(c1, 0, bob).load()
-
-    # Clear ENTIRE lower region [36 .. h) so ZERO stray boot pixels from shifted c1 remain!
-    for y in range(36, h):
-        for x in range(w):
-            p2[x, y] = (0, 0, 0, 0)
-
-    # Copy torso/back cape from Col 0 in y = 24..36 cleanly so moving the near arm forward reveals crisp armor/belt
-    for y in range(24, 36):
-        for x in range(5, 23):
-            if p0_ref[x, y][3] > 128:
-                p2[x, y] = p0_ref[x, y]
-
-    # Copy cape tail (leftmost cloak x=1..9, y=34..43) smoothly from shifted Col 1 (+1px right gentle sway)
-    for y in range(34, min(ground_bot - 2, 44)):
-        for x in range(1, 10):
-            if p1_bob[x, y][3] > 128:
-                p2[min(w - 1, x + 1), y] = p1_bob[x, y]
-
-    # Copy scissor legs from Col 0 within [36 .. ground_bot), swapping near/far leg depth lighting!
-    for y in range(36, ground_bot):
-        for x in range(8, 29):
-            sp = p0_ref[x, y]
-            if sp[3] > 128:
-                if x >= 17:
-                    # Forward-reaching FAR leg (tucked 1px closer & shaded darker for clear far-leg depth)
-                    nx = max(0, x - 1)
-                    p2[nx, y] = sp if is_dark_outline(sp) else scale_rgb(sp, 0.80)
-                elif x <= 14:
-                    # Back-pushing NEAR leg (brighter foreground leg!)
-                    nx = max(0, x - 1)
-                    p2[nx, y] = sp if is_dark_outline(sp) else scale_rgb(sp, 1.12)
-                else:
-                    p2[x, y] = sp
-
-    # Swing NEAR ARM FORWARD across waist/belly (source arm in standing Col 1: x=10..16, y=25..36)
-    arm_box = {}
-    for y in range(25, 36):
-        for x in range(10, 17):
-            q = p1[x, y]
-            if q[3] > 128:
-                arm_box[(x, y)] = q
-    for (x, y), q in arm_box.items():
-        t = (y - 25) / 10.0
-        dx_arm = int(round(1.0 + 4.5 * t))
-        dy_arm = int(round(-1.2 * t))
-        nx = x + dx_arm
-        ny = y + bob + dy_arm
-        if 0 <= nx < w and 0 <= ny < ground_bot:
-            p2[nx, ny] = q if is_dark_outline(q) else scale_rgb(q, 1.05)
-
-    # Re-lock Col 1's head + hair + face shifted DOWN +2px cleanly on top of Col 2!
-    for y in range(0, bob):
-        for x in range(w):
-            p2[x, y] = (0, 0, 0, 0)
-    for y in range(0, head_y):
-        ny = y + bob
-        if 0 <= ny < h:
-            for x in range(w):
-                if p1[x, y][3] > 128 or y < 18:
-                    p2[x, ny] = p1[x, y]
-    c2 = clean_floating_pixels(c2)
-
-    return c0, c1, c2
-
-
-def build_cat_sheet(src_im):
-    """Build adorable, 100% consistent #23 White Cat walk sheet (64x192, 2x4)."""
+def build_cat_4col(src_im):
+    """Build unified 4-col (128x192) sheet for #23 White Cat: [Idle A, Idle B, Stride A, Stride B]."""
+    W, H = src_im.size
+    cols = W // 32
     fw, fh = 32, 48
+
     def getf(r, c):
         return src_im.crop((c * fw, r * fh, (c + 1) * fw, (r + 1) * fh))
 
-    def cat_fb_step(base, side, is_front):
-        im = base.copy()
-        bp = base.load()
-        px = im.load()
-        cx = 16
-        lift_xs = range(cx, fw) if side == -1 else range(0, cx)
-        for x in lift_xs:
-            if is_front and x >= 22:
-                continue
-            ys = [y for y in range(38, 46) if bp[x, y][3] > 128]
-            if not ys:
-                continue
-            cbot = max(ys)
-            lift = 3
-            for y in range(38, 46):
-                px[x, y] = (0, 0, 0, 0)
-            dst_bot = cbot - lift
-            for yd in range(38, dst_bot + 1):
-                u = (yd - 38) / max(1, dst_bot - 38)
-                ysrc = 38 + int(round(u * (cbot - 38)))
-                p = bp[x, ysrc]
-                if p[3] > 128:
-                    px[x, yd] = p if is_dark_outline(p) else scale_rgb(p, 0.90)
-            if dst_bot < 45 and px[x, dst_bot][3] > 128 and not is_dark_outline(px[x, dst_bot]):
-                px[x, dst_bot] = scale_rgb(px[x, dst_bot], 0.42)
-        if is_front and side == 1:
-            tail = {}
-            for y in range(33, 44):
-                for x in range(21, fw):
-                    if bp[x, y][3] > 128:
-                        tail[(x, y)] = bp[x, y]
-                        px[x, y] = (0, 0, 0, 0)
-            for (x, y), p in tail.items():
-                px[x, max(0, y - 1)] = p
-        elif not is_front and side == 1:
-            for y in range(31, 43):
-                for x in range(12, 20):
-                    mx = 31 - x
-                    if bp[mx, y][3] > 128 and bp[x, y][3] > 128:
-                        px[x, y] = bp[mx, y]
-        return clean_floating_pixels(im)
+    out = Image.new("RGBA", (4 * fw, 4 * fh), (0, 0, 0, 0))
 
-    r0_base = normalize_frame(getf(0, 0), target_bot=46, center_x=True)
-    r0c0 = cat_fb_step(r0_base, -1, is_front=False)
-    r0c1 = cat_fb_step(r0_base, +1, is_front=False)
+    if cols == 4:
+        for r in (0, 2):
+            idle_a = getf(r, 0)
+            idle_b = synthesize_cat_idle_breath(idle_a, r)
+            stride_a = getf(r, 2)
+            stride_b = getf(r, 3)
+            for c, f in enumerate((idle_a, idle_b, stride_a, stride_b)):
+                out.paste(f, (c * fw, r * fh))
+        r1_idle_a = getf(1, 0)
+        r1_idle_b = synthesize_cat_idle_breath(r1_idle_a, 1)
+        r1_sa = getf(1, 2)
+        r1_sb = getf(1, 3)
+    else:
+        # From 2-col: merge planted halves for Front/Back Idle A
+        for r in (0, 2):
+            sa = getf(r, 0)
+            sb = getf(r, 1)
+            # In build_cat_sheet: c0 lifted right half (x>=16), c1 lifted left half (x<16)
+            idle_a = Image.new("RGBA", (fw, fh), (0, 0, 0, 0))
+            p0, p1, pi = sa.load(), sb.load(), idle_a.load()
+            for y in range(fh):
+                for x in range(fw):
+                    if y < 38:
+                        pi[x, y] = p0[x, y]
+                    else:
+                        pi[x, y] = p0[x, y] if x < 16 else p1[x, y]
+            idle_a = clean_floating_pixels(idle_a)
+            idle_b = synthesize_cat_idle_breath(idle_a, r)
+            for c, f in enumerate((idle_a, idle_b, sa, sb)):
+                out.paste(f, (c * fw, r * fh))
 
-    r2_base = normalize_frame(getf(2, 0), target_bot=46, center_x=True)
-    r2c0 = cat_fb_step(r2_base, -1, is_front=True)
-    r2c1 = cat_fb_step(r2_base, +1, is_front=True)
+        r1_idle_a = getf(1, 0)
+        r1_idle_b = synthesize_cat_idle_breath(r1_idle_a, 1)
+        r1_sa = getf(1, 1)
+        # Opposite paw stride B: swap front/rear paw lift contrast subtly while keeping head/collar locked
+        r1_sb = r1_sa.copy()
+        psb = r1_sb.load()
+        pia = r1_idle_a.load()
+        for y in range(38, fh):
+            for x in range(fw):
+                if psb[x, y][3] > 128 and not is_dark_outline(psb[x, y]):
+                    if x >= 16:
+                        psb[x, y] = scale_rgb(psb[x, y], 0.90)
+                    else:
+                        psb[x, y] = scale_rgb(psb[x, y], 1.08)
+        # Gently lift rear paws 1px on Stride B for alternating 4-paw gait
+        tmp = r1_sb.copy().load()
+        for x in range(6, 15):
+            ys = [y for y in range(38, 46) if tmp[x, y][3] > 128]
+            if ys and max(ys) >= 44:
+                for y in range(39, max(ys) + 1):
+                    psb[x, y - 1] = tmp[x, y]
+                psb[x, max(ys)] = (0, 0, 0, 0)
+        # Re-lock head/collar
+        for y in range(18, 38):
+            for x in range(16, fw):
+                psb[x, y] = pia[x, y]
+        r1_sb = clean_floating_pixels(r1_sb)
 
-    r1c0 = normalize_frame(getf(1, 0), target_bot=46, center_x=True)
-    r1c1_raw = getf(1, 1)
-    bb1 = r1c1_raw.getbbox()
-    dy_foot = 46 - bb1[3] if bb1 else 0
-    p0 = r1c0.load()
-    pr = r1c1_raw.load()
-    best_dx, best_err = 0, 1e18
-    for dx in range(-4, 5):
-        err = cnt = 0
-        for y in range(20, 38):
-            for x in range(15, fw):
-                sx, sy = x - dx, y - dy_foot
-                a = p0[x, y]
-                b = pr[sx, sy] if (0 <= sx < fw and 0 <= sy < fh) else (0, 0, 0, 0)
-                if a[3] <= 128 and b[3] <= 128:
-                    continue
-                cnt += 1
-                err += 200 if (a[3] > 128) != (b[3] > 128) else (abs(a[0] - b[0]) + abs(a[1] - b[1]) + abs(a[2] - b[2])) / 3.0
-        sc = err / max(1, cnt)
-        if sc < best_err:
-            best_dx, best_err = dx, sc
+    for c, f in enumerate((r1_idle_a, r1_idle_b, r1_sa, r1_sb)):
+        out.paste(f, (c * fw, 1 * fh))
+        out.paste(f.transpose(Image.Transpose.FLIP_LEFT_RIGHT), (c * fw, 3 * fh))
 
-    r1c1 = shift_image(r1c1_raw, best_dx, dy_foot)
-    p1 = r1c1.load()
-    for y in range(18, 38):
-        for x in range(16, fw):
-            p1[x, y] = p0[x, y]
-    for y in range(32, 37):
-        for x in range(11, 17):
-            if p0[x, y][3] > 128:
-                p1[x, y] = p0[x, y]
-    r1c1 = clean_floating_pixels(r1c1)
-
-    r3c0 = r1c0.transpose(Image.Transpose.FLIP_LEFT_RIGHT)
-    r3c1 = r1c1.transpose(Image.Transpose.FLIP_LEFT_RIGHT)
-
-    out = Image.new("RGBA", (64, 192), (0, 0, 0, 0))
-    for r, row_frames in enumerate(([r0c0, r0c1], [r1c0, r1c1], [r2c0, r2c1], [r3c0, r3c1])):
-        for c, f in enumerate(row_frames):
-            out.paste(f, (c * fw, r * fh))
     return out
 
 
@@ -609,11 +560,11 @@ def reconstruct_character(sid, src_path, out_path):
     cfg = CHAR_CFG[sid]
     im = Image.open(src_path).convert("RGBA")
     W, H = im.size
-    cols = 3 if W == 96 else 2
-    fw, fh = W // cols, H // 4
+    cols = W // 32
+    fw, fh = 32, 48
 
     if cfg["kind"] == "cat":
-        out = build_cat_sheet(im)
+        out = build_cat_4col(im)
         os.makedirs(os.path.dirname(out_path), exist_ok=True)
         out.save(out_path)
         return out
@@ -621,42 +572,59 @@ def reconstruct_character(sid, src_path, out_path):
     def getf(r, c):
         return im.crop((c * fw, r * fh, (c + 1) * fw, (r + 1) * fh))
 
-    out = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    out = Image.new("RGBA", (4 * fw, 4 * fh), (0, 0, 0, 0))
 
-    if cols == 3:
+    if cols == 4:
+        # Idempotent rebuild from existing 4-col sheet
         for r in (0, 2):
-            neutral = normalize_frame(getf(r, 0), target_bot=45, center_x=True)
-            bb = neutral.getbbox()
-            if bb and bb[1] > 0:
-                neutral = shift_image(neutral, 0, -min(bb[1], 1))
-            c0 = synthesize_front_back_step(neutral, cfg, side=-1, row_idx=r, head_bob=2, leg_lift=3, arm_swing=2)
-            c2 = synthesize_front_back_step(neutral, cfg, side=+1, row_idx=r, head_bob=2, leg_lift=3, arm_swing=2)
-            out.paste(c0, (0 * fw, r * fh))
-            out.paste(neutral, (1 * fw, r * fh))
-            out.paste(c2, (2 * fw, r * fh))
+            idle_a = getf(r, 0)
+            idle_b = synthesize_idle_breath(idle_a, cfg, r, sid)
+            stride_a = getf(r, 2)
+            stride_b = getf(r, 3)
+            for c, f in enumerate((idle_a, idle_b, stride_a, stride_b)):
+                out.paste(f, (c * fw, r * fh))
 
-        r1c0, r1c1, r1c2 = build_hero3_side(getf(1, 0), getf(1, 2), cfg, sid)
-        out.paste(r1c0, (0 * fw, 1 * fh))
-        out.paste(r1c1, (1 * fw, 1 * fh))
-        out.paste(r1c2, (2 * fw, 1 * fh))
+        r1_idle_a = getf(1, 0)
+        r1_idle_b = synthesize_idle_breath(r1_idle_a, cfg, 1, sid)
+        r1_sa = getf(1, 2)
+        r1_sb = getf(1, 3)
 
-        out.paste(r1c2.transpose(Image.Transpose.FLIP_LEFT_RIGHT), (0 * fw, 3 * fh))
-        out.paste(r1c1.transpose(Image.Transpose.FLIP_LEFT_RIGHT), (1 * fw, 3 * fh))
-        out.paste(r1c0.transpose(Image.Transpose.FLIP_LEFT_RIGHT), (2 * fw, 3 * fh))
+    elif cols == 3:
+        # Hero3 (#1 Akai, #5 Ada): existing layout is [c0=Stride A, c1=Neutral Stand, c2=Stride B]
+        for r in (0, 2):
+            idle_a = getf(r, 1)
+            idle_b = synthesize_idle_breath(idle_a, cfg, r, sid)
+            stride_a = getf(r, 0)
+            stride_b = getf(r, 2)
+            for c, f in enumerate((idle_a, idle_b, stride_a, stride_b)):
+                out.paste(f, (c * fw, r * fh))
+
+        r1_idle_a = getf(1, 1)
+        r1_idle_b = synthesize_idle_breath(r1_idle_a, cfg, 1, sid)
+        r1_sa = getf(1, 0)
+        r1_sb = getf(1, 2)
+
     else:
+        # 2-col humanoids (#2-#4, #11-#17, #19-#22):
+        # Front/Back: recover grounded Neutral Stand (Idle A) from planted halves + neutral arms
         for r in (0, 2):
-            anchor = normalize_frame(getf(r, 0), target_bot=cfg["bot_y"], center_x=True)
-            lift = 3 if cfg["kind"] in ("legged", "cloak_boots") else 2
-            c0 = synthesize_front_back_step(anchor, cfg, side=-1, row_idx=r, head_bob=0, leg_lift=lift, arm_swing=2)
-            c1 = synthesize_front_back_step(anchor, cfg, side=+1, row_idx=r, head_bob=0, leg_lift=lift, arm_swing=2)
-            out.paste(c0, (0 * fw, r * fh))
-            out.paste(c1, (1 * fw, r * fh))
+            sa = getf(r, 0)
+            sb = getf(r, 1)
+            idle_a = recover_front_back_idle_from_2col(sa, sb, cfg, r, arm_swing=2)
+            idle_b = synthesize_idle_breath(idle_a, cfg, r, sid)
+            for c, f in enumerate((idle_a, idle_b, sa, sb)):
+                out.paste(f, (c * fw, r * fh))
 
-        r1c0, r1c1 = build_side_2col(getf(1, 0), getf(1, 1), cfg, sid)
-        out.paste(r1c0, (0 * fw, 1 * fh))
-        out.paste(r1c1, (1 * fw, 1 * fh))
-        out.paste(r1c0.transpose(Image.Transpose.FLIP_LEFT_RIGHT), (0 * fw, 3 * fh))
-        out.paste(r1c1.transpose(Image.Transpose.FLIP_LEFT_RIGHT), (1 * fw, 3 * fh))
+        # Side Right (Row 1): c0 is already clean grounded Idle A, c1 is Stride A
+        r1_idle_a = getf(1, 0)
+        r1_idle_b = synthesize_idle_breath(r1_idle_a, cfg, 1, sid)
+        r1_sa = getf(1, 1)
+        r1_sb = build_side_stride_b_2col(r1_idle_a, r1_sa, cfg, sid)
+
+    # Paste Row 1 (Right) and exact horizontal mirror on Row 3 (Left)
+    for c, f in enumerate((r1_idle_a, r1_idle_b, r1_sa, r1_sb)):
+        out.paste(f, (c * fw, 1 * fh))
+        out.paste(f.transpose(Image.Transpose.FLIP_LEFT_RIGHT), (c * fw, 3 * fh))
 
     os.makedirs(os.path.dirname(out_path), exist_ok=True)
     out.save(out_path)
@@ -664,13 +632,24 @@ def reconstruct_character(sid, src_path, out_path):
 
 
 def main():
-    out_dir = sys.argv[1] if len(sys.argv) > 1 else DEFAULT_OUT_DIR
+    parser = argparse.ArgumentParser(description="Reconstruct 17 HD walk sheets into unified 4-col (IdleA, IdleB, StrideA, StrideB) format.")
+    parser.add_argument("out_dir", nargs="?", default=DEFAULT_OUT_DIR, help="Output directory for 128x192 walk sheets")
+    parser.add_argument("--src", default=DEFAULT_SRC_DIR, help="Source directory containing HD sprite sheets")
+    parser.add_argument("--apply", action="store_true", help="Write directly to unity/Assets/Resources/HD/sprite and art-hd/full")
+    args = parser.parse_args()
+
+    out_dir = DEFAULT_SRC_DIR if args.apply else args.out_dir
     ids = sorted(CHAR_CFG.keys())
     for sid in ids:
-        src = os.path.join(SRC_DIR, f"{sid}.png")
+        src = os.path.join(args.src, f"{sid}.png")
         dst = os.path.join(out_dir, f"{sid}.png")
-        reconstruct_character(sid, src, dst)
-    print(f"[lock_hd_walks] reconstructed {len(ids)} walk sheets -> {out_dir}")
+        out = reconstruct_character(sid, src, dst)
+        if args.apply:
+            sub = "heroes" if sid <= 5 else "npcs"
+            art_dst = os.path.join(REPO_ROOT, "art-hd", "full", sub, f"walk_{sid}", "hd.png")
+            if os.path.exists(os.path.dirname(art_dst)):
+                out.save(art_dst)
+    print(f"[lock_hd_walks] reconstructed {len(ids)} 4-col (128x192) walk+idle sheets -> {out_dir}")
 
 
 if __name__ == "__main__":

@@ -88,7 +88,16 @@ namespace RainbowEngine.Unity.HD2D
             public int Rows;
             public float PixelScale; // texture pixels per original pixel (1 = original art)
             public bool IsHd;
+            public int IdleCol => GetIdleCol(Cols, Rows);
         }
+
+        /// <summary>
+        /// Neutral standing idle column for a character walk sheet:
+        /// - 4x4 HD sheets: [0=IdleA, 1=IdleB(breath), 2=StrideA, 3=StrideB] -> Col 0
+        /// - 3x4 Retro hero sheets: [0=StrideA, 1=NeutralStand, 2=StrideB] -> Col 1
+        /// - 2x4 Retro NPC sheets / 1x1: Col 0
+        /// </summary>
+        public static int GetIdleCol(int cols, int rows) => (cols == 3 && rows == 4) ? 1 : 0;
 
         public static Texture2D Load(string resourcePath)
         {
@@ -152,9 +161,22 @@ namespace RainbowEngine.Unity.HD2D
 
             if (retro != null)
             {
-                sheet.Cols = Mathf.Max(1, retro.width / RetroFrameW);
                 sheet.Rows = Mathf.Max(1, retro.height / RetroFrameH);
-                if (hd != null && retro.height > 0) sheet.PixelScale = (float)hd.height / retro.height;
+                if (hd != null && retro.height > 0)
+                {
+                    sheet.PixelScale = (float)hd.height / retro.height;
+                    // Derive column count from actual HD texture width when HD expanded columns beyond Retro
+                    // (e.g. unified 4-col 128x192 HD Idle+Walk sheets over 2/3-col Retro).
+                    float hdFrameW = RetroFrameW * sheet.PixelScale;
+                    bool expandedCols = Mathf.Abs(hd.width - retro.width * sheet.PixelScale) > 1f;
+                    sheet.Cols = (expandedCols && hdFrameW > 0.5f)
+                        ? Mathf.Max(1, Mathf.RoundToInt(hd.width / hdFrameW))
+                        : Mathf.Max(1, retro.width / RetroFrameW);
+                }
+                else
+                {
+                    sheet.Cols = Mathf.Max(1, retro.width / RetroFrameW);
+                }
             }
             else
             {

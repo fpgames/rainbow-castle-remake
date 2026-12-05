@@ -123,11 +123,13 @@
     for (const item of activeCanvases) {
       const im = getImage(item.url);
       if (!im || !im.complete || !im.naturalWidth) continue;
-      const cols = item.cols || 2;
       const rows = item.rows || 4;
-      const fw = im.naturalWidth / cols;
       const fh = im.naturalHeight / rows;
-      const seq = cols === 3 ? [0, 1, 2, 1] : [0, 1];
+      const inferredCols = rows === 4 && fh > 0 ? Math.max(1, Math.round(im.naturalWidth / (fh * (16 / 24)))) : (item.cols || 2);
+      const cols = inferredCols === 4 ? 4 : (item.cols || 2);
+      const fw = im.naturalWidth / cols;
+      // 4-col HD sheet: [0=IdleA, 1=IdleB, 2=StrideA, 3=StrideB]
+      const seq = cols === 4 ? [2, 0, 3, 0] : (cols === 3 ? [0, 1, 2, 1] : [0, 1]);
       const col = state.charPlaying ? seq[animTick % seq.length] : (cols === 3 ? 1 : 0);
       const row = Math.min(rows - 1, state.charDirRow);
       const ctx = item.canvas.getContext('2d');
