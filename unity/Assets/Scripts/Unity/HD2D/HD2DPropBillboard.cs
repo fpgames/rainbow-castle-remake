@@ -28,11 +28,21 @@ namespace RainbowEngine.Unity.HD2D
         private float _currentSwayTilt;
         private Transform _contactShadowTf;
 
+        public const int DecorativePropRenderQueue = (int)RenderQueue.AlphaTest;
+        public const int SilhouettePropRenderQueue = (int)RenderQueue.AlphaTest + 5;
+
         public static bool ShouldEnableOcclusionSilhouette(string resourcePath)
         {
             if (string.IsNullOrEmpty(resourcePath)) return false;
             return resourcePath.EndsWith("_t85", System.StringComparison.OrdinalIgnoreCase)
                 || resourcePath.IndexOf("chest", System.StringComparison.OrdinalIgnoreCase) >= 0;
+        }
+
+        public static int ResolvePropRenderQueue(string resourcePath)
+        {
+            return ShouldEnableOcclusionSilhouette(resourcePath)
+                ? SilhouettePropRenderQueue
+                : DecorativePropRenderQueue;
         }
 
         public void Initialize(string resourcePath, float width, float height, float tiltDegrees = 28f, bool isWalkableFoliage = false)
@@ -224,15 +234,23 @@ namespace RainbowEngine.Unity.HD2D
                 if (mat.HasProperty("_AlphaClip")) mat.SetFloat("_AlphaClip", 1f);
                 mat.SetFloat("_Cutoff", 0.42f);
                 if (mat.HasProperty("_Cull")) mat.SetFloat("_Cull", 0f);
+                bool enableSil = ShouldEnableOcclusionSilhouette(ResourcePath);
                 if (mat.HasProperty("_OcclusionSilhouette"))
-                    mat.SetFloat("_OcclusionSilhouette", ShouldEnableOcclusionSilhouette(ResourcePath) ? 1f : 0f);
+                    mat.SetFloat("_OcclusionSilhouette", enableSil ? 1f : 0f);
+                if (mat.HasProperty("_CharacterStencilWrite"))
+                    mat.SetFloat("_CharacterStencilWrite", 0f);
                 mat.EnableKeyword("_ALPHATEST_ON");
-                mat.renderQueue = (int)RenderQueue.AlphaTest;
+                mat.renderQueue = ResolvePropRenderQueue(ResourcePath);
                 SharedMatCache[matKey] = mat;
             }
-            else if (mat.HasProperty("_OcclusionSilhouette"))
+            else
             {
-                mat.SetFloat("_OcclusionSilhouette", ShouldEnableOcclusionSilhouette(ResourcePath) ? 1f : 0f);
+                bool enableSil = ShouldEnableOcclusionSilhouette(ResourcePath);
+                if (mat.HasProperty("_OcclusionSilhouette"))
+                    mat.SetFloat("_OcclusionSilhouette", enableSil ? 1f : 0f);
+                if (mat.HasProperty("_CharacterStencilWrite"))
+                    mat.SetFloat("_CharacterStencilWrite", 0f);
+                mat.renderQueue = ResolvePropRenderQueue(ResourcePath);
             }
 
             mr.sharedMaterial = mat;

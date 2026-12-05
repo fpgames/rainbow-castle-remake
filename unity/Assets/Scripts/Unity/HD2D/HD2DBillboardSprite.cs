@@ -25,9 +25,12 @@ namespace RainbowEngine.Unity.HD2D
         public float WorldHeight = 1.44f;
         public float BillboardTiltDegrees = 28f;
         public float BillboardRollDegrees;
+        public const int CharacterRenderQueue = (int)RenderQueue.AlphaTest + 10;
+
         public bool EnableContactShadow = true;
         public bool CastAndReceiveShadows = true;
         public bool EnableOcclusionSilhouette = false;
+        public bool BlocksCharacterSilhouette = true;
 
         private static Texture2D _sharedContactShadowTex;
         private static Material _sharedContactShadowMat;
@@ -103,13 +106,33 @@ namespace RainbowEngine.Unity.HD2D
             SyncOcclusionSilhouette();
         }
 
+        public void SetBlocksCharacterSilhouette(bool blocks)
+        {
+            BlocksCharacterSilhouette = blocks;
+            SyncOcclusionSilhouette();
+        }
+
         private void SyncOcclusionSilhouette()
         {
-            float val = (EnableOcclusionSilhouette && !BattleIdleAnim) ? 1f : 0f;
-            if (_mat != null && _mat.HasProperty("_OcclusionSilhouette"))
-                _mat.SetFloat("_OcclusionSilhouette", val);
-            if (_mr != null && _mr.sharedMaterial != null && _mr.sharedMaterial != _mat && _mr.sharedMaterial.HasProperty("_OcclusionSilhouette"))
-                _mr.sharedMaterial.SetFloat("_OcclusionSilhouette", val);
+            bool silEnabled = EnableOcclusionSilhouette && !BattleIdleAnim;
+            bool stencilWrite = BlocksCharacterSilhouette && !BattleIdleAnim;
+            float silVal = silEnabled ? 1f : 0f;
+            float stencilVal = stencilWrite ? 1f : 0f;
+            int targetQueue = (silEnabled || stencilWrite) ? CharacterRenderQueue : (int)RenderQueue.AlphaTest;
+
+            void ApplyTo(Material m)
+            {
+                if (m == null) return;
+                if (m.HasProperty("_OcclusionSilhouette"))
+                    m.SetFloat("_OcclusionSilhouette", silVal);
+                if (m.HasProperty("_CharacterStencilWrite"))
+                    m.SetFloat("_CharacterStencilWrite", stencilVal);
+                m.renderQueue = targetQueue;
+            }
+
+            ApplyTo(_mat);
+            if (_mr != null && _mr.sharedMaterial != null && _mr.sharedMaterial != _mat)
+                ApplyTo(_mr.sharedMaterial);
         }
 
         public void SetWorldSize(float width, float height)
