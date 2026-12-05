@@ -63,8 +63,12 @@ export function findNextSceneHop(fromSceneId, goalSceneId, graph = CHAPTER1_SCEN
   return 0;
 }
 
-export function resolveNearestTownScene(sceneId) {
-  if (sceneId >= 1017 && sceneId <= 1025) return 1019; // 布兰卡村
+export function resolveNearestTownScene(sceneId, memory = null) {
+  if (sceneId >= 1017 && sceneId <= 1025) {
+    // If SC1019 (Blanca Village) hasn't been reached yet (entrance guarded by SC1017 ambush), retreat north to Taihe City (SC1012)
+    if (sceneId === 1017 && memory && !memory.visitedScenes?.has(1019)) return 1012;
+    return 1019; // 布兰卡村
+  }
   if (sceneId >= 1011 && sceneId <= 1016) return 1012; // 太和古城
   return 1007; // 亚古太村
 }
@@ -170,9 +174,9 @@ export function resolveChapter1OptionalTask(obs, memory) {
   return null;
 }
 
-export function resolveChapter1GoalScene(obs, { needsTownPrep = false } = {}) {
+export function resolveChapter1GoalScene(obs, { needsTownPrep = false, memory = null } = {}) {
   const sceneId = obs.scene?.id ?? 0;
-  if (needsTownPrep) return resolveNearestTownScene(sceneId);
+  if (needsTownPrep) return resolveNearestTownScene(sceneId, memory);
   const obj = obs.quest?.objective || "";
   if (obj.includes("丽莎") || obj.includes("彩虹城堡神坛") || obj.includes("返回彩虹城堡")) return 1003;
   if (obj.includes("将百灵树油带回") || obj.includes("拜访亚古太村")) return 1007;
@@ -313,7 +317,7 @@ export function buildExploreRequest(obs, memory, { mode = "blind", chapter = 1, 
     return acc + miss;
   }, 0);
   const sceneId = obs.scene?.id ?? 0;
-  const nearestTown = resolveNearestTownScene(sceneId);
+  const nearestTown = resolveNearestTownScene(sceneId, memory);
   const alreadyCheckedNearestTown = memory.shopCheckedGoldByScene?.has(nearestTown) ?? false;
   const bossMinLv = sceneId === 1009 ? 5 : sceneId === 1016 ? 9 : sceneId === 1023 ? 13 : 0;
   const hasUnguardedKeyChest =
@@ -381,7 +385,7 @@ export function buildExploreRequest(obs, memory, { mode = "blind", chapter = 1, 
   // 4. Reachable Portals (deduplicated by targetSceneId, picking closest reachable entrance)
   const goalSceneId = optionalTask
     ? optionalTask.goalSceneId
-    : (mode === "regression" ? resolveChapter1GoalScene(obs, { needsTownPrep }) : 0);
+    : (mode === "regression" ? resolveChapter1GoalScene(obs, { needsTownPrep, memory }) : 0);
   const recommendedNextSceneId = goalSceneId > 0 ? findNextSceneHop(sceneId, goalSceneId) : 0;
   const seenTargets = new Set();
   const portals = (obs.exploreTargets?.portals || []).filter((p) => p.reachable);

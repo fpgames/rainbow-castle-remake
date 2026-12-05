@@ -13,6 +13,22 @@
 - 录视频或动图：用上面的命令逐帧截游戏画面再合成，不录桌面。Play 模式请用 `unity command editor playmode start` 进入，它会打开“后台继续运行”，否则 Unity 不在前台时会一直截到同一帧。
 - 发给用户前，必须先打开图片或抽几帧看一遍，确认画面就是要展示的内容；不对就重截，不能按预期写说明。
 
+## 自动化测试与实机试玩隔离策略（性能与速度最优）
+
+不同粒度的验证按**性能开销最低、执行最快、零互相干扰**原则分层执行，禁止用重型编辑器去扛长耗时试玩：
+
+- **L0 逻辑 / 数值 / 脚本 / 数据校验（秒级，零 PlayMode 占用）**：
+  - 优先用纯脚本与 EditMode 单测覆盖：`python tools/validate_content_pack.py`、`node --test tools/playtest/playtest.test.mjs`、`UNITY_PROJECT_PATH=./unity unity command test run --mode EditMode`。
+- **L1 定点短平快验图（10~30 秒，仅独占空闲主 Editor）**：
+  - 修完单处 UI、Shader 或镜头问题后，可短暂借用主 Editor 截 1~4 张 `game_view` / `editor_window` 核验图；**执行前必须确认无其他并行 Agent 正在使用主 Editor**，绝不与并行任务争抢同一个 Editor。
+- **L2 章节级 AI 实机试玩 & 完整过场录像（最优：独立增量构建 Standalone `.exe` 测试包 + 内置轻量 HTTP 桥）**：
+  - **禁止使用 MPPM（Multiplayer Play Mode）/ ParrelSync 或双开 Unity Editor 跑长流程试玩**：它们本质仍是第二个完整 Editor 进程（吃 3~6 GB 内存且极卡），且 MPPM/ParrelSync 会在本地改代码时同步触发重编译并打断 PlayMode，无法真正隔离。
+  - **标准推荐方案（性能 × 速度 × 隔离三最优）**：
+    1. **轻量独立进程**：增量编译一份 Windows Standalone Development/Playtest `.exe` 到 `builds/playtest/`（Mono 后端增量仅约 15~30 秒，产物目录保持在 `.gitignore` 中不入库）。运行时仅占约 200~350 MB 内存（比双开 Editor 省 90%+），支持后台运行且与主 Editor 100% 物理隔离；你本地改代码、重编译、开关 PlayMode 均零干扰，甚至可同时多开多个 `.exe` 并行跑不同章节。
+    2. **毫秒级直连桥 + 离屏直出帧**：由纯 Runtime 轻量本地 HTTP 桥（`--playtest-port <port>`、`--playtest-save-dir <dir>`）直接提供 `/observe`、`/act`、`/reset` 与 1280×720 离屏渲染帧 `/capture`（2~30ms 级响应，免去每步拉起 `unity` CLI 进程与 Python 二次缩放，整章试玩可提速 3~5 倍；且不依赖窗口前台，绝不截桌面）。
+    3. **兼测真实打包产物**：同步验证了 PC 实机打包后的 `StreamingAssets`、Harken 音频 Pack 与 Shader 变体完整性。
+  - **过渡期兜底**：在 Standalone HTTP 桥尚未合入 `main` 前，若确需借主 Editor 跑试玩，只允许在确认无并行任务占用主 Editor 时按短章节分段运行，并开启中断自动封包保存，避免长跑被外部重载清空进度。
+
 ## HD-2D 像素高清化与工坊微调规则
 
 - **工坊 `⚡改` 与常规资产高清化默认走全自动直连流水线**（不绕 Mivo Canvas 画布）：
