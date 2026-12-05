@@ -453,6 +453,10 @@ namespace RainbowEngine.Unity.HD2D
                     || ch.name == "RainbowHUD_Canvas"
                     || ch.name == "RainbowBattleHUD_Canvas")
                     continue;
+                // Detach immediately before deferred Destroy so transform.Find("NPCs") in CacheSceneNpcs()
+                // never matches the previous scene's pending-destroy NPCs container!
+                ch.SetActive(false);
+                ch.transform.SetParent(null, false);
                 Destroy(ch);
             }
 

@@ -50,7 +50,8 @@ namespace RainbowEngine.Unity.HD2D
         private sealed class SC101EmoteBubble
         {
             public GameObject Root;
-            public Material Mat;
+            public RectTransform Rect;
+            public RawImage Image;
             public Transform Anchor;
             public float AnchorHeadHeight;
             public Vector3 FallbackPos;
@@ -77,6 +78,7 @@ namespace RainbowEngine.Unity.HD2D
         private readonly List<SC101EmoteBubble> _sc101Bubbles = new List<SC101EmoteBubble>();
         private readonly List<SC101Butterfly> _sc101Butterflies = new List<SC101Butterfly>();
         private GameObject _sc101AtmosphereRoot;
+        private Canvas _sc101BubbleCanvas;
         private Canvas _montageFadeCanvas;
         private Image _montageFadeImage;
         private Coroutine _montageFadeCoroutine;
@@ -87,6 +89,16 @@ namespace RainbowEngine.Unity.HD2D
         private bool _fastForwardRequested;
 
         public bool IsBlockingCutscene => _blockingCoroutine != null;
+
+        private void OnEnable()
+        {
+            Canvas.willRenderCanvases += SyncSC101BubblesOnCanvasRender;
+        }
+
+        private void OnDisable()
+        {
+            Canvas.willRenderCanvases -= SyncSC101BubblesOnCanvasRender;
+        }
 
         public void Bind(
             HD2DPlayerController player,
@@ -1178,6 +1190,11 @@ namespace RainbowEngine.Unity.HD2D
                 Destroy(_sc101AtmosphereRoot);
                 _sc101AtmosphereRoot = null;
             }
+            if (_sc101BubbleCanvas != null)
+            {
+                Destroy(_sc101BubbleCanvas.gameObject);
+                _sc101BubbleCanvas = null;
+            }
             if (_montageFadeCanvas != null)
             {
                 Destroy(_montageFadeCanvas.gameObject);
@@ -1269,10 +1286,24 @@ namespace RainbowEngine.Unity.HD2D
             return new Vector3(tileX + 0.5f, y, (_map.Height - 1f - tileY) + 0.5f);
         }
 
+        private void EnsureSC101BubbleCanvas()
+        {
+            if (_sc101BubbleCanvas != null) return;
+            var go = new GameObject("SC101_EmoteBubbleCanvas");
+            go.transform.SetParent(transform, false);
+            var canvas = go.AddComponent<Canvas>();
+            canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+            // Strictly below montage fade curtain (45) and letterbox film bars (100+)!
+            canvas.sortingOrder = 40;
+            _sc101BubbleCanvas = canvas;
+        }
+
         private void SpawnSC101EmoteBubble(int npcId, float fallbackX, float fallbackY, int iconKind, float phaseOffset, float cyclePeriod)
         {
             if (_sc101AtmosphereRoot == null || _map == null) return;
-            Vector3 fallbackBase = TileFloatToWorld(fallbackX, fallbackY, 1.35f);
+            EnsureSC101BubbleCanvas();
+
+            Vector3 fallbackBase = TileFloatToWorld(fallbackX, fallbackY, 1.25f);
             Transform anchor = null;
             float headHeight = 1.44f;
             if (_sceneNpcs != null && _sceneNpcs.TryGetValue(npcId, out var npcGo) && npcGo != null)
@@ -1282,37 +1313,24 @@ namespace RainbowEngine.Unity.HD2D
                 if (bb != null && bb.WorldHeight > 0.2f) headHeight = bb.WorldHeight;
             }
 
-            var go = GameObject.CreatePrimitive(PrimitiveType.Quad);
-            go.name = $"SC101_EmoteBubble_{npcId}";
-            var col = go.GetComponent<Collider>();
-            if (col != null) Destroy(col);
-            go.transform.SetParent(_sc101AtmosphereRoot.transform, false);
-            go.transform.position = anchor != null ? anchor.TransformPoint(new Vector3(0f, headHeight, 0f)) : fallbackBase;
-            go.transform.rotation = Quaternion.Euler(43f, 0f, 0f);
-            go.transform.localScale = Vector3.zero;
+            var go = new GameObject($"SC101_EmoteBubble_{npcId}");
+            go.transform.SetParent(_sc101BubbleCanvas.transform, false);
+            var rt = go.AddComponent<RectTransform>();
+            rt.anchorMin = Vector2.zero;
+            rt.anchorMax = Vector2.zero;
+            rt.pivot = new Vector2(0.5f, 0f); // Bottom-center right at the bubble tail tip!
+            rt.sizeDelta = new Vector2(36f, 36f);
 
-            var shader = Shader.Find("Universal Render Pipeline/Unlit") ?? Shader.Find("Sprites/Default");
-            var mat = new Material(shader) { name = $"SC101_EmoteMat_{iconKind}" };
-            var tex = GetSharedEmoteBubbleTexture(iconKind);
-            if (mat.HasProperty("_BaseMap")) mat.SetTexture("_BaseMap", tex);
-            if (mat.HasProperty("_MainTex")) mat.SetTexture("_MainTex", tex);
-            if (mat.HasProperty("_Surface")) mat.SetFloat("_Surface", 1f);
-            if (mat.HasProperty("_Blend")) mat.SetFloat("_Blend", 0f);
-            if (mat.HasProperty("_SrcBlend")) mat.SetFloat("_SrcBlend", (float)UnityEngine.Rendering.BlendMode.SrcAlpha);
-            if (mat.HasProperty("_DstBlend")) mat.SetFloat("_DstBlend", (float)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
-            if (mat.HasProperty("_ZWrite")) mat.SetFloat("_ZWrite", 0f);
-            mat.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
-            mat.renderQueue = 3120;
-
-            var mr = go.GetComponent<MeshRenderer>();
-            mr.sharedMaterial = mat;
-            mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-            mr.receiveShadows = false;
+            var img = go.AddComponent<RawImage>();
+            img.texture = GetSharedEmoteBubbleTexture(iconKind);
+            img.raycastTarget = false;
+            go.SetActive(false);
 
             _sc101Bubbles.Add(new SC101EmoteBubble
             {
                 Root = go,
-                Mat = mat,
+                Rect = rt,
+                Image = img,
                 Anchor = anchor,
                 AnchorHeadHeight = headHeight,
                 FallbackPos = fallbackBase,
@@ -1488,48 +1506,63 @@ namespace RainbowEngine.Unity.HD2D
             if (npc != null) npc.localPosition = p0;
         }
 
-        private void UpdateSC101LivingEnsemble(float now)
+        private void SyncSC101BubblesOnCanvasRender()
         {
-            // Derive exact camera-aligned screen-up & forward vectors so bubbles sit DEAD-CENTER above every
-            // NPC's tilted billboard head with ZERO left/right perspective parallax across the 16:9 frame!
-            Transform camTf = _cameraRig != null ? _cameraRig.transform : (Camera.main != null ? Camera.main.transform : null);
-            Quaternion camRot = camTf != null ? camTf.rotation : Quaternion.Euler(43f, 0f, 0f);
-            Vector3 camUp = camRot * Vector3.up;
-            Vector3 camForward = camRot * Vector3.forward;
+            if (_sc101Bubbles.Count == 0 || _sc101BubbleCanvas == null) return;
+            Camera cam = _cameraRig != null ? _cameraRig.GetComponent<Camera>() : Camera.main;
+            if (cam == null) cam = Camera.main;
+            if (cam == null) return;
 
-            // 1. Update staggered emote speech bubbles (elastic pop-in, gentle bob, soft fade)
+            float now = Time.time;
+            float scaleFactor = Mathf.Max(0.5f, _sc101BubbleCanvas.scaleFactor);
+            float canvasH = _sc101BubbleCanvas.pixelRect.height / scaleFactor;
+            float uiScale = Mathf.Max(0.5f, canvasH / 720f);
+
             for (int i = 0; i < _sc101Bubbles.Count; i++)
             {
                 var b = _sc101Bubbles[i];
-                if (b?.Root == null) continue;
+                if (b?.Root == null || b.Rect == null) continue;
                 float cycleT = (now + b.PhaseOffset) % b.CyclePeriod;
                 if (cycleT > b.ActiveDuration)
                 {
                     if (b.Root.activeSelf) b.Root.SetActive(false);
                     continue;
                 }
+
+                Vector3 headTop = b.Anchor != null
+                    ? b.Anchor.TransformPoint(new Vector3(0f, b.AnchorHeadHeight * 1.02f, 0f))
+                    : b.FallbackPos;
+                // Normalized viewport projection (0..1) is 100% invariant to DPI scaleFactor, CanvasScaler, and resolution!
+                Vector3 vp = cam.WorldToViewportPoint(headTop);
+                if (vp.z <= 0.1f || vp.x < -0.04f || vp.x > 1.04f || vp.y < 0.10f || vp.y > 0.89f)
+                {
+                    if (b.Root.activeSelf) b.Root.SetActive(false);
+                    continue;
+                }
+
                 if (!b.Root.activeSelf) b.Root.SetActive(true);
                 float u = cycleT / b.ActiveDuration;
                 float pop = u < 0.18f
                     ? Mathf.Sin((u / 0.18f) * Mathf.PI * 0.62f) * 1.06f
                     : (u > 0.80f ? Mathf.Clamp01((1f - u) / 0.20f) : 1.0f);
-                float bob = Mathf.Sin(cycleT * 4.5f) * 0.055f;
-                Vector3 headTop = b.Anchor != null
-                    ? b.Anchor.TransformPoint(new Vector3(0f, b.AnchorHeadHeight, 0f))
-                    : b.FallbackPos;
-                // Pull slightly toward camera (-camForward * 0.36f) so raised walls directly north of indoor NPCs
-                // never clip the bubble, while lifting strictly along camUp for zero horizontal parallax drift!
-                b.Root.transform.position = headTop + camUp * (0.34f + bob + u * 0.06f) - camForward * 0.36f;
-                b.Root.transform.rotation = camRot;
-                b.Root.transform.localScale = Vector3.one * (0.62f * Mathf.Clamp(pop, 0f, 1.12f));
-                if (b.Mat != null && b.Mat.HasProperty("_BaseColor"))
+                float bobPx = Mathf.Sin(cycleT * 4.5f) * 3.0f + u * 4.0f;
+
+                Vector2 anchor = new Vector2(vp.x, vp.y);
+                b.Rect.anchorMin = anchor;
+                b.Rect.anchorMax = anchor;
+                b.Rect.anchoredPosition = new Vector2(0f, (5f + bobPx) * uiScale);
+                b.Rect.localScale = Vector3.one * (uiScale * Mathf.Clamp(pop, 0f, 1.12f));
+                if (b.Image != null)
                 {
                     float alpha = u < 0.12f ? (u / 0.12f) : (u > 0.80f ? (1f - u) / 0.20f : 1f);
-                    b.Mat.SetColor("_BaseColor", new Color(1f, 1f, 1f, Mathf.Clamp01(alpha)));
+                    b.Image.color = new Color(1f, 1f, 1f, Mathf.Clamp01(alpha));
                 }
             }
+        }
 
-            // 2. Update fluttering pixel butterflies (figure-8 flight + lively wing-flap)
+        private void UpdateSC101LivingEnsemble(float now)
+        {
+            // 1. Update fluttering pixel butterflies (figure-8 flight + lively wing-flap)
             for (int i = 0; i < _sc101Butterflies.Count; i++)
             {
                 var bf = _sc101Butterflies[i];
