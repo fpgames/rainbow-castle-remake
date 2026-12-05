@@ -168,17 +168,27 @@ namespace RainbowEngine.Unity.HD2D
             }
         }
 
-        public void StartNewGame(bool startPrologue)
+        private void ResetRuntimeBeforeSceneReload()
         {
+            _battlePresenter?.ForceAbortBattle();
             _cutsceneDirector?.ClearAll();
             _sceneSerialPaths.Clear();
+            PlaytestAgent?.CancelMovement("reset", "Game state reset", "reset");
+            _ui.SetHudVisible(true);
             _ui.SetFilmBars(false);
             _ui.HideStageEnding();
-            _ui.TitleOverlay?.Hide();
+            _ui.ShopOverlay?.Close();
+            _ui.PauseMenuOverlay?.Close();
             _ui.BlackNarrationOverlay?.Hide();
             _ui.HideDialogue();
             _activeVm = null;
             _currentYield = null;
+        }
+
+        public void StartNewGame(bool startPrologue)
+        {
+            ResetRuntimeBeforeSceneReload();
+            _ui.TitleOverlay?.Hide();
 
             _state = new GameState(PackId, _db.Manifest.FlagCount)
             {
@@ -229,14 +239,7 @@ namespace RainbowEngine.Unity.HD2D
 
         private void SkipOpeningCutscene()
         {
-            _cutsceneDirector?.ClearAll();
-            _sceneSerialPaths.Clear();
-            _ui.SetFilmBars(false);
-            _ui.HideStageEnding();
-            _ui.BlackNarrationOverlay?.Hide();
-            _ui.HideDialogue();
-            _activeVm = null;
-            _currentYield = null;
+            ResetRuntimeBeforeSceneReload();
 
             _state = new GameState(PackId, _db.Manifest.FlagCount)
             {
@@ -268,15 +271,8 @@ namespace RainbowEngine.Unity.HD2D
             var loaded = SaveSystem.LoadFromDirectory(SaveRootDir, slotIndex, _db);
             if (loaded?.State == null) return false;
 
-            _cutsceneDirector?.ClearAll();
-            _sceneSerialPaths.Clear();
-            _ui.SetFilmBars(false);
-            _ui.HideStageEnding();
+            ResetRuntimeBeforeSceneReload();
             _ui.TitleOverlay?.Hide();
-            _ui.BlackNarrationOverlay?.Hide();
-            _ui.HideDialogue();
-            _activeVm = null;
-            _currentYield = null;
 
             _state = loaded.State;
             _ui.SetState(_state);
@@ -287,15 +283,7 @@ namespace RainbowEngine.Unity.HD2D
 
         public void ReturnToTitleScreen()
         {
-            _cutsceneDirector?.ClearAll();
-            _sceneSerialPaths.Clear();
-            _ui.SetFilmBars(false);
-            _ui.HideStageEnding();
-            _activeVm = null;
-            _currentYield = null;
-            _ui.HideDialogue();
-            _ui.BlackNarrationOverlay?.Hide();
-            _ui.ShopOverlay?.Close();
+            ResetRuntimeBeforeSceneReload();
             _ui.TitleOverlay?.Show();
             HD2DAudioManager.Instance?.PlayFieldBgm(0, 250);
         }

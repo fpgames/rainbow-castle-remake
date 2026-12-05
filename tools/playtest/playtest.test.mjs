@@ -33,6 +33,7 @@ import {
   condenseStoryChapters,
   groupFindingsForHumans,
 } from "./publish_to_studio.mjs";
+import { unwrapUnityCommandJson } from "./unity_bridge.mjs";
 
 test("TypeSafeJevClient serializes JSON request matching OpenAPI /v1/systemone and tracks cost", async () => {
   let captured = null;
@@ -388,4 +389,19 @@ test("publish_to_studio collapses consecutive dialogues/battles and deduplicates
   assert.equal(cards.length, 2); // 2 repeated dialogue UI overlaps merged into 1 card + 1 UX confusion card!
   assert.equal(cards[0].count, 2);
   assert.match(buildHumanVerdict(summary, cards), /2 张地图/);
+});
+
+test("unwrapUnityCommandJson unwraps Unity Pipeline CLI v1.0.1 envelope and preserves flat JSON", () => {
+  const wrapped = `Connected to Unity\n${JSON.stringify({
+    success: true,
+    command: "rc.playtest_observe",
+    data: { result: { playing: true, mode: "Explore", scene: { id: 1003 } } },
+  })}`;
+  const unwrapped = unwrapUnityCommandJson(wrapped);
+  assert.equal(unwrapped.playing, true);
+  assert.equal(unwrapped.mode, "Explore");
+  assert.equal(unwrapped.scene.id, 1003);
+
+  const flat = JSON.stringify({ playing: true, mode: "Battle" });
+  assert.deepEqual(unwrapUnityCommandJson(flat), { playing: true, mode: "Battle" });
 });

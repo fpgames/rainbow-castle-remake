@@ -370,7 +370,13 @@ namespace RainbowEngine.Core.Scripting
                     case "info":
                     {
                         string text = cmd.Count >= 2 ? cmd[1] : "";
-                        return new ScriptYield { Kind = ScriptYieldKind.Info, Text = text };
+                        return new ScriptYield
+                        {
+                            Kind = ScriptYieldKind.Info,
+                            SpeakerId = -1,
+                            SpeakerName = "旁白",
+                            Text = text,
+                        };
                     }
 
                     case "choose":

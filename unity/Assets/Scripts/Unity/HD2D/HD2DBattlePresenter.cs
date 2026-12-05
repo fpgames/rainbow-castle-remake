@@ -865,6 +865,23 @@ namespace RainbowEngine.Unity.HD2D
             _onCompleted?.Invoke(outcome);
         }
 
+        /// <summary>
+        /// Immediately tears down any active battle stage, HUD, and coroutines without invoking
+        /// the battle completion callback. Used when starting a new game, loading a save,
+        /// skipping the opening, or returning to the title screen mid-battle.
+        /// </summary>
+        public void ForceAbortBattle()
+        {
+            StopAllCoroutines();
+            _session = null;
+            _outcomeShown = false;
+            _isPlayingAction = false;
+            _selectedEnemyIdx = 0;
+            _onCompleted = null;
+            _hud?.Hide();
+            _stage?.CloseStage();
+        }
+
         private HD2DBattleActorView GetActorView(bool isPlayer, int idx)
         {
             if (_stage == null || idx < 0) return null;

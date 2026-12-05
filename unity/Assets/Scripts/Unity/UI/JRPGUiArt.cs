@@ -127,9 +127,9 @@ namespace RainbowEngine.Unity.UI
                 name = "JRPG_RefRoyalSapphirePanel",
             };
 
-            Color topBlue = new Color(0.11f, 0.21f, 0.49f, 0.93f); // #1C357D luminous sapphire
-            Color midBlue = new Color(0.08f, 0.14f, 0.36f, 0.94f); // #14245C
-            Color botBlue = new Color(0.04f, 0.07f, 0.20f, 0.95f); // #0A1233 deep royal midnight
+            Color topBlue = new Color(0.11f, 0.21f, 0.49f, 0.985f); // #1C357D luminous sapphire (blocks ground bloom bleed)
+            Color midBlue = new Color(0.08f, 0.14f, 0.36f, 0.990f); // #14245C
+            Color botBlue = new Color(0.04f, 0.07f, 0.20f, 0.995f); // #0A1233 deep royal midnight
             Color silverHi = new Color(0.94f, 0.96f, 1.00f, 0.98f);
             Color silverMid = new Color(0.68f, 0.76f, 0.90f, 0.85f);
             Color outerDark = new Color(0.02f, 0.04f, 0.10f, 0.92f);

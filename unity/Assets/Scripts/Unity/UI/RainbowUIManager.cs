@@ -271,7 +271,7 @@ namespace RainbowEngine.Unity.UI
 
         private void BuildTopLeftLocationRibbon(Transform root)
         {
-            var panel = CreatePanel("LocationRibbon", root, new Vector2(0, 1), new Vector2(0, 1), new Vector2(0, 1), new Vector2(26, -22), new Vector2(560, 82), Color.white, true);
+            var panel = CreatePanel("LocationRibbon", root, new Vector2(0, 1), new Vector2(0, 1), new Vector2(0, 1), new Vector2(26, -22), new Vector2(608, 86), Color.white, true);
             _locationRibbonRoot = panel.gameObject;
             if (JRPGUiArt.RainbowCrest != null)
             {
@@ -288,14 +288,17 @@ namespace RainbowEngine.Unity.UI
                 cImg.preserveAspect = true;
             }
 
-            _locationText = CreateText("LocationText", panel.transform, new Vector2(74, -10), new Vector2(464, 34), 22, FontStyle.Normal, new Color(1f, 0.95f, 0.74f), TextAnchor.MiddleLeft);
+            _locationText = CreateText("LocationText", panel.transform, new Vector2(74, -10), new Vector2(514, 36), 21, FontStyle.Normal, new Color(1f, 0.95f, 0.74f), TextAnchor.MiddleLeft);
             _locationText.resizeTextForBestFit = true;
-            _locationText.resizeTextMinSize = 15;
-            _locationText.resizeTextMaxSize = 22;
+            _locationText.resizeTextMinSize = 13;
+            _locationText.resizeTextMaxSize = 21;
+            _locationText.lineSpacing = 1.0f;
             _locationText.horizontalOverflow = HorizontalWrapMode.Wrap;
             _locationText.verticalOverflow = VerticalWrapMode.Truncate;
-            _goldText = CreateText("GoldText", panel.transform, new Vector2(74, -44), new Vector2(210, 26), 18, FontStyle.Normal, ColGold, TextAnchor.MiddleLeft);
-            _sprintBadge = CreateText("SprintBadge", panel.transform, new Vector2(280, -44), new Vector2(258, 26), 16, FontStyle.Normal, ColTextSub, TextAnchor.MiddleRight);
+            _goldText = CreateText("GoldText", panel.transform, new Vector2(74, -48), new Vector2(214, 28), 18, FontStyle.Normal, ColGold, TextAnchor.MiddleLeft);
+            _goldText.verticalOverflow = VerticalWrapMode.Overflow;
+            _sprintBadge = CreateText("SprintBadge", panel.transform, new Vector2(292, -48), new Vector2(294, 28), 16, FontStyle.Normal, ColTextSub, TextAnchor.MiddleRight);
+            _sprintBadge.verticalOverflow = VerticalWrapMode.Overflow;
             _sprintBadge.text = "Shift 疾跑 · 滚轮缩放";
         }
 
@@ -810,7 +813,7 @@ namespace RainbowEngine.Unity.UI
 
             foreach (var member in _state.Party)
             {
-                var card = CreatePanel($"Party_{member.ActorId}", _partyStripRoot, new Vector2(0, 0), new Vector2(0, 0), new Vector2(0, 0), Vector2.zero, new Vector2(268, 96), ColNavyBg, true);
+                var card = CreatePanel($"Party_{member.ActorId}", _partyStripRoot, new Vector2(0, 0), new Vector2(0, 0), new Vector2(0, 0), Vector2.zero, new Vector2(268, 100), ColNavyBg, true);
                 _partyCardPool.Add(card.gameObject);
 
                 // Cropped pixel standing avatar
@@ -825,11 +828,15 @@ namespace RainbowEngine.Unity.UI
                 var raw = avGo.AddComponent<RawImage>();
                 ApplyFrontStandingSprite(raw, member.ActorId <= 5 ? member.ActorId : 1);
 
-                var nm = CreateText("Name", card, new Vector2(70, -8), new Vector2(188, 28), 20, FontStyle.Bold, Color.white, TextAnchor.MiddleLeft);
+                var nm = CreateText("Name", card, new Vector2(70, -7), new Vector2(188, 32), 18, FontStyle.Bold, Color.white, TextAnchor.MiddleLeft);
+                nm.resizeTextForBestFit = true;
+                nm.resizeTextMinSize = 13;
+                nm.resizeTextMaxSize = 18;
+                nm.verticalOverflow = VerticalWrapMode.Overflow;
                 nm.text = $"{member.Name}  Lv.{member.Level}";
 
-                CreateMiniBar(card, new Vector2(70, -40), new Vector2(184, 20), member.CurrentHp, member.MaxHp, ColHp, $"HP {member.CurrentHp}/{member.MaxHp}");
-                CreateMiniBar(card, new Vector2(70, -66), new Vector2(184, 18), member.CurrentMp, Mathf.Max(1, member.MaxMp), ColMp, $"MP {member.CurrentMp}/{member.MaxMp}");
+                CreateMiniBar(card, new Vector2(70, -42), new Vector2(184, 21), member.CurrentHp, member.MaxHp, ColHp, $"HP {member.CurrentHp}/{member.MaxHp}");
+                CreateMiniBar(card, new Vector2(70, -68), new Vector2(184, 19), member.CurrentMp, Mathf.Max(1, member.MaxMp), ColMp, $"MP {member.CurrentMp}/{member.MaxMp}");
             }
         }
 
@@ -839,12 +846,15 @@ namespace RainbowEngine.Unity.UI
             _dialogueRoot.SetActive(true);
             SyncPartyStripVisibility();
 
-            string speaker = string.IsNullOrEmpty(yieldData.SpeakerName) ? "旁白" : yieldData.SpeakerName;
+            bool isNarrator = yieldData.Kind == ScriptYieldKind.Info
+                || string.IsNullOrEmpty(yieldData.SpeakerName)
+                || yieldData.SpeakerName == "旁白";
+            string speaker = isNarrator ? "旁白" : yieldData.SpeakerName;
             _dlgNameText.text = speaker;
 
-            // Resolve speaker sprite portrait
+            // Resolve speaker sprite portrait (narrator / info lines must not borrow hero portrait)
             int spId = 0;
-            if (yieldData.SpeakerId == 0)
+            if (!isNarrator && yieldData.SpeakerId == 0)
             {
                 spId = _state.Party.Count > 0 ? Mathf.Clamp(_state.Party[0].ActorId, 1, 5) : 1;
             }
@@ -1084,6 +1094,10 @@ namespace RainbowEngine.Unity.UI
             fImg.color = fillCol;
 
             var txt = CreateText("Lbl", bg, Vector2.zero, size, 13, FontStyle.Bold, Color.white, TextAnchor.MiddleCenter);
+            txt.verticalOverflow = VerticalWrapMode.Overflow;
+            var ol = txt.gameObject.AddComponent<Outline>();
+            ol.effectColor = new Color(0.04f, 0.04f, 0.08f, 0.96f);
+            ol.effectDistance = new Vector2(1.2f, -1.2f);
             txt.text = label;
         }
 

@@ -18,6 +18,32 @@ function sleep(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
+/**
+ * Parses JSON output from `unity command ... --json` and unwraps the
+ * Unity Pipeline CLI v1.0.1 envelope `{ success, command, data: { result: {...} } }`
+ * while staying compatible with direct/flat JSON payloads.
+ */
+export function unwrapUnityCommandJson(rawStdout) {
+  const trimmed = String(rawStdout || "").trim();
+  const firstBrace = trimmed.indexOf("{");
+  const lastBrace = trimmed.lastIndexOf("}");
+  if (firstBrace < 0 || lastBrace <= firstBrace) {
+    throw new Error(`Unexpected non-JSON Unity CLI output: ${trimmed.slice(0, 400)}`);
+  }
+  const parsed = JSON.parse(trimmed.slice(firstBrace, lastBrace + 1));
+  if (
+    parsed &&
+    typeof parsed === "object" &&
+    parsed.data &&
+    typeof parsed.data === "object" &&
+    parsed.data.result &&
+    typeof parsed.data.result === "object"
+  ) {
+    return parsed.data.result;
+  }
+  return parsed;
+}
+
 export class UnityPlaytestBridge {
   constructor(options = {}) {
     this.repoRoot = options.repoRoot ?? process.cwd();
@@ -37,13 +63,7 @@ export class UnityPlaytestBridge {
     });
     const trimmed = String(stdout || "").trim();
     if (!parseJson) return { stdout: trimmed, stderr: String(stderr || "").trim() };
-    // Find last valid JSON line/block in case CLI prints a status line before JSON
-    const firstBrace = trimmed.indexOf("{");
-    const lastBrace = trimmed.lastIndexOf("}");
-    if (firstBrace >= 0 && lastBrace > firstBrace) {
-      return JSON.parse(trimmed.slice(firstBrace, lastBrace + 1));
-    }
-    throw new Error(`Unexpected non-JSON Unity CLI output: ${trimmed.slice(0, 400)}`);
+    return unwrapUnityCommandJson(trimmed);
   }
 
   async observe(includeTargets = true) {
