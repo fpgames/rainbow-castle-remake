@@ -931,5 +931,133 @@ namespace RainbowEngine.Core.Tests
                 HD2DSpriteSource.SetUseHDAssets(prevHd, notify: false);
             }
         }
+
+        [Test]
+        public void HD2D_AllTilesets_BillboardPropsAndCutoutAssets_Valid()
+        {
+            // 1. Overworld (mappic 1): trees, bushes, cacti, snow mountains, towers must be billboard props (zero extruded boxes!)
+            int[] m1Expected = { 23, 30, 31, 38, 39, 46, 47, 54, 55, 61 };
+            foreach (int tid in m1Expected)
+            {
+                var rule = _db.GetBillboardPropRule(1, tid);
+                Assert.IsNotNull(rule, $"mappic 1 tile {tid} must be registered as a billboardProp");
+                Assert.IsNotNull(Resources.Load<Texture2D>($"Retro/props/m1_t{tid}"), $"Missing Retro/props/m1_t{tid}");
+                Assert.IsNotNull(Resources.Load<Texture2D>($"HD/props/m1_t{tid}"), $"Missing HD/props/m1_t{tid}");
+                Assert.IsNotNull(Resources.Load<Texture2D>($"NeoPixelNormals/HD/props/m1_t{tid}_nrm"), $"Missing NeoPixelNormals/HD/props/m1_t{tid}_nrm");
+            }
+            Assert.IsTrue(_db.GetBillboardPropRule(1, 39).WalkableFoliage);
+            Assert.IsTrue(_db.GetBillboardPropRule(1, 46).WalkableFoliage);
+            Assert.IsTrue(_db.GetBillboardPropRule(1, 47).WalkableFoliage);
+
+            // 2. Town/Castle/Interior (mappic 2): pots, boulders, signposts, closed chests, stools, crates, stumps, fences, thrones, statues
+            int[] m2NewExpected = { 74, 76, 78, 84, 93, 94, 95, 104, 105, 106, 107, 108, 109, 110, 111, 124 };
+            foreach (int tid in m2NewExpected)
+            {
+                var rule = _db.GetBillboardPropRule(2, tid);
+                Assert.IsNotNull(rule, $"mappic 2 tile {tid} must be registered as a billboardProp");
+                Assert.IsNotNull(Resources.Load<Texture2D>($"Retro/props/m2_t{tid}"), $"Missing Retro/props/m2_t{tid}");
+                Assert.IsNotNull(Resources.Load<Texture2D>($"HD/props/m2_t{tid}"), $"Missing HD/props/m2_t{tid}");
+                Assert.IsNotNull(Resources.Load<Texture2D>($"NeoPixelNormals/HD/props/m2_t{tid}_nrm"), $"Missing NeoPixelNormals/HD/props/m2_t{tid}_nrm");
+            }
+            Assert.IsNotNull(Resources.Load<Texture2D>("Retro/props/m2_tall_118_119"), "Missing Retro gargoyle statue cutout");
+            Assert.IsNotNull(Resources.Load<Texture2D>("HD/props/m2_tall_118_119"), "Missing HD gargoyle statue cutout");
+            Assert.IsNotNull(Resources.Load<Texture2D>("NeoPixelNormals/HD/props/m2_tall_118_119_nrm"), "Missing HD gargoyle statue normal");
+
+            // 3. Dungeon/Forest/Tower (mappic 3): closed & open chests
+            foreach (int tid in new[] { 53, 54 })
+            {
+                var rule = _db.GetBillboardPropRule(3, tid);
+                Assert.IsNotNull(rule, $"mappic 3 tile {tid} must be registered as a billboardProp");
+                Assert.IsNotNull(Resources.Load<Texture2D>($"Retro/props/m3_t{tid}"), $"Missing Retro/props/m3_t{tid}");
+                Assert.IsNotNull(Resources.Load<Texture2D>($"HD/props/m3_t{tid}"), $"Missing HD/props/m3_t{tid}");
+                Assert.IsNotNull(Resources.Load<Texture2D>($"NeoPixelNormals/HD/props/m3_t{tid}_nrm"), $"Missing NeoPixelNormals/HD/props/m3_t{tid}_nrm");
+            }
+
+            // 4. Every configured billboardProp across all 3 tilesets must have valid Retro + HD + Normal assets
+            foreach (var kv in _db.TileProfiles.Tilesets)
+            {
+                int mpId = int.Parse(kv.Key);
+                foreach (var rule in kv.Value.BillboardProps)
+                {
+                    string key = $"m{mpId}_t{rule.TileId}";
+                    Assert.IsNotNull(Resources.Load<Texture2D>($"Retro/props/{key}"), $"Missing Retro/props/{key}");
+                    Assert.IsNotNull(Resources.Load<Texture2D>($"HD/props/{key}"), $"Missing HD/props/{key}");
+                    Assert.IsNotNull(Resources.Load<Texture2D>($"NeoPixelNormals/HD/props/{key}_nrm"), $"Missing normal for {key}");
+                }
+            }
+
+            // 5. Occlusion silhouette whitelist must cover ALL 4 chest props without leaking onto m1_t54 / m2_t54 trees/bushes
+            Assert.IsTrue(HD2DPropBillboard.ShouldEnableOcclusionSilhouette("Retro/props/m2_t84"));
+            Assert.IsTrue(HD2DPropBillboard.ShouldEnableOcclusionSilhouette("Retro/props/m2_t85"));
+            Assert.IsTrue(HD2DPropBillboard.ShouldEnableOcclusionSilhouette("Retro/props/m3_t53"));
+            Assert.IsTrue(HD2DPropBillboard.ShouldEnableOcclusionSilhouette("Retro/props/m3_t54"));
+            Assert.IsFalse(HD2DPropBillboard.ShouldEnableOcclusionSilhouette("Retro/props/m1_t54"));
+            Assert.IsFalse(HD2DPropBillboard.ShouldEnableOcclusionSilhouette("Retro/props/m2_t54"));
+            Assert.IsFalse(HD2DPropBillboard.ShouldEnableOcclusionSilhouette("Retro/props/m1_t38"));
+            Assert.IsFalse(HD2DPropBillboard.ShouldEnableOcclusionSilhouette("Retro/props/m2_t105"));
+            Assert.IsFalse(HD2DPropBillboard.ShouldEnableOcclusionSilhouette("Retro/props/m2_t124"));
+
+            // 6. Verify live scene builds spawn expected billboards across all 3 tilesets (SC1006 overworld, SC1007 village, SC1003 palace, SC1008 forest)
+            int[] sampleScenes = { 1006, 1007, 1003, 1008 };
+            foreach (int sid in sampleScenes)
+            {
+                var built = HD2DMapBuilder.BuildScene(_db, sid);
+                Assert.IsNotNull(built, $"BuildScene failed for SC{sid}");
+                try
+                {
+                    var props = built.Root.GetComponentsInChildren<HD2DPropBillboard>(true);
+                    Assert.Greater(props.Length, 0, $"SC{sid} must spawn HD2DPropBillboard instances");
+                    foreach (var p in props)
+                    {
+                        var mr = p.GetComponent<MeshRenderer>();
+                        Assert.IsNotNull(mr, $"SC{sid} prop {p.name} missing MeshRenderer");
+                        Assert.IsNotNull(mr.sharedMaterial, $"SC{sid} prop {p.name} missing Material");
+                        Assert.IsNotNull(mr.sharedMaterial.GetTexture("_BaseMap"), $"SC{sid} prop {p.name} ({p.ResourcePath}) missing _BaseMap texture");
+                    }
+                    if (sid == 1003)
+                    {
+                        bool hasStatue = false;
+                        bool hasThrone = false;
+                        foreach (var p in props)
+                        {
+                            if (p.ResourcePath == "Retro/props/m2_tall_118_119") hasStatue = true;
+                            if (p.ResourcePath == "Retro/props/m2_t124") hasThrone = true;
+                        }
+                        Assert.IsTrue(hasStatue, "SC1003 must spawn 2-tile tall gargoyle statues (m2_tall_118_119)");
+                        Assert.IsTrue(hasThrone, "SC1003 must spawn royal throne billboard (m2_t124)");
+                    }
+                    if (sid == 1006)
+                    {
+                        bool hasPalm = false;
+                        bool hasPine = false;
+                        foreach (var p in props)
+                        {
+                            if (p.ResourcePath == "Retro/props/m1_t38") hasPalm = true;
+                            if (p.ResourcePath == "Retro/props/m1_t46")
+                            {
+                                hasPine = true;
+                                Assert.IsTrue(p.IsWalkableFoliage, "Overworld pine m1_t46 must be walkable foliage");
+                                Assert.Greater(p.WorldHeight, 0.9f, "Overworld pine m1_t46 must not be clamped to low flower height");
+                            }
+                        }
+                        Assert.IsTrue(hasPalm, "SC1006 must spawn overworld palm tree billboards (m1_t38)");
+                        Assert.IsTrue(hasPine, "SC1006 must spawn overworld pine tree billboards (m1_t46)");
+                    }
+                    if (sid == 1008)
+                    {
+                        bool hasDungeonChest = false;
+                        foreach (var p in props)
+                        {
+                            if (p.ResourcePath == "Retro/props/m3_t54") hasDungeonChest = true;
+                        }
+                        Assert.IsTrue(hasDungeonChest, "SC1008 forest must spawn dungeon open chest billboard (m3_t54)");
+                    }
+                }
+                finally
+                {
+                    UnityEngine.Object.DestroyImmediate(built.Root);
+                }
+            }
+        }
     }
 }

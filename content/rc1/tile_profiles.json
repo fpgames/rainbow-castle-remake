@@ -23,24 +23,87 @@
         20,
         21
       ],
-      "furniture": [
-        61
-      ],
-      "solidFurniture": [
-        30,
-        31
-      ],
+      "furniture": [],
+      "solidFurniture": [],
       "fences": [],
-      "walls": [
-        38,
-        54,
-        55
-      ],
-      "tallWalls": [
-        23
-      ],
+      "walls": [],
+      "tallWalls": [],
       "blockedOnlyWalls": [],
-      "billboardProps": []
+      "billboardProps": [
+        {
+          "tileId": 23,
+          "bgTile": 1,
+          "scaleW": 1.22,
+          "scaleH": 1.32,
+          "name": "Overworld_SnowMountain"
+        },
+        {
+          "tileId": 30,
+          "bgTile": 1,
+          "scaleW": 1.1,
+          "scaleH": 1.18,
+          "name": "Overworld_TreeRound"
+        },
+        {
+          "tileId": 31,
+          "bgTile": 1,
+          "scaleW": 1.02,
+          "scaleH": 1.14,
+          "name": "Overworld_Cactus"
+        },
+        {
+          "tileId": 38,
+          "bgTile": 1,
+          "scaleW": 1.12,
+          "scaleH": 1.22,
+          "name": "Overworld_PalmTree"
+        },
+        {
+          "tileId": 39,
+          "bgTile": 1,
+          "scaleW": 0.96,
+          "scaleH": 0.8,
+          "name": "Overworld_FloweringBush",
+          "walkableFoliage": true
+        },
+        {
+          "tileId": 46,
+          "bgTile": 1,
+          "scaleW": 0.96,
+          "scaleH": 1.08,
+          "name": "Overworld_PineTree",
+          "walkableFoliage": true
+        },
+        {
+          "tileId": 47,
+          "bgTile": 1,
+          "scaleW": 0.92,
+          "scaleH": 0.76,
+          "name": "Overworld_Mushrooms",
+          "walkableFoliage": true
+        },
+        {
+          "tileId": 54,
+          "bgTile": 1,
+          "scaleW": 1.12,
+          "scaleH": 1.2,
+          "name": "Overworld_TreeBroadleaf"
+        },
+        {
+          "tileId": 55,
+          "bgTile": 1,
+          "scaleW": 1.06,
+          "scaleH": 1.06,
+          "name": "Overworld_BushRound"
+        },
+        {
+          "tileId": 61,
+          "bgTile": 1,
+          "scaleW": 1.1,
+          "scaleH": 1.22,
+          "name": "Overworld_StoneTower"
+        }
+      ]
     },
     "2": {
       "name": "town_castle_interior",
@@ -72,29 +135,12 @@
         125
       ],
       "solidFurniture": [
-        74,
-        76,
-        78,
-        84,
-        93,
-        94,
-        95,
         96,
         99,
         100,
-        101,
-        124
+        101
       ],
-      "fences": [
-        104,
-        105,
-        106,
-        107,
-        108,
-        109,
-        110,
-        111
-      ],
+      "fences": [],
       "walls": [
         56,
         57
@@ -110,7 +156,6 @@
         33,
         102,
         103,
-        118,
         119
       ],
       "blockedOnlyWalls": [],
@@ -134,14 +179,16 @@
           "bgTile": 1,
           "scaleW": 0.94,
           "scaleH": 0.72,
-          "name": "Flowers_Purple"
+          "name": "Flowers_Purple",
+          "walkableFoliage": true
         },
         {
           "tileId": 47,
           "bgTile": 1,
           "scaleW": 0.94,
           "scaleH": 0.72,
-          "name": "Flowers_Red"
+          "name": "Flowers_Red",
+          "walkableFoliage": true
         },
         {
           "tileId": 54,
@@ -186,11 +233,95 @@
           "name": "Sign_Item"
         },
         {
+          "tileId": 74,
+          "bgTile": 0,
+          "scaleW": 0.94,
+          "scaleH": 1.0,
+          "name": "Outdoor_ClayPot"
+        },
+        {
           "tileId": 75,
           "bgTile": 4,
           "scaleW": 1.04,
           "scaleH": 1.08,
           "name": "Stone_Well"
+        },
+        {
+          "tileId": 76,
+          "bgTile": 0,
+          "scaleW": 1.02,
+          "scaleH": 1.02,
+          "name": "Outdoor_Boulder"
+        },
+        {
+          "tileId": 78,
+          "bgTile": 0,
+          "scaleW": 0.96,
+          "scaleH": 1.08,
+          "name": "Wood_Signpost"
+        },
+        {
+          "tileId": 95,
+          "bgTile": 1,
+          "scaleW": 0.96,
+          "scaleH": 0.96,
+          "name": "Tree_Stump"
+        },
+        {
+          "tileId": 104,
+          "bgTile": 1,
+          "scaleW": 1.04,
+          "scaleH": 0.88,
+          "name": "Wood_Fence_TL"
+        },
+        {
+          "tileId": 105,
+          "bgTile": 1,
+          "scaleW": 1.04,
+          "scaleH": 0.88,
+          "name": "Wood_Fence_H"
+        },
+        {
+          "tileId": 106,
+          "bgTile": 1,
+          "scaleW": 1.04,
+          "scaleH": 0.88,
+          "name": "Wood_Fence_TR"
+        },
+        {
+          "tileId": 107,
+          "bgTile": 1,
+          "scaleW": 1.04,
+          "scaleH": 0.88,
+          "name": "Wood_Fence_V"
+        },
+        {
+          "tileId": 108,
+          "bgTile": 1,
+          "scaleW": 1.04,
+          "scaleH": 0.88,
+          "name": "Wood_Fence_EndL"
+        },
+        {
+          "tileId": 109,
+          "bgTile": 1,
+          "scaleW": 1.04,
+          "scaleH": 0.88,
+          "name": "Wood_Fence_BR"
+        },
+        {
+          "tileId": 110,
+          "bgTile": 1,
+          "scaleW": 1.04,
+          "scaleH": 0.88,
+          "name": "Wood_Fence_BL"
+        },
+        {
+          "tileId": 111,
+          "bgTile": 1,
+          "scaleW": 1.04,
+          "scaleH": 0.88,
+          "name": "Wood_Fence_EndR"
         },
         {
           "tileId": 63,
@@ -249,6 +380,13 @@
           "name": "Crystal_Altar"
         },
         {
+          "tileId": 84,
+          "bgTile": 53,
+          "scaleW": 0.94,
+          "scaleH": 0.98,
+          "name": "Treasure_Chest_Closed"
+        },
+        {
           "tileId": 85,
           "bgTile": 53,
           "scaleW": 0.94,
@@ -270,6 +408,27 @@
           "name": "Chair_Down"
         },
         {
+          "tileId": 93,
+          "bgTile": 53,
+          "scaleW": 0.92,
+          "scaleH": 0.92,
+          "name": "Wooden_Stools"
+        },
+        {
+          "tileId": 94,
+          "bgTile": 53,
+          "scaleW": 0.96,
+          "scaleH": 0.98,
+          "name": "Supply_Crate"
+        },
+        {
+          "tileId": 124,
+          "bgTile": 113,
+          "scaleW": 1.04,
+          "scaleH": 1.18,
+          "name": "Royal_Throne"
+        },
+        {
           "tileId": 125,
           "bgTile": 53,
           "scaleW": 0.98,
@@ -284,10 +443,7 @@
       "furnitureHeight": 0.42,
       "water": [],
       "furniture": [],
-      "solidFurniture": [
-        53,
-        54
-      ],
+      "solidFurniture": [],
       "fences": [],
       "walls": [
         2,
@@ -332,7 +488,22 @@
       "blockedOnlyWalls": [
         47
       ],
-      "billboardProps": []
+      "billboardProps": [
+        {
+          "tileId": 53,
+          "bgTile": 0,
+          "scaleW": 0.94,
+          "scaleH": 0.98,
+          "name": "Dungeon_Chest_Closed"
+        },
+        {
+          "tileId": 54,
+          "bgTile": 0,
+          "scaleW": 0.94,
+          "scaleH": 0.98,
+          "name": "Dungeon_Chest_Open"
+        }
+      ]
     }
   }
 }

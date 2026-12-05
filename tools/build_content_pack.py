@@ -207,34 +207,69 @@ flags_out = [
 ]
 
 # 9. tile_profiles.json (Data-driven 3D semantic elevation + angled HD-2D billboard props per tileset)
-# Format of billboardProps entries: { tileId, bgTile, scaleW, scaleH, yOffset }
+# Format of billboardProps entries: { tileId, bgTile (0 = auto-detect nearby floor), scaleW, scaleH, name, walkableFoliage? }
+M1_BILLBOARD_PROPS = [
+    {"tileId": 23, "bgTile": 1, "scaleW": 1.22, "scaleH": 1.32, "name": "Overworld_SnowMountain"},
+    {"tileId": 30, "bgTile": 1, "scaleW": 1.10, "scaleH": 1.18, "name": "Overworld_TreeRound"},
+    {"tileId": 31, "bgTile": 1, "scaleW": 1.02, "scaleH": 1.14, "name": "Overworld_Cactus"},
+    {"tileId": 38, "bgTile": 1, "scaleW": 1.12, "scaleH": 1.22, "name": "Overworld_PalmTree"},
+    {"tileId": 39, "bgTile": 1, "scaleW": 0.96, "scaleH": 0.80, "name": "Overworld_FloweringBush", "walkableFoliage": True},
+    {"tileId": 46, "bgTile": 1, "scaleW": 0.96, "scaleH": 1.08, "name": "Overworld_PineTree", "walkableFoliage": True},
+    {"tileId": 47, "bgTile": 1, "scaleW": 0.92, "scaleH": 0.76, "name": "Overworld_Mushrooms", "walkableFoliage": True},
+    {"tileId": 54, "bgTile": 1, "scaleW": 1.12, "scaleH": 1.20, "name": "Overworld_TreeBroadleaf"},
+    {"tileId": 55, "bgTile": 1, "scaleW": 1.06, "scaleH": 1.06, "name": "Overworld_BushRound"},
+    {"tileId": 61, "bgTile": 1, "scaleW": 1.10, "scaleH": 1.22, "name": "Overworld_StoneTower"},
+]
+
 M2_BILLBOARD_PROPS = [
     # Outdoor foliage & flowers (stand upright at 28-deg on clean grass t1)
     {"tileId": 30, "bgTile": 1,  "scaleW": 1.05, "scaleH": 1.05, "name": "Bush_Hedge"},
     {"tileId": 31, "bgTile": 1,  "scaleW": 1.05, "scaleH": 1.05, "name": "Bush_Dark"},
-    {"tileId": 39, "bgTile": 1,  "scaleW": 0.94, "scaleH": 0.72, "name": "Flowers_Purple"},
-    {"tileId": 47, "bgTile": 1,  "scaleW": 0.94, "scaleH": 0.72, "name": "Flowers_Red"},
+    {"tileId": 39, "bgTile": 1,  "scaleW": 0.94, "scaleH": 0.72, "name": "Flowers_Purple", "walkableFoliage": True},
+    {"tileId": 47, "bgTile": 1,  "scaleW": 0.94, "scaleH": 0.72, "name": "Flowers_Red", "walkableFoliage": True},
     {"tileId": 54, "bgTile": 1,  "scaleW": 1.10, "scaleH": 1.12, "name": "Bush_Round"},
     {"tileId": 55, "bgTile": 1,  "scaleW": 1.10, "scaleH": 1.12, "name": "Bush_Tall"},
-    # Outdoor village props on sand (t3/t4)
+    # Outdoor village props on sand/grass
     {"tileId": 58, "bgTile": 3,  "scaleW": 0.96, "scaleH": 1.08, "name": "Sign_Inn"},
     {"tileId": 59, "bgTile": 3,  "scaleW": 0.96, "scaleH": 1.08, "name": "Sign_Armor"},
     {"tileId": 60, "bgTile": 3,  "scaleW": 0.96, "scaleH": 1.08, "name": "Sign_Weapon"},
     {"tileId": 61, "bgTile": 3,  "scaleW": 0.96, "scaleH": 1.08, "name": "Sign_Item"},
+    {"tileId": 74, "bgTile": 0,  "scaleW": 0.94, "scaleH": 1.00, "name": "Outdoor_ClayPot"},
     {"tileId": 75, "bgTile": 4,  "scaleW": 1.04, "scaleH": 1.08, "name": "Stone_Well"},
-    # Indoor props on red carpet (t53): barrels, firewood, tables, chairs, sacks, chests, altars, potion tables
-    {"tileId": 63,  "bgTile": 53, "scaleW": 0.96, "scaleH": 0.96, "name": "Firewood_Stack"},
-    {"tileId": 66,  "bgTile": 53, "scaleW": 0.96, "scaleH": 1.04, "name": "Wooden_Barrel"},
-    {"tileId": 68,  "bgTile": 53, "scaleW": 1.02, "scaleH": 0.98, "name": "Round_Table"},
-    {"tileId": 69,  "bgTile": 53, "scaleW": 1.02, "scaleH": 0.98, "name": "Square_Table"},
-    {"tileId": 70,  "bgTile": 53, "scaleW": 0.86, "scaleH": 0.94, "name": "Chair_Left"},
-    {"tileId": 71,  "bgTile": 53, "scaleW": 0.86, "scaleH": 0.94, "name": "Chair_Right"},
-    {"tileId": 77,  "bgTile": 53, "scaleW": 0.92, "scaleH": 0.98, "name": "Flour_Sack"},
-    {"tileId": 79,  "bgTile": 53, "scaleW": 0.96, "scaleH": 1.06, "name": "Crystal_Altar"},
-    {"tileId": 85,  "bgTile": 53, "scaleW": 0.94, "scaleH": 0.98, "name": "Treasure_Chest"},
-    {"tileId": 91,  "bgTile": 53, "scaleW": 0.86, "scaleH": 0.94, "name": "Chair_Up"},
-    {"tileId": 92,  "bgTile": 53, "scaleW": 0.86, "scaleH": 0.94, "name": "Chair_Down"},
-    {"tileId": 125, "bgTile": 53, "scaleW": 0.98, "scaleH": 1.02, "name": "Potion_Table"},
+    {"tileId": 76, "bgTile": 0,  "scaleW": 1.02, "scaleH": 1.02, "name": "Outdoor_Boulder"},
+    {"tileId": 78, "bgTile": 0,  "scaleW": 0.96, "scaleH": 1.08, "name": "Wood_Signpost"},
+    {"tileId": 95, "bgTile": 1,  "scaleW": 0.96, "scaleH": 0.96, "name": "Tree_Stump"},
+    # Wooden fences (transparent cutouts on grass instead of solid grass-sided 3D cubes)
+    {"tileId": 104, "bgTile": 1, "scaleW": 1.04, "scaleH": 0.88, "name": "Wood_Fence_TL"},
+    {"tileId": 105, "bgTile": 1, "scaleW": 1.04, "scaleH": 0.88, "name": "Wood_Fence_H"},
+    {"tileId": 106, "bgTile": 1, "scaleW": 1.04, "scaleH": 0.88, "name": "Wood_Fence_TR"},
+    {"tileId": 107, "bgTile": 1, "scaleW": 1.04, "scaleH": 0.88, "name": "Wood_Fence_V"},
+    {"tileId": 108, "bgTile": 1, "scaleW": 1.04, "scaleH": 0.88, "name": "Wood_Fence_EndL"},
+    {"tileId": 109, "bgTile": 1, "scaleW": 1.04, "scaleH": 0.88, "name": "Wood_Fence_BR"},
+    {"tileId": 110, "bgTile": 1, "scaleW": 1.04, "scaleH": 0.88, "name": "Wood_Fence_BL"},
+    {"tileId": 111, "bgTile": 1, "scaleW": 1.04, "scaleH": 0.88, "name": "Wood_Fence_EndR"},
+    # Indoor props on red carpet (t53) & royal carpet (t113)
+    {"tileId": 63,  "bgTile": 53,  "scaleW": 0.96, "scaleH": 0.96, "name": "Firewood_Stack"},
+    {"tileId": 66,  "bgTile": 53,  "scaleW": 0.96, "scaleH": 1.04, "name": "Wooden_Barrel"},
+    {"tileId": 68,  "bgTile": 53,  "scaleW": 1.02, "scaleH": 0.98, "name": "Round_Table"},
+    {"tileId": 69,  "bgTile": 53,  "scaleW": 1.02, "scaleH": 0.98, "name": "Square_Table"},
+    {"tileId": 70,  "bgTile": 53,  "scaleW": 0.86, "scaleH": 0.94, "name": "Chair_Left"},
+    {"tileId": 71,  "bgTile": 53,  "scaleW": 0.86, "scaleH": 0.94, "name": "Chair_Right"},
+    {"tileId": 77,  "bgTile": 53,  "scaleW": 0.92, "scaleH": 0.98, "name": "Flour_Sack"},
+    {"tileId": 79,  "bgTile": 53,  "scaleW": 0.96, "scaleH": 1.06, "name": "Crystal_Altar"},
+    {"tileId": 84,  "bgTile": 53,  "scaleW": 0.94, "scaleH": 0.98, "name": "Treasure_Chest_Closed"},
+    {"tileId": 85,  "bgTile": 53,  "scaleW": 0.94, "scaleH": 0.98, "name": "Treasure_Chest"},
+    {"tileId": 91,  "bgTile": 53,  "scaleW": 0.86, "scaleH": 0.94, "name": "Chair_Up"},
+    {"tileId": 92,  "bgTile": 53,  "scaleW": 0.86, "scaleH": 0.94, "name": "Chair_Down"},
+    {"tileId": 93,  "bgTile": 53,  "scaleW": 0.92, "scaleH": 0.92, "name": "Wooden_Stools"},
+    {"tileId": 94,  "bgTile": 53,  "scaleW": 0.96, "scaleH": 0.98, "name": "Supply_Crate"},
+    {"tileId": 124, "bgTile": 113, "scaleW": 1.04, "scaleH": 1.18, "name": "Royal_Throne"},
+    {"tileId": 125, "bgTile": 53,  "scaleW": 0.98, "scaleH": 1.02, "name": "Potion_Table"},
+]
+
+M3_BILLBOARD_PROPS = [
+    {"tileId": 53, "bgTile": 0, "scaleW": 0.94, "scaleH": 0.98, "name": "Dungeon_Chest_Closed"},
+    {"tileId": 54, "bgTile": 0, "scaleW": 0.94, "scaleH": 0.98, "name": "Dungeon_Chest_Open"},
 ]
 
 # Auto-extract pixel-exact alpha-cutout prop PNGs via background tile subtraction + border flood-fill
@@ -305,12 +340,17 @@ def export_billboard_prop_cutouts():
                     q.append((nx, ny))
         return im
 
+    # Preserve existing Retro cutouts and generate only missing/requested M2 legacy props safely (bgTile == 0 -> sand t4)
+    legacy_m2_tids = {30, 31, 39, 47, 54, 55, 58, 59, 60, 61, 63, 66, 68, 69, 70, 71, 75, 77, 79, 85, 91, 92, 125}
     for spec in M2_BILLBOARD_PROPS:
         tid = spec["tileId"]
-        bg_tid = spec["bgTile"]
+        out_path = os.path.join(out_dir, f"m2_t{tid}.png")
+        if tid not in legacy_m2_tids and os.path.exists(out_path):
+            continue
+        bg_tid = spec["bgTile"] if spec["bgTile"] > 0 else 4
         mode = "well_sand" if tid == 75 else ("sign_grass" if tid in (58, 59, 60, 61) else "default")
         im = cutout_image(grab_tile(tid), grab_tile(bg_tid), mode=mode)
-        im.save(os.path.join(out_dir, f"m2_t{tid}.png"))
+        im.save(out_path)
 
     # Multi-tile composite HD-2D billboards: 2-tile wide Beds & 2-tile tall Castle Pillars
     bg_carpet = grab_tile(53)
@@ -341,13 +381,13 @@ tile_profiles = {
             "tallWallHeight": 0.62,
             "furnitureHeight": 0.40,
             "water": [5, 6, 7, 10, 11, 12, 13, 18, 19, 20, 21],
-            "furniture": [61],
-            "solidFurniture": [30, 31],
+            "furniture": [],
+            "solidFurniture": [],
             "fences": [],
-            "walls": [38, 54, 55],
-            "tallWalls": [23],
+            "walls": [],
+            "tallWalls": [],
             "blockedOnlyWalls": [],
-            "billboardProps": [],
+            "billboardProps": M1_BILLBOARD_PROPS,
         },
         "2": {
             "name": "town_castle_interior",
@@ -357,10 +397,10 @@ tile_profiles = {
             "furnitureHeight": 0.42,
             "water": [5, 6, 7, 12, 13, 14, 15, 20, 21, 22, 23],
             "furniture": [67, 79, 80, 83, 85, 86, 87, 125],
-            "solidFurniture": [74, 76, 78, 84, 93, 94, 95, 96, 99, 100, 101, 124],
-            "fences": [104, 105, 106, 107, 108, 109, 110, 111],
+            "solidFurniture": [96, 99, 100, 101],
+            "fences": [],
             "walls": [56, 57],
-            "tallWalls": [24, 25, 26, 27, 28, 29, 32, 33, 102, 103, 118, 119],
+            "tallWalls": [24, 25, 26, 27, 28, 29, 32, 33, 102, 103, 119],
             "blockedOnlyWalls": [],
             "billboardProps": M2_BILLBOARD_PROPS,
         },
@@ -370,12 +410,12 @@ tile_profiles = {
             "furnitureHeight": 0.42,
             "water": [],
             "furniture": [],
-            "solidFurniture": [53, 54],
+            "solidFurniture": [],
             "fences": [],
             "walls": [2, 3, 4, 8, 9, 10, 11, 12, 18, 19, 20, 24, 25, 26, 27, 28, 29, 32, 33, 34, 35, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 48, 49, 50, 51, 52, 55],
             "tallWalls": [],
             "blockedOnlyWalls": [47],
-            "billboardProps": [],
+            "billboardProps": M3_BILLBOARD_PROPS,
         },
     },
 }
