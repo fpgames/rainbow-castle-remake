@@ -2,7 +2,7 @@
   "id": "special_30",
   "category": "specials",
   "kind": "single",
-  "name": "大型精灵 #30 (Boss/雕像)",
+  "name": "天空彩虹城堡浮空岛 #30 (铃兰之剑 NeoPixel)",
   "spriteId": 30,
   "sourceFile": "unity/Assets/Resources/Retro/sprite/30.png",
   "w": 112,
@@ -22,7 +22,7 @@
   },
   "ref": "art-hd/full/specials/special_30/ref.png",
   "status": "done",
-  "prompt": "Identified subject: 大型精灵 #30 (Boss/雕像) (large HD-2D statue/airship/giant boss sprite) [large_special].\nMust preserve: exact architectural/mechanical/boss geometry, symmetry, and silhouette outline.\nTarget HD-2D detail: fine carved stonework, wood/metal hull rivets, sail weave, or dramatic boss shading in crisp pixel clusters.\nStrictly avoid: no text, no frame, no ground shadow, no outer glow, no blur, no soft anti-aliased fringes; never draw double outlines or shifted ghost edges inside the silhouette.\nPixel art sprite redraw. The image shows ONE game RPG sprite / animation strip sprite on a flat magenta background, drawn as big square pixels: a 224x224 pixel grid where every pixel is a 4x4 block.\nRedraw this exact RPG sprite / animation strip as a higher-quality HD-2D style pixel art sprite on the SAME 224x224 pixel grid (same block size, same position in the image).\nKeep: identical pose, silhouette, proportions, shape, outfit/armor/features and their colors; keep the dark outline exactly where it is; keep the flat magenta background (#ff00ff) everywhere outside the RPG sprite / animation strip; no new accessories or weapons, no text, no frame, no ground shadow, no glow, no gradients, no blur, no soft anti-aliased edges, no painterly brushwork.\nImprove: cleaner shading with 2-3 tone ramps of the existing colors, crisp highlights, clearer eyes/details, material texture and depth — it must stay clearly recognizable as the exact same RPG sprite / animation strip.\nOutput must be crisp pixel art made of uniform square blocks.\nProject art direction: Modern HD-2D JRPG pixel art for a remake of a 2006 mobile JRPG: bright anime-style colors, crisp pixel clusters, hue-shifted shading, readable at small size. Faithful to the original design.",
+  "prompt": "Sword of Convallaria (铃兰之剑) NeoPixel HD-2D floating sky royal castle island: bright ivory-white sunlit European fantasy citadel with sapphire-blue and warm crimson-gold pointed spires, terraced marble courtyard and ramparts, lush emerald sunlit treetops, dual cascading silver-white waterfalls, and layered cool slate-blue floating cliff rock underside. Crisp pixel clusters, colored dark-indigo outlines, chroma-keyed clean binary alpha at 448x448 (4x exact NeoPixel density).",
   "qa": {
     "metrics": {
       "silhouette": 0.999,
@@ -37,7 +37,7 @@
   "profile": {
     "archetype": "large_special",
     "label": "大型雕像 / 载具 / 巨型 Boss（大画幅精细结构）",
-    "subject": "Floating Sky Rainbow Castle Island (112x112 majestic fantasy castle with red-and-gold pointed spires perched atop a lush green and dark rocky floating island)",
+    "subject": "Sword of Convallaria NeoPixel Floating Sky Rainbow Castle Island (448x448)",
     "materials": [
       "architecture_vehicle_boss"
     ],
@@ -95,5 +95,9 @@
       "headBobLock": false,
       "lrMirrorLock": false
     }
-  }
+  },
+  "hdSize": [
+    448,
+    448
+  ]
 }

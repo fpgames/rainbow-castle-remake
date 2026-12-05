@@ -29,6 +29,7 @@ namespace RainbowEngine.Unity.HD2D
         private int _mapHeight;
         private Transform _cutsceneTarget;
         private Vector3? _cutsceneLookOverride;
+        private float? _cutsceneDistanceOverride;
 
         public bool IsOverviewMode => _overviewMode;
 
@@ -45,10 +46,19 @@ namespace RainbowEngine.Unity.HD2D
             if (snap) SnapToTarget();
         }
 
+        public void SetCutsceneDistanceOverride(float? distance, bool snap = false)
+        {
+            _cutsceneDistanceOverride = distance.HasValue
+                ? Mathf.Clamp(distance.Value, MinDistance, MaxDistance)
+                : (float?)null;
+            if (snap) SnapToTarget();
+        }
+
         public void ClearCutsceneCamera()
         {
             _cutsceneTarget = null;
             _cutsceneLookOverride = null;
+            _cutsceneDistanceOverride = null;
         }
 
         public void SetMapBounds(int mapWidth, int mapHeight)
@@ -182,7 +192,8 @@ namespace RainbowEngine.Unity.HD2D
             if (_cam != null) _cam.fieldOfView = BaseFov;
 
             float pitch = _overviewMode ? 65f : PitchDegrees;
-            float dist = _overviewMode ? Mathf.Max(BaseDistance, 33f) : BaseDistance;
+            float activeBaseDist = _cutsceneDistanceOverride ?? BaseDistance;
+            float dist = _overviewMode ? Mathf.Max(activeBaseDist, 33f) : activeBaseDist;
             Quaternion rot = Quaternion.Euler(pitch, 0f, 0f);
             Vector3 lookPoint = _cutsceneLookOverride.HasValue
                 ? _cutsceneLookOverride.Value + LookOffset
@@ -213,15 +224,16 @@ namespace RainbowEngine.Unity.HD2D
             if (_cam != null) _cam.fieldOfView = BaseFov;
 
             Quaternion rot = Quaternion.Euler(PitchDegrees, 0f, 0f);
+            float activeBaseDist = _cutsceneDistanceOverride ?? BaseDistance;
             Vector3 lookPoint = _cutsceneLookOverride.HasValue
                 ? _cutsceneLookOverride.Value + LookOffset
                 : activeTarget.position + LookOffset;
             if (!_overviewMode && _mapWidth > 0 && _mapHeight > 0)
             {
                 float aspect = _cam != null && _cam.aspect > 0.01f ? _cam.aspect : (16f / 9f);
-                lookPoint = ComputeClampedLookPoint(lookPoint, _mapWidth, _mapHeight, BaseDistance, PitchDegrees, BaseFov, aspect);
+                lookPoint = ComputeClampedLookPoint(lookPoint, _mapWidth, _mapHeight, activeBaseDist, PitchDegrees, BaseFov, aspect);
             }
-            transform.position = lookPoint - (rot * Vector3.forward * BaseDistance);
+            transform.position = lookPoint - (rot * Vector3.forward * activeBaseDist);
             transform.rotation = rot;
             _velocity = Vector3.zero;
         }
