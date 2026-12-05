@@ -503,6 +503,24 @@ namespace RainbowEngine.Unity.UI
             if (cam == null || _canvasRect == null) return;
 
             float bob = Mathf.Sin(Time.time * 6.0f) * 6f;
+            bool avoidCmdPanel = false;
+            float cmdMinX = 0f, cmdMaxX = 0f, cmdTopY = 0f;
+            if (_commandPanel != null && _commandPanel.activeInHierarchy)
+            {
+                var cmdRt = _commandPanel.GetComponent<RectTransform>();
+                if (cmdRt != null)
+                {
+                    var corners = new Vector3[4];
+                    cmdRt.GetWorldCorners(corners);
+                    Vector2 bl = _canvasRect.InverseTransformPoint(corners[0]);
+                    Vector2 tr = _canvasRect.InverseTransformPoint(corners[2]);
+                    cmdMinX = Mathf.Min(bl.x, tr.x);
+                    cmdMaxX = Mathf.Max(bl.x, tr.x);
+                    cmdTopY = Mathf.Max(bl.y, tr.y);
+                    avoidCmdPanel = true;
+                }
+            }
+
             for (int i = 0; i < _enemyPlates.Count; i++)
             {
                 var ep = _enemyPlates[i];
@@ -515,6 +533,17 @@ namespace RainbowEngine.Unity.UI
 
                 if (WorldToCanvasPoint(cam, view.FootWorldPos + new Vector3(0f, -0.22f, 0f), out Vector2 footPt))
                 {
+                    if (avoidCmdPanel)
+                    {
+                        float halfW = ep.FootRect.sizeDelta.x * 0.5f;
+                        float halfH = ep.FootRect.sizeDelta.y * 0.5f;
+                        bool overlapsX = (footPt.x + halfW) > (cmdMinX - 12f) && (footPt.x - halfW) < (cmdMaxX + 12f);
+                        float safeMinY = cmdTopY + halfH + 14f;
+                        if (overlapsX && footPt.y < safeMinY)
+                        {
+                            footPt.y = safeMinY;
+                        }
+                    }
                     ep.FootRect.anchoredPosition = footPt;
                 }
                 if (i == _selectedEnemyIdx && WorldToCanvasPoint(cam, view.TopWorldPos + new Vector3(0f, 0.36f, 0f), out Vector2 headPt))
@@ -1176,24 +1205,24 @@ namespace RainbowEngine.Unity.UI
 
             // 5. Bottom-Left Vertical Royal Sapphire Command Window (authentic 4 commands: 攻击 / 魔法 / 物品 / 逃跑)
             _commandPanel = MakeRefPanel("CommandPanel", _root.transform);
-            SetRect(_commandPanel.GetComponent<RectTransform>(), 0, 0, 0, 0, 44, 0, 324, 336, 36, 0);
+            SetRect(_commandPanel.GetComponent<RectTransform>(), 0, 0, 0, 0, 44, 0, 316, 282, 28, 0);
 
-            _commandTitle = MakeText("CmdTitle", _commandPanel.transform, "阿凯", 24, TextAnchor.MiddleCenter, Color.white, false, bestFit: true, minBestFit: 18);
+            _commandTitle = MakeText("CmdTitle", _commandPanel.transform, "阿凯", 23, TextAnchor.MiddleCenter, Color.white, false, bestFit: true, minBestFit: 17);
             AddShadow(_commandTitle.gameObject);
-            SetRect(_commandTitle.rectTransform, 0, 1, 1, 1, 16, -16, 0, 48, 0, -4);
+            SetRect(_commandTitle.rectTransform, 0, 1, 1, 1, 16, -16, 0, 42, 0, -4);
 
             // Crisp 1px silver horizontal divider under Hero Name
             var cmdDiv = new GameObject("CmdDivider").AddComponent<Image>();
             cmdDiv.transform.SetParent(_commandPanel.transform, false);
             cmdDiv.color = DividerSilver;
-            SetRect(cmdDiv.rectTransform, 0, 1, 1, 1, 16, -16, 0, 1.5f, 0, -56);
+            SetRect(cmdDiv.rectTransform, 0, 1, 1, 1, 16, -16, 0, 1.5f, 0, -48);
 
             _mainCmdList = new GameObject("MainCmdList");
             _mainCmdList.transform.SetParent(_commandPanel.transform, false);
             var listCmdRt = _mainCmdList.AddComponent<RectTransform>();
-            SetRect(listCmdRt, 0, 0, 1, 1, 12, -12, 0, 0, 16, -66);
+            SetRect(listCmdRt, 0, 0, 1, 1, 12, -12, 0, 0, 14, -56);
             var cmdVl = _mainCmdList.AddComponent<VerticalLayoutGroup>();
-            cmdVl.spacing = 8;
+            cmdVl.spacing = 6;
             cmdVl.childControlWidth = true;
             cmdVl.childControlHeight = true;
             cmdVl.childForceExpandWidth = true;

@@ -306,5 +306,21 @@ namespace RainbowEngine.Core.Tests
             }
             Assert.IsTrue(escaped);
         }
+
+        [Test]
+        public void ScriptVM_InfoCommand_EmitsNarratorSpeakerIdMinusOne()
+        {
+            var state = new GameState("rc1", _db.Manifest.FlagCount);
+            state.Party.Add(PartyMemberState.FromActorDef(_db.GetActor(1)));
+            var sc1006 = _db.GetScene(1006);
+            var vm = new ScriptVM(_db, state, sc1006);
+            vm.Load(new List<List<string>> { new List<string> { "info", "亚辛大陆东北部" } });
+
+            var y = vm.Step();
+            Assert.AreEqual(ScriptYieldKind.Info, y.Kind);
+            Assert.AreEqual(-1, y.SpeakerId, "info command must emit SpeakerId = -1 so UI never displays hero portrait for narrator.");
+            Assert.AreEqual("旁白", y.SpeakerName);
+            Assert.AreEqual("亚辛大陆东北部", y.Text);
+        }
     }
 }
