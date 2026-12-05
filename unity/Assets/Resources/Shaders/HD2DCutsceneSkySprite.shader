@@ -5,9 +5,9 @@ Shader "RainbowEngine/HD2DCutsceneSkySprite"
         _BaseMap ("Sprite Texture", 2D) = "white" {}
         _BaseColor ("Tint & Alpha", Color) = (1, 1, 1, 1)
         _SkyRemap ("Clear Sky Cloud Remap", Range(0, 1)) = 0.0
-        _ShadowColor ("Cloud Shadow Color", Color) = (0.34, 0.56, 0.84, 1)
-        _MidColor ("Cloud Mid Color", Color) = (0.74, 0.88, 0.98, 1)
-        _HighlightColor ("Cloud Highlight Color", Color) = (0.97, 0.99, 1.0, 1)
+        _ShadowColor ("Cloud Shadow Color", Color) = (0.44, 0.66, 0.90, 1)
+        _MidColor ("Cloud Mid Color", Color) = (0.82, 0.92, 0.99, 1)
+        _HighlightColor ("Cloud Highlight Color", Color) = (0.99, 0.99, 1.0, 1)
         _GlowIntensity ("HDR Glow Multiplier", Range(0.5, 3.0)) = 1.0
         _RevealProgress ("Top-To-Bottom Reveal", Range(0, 1)) = 1.0
         _EdgeFeather ("Horizontal Soft Edge Feather", Range(0, 0.35)) = 0.0

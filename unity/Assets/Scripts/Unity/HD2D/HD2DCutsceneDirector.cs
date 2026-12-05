@@ -221,7 +221,7 @@ namespace RainbowEngine.Unity.HD2D
                 bb.SwitchToCutsceneSkyMaterial(
                     skyRemap: isClearBlueSkySC100 ? 0.95f : (isSkyStormSC102 ? 0.42f : 0.85f),
                     tint: tint,
-                    glowIntensity: isClearBlueSkySC100 ? 0.92f : 0.90f,
+                    glowIntensity: isClearBlueSkySC100 ? 1.00f : 0.90f,
                     edgeFeather: 0.08f,
                     pulseStrength: 0f,
                     renderQueueOffset: 20 + (y.NpcId % 4));
@@ -239,7 +239,7 @@ namespace RainbowEngine.Unity.HD2D
                 bb.SwitchToCutsceneSkyMaterial(
                     skyRemap: isClearBlueSkySC100 ? 0.95f : (isSkyStormSC102 ? 0.36f : 0.85f),
                     tint: tint,
-                    glowIntensity: isClearBlueSkySC100 ? 0.92f : 0.88f,
+                    glowIntensity: isClearBlueSkySC100 ? 1.00f : 0.88f,
                     edgeFeather: 0f,
                     pulseStrength: 0f,
                     renderQueueOffset: 30 + (y.NpcId % 8));

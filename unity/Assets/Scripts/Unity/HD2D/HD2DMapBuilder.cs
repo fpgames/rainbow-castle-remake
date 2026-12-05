@@ -1592,14 +1592,14 @@ namespace RainbowEngine.Unity.HD2D
 
             if (isClearBlueSky)
             {
-                // SC100: Rich, crisp Sword of Convallaria summer azure sky (deep cobalt zenith -> vibrant cerulean -> clear sky horizon, zero milky wash)
-                mat.SetColor("_ZenithColor", new Color(0.05f, 0.25f, 0.72f, 1f));
-                mat.SetColor("_MidColor", new Color(0.14f, 0.50f, 0.90f, 1f));
-                mat.SetColor("_HorizonColor", new Color(0.46f, 0.78f, 0.97f, 1f));
-                mat.SetColor("_HaloColor", new Color(1.00f, 0.97f, 0.86f, 1f));
-                mat.SetFloat("_HaloStrength", 0.12f);
-                mat.SetFloat("_CirrusStrength", 0.08f);
-                mat.SetColor("_CirrusColor", new Color(0.92f, 0.97f, 1.00f, 1f));
+                // SC100: Bright, natural sunny azure sky (fresh cheerful daylight, zero milky wash & zero dark gloom)
+                mat.SetColor("_ZenithColor", new Color(0.09f, 0.36f, 0.82f, 1f));
+                mat.SetColor("_MidColor", new Color(0.22f, 0.60f, 0.94f, 1f));
+                mat.SetColor("_HorizonColor", new Color(0.58f, 0.85f, 0.99f, 1f));
+                mat.SetColor("_HaloColor", new Color(1.00f, 0.98f, 0.90f, 1f));
+                mat.SetFloat("_HaloStrength", 0.14f);
+                mat.SetFloat("_CirrusStrength", 0.09f);
+                mat.SetColor("_CirrusColor", new Color(0.95f, 0.98f, 1.00f, 1f));
             }
             else
             {
