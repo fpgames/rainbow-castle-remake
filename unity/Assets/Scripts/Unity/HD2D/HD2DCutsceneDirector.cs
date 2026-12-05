@@ -51,7 +51,9 @@ namespace RainbowEngine.Unity.HD2D
         {
             public GameObject Root;
             public Material Mat;
-            public Vector3 BasePos;
+            public Transform Anchor;
+            public float AnchorHeadHeight;
+            public Vector3 FallbackPos;
             public float PhaseOffset;
             public float CyclePeriod;
             public float ActiveDuration;
@@ -1128,9 +1130,9 @@ namespace RainbowEngine.Unity.HD2D
 
             // 2. Crisp pixel-art emote speech bubbles above conversing & happy villagers across all 3 montage shots:
             //    0 = Music Note (♪), 1 = Warm Heart (♥), 2 = Friendly Chat Dots (···)
-            SpawnSC101EmoteBubble(npcId: 3,  fallbackX: 10f, fallbackY: 16f, iconKind: 2, phaseOffset: 0.1f, cyclePeriod: 3.2f); // Garden path chat A
-            SpawnSC101EmoteBubble(npcId: 4,  fallbackX: 10f, fallbackY: 15f, iconKind: 1, phaseOffset: 1.5f, cyclePeriod: 3.2f); // Garden path chat B
-            SpawnSC101EmoteBubble(npcId: 1,  fallbackX: 7f,  fallbackY: 12f, iconKind: 0, phaseOffset: 0.7f, cyclePeriod: 3.6f); // West cottage ♪
+            //    (Place garden chat bubble on back-row npc#4 so front-row npc#3's face is never occluded!)
+            SpawnSC101EmoteBubble(npcId: 4,  fallbackX: 10f, fallbackY: 15f, iconKind: 1, phaseOffset: 0.4f, cyclePeriod: 3.0f); // Garden path chat ♥
+            SpawnSC101EmoteBubble(npcId: 1,  fallbackX: 7f,  fallbackY: 12f, iconKind: 0, phaseOffset: 0.9f, cyclePeriod: 3.4f); // West cottage ♪
             SpawnSC101EmoteBubble(npcId: 5,  fallbackX: 5f,  fallbackY: 24f, iconKind: 1, phaseOffset: 0.2f, cyclePeriod: 3.0f); // Dining cottage A ♥
             SpawnSC101EmoteBubble(npcId: 6,  fallbackX: 6f,  fallbackY: 25f, iconKind: 2, phaseOffset: 1.4f, cyclePeriod: 3.0f); // Dining cottage B ···
             SpawnSC101EmoteBubble(npcId: 8,  fallbackX: 10f, fallbackY: 25f, iconKind: 0, phaseOffset: 0.5f, cyclePeriod: 3.2f); // Hearth table ♪
@@ -1270,10 +1272,14 @@ namespace RainbowEngine.Unity.HD2D
         private void SpawnSC101EmoteBubble(int npcId, float fallbackX, float fallbackY, int iconKind, float phaseOffset, float cyclePeriod)
         {
             if (_sc101AtmosphereRoot == null || _map == null) return;
-            Vector3 worldBase = TileFloatToWorld(fallbackX, fallbackY, 1.88f);
+            Vector3 fallbackBase = TileFloatToWorld(fallbackX, fallbackY, 1.35f);
+            Transform anchor = null;
+            float headHeight = 1.44f;
             if (_sceneNpcs != null && _sceneNpcs.TryGetValue(npcId, out var npcGo) && npcGo != null)
             {
-                worldBase = npcGo.transform.position + new Vector3(0.05f, 1.82f, 0.08f);
+                anchor = npcGo.transform;
+                var bb = npcGo.GetComponent<HD2DBillboardSprite>();
+                if (bb != null && bb.WorldHeight > 0.2f) headHeight = bb.WorldHeight;
             }
 
             var go = GameObject.CreatePrimitive(PrimitiveType.Quad);
@@ -1281,7 +1287,7 @@ namespace RainbowEngine.Unity.HD2D
             var col = go.GetComponent<Collider>();
             if (col != null) Destroy(col);
             go.transform.SetParent(_sc101AtmosphereRoot.transform, false);
-            go.transform.position = worldBase;
+            go.transform.position = anchor != null ? anchor.TransformPoint(new Vector3(0f, headHeight, 0f)) : fallbackBase;
             go.transform.rotation = Quaternion.Euler(43f, 0f, 0f);
             go.transform.localScale = Vector3.zero;
 
@@ -1307,7 +1313,9 @@ namespace RainbowEngine.Unity.HD2D
             {
                 Root = go,
                 Mat = mat,
-                BasePos = worldBase,
+                Anchor = anchor,
+                AnchorHeadHeight = headHeight,
+                FallbackPos = fallbackBase,
                 PhaseOffset = phaseOffset,
                 CyclePeriod = cyclePeriod,
                 ActiveDuration = 1.75f,
@@ -1482,6 +1490,13 @@ namespace RainbowEngine.Unity.HD2D
 
         private void UpdateSC101LivingEnsemble(float now)
         {
+            // Derive exact camera-aligned screen-up & forward vectors so bubbles sit DEAD-CENTER above every
+            // NPC's tilted billboard head with ZERO left/right perspective parallax across the 16:9 frame!
+            Transform camTf = _cameraRig != null ? _cameraRig.transform : (Camera.main != null ? Camera.main.transform : null);
+            Quaternion camRot = camTf != null ? camTf.rotation : Quaternion.Euler(43f, 0f, 0f);
+            Vector3 camUp = camRot * Vector3.up;
+            Vector3 camForward = camRot * Vector3.forward;
+
             // 1. Update staggered emote speech bubbles (elastic pop-in, gentle bob, soft fade)
             for (int i = 0; i < _sc101Bubbles.Count; i++)
             {
@@ -1496,11 +1511,17 @@ namespace RainbowEngine.Unity.HD2D
                 if (!b.Root.activeSelf) b.Root.SetActive(true);
                 float u = cycleT / b.ActiveDuration;
                 float pop = u < 0.18f
-                    ? Mathf.Sin((u / 0.18f) * Mathf.PI * 0.62f) * 1.08f
+                    ? Mathf.Sin((u / 0.18f) * Mathf.PI * 0.62f) * 1.06f
                     : (u > 0.80f ? Mathf.Clamp01((1f - u) / 0.20f) : 1.0f);
-                float bob = Mathf.Sin(cycleT * 4.5f) * 0.07f;
-                b.Root.transform.position = b.BasePos + new Vector3(0f, bob + u * 0.14f, 0f);
-                b.Root.transform.localScale = Vector3.one * (0.72f * Mathf.Clamp(pop, 0f, 1.15f));
+                float bob = Mathf.Sin(cycleT * 4.5f) * 0.055f;
+                Vector3 headTop = b.Anchor != null
+                    ? b.Anchor.TransformPoint(new Vector3(0f, b.AnchorHeadHeight, 0f))
+                    : b.FallbackPos;
+                // Pull slightly toward camera (-camForward * 0.36f) so raised walls directly north of indoor NPCs
+                // never clip the bubble, while lifting strictly along camUp for zero horizontal parallax drift!
+                b.Root.transform.position = headTop + camUp * (0.34f + bob + u * 0.06f) - camForward * 0.36f;
+                b.Root.transform.rotation = camRot;
+                b.Root.transform.localScale = Vector3.one * (0.62f * Mathf.Clamp(pop, 0f, 1.12f));
                 if (b.Mat != null && b.Mat.HasProperty("_BaseColor"))
                 {
                     float alpha = u < 0.12f ? (u / 0.12f) : (u > 0.80f ? (1f - u) / 0.20f : 1f);
@@ -1565,11 +1586,11 @@ namespace RainbowEngine.Unity.HD2D
                     else tex.SetPixel(x, y, y <= 8 ? shade : fill);
                 }
             }
-            // Tail pointing down-left toward NPC head
-            tex.SetPixel(9, 6, fill); tex.SetPixel(10, 6, fill); tex.SetPixel(11, 6, fill);
-            tex.SetPixel(8, 5, outline); tex.SetPixel(9, 5, fill); tex.SetPixel(10, 5, fill); tex.SetPixel(11, 5, outline);
-            tex.SetPixel(8, 4, outline); tex.SetPixel(9, 4, fill); tex.SetPixel(10, 4, outline);
-            tex.SetPixel(8, 3, outline); tex.SetPixel(9, 3, outline);
+            // Centered petite tail pointing straight down to the NPC's head (x = 11..12)
+            tex.SetPixel(10, 6, fill); tex.SetPixel(11, 6, fill); tex.SetPixel(12, 6, fill); tex.SetPixel(13, 6, fill);
+            tex.SetPixel(10, 5, outline); tex.SetPixel(11, 5, fill); tex.SetPixel(12, 5, fill); tex.SetPixel(13, 5, outline);
+            tex.SetPixel(10, 4, outline); tex.SetPixel(11, 4, fill); tex.SetPixel(12, 4, outline);
+            tex.SetPixel(11, 3, outline); tex.SetPixel(12, 3, outline);
 
             if (idx == 0)
             {
