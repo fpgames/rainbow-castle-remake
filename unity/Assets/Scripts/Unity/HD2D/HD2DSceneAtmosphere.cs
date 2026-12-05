@@ -41,6 +41,7 @@ namespace RainbowEngine.Unity.HD2D
                 || mood == NeoPixelSceneMood.CursedWitchForest
                 || mood == NeoPixelSceneMood.TreasureVault;
             bool isOutdoorOrTown = mood == NeoPixelSceneMood.SunlitTown
+                || mood == NeoPixelSceneMood.ProloguePeacefulMorning
                 || mood == NeoPixelSceneMood.WorldOverworld
                 || mood == NeoPixelSceneMood.MistyForest
                 || mood == NeoPixelSceneMood.ImperialGoldenDusk

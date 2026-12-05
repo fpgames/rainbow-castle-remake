@@ -732,6 +732,27 @@ namespace RainbowEngine.Unity.HD2D
                                 Vector3.up,
                                 tu0, tu1, tvBot, tvTop,
                                 borderTint);
+
+                            // Seal vertical south-facing step between raised border skirt walls and lower adjacent tiles
+                            // (eliminates blue void slits visible underneath outer castle walls on maps like mapId=29!)
+                            if (sh > 0.02f)
+                            {
+                                int southCy = Mathf.Clamp(ty + 1, 0, map.Height - 1);
+                                float shSouth = heightGrid[cx, southCy];
+                                if (sh > shSouth + 0.02f)
+                                {
+                                    float dropBottom = Mathf.Min(shSouth, 0f);
+                                    Color sideTint = new Color(borderTint.r * 0.72f, borderTint.g * 0.72f, borderTint.b * 0.76f, 1f);
+                                    AddQuad(
+                                        new Vector3(x0, dropBottom, z0),
+                                        new Vector3(x1, dropBottom, z0),
+                                        new Vector3(x1, sh, z0),
+                                        new Vector3(x0, sh, z0),
+                                        Vector3.back,
+                                        tu0, tu1, tvBot, tvTop,
+                                        sideTint);
+                                }
+                            }
                         }
                     }
                 }
@@ -1088,6 +1109,7 @@ namespace RainbowEngine.Unity.HD2D
 
             // Place biome-authentic & landmark-specific localized Point Light pools across Prologue & Chapters 1-4!
             if (lp.Mood == NeoPixelSceneMood.SunlitTown
+                || lp.Mood == NeoPixelSceneMood.ProloguePeacefulMorning
                 || lp.Mood == NeoPixelSceneMood.ImperialGoldenDusk
                 || lp.Mood == NeoPixelSceneMood.DisasterCrimsonDusk
                 || lp.Mood == NeoPixelSceneMood.EnchantedElfVillage)
@@ -1101,8 +1123,8 @@ namespace RainbowEngine.Unity.HD2D
                     }
                 }
 
-                // 2) Royal red carpet ceremonial braziers (tile 37) for palace approaches (SC104, SC1001, SC1003, SC1012)
-                if (scene.MappicId == 2 && (scene.Id == 104 || scene.Id == 1001 || scene.Id == 1003 || scene.Id == 1012))
+                // 2) Royal red carpet ceremonial braziers (tile 37) for palace approaches (SC101, SC104, SC1001, SC1003, SC1012)
+                if (scene.MappicId == 2 && (scene.Id == 101 || scene.Id == 104 || scene.Id == 1001 || scene.Id == 1003 || scene.Id == 1012))
                 {
                     int carpetAdded = 0;
                     for (int ty = 2; ty < map.Height - 2 && carpetAdded < 4; ty += 5)
@@ -1340,13 +1362,15 @@ namespace RainbowEngine.Unity.HD2D
             bloom.highQualityFiltering.Override(true);
 
             // DepthOfField disabled during exploration so pixel edges remain razor-crisp!
-            // Kept on VolumeProfile (inactive) so HD2DBattleStage can activate subtle distant-backdrop bokeh during combat.
-            var dof = profile.Add<DepthOfField>(false);
-            dof.active = false;
-            dof.mode.Override(DepthOfFieldMode.Off);
-            dof.focusDistance.Override(23.5f);
-            dof.focalLength.Override(34f);
-            dof.aperture.Override(6.8f);
+            // Activated gently in SC101 (ProloguePeacefulMorning) for handcrafted Octopath-style Tilt-Shift diorama feel,
+            // and kept on VolumeProfile so HD2DBattleStage can activate subtle distant-backdrop bokeh during combat.
+            bool enableCutsceneMiniatureDof = lp.Mood == NeoPixelSceneMood.ProloguePeacefulMorning;
+            var dof = profile.Add<DepthOfField>(enableCutsceneMiniatureDof);
+            dof.active = enableCutsceneMiniatureDof;
+            dof.mode.Override(enableCutsceneMiniatureDof ? DepthOfFieldMode.Bokeh : DepthOfFieldMode.Off);
+            dof.focusDistance.Override(enableCutsceneMiniatureDof ? 18.2f : 23.5f);
+            dof.focalLength.Override(enableCutsceneMiniatureDof ? 38f : 34f);
+            dof.aperture.Override(enableCutsceneMiniatureDof ? 11.0f : 6.8f);
 
             var split = profile.Add<SplitToning>(true);
             split.shadows.Override(lp.SplitShadows);

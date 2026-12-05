@@ -874,11 +874,15 @@ namespace RainbowEngine.Core.Tests
                 Assert.Greater(profile.BloomThreshold, 0.5f, $"SC{scene.Id} BloomThreshold must stay above midtones");
             }
 
-            // All 15 NeoPixel lighting profiles must be actively used across the 82 scenes
-            Assert.AreEqual(15, moodsSeen.Count, "Expected all 15 distinct NeoPixel scene lighting moods to be utilized.");
+            // All 16 NeoPixel lighting profiles must be actively used across the 82 scenes
+            Assert.AreEqual(16, moodsSeen.Count, "Expected all 16 distinct NeoPixel scene lighting moods to be utilized.");
             Assert.AreEqual(NeoPixelSceneMood.PrologueDawnSky, NeoPixelSceneLighting.ClassifyScene(_db.GetScene(100), null));
+            Assert.AreEqual(NeoPixelSceneMood.ProloguePeacefulMorning, NeoPixelSceneLighting.ClassifyScene(_db.GetScene(101), null));
             Assert.AreEqual(NeoPixelSceneMood.PrologueShatterStorm, NeoPixelSceneLighting.ClassifyScene(_db.GetScene(102), null));
             Assert.AreEqual(NeoPixelSceneMood.DisasterCrimsonDusk, NeoPixelSceneLighting.ClassifyScene(_db.GetScene(103), null));
+            var sc101Profile = NeoPixelSceneLighting.GetProfile(NeoPixelSceneMood.ProloguePeacefulMorning);
+            Assert.GreaterOrEqual(sc101Profile.BloomThreshold, 1.1f, "SC101 bloom threshold should keep sunlit stone crisp without white-wash");
+            Assert.IsTrue(sc101Profile.SpawnGodRays, "SC101 peaceful morning should enable warm morning sunbeams");
             Assert.AreEqual(NeoPixelSceneMood.ImperialGoldenDusk, NeoPixelSceneLighting.ClassifyScene(_db.GetScene(1001), null));
             Assert.AreEqual(NeoPixelSceneMood.CozyInterior, NeoPixelSceneLighting.ClassifyScene(_db.GetScene(1002), null));
             Assert.AreEqual(NeoPixelSceneMood.SunlitTown, NeoPixelSceneLighting.ClassifyScene(_db.GetScene(1003), null));
