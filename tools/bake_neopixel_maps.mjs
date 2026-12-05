@@ -353,12 +353,28 @@ function listPngs(dir) {
   return results.sort();
 }
 
+// Explicit grid definitions for non-character cutscene/effect/prop sheets under HD/sprite/.
+// Without this, resolveSpriteGrid() would slice single-frame artworks (castle 30, rainbow 31, clouds 39/41)
+// into 16x24 character cells and bake harsh waffle-grid normal seams across them!
+const SPECIAL_SPRITE_SPECS = {
+  '24.png': { cols: 5, rows: 1, strength: 1.45, isLargeProp: false }, // Treasure chest / prop strip
+  '30.png': { cols: 1, rows: 1, strength: 1.35, isLargeProp: true },  // Floating Rainbow Castle (single 1x1)
+  '31.png': { cols: 1, rows: 1, strength: 0.20, isLargeProp: true },  // Rainbow light beam (single 1x1, soft)
+  '39.png': { cols: 1, rows: 1, strength: 0.30, isLargeProp: true },  // Foreground horizon cloud (single 1x1, soft)
+  '41.png': { cols: 1, rows: 1, strength: 0.30, isLargeProp: true },  // Parting cumulus cloud sea (single 1x1, soft)
+  '43.png': { cols: 2, rows: 4, strength: 1.00, isLargeProp: false }, // Guardian fairy / flying gem (4*2*2)
+  '44.png': { cols: 5, rows: 4, strength: 1.15, isLargeProp: false }, // War flames / effects
+};
+
 function resolveSpriteGrid(hdPath) {
+  const base = path.basename(hdPath).toLowerCase();
+  if (SPECIAL_SPRITE_SPECS[base]) {
+    return SPECIAL_SPRITE_SPECS[base];
+  }
   const hdBuf = fs.readFileSync(hdPath);
   const w = hdBuf.readUInt32BE(16);
   const h = hdBuf.readUInt32BE(20);
-  const base = path.basename(hdPath);
-  const retroPath = path.join(RES_DIR, 'Retro', 'sprite', base);
+  const retroPath = path.join(RES_DIR, 'Retro', 'sprite', path.basename(hdPath));
   if (fs.existsSync(retroPath)) {
     const buf = fs.readFileSync(retroPath);
     const rw = buf.readUInt32BE(16);
@@ -370,11 +386,13 @@ function resolveSpriteGrid(hdPath) {
     const cols = (Math.abs(w - rw * scale) > 1 && hdFrameW > 0.5)
       ? Math.max(1, Math.round(w / hdFrameW))
       : Math.max(1, Math.floor(rw / 16));
-    return { cols, rows };
+    return { cols, rows, strength: 1.85, isLargeProp: false };
   }
   return {
     cols: Math.max(1, Math.round(w / 32)),
     rows: Math.max(1, Math.round(h / 48)),
+    strength: 1.85,
+    isLargeProp: false,
   };
 }
 
@@ -401,8 +419,8 @@ function main() {
     const src = I.readImage(absPath);
     let nrm;
     if (relFromRes.startsWith('HD/sprite/')) {
-      const { cols, rows } = resolveSpriteGrid(absPath);
-      nrm = bakeSpriteNormal(src, cols, rows, 1.85, false);
+      const { cols, rows, strength, isLargeProp } = resolveSpriteGrid(absPath);
+      nrm = bakeSpriteNormal(src, cols, rows, strength ?? 1.85, Boolean(isLargeProp));
     } else if (relFromRes.startsWith('HD/fighter/')) {
       nrm = bakeSpriteNormal(src, 1, 1, 1.95, false);
     } else if (relFromRes.startsWith('HD/props/')) {

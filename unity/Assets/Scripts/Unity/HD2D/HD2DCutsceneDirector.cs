@@ -20,13 +20,22 @@ namespace RainbowEngine.Unity.HD2D
         private sealed class CutsceneActorRef
         {
             public int Id;
+            public int SpriteId;
             public GameObject Root;
             public HD2DBillboardSprite Billboard;
             public Vector2 TilePos;
+            public Vector3 BasePos;
             public int Dir;
             public bool IsDynamic;
             public bool IsStatic1x1;
             public float ZLayerBias;
+            public float SpawnTime;
+            public bool FadeOutOnMove;
+            public float BaseAlpha = 1f;
+            public float DriftSpeedX;
+            public float BobAmpY;
+            public float BobFreq;
+            public float BobPhase;
             public Coroutine ActivePath;
         }
 
@@ -40,6 +49,7 @@ namespace RainbowEngine.Unity.HD2D
         private readonly Dictionary<int, CutsceneActorRef> _dynamicSprites = new Dictionary<int, CutsceneActorRef>();
         private readonly Dictionary<int, Coroutine> _npcPathCoroutines = new Dictionary<int, Coroutine>();
         private Coroutine _blockingCoroutine;
+        private Coroutine _skyZoomCoroutine;
         private bool _fastForwardRequested;
 
         public bool IsBlockingCutscene => _blockingCoroutine != null;
@@ -64,6 +74,7 @@ namespace RainbowEngine.Unity.HD2D
         {
             StopAllCoroutines();
             _blockingCoroutine = null;
+            _skyZoomCoroutine = null;
             _fastForwardRequested = false;
             _npcPathCoroutines.Clear();
 
@@ -80,6 +91,33 @@ namespace RainbowEngine.Unity.HD2D
                 if (_player.Billboard != null) _player.Billboard.IsWalking = false;
             }
             _cameraRig?.ClearCutsceneCamera();
+        }
+
+        private void Update()
+        {
+            if (_dynamicSprites.Count == 0) return;
+            float now = Time.time;
+            foreach (var kv in _dynamicSprites)
+            {
+                var actor = kv.Value;
+                if (actor?.Root == null) continue;
+                if (actor.BobAmpY <= 0f && Mathf.Abs(actor.DriftSpeedX) <= 0.0001f) continue;
+
+                float elapsed = now - actor.SpawnTime;
+                Vector3 pos = actor.BasePos;
+                if (Mathf.Abs(actor.DriftSpeedX) > 0.0001f)
+                {
+                    // Gentle bounded horizontal cloud drift
+                    pos.x += Mathf.Sin(elapsed * 0.28f + actor.BobPhase) * actor.DriftSpeedX * 3.4f;
+                }
+                if (actor.BobAmpY > 0f)
+                {
+                    float bob = Mathf.Sin(elapsed * actor.BobFreq + actor.BobPhase) * actor.BobAmpY;
+                    pos.y += bob;
+                    pos.z += bob * 0.35f;
+                }
+                actor.Root.transform.position = pos;
+            }
         }
 
         public bool TryFastForwardBlockingCue()
@@ -116,7 +154,18 @@ namespace RainbowEngine.Unity.HD2D
 
             float yLayer = ResolveLayerOffset(y.CutsceneSpriteId, y.NpcId);
             float zBias = y.CutsceneSpriteId == 41 ? -0.55f : 0f;
-            go.transform.position = HD2DMapBuilder.TileToWorld(y.TargetX, y.TargetY, _map.Height, yLayer) + new Vector3(0f, 0f, zBias);
+            bool isClearBlueSkySC100 = _state != null && _state.CurrentSceneId == 100;
+            bool isSkyStormSC102 = _state != null && _state.CurrentSceneId == 102;
+            Vector3 worldPos = HD2DMapBuilder.TileToWorld(y.TargetX, y.TargetY, _map.Height, yLayer) + new Vector3(0f, 0f, zBias);
+
+            // Refine SC100 foreground horizon cloud framing so clouds frame the castle gracefully without clipping the bottom island tip
+            if (isClearBlueSkySC100 && y.CutsceneSpriteId == 39)
+            {
+                if (y.NpcId == 4) worldPos += new Vector3(-1.55f, 0f, -1.10f);      // 云前下 -> lower-left framing
+                else if (y.NpcId == 5) worldPos += new Vector3(2.35f, 0f, -0.95f);  // 云前上 -> lower-right framing (clear of island tip)
+                else if (y.NpcId == 6) worldPos += new Vector3(-1.60f, 0f, 0.95f);  // 云前上上 -> upper-left framing
+            }
+            go.transform.position = worldPos;
 
             ParseAnimGrid(y.SpriteAnimType, out int cols, out int rows);
             bool isStatic1x1 = string.Equals(y.SpriteAnimType, "1*1*1", StringComparison.Ordinal);
@@ -141,16 +190,104 @@ namespace RainbowEngine.Unity.HD2D
             // Continuous frame animation for fairies (43) and war flames (44)
             if (cols > 1) bb.IsWalking = true;
 
+            float baseAlpha = 1f;
+            bool fadeOutOnMove = false;
+            float driftX = 0f;
+            float bobAmpY = 0f;
+            float bobFreq = 0f;
+
+            // Configure dedicated clear-blue-sky cloud, rainbow reveal, fairy glow, and castle levitation visuals
+            if (y.CutsceneSpriteId == 30)
+            {
+                // Floating Rainbow Castle: majestic gentle levitation bob + start slow cinematic zoom-in in SC100
+                bobAmpY = 0.14f;
+                bobFreq = 1.45f;
+                if (isClearBlueSkySC100 && _cameraRig != null && _skyZoomCoroutine == null)
+                {
+                    _skyZoomCoroutine = StartCoroutine(RunSC100SlowZoomRoutine());
+                }
+            }
+            else if (y.CutsceneSpriteId == 39)
+            {
+                // Foreground framing clouds: clear sunlit sky-white remap + subtle horizontal edge feathering + gentle parallax drift
+                baseAlpha = isClearBlueSkySC100 ? 0.94f : 0.90f;
+                Color tint = isClearBlueSkySC100
+                    ? new Color(1.00f, 1.00f, 1.00f, baseAlpha)
+                    : (isSkyStormSC102 ? new Color(0.68f, 0.78f, 0.96f, baseAlpha) : new Color(1f, 1f, 1f, baseAlpha));
+                bb.SwitchToCutsceneSkyMaterial(
+                    skyRemap: isClearBlueSkySC100 ? 0.95f : (isSkyStormSC102 ? 0.42f : 0.85f),
+                    tint: tint,
+                    glowIntensity: isClearBlueSkySC100 ? 1.04f : 0.94f,
+                    edgeFeather: 0.08f,
+                    pulseStrength: 0f,
+                    renderQueueOffset: 20 + (y.NpcId % 4));
+                driftX = (y.NpcId % 2 == 0) ? 0.24f : -0.20f;
+                bobAmpY = 0.06f;
+                bobFreq = 1.05f + (y.NpcId % 3) * 0.22f;
+            }
+            else if (y.CutsceneSpriteId == 41)
+            {
+                // Dramatic parting cumulus clouds: clear sunlit white remap + smooth ease-in-out fade-out
+                baseAlpha = isClearBlueSkySC100 ? 0.96f : 0.94f;
+                Color tint = isClearBlueSkySC100
+                    ? new Color(1.00f, 1.00f, 1.00f, baseAlpha)
+                    : (isSkyStormSC102 ? new Color(0.62f, 0.74f, 0.94f, baseAlpha) : new Color(1f, 1f, 1f, baseAlpha));
+                bb.SwitchToCutsceneSkyMaterial(
+                    skyRemap: isClearBlueSkySC100 ? 0.95f : (isSkyStormSC102 ? 0.36f : 0.85f),
+                    tint: tint,
+                    glowIntensity: isClearBlueSkySC100 ? 1.04f : 0.92f,
+                    edgeFeather: 0f,
+                    pulseStrength: 0f,
+                    renderQueueOffset: 30 + (y.NpcId % 8));
+                fadeOutOnMove = true;
+            }
+            else if (y.CutsceneSpriteId == 31)
+            {
+                // Rainbow light beam: vivid luminous translucent prism + cascading top-to-bottom reveal + sparkle burst!
+                baseAlpha = 0.96f;
+                bb.SwitchToCutsceneSkyMaterial(
+                    skyRemap: 0f,
+                    tint: new Color(1.00f, 1.00f, 1.00f, 0f),
+                    glowIntensity: 1.56f,
+                    edgeFeather: 0.08f,
+                    pulseStrength: 0.10f,
+                    renderQueueOffset: 10);
+                bb.SetCutsceneVisualParams(0f, 0.02f, 1.56f);
+                StartCoroutine(AnimateRainbowRevealRoutine(bb, worldPos, baseAlpha));
+            }
+            else if (y.CutsceneSpriteId == 43 && (isClearBlueSkySC100 || isSkyStormSC102))
+            {
+                // Guardian Fairy / Flying Gem: radiant glow + ethereal sparkling stardust trail
+                baseAlpha = 0.98f;
+                bb.SwitchToCutsceneSkyMaterial(
+                    skyRemap: 0f,
+                    tint: new Color(1.00f, 1.00f, 1.00f, baseAlpha),
+                    glowIntensity: 1.55f,
+                    edgeFeather: 0f,
+                    pulseStrength: 0.20f,
+                    renderQueueOffset: 48);
+                AttachFairyTrailParticles(go.transform, isClearBlueSkySC100);
+            }
+
             var actorRef = new CutsceneActorRef
             {
                 Id = storeKey,
+                SpriteId = y.CutsceneSpriteId,
                 Root = go,
                 Billboard = bb,
                 TilePos = new Vector2(y.TargetX, y.TargetY),
+                BasePos = worldPos,
                 Dir = y.TargetDir,
                 IsDynamic = true,
                 IsStatic1x1 = isStatic1x1,
                 ZLayerBias = zBias,
+                SpawnTime = Time.time,
+                FadeOutOnMove = fadeOutOnMove,
+                BaseAlpha = baseAlpha,
+                DriftSpeedX = driftX,
+                BobAmpY = bobAmpY,
+                BobFreq = bobFreq,
+                BobPhase = (y.NpcId * 1.17f) % (Mathf.PI * 2f),
             };
             _dynamicSprites[storeKey] = actorRef;
 
@@ -424,12 +561,27 @@ namespace RainbowEngine.Unity.HD2D
                         while (t < dur && !(isBlocking && _fastForwardRequested))
                         {
                             float u = Mathf.Clamp01(t / dur);
-                            actor.Root.transform.position = Vector3.Lerp(startPos, endPos, u);
+                            float moveT = actor.FadeOutOnMove ? (u * u * (3f - 2f * u)) : u;
+                            Vector3 nextPos = Vector3.Lerp(startPos, endPos, moveT);
+                            actor.Root.transform.position = nextPos;
+                            actor.BasePos = nextPos;
+                            if (actor.FadeOutOnMove && actor.Billboard != null)
+                            {
+                                // Smoothly dissolve parting cumulus clouds outward so the upper azure sky clears cleanly before the rainbow descends
+                                float fadeU = Mathf.Clamp01((u - 0.02f) / 0.24f);
+                                float alpha = actor.BaseAlpha * (1f - fadeU * fadeU * (3f - 2f * fadeU));
+                                actor.Billboard.SetCutsceneVisualParams(alpha);
+                            }
                             t += Time.deltaTime;
                             yield return null;
                         }
 
                         actor.Root.transform.position = endPos;
+                        actor.BasePos = endPos;
+                        if (actor.FadeOutOnMove && actor.Billboard != null)
+                        {
+                            actor.Billboard.SetCutsceneVisualParams(0f);
+                        }
                         actor.TilePos = toTile;
                         int rx = Mathf.RoundToInt(toTile.x);
                         int ry = Mathf.RoundToInt(toTile.y);
@@ -543,6 +695,167 @@ namespace RainbowEngine.Unity.HD2D
             if (spriteId == 41) return 0.34f + (npcId % 8) * 0.02f; // Dramatic parting clouds
             if (spriteId == 43) return 0.42f; // Flying rainbow gems / fairy
             return 0.04f;
+        }
+
+        private IEnumerator RunSC100SlowZoomRoutine()
+        {
+            if (_cameraRig == null) yield break;
+            float startDist = 25.0f;
+            float endDist = 20.0f;
+            float dur = 6.2f;
+            _cameraRig.SetCutsceneDistanceOverride(startDist, snap: true);
+
+            float t = 0f;
+            while (t < dur)
+            {
+                float u = Mathf.Clamp01(t / dur);
+                float ease = u * u * (3f - 2f * u);
+                _cameraRig.SetCutsceneDistanceOverride(Mathf.Lerp(startDist, endDist, ease));
+                t += Time.deltaTime;
+                yield return null;
+            }
+            _cameraRig.SetCutsceneDistanceOverride(endDist);
+            _skyZoomCoroutine = null;
+        }
+
+        private IEnumerator AnimateRainbowRevealRoutine(HD2DBillboardSprite bb, Vector3 rainbowWorldPos, float targetAlpha)
+        {
+            if (bb == null) yield break;
+            SpawnRainbowSparkleBurst(rainbowWorldPos);
+
+            float dur = 1.15f;
+            float t = 0f;
+            while (t < dur && bb != null)
+            {
+                float u = Mathf.Clamp01(t / dur);
+                float ease = 1f - Mathf.Pow(1f - u, 3f);
+                float alpha = targetAlpha * Mathf.Clamp01(u * 1.45f);
+                float glow = Mathf.Lerp(1.75f, 1.38f, ease);
+                bb.SetCutsceneVisualParams(alpha, ease, glow);
+                t += Time.deltaTime;
+                yield return null;
+            }
+            if (bb != null) bb.SetCutsceneVisualParams(targetAlpha, 1f, 1.38f);
+        }
+
+        private void SpawnRainbowSparkleBurst(Vector3 centerPos)
+        {
+            if (_dynamicParent == null) return;
+            var go = new GameObject("SC100_RainbowSparkles");
+            go.transform.SetParent(_dynamicParent, false);
+            go.transform.position = centerPos + new Vector3(0f, 0.35f, -0.6f);
+
+            var ps = go.AddComponent<ParticleSystem>();
+            var main = ps.main;
+            main.loop = true;
+            main.duration = 4f;
+            main.startLifetime = new ParticleSystem.MinMaxCurve(1.4f, 2.6f);
+            main.startSpeed = new ParticleSystem.MinMaxCurve(0.45f, 1.25f);
+            main.startSize = new ParticleSystem.MinMaxCurve(0.10f, 0.26f);
+            main.maxParticles = 64;
+            main.simulationSpace = ParticleSystemSimulationSpace.World;
+            main.startColor = new ParticleSystem.MinMaxGradient(
+                new Color(1.00f, 0.96f, 0.72f, 0.92f),
+                new Color(0.68f, 0.94f, 1.00f, 0.92f));
+
+            var emission = ps.emission;
+            emission.rateOverTime = 24f;
+
+            var shape = ps.shape;
+            shape.shapeType = ParticleSystemShapeType.Box;
+            shape.scale = new Vector3(4.2f, 0.4f, 3.6f);
+
+            var vel = ps.velocityOverLifetime;
+            vel.enabled = true;
+            vel.y = new ParticleSystem.MinMaxCurve(0.4f, 1.1f);
+            vel.z = new ParticleSystem.MinMaxCurve(0.2f, 0.6f);
+
+            var col = ps.colorOverLifetime;
+            col.enabled = true;
+            var grad = new Gradient();
+            grad.SetKeys(
+                new[] { new GradientColorKey(new Color(1f, 0.98f, 0.85f), 0f), new GradientColorKey(new Color(0.75f, 0.95f, 1f), 1f) },
+                new[] { new GradientAlphaKey(0f, 0f), new GradientAlphaKey(0.9f, 0.25f), new GradientAlphaKey(0f, 1f) });
+            col.color = grad;
+
+            ConfigureSoftAdditiveParticleRenderer(go);
+        }
+
+        private static void AttachFairyTrailParticles(Transform parent, bool isClearBlueSky)
+        {
+            var go = new GameObject("SC100_FairyTrail");
+            go.transform.SetParent(parent, false);
+            go.transform.localPosition = new Vector3(0f, 0.35f, 0f);
+
+            var ps = go.AddComponent<ParticleSystem>();
+            var main = ps.main;
+            main.loop = true;
+            main.startLifetime = new ParticleSystem.MinMaxCurve(0.45f, 0.95f);
+            main.startSpeed = new ParticleSystem.MinMaxCurve(0.10f, 0.40f);
+            main.startSize = new ParticleSystem.MinMaxCurve(0.08f, 0.20f);
+            main.maxParticles = 48;
+            main.simulationSpace = ParticleSystemSimulationSpace.World;
+            main.startColor = isClearBlueSky
+                ? new ParticleSystem.MinMaxGradient(new Color(0.62f, 1.00f, 0.96f, 0.95f), new Color(1.00f, 0.98f, 0.72f, 0.95f))
+                : new ParticleSystem.MinMaxGradient(new Color(0.55f, 0.85f, 1.00f, 0.95f), new Color(1.00f, 0.88f, 0.62f, 0.95f));
+
+            var emission = ps.emission;
+            emission.rateOverTime = 30f;
+
+            var shape = ps.shape;
+            shape.shapeType = ParticleSystemShapeType.Sphere;
+            shape.radius = 0.22f;
+
+            var col = ps.colorOverLifetime;
+            col.enabled = true;
+            var grad = new Gradient();
+            grad.SetKeys(
+                new[] { new GradientColorKey(Color.white, 0f), new GradientColorKey(new Color(0.68f, 0.96f, 1f), 1f) },
+                new[] { new GradientAlphaKey(0.95f, 0f), new GradientAlphaKey(0f, 1f) });
+            col.color = grad;
+
+            ConfigureSoftAdditiveParticleRenderer(go);
+        }
+
+        private static Material _sharedCutsceneSparkleMat;
+
+        private static void ConfigureSoftAdditiveParticleRenderer(GameObject go)
+        {
+            var pr = go.GetComponent<ParticleSystemRenderer>();
+            if (pr == null) return;
+            if (_sharedCutsceneSparkleMat == null)
+            {
+                var shader = Shader.Find("Universal Render Pipeline/Particles/Unlit")
+                    ?? Shader.Find("Sprites/Default");
+                var mat = new Material(shader) { name = "SC100_SoftSparkleMat" };
+                var tex = new Texture2D(32, 32, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp };
+                for (int py = 0; py < 32; py++)
+                {
+                    for (int px = 0; px < 32; px++)
+                    {
+                        float dx = (px - 15.5f) / 15.5f;
+                        float dy = (py - 15.5f) / 15.5f;
+                        float r = Mathf.Sqrt(dx * dx + dy * dy);
+                        float core = Mathf.Clamp01(1f - r);
+                        float a = core * core * core;
+                        tex.SetPixel(px, py, new Color(1f, 1f, 1f, a));
+                    }
+                }
+                tex.Apply(false, true);
+                if (mat.HasProperty("_BaseMap")) mat.SetTexture("_BaseMap", tex);
+                if (mat.HasProperty("_MainTex")) mat.SetTexture("_MainTex", tex);
+                if (mat.HasProperty("_Surface")) mat.SetFloat("_Surface", 1f);
+                if (mat.HasProperty("_Blend")) mat.SetFloat("_Blend", 2f); // Additive
+                if (mat.HasProperty("_SrcBlend")) mat.SetFloat("_SrcBlend", (float)UnityEngine.Rendering.BlendMode.SrcAlpha);
+                if (mat.HasProperty("_DstBlend")) mat.SetFloat("_DstBlend", (float)UnityEngine.Rendering.BlendMode.One);
+                if (mat.HasProperty("_ZWrite")) mat.SetFloat("_ZWrite", 0f);
+                mat.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+                mat.renderQueue = 3150;
+                _sharedCutsceneSparkleMat = mat;
+            }
+            pr.sharedMaterial = _sharedCutsceneSparkleMat;
+            pr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            pr.receiveShadows = false;
         }
 
         private static void ParseAnimGrid(string animType, out int cols, out int rows)

@@ -1209,6 +1209,7 @@ namespace RainbowEngine.Unity.HD2D
             }
             else if (lp.Mood == NeoPixelSceneMood.PrologueDawnSky || lp.Mood == NeoPixelSceneMood.PrologueShatterStorm)
             {
+                BuildSkyBackdrop(lightsRoot.transform, scene, map, lp.Mood == NeoPixelSceneMood.PrologueDawnSky);
                 AddPointPool("SkyCastle_CoreA", heroWorldPos + new Vector3(-4.0f, 3.2f, 3.0f), lp.LocalPoolColor, lp.LocalPoolRange, lp.LocalPoolIntensity, 0.06f);
                 AddPointPool("SkyCastle_CoreB", heroWorldPos + new Vector3(4.2f, 3.2f, -2.5f), lp.SecondaryCoolPoolColor, lp.LocalPoolRange, lp.SecondaryCoolPoolIntensity, 0.06f);
             }
@@ -1541,6 +1542,78 @@ namespace RainbowEngine.Unity.HD2D
                 }
             }
             return fallbackTile;
+        }
+
+        private static void BuildSkyBackdrop(Transform parent, SceneDef scene, MapDef map, bool isClearBlueSky)
+        {
+            if (parent == null || map == null) return;
+            var shader = Shader.Find("RainbowEngine/HD2DSkyBackdrop")
+                ?? Resources.Load<Shader>("Shaders/HD2DSkyBackdrop");
+            if (shader == null) return;
+
+            var go = new GameObject("HD2D_SkyBackdrop");
+            go.transform.SetParent(parent, false);
+            var mf = go.AddComponent<MeshFilter>();
+            var mr = go.AddComponent<MeshRenderer>();
+
+            float pad = 16f;
+            float x0 = -pad;
+            float x1 = map.Width + pad;
+            float z0 = -pad;
+            float z1 = map.Height + pad;
+            float y = 0.02f;
+
+            var mesh = new Mesh { name = "HD2D_SkyBackdropMesh" };
+            mesh.vertices = new[]
+            {
+                new Vector3(x0, y, z0),
+                new Vector3(x1, y, z0),
+                new Vector3(x1, y, z1),
+                new Vector3(x0, y, z1),
+            };
+            mesh.normals = new[] { Vector3.up, Vector3.up, Vector3.up, Vector3.up };
+            mesh.uv = new[]
+            {
+                new Vector2(0f, 0f),
+                new Vector2(1f, 0f),
+                new Vector2(1f, 1f),
+                new Vector2(0f, 1f),
+            };
+            mesh.triangles = new[] { 0, 2, 1, 0, 3, 2 };
+            mf.sharedMesh = mesh;
+
+            var mat = new Material(shader) { name = $"HD2D_SkyBackdropMat_SC{scene?.Id ?? 0}" };
+            // Castle sits at tile (24, 19) on 50x50 map => world (24.5, 30.5) => UV around (0.49, 0.56)
+            float haloU = (24.5f - x0) / (x1 - x0);
+            float haloV = ((map.Height - 1f - 18.5f) - z0) / (z1 - z0);
+            mat.SetVector("_HaloCenter", new Vector4(haloU, haloV, 0f, 0f));
+
+            if (isClearBlueSky)
+            {
+                // SC100: Crisp clear blue sky from rich azure zenith to airy sunlit horizon mist (high contrast for white clouds + vivid rainbow)
+                mat.SetColor("_ZenithColor", new Color(0.08f, 0.35f, 0.80f, 1f));
+                mat.SetColor("_MidColor", new Color(0.22f, 0.58f, 0.93f, 1f));
+                mat.SetColor("_HorizonColor", new Color(0.76f, 0.92f, 1.00f, 1f));
+                mat.SetColor("_HaloColor", new Color(1.00f, 0.99f, 0.94f, 1f));
+                mat.SetFloat("_HaloStrength", 0.28f);
+                mat.SetFloat("_CirrusStrength", 0.14f);
+                mat.SetColor("_CirrusColor", new Color(0.95f, 0.99f, 1.00f, 1f));
+            }
+            else
+            {
+                // SC102: Dramatic stormy sapphire sky for the seven gems scattering
+                mat.SetColor("_ZenithColor", new Color(0.04f, 0.10f, 0.30f, 1f));
+                mat.SetColor("_MidColor", new Color(0.09f, 0.21f, 0.52f, 1f));
+                mat.SetColor("_HorizonColor", new Color(0.18f, 0.35f, 0.66f, 1f));
+                mat.SetColor("_HaloColor", new Color(0.54f, 0.78f, 1.00f, 1f));
+                mat.SetFloat("_HaloStrength", 0.28f);
+                mat.SetFloat("_CirrusStrength", 0.12f);
+                mat.SetColor("_CirrusColor", new Color(0.36f, 0.54f, 0.84f, 1f));
+            }
+
+            mr.sharedMaterial = mat;
+            mr.shadowCastingMode = ShadowCastingMode.Off;
+            mr.receiveShadows = false;
         }
 
         public static void FindWalkableSpawnPublic(MapDef map, out int sx, out int sy) => FindWalkableSpawn(map, out sx, out sy);

@@ -830,6 +830,37 @@ namespace RainbowEngine.Core.Tests
         }
 
         [Test]
+        public void SC100_ClearBlueSkyCutsceneShadersAndNormals_Valid()
+        {
+            var skySpriteSh = Resources.Load<Shader>("Shaders/HD2DCutsceneSkySprite");
+            Assert.IsNotNull(skySpriteSh, "HD2DCutsceneSkySprite shader must load");
+            Assert.IsTrue(skySpriteSh.isSupported, "HD2DCutsceneSkySprite shader must compile cleanly");
+
+            var skyBgSh = Resources.Load<Shader>("Shaders/HD2DSkyBackdrop");
+            Assert.IsNotNull(skyBgSh, "HD2DSkyBackdrop shader must load");
+            Assert.IsTrue(skyBgSh.isSupported, "HD2DSkyBackdrop shader must compile cleanly");
+
+            var mat = new Material(skySpriteSh);
+            try
+            {
+                Assert.IsTrue(mat.HasProperty("_SkyRemap"), "Missing _SkyRemap for clear blue sky cloud shading");
+                Assert.IsTrue(mat.HasProperty("_RevealProgress"), "Missing _RevealProgress for top-to-bottom rainbow reveal");
+                Assert.IsTrue(mat.HasProperty("_EdgeFeather"), "Missing _EdgeFeather for soft rainbow edges");
+                Assert.IsTrue(mat.HasProperty("_GlowIntensity"), "Missing _GlowIntensity for HDR bloom");
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(mat);
+            }
+
+            // Ensure re-baked 1x1 sky normals exist cleanly
+            Assert.IsNotNull(Resources.Load<Texture2D>("NeoPixelNormals/HD/sprite/30_nrm"), "Sky castle 30_nrm must exist");
+            Assert.IsNotNull(Resources.Load<Texture2D>("NeoPixelNormals/HD/sprite/31_nrm"), "Rainbow 31_nrm must exist");
+            Assert.IsNotNull(Resources.Load<Texture2D>("NeoPixelNormals/HD/sprite/39_nrm"), "Horizon cloud 39_nrm must exist");
+            Assert.IsNotNull(Resources.Load<Texture2D>("NeoPixelNormals/HD/sprite/41_nrm"), "Parting cloud 41_nrm must exist");
+        }
+
+        [Test]
         public void NeoPixel_All82Scenes_ResolveValidDistinctLightingProfiles()
         {
             var moodsSeen = new HashSet<NeoPixelSceneMood>();

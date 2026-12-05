@@ -456,6 +456,59 @@ namespace RainbowEngine.Unity.HD2D
             EnsureContactShadow();
         }
 
+        /// <summary>
+        /// Switch this cutscene billboard onto the dedicated transparent HD2DCutsceneSkySprite shader
+        /// for fluffy clear-blue-sky clouds, soft-feathered luminous rainbows, and glowing fairies.
+        /// </summary>
+        public Material SwitchToCutsceneSkyMaterial(
+            float skyRemap,
+            Color tint,
+            float glowIntensity = 1.0f,
+            float edgeFeather = 0.0f,
+            float pulseStrength = 0.0f,
+            int renderQueueOffset = 0)
+        {
+            EnsureVisuals();
+            var shader = Shader.Find("RainbowEngine/HD2DCutsceneSkySprite")
+                ?? Resources.Load<Shader>("Shaders/HD2DCutsceneSkySprite");
+            if (shader == null) return _mat;
+
+            var mat = new Material(shader) { name = $"HD2D_CutsceneSkyMat_{SpriteId}" };
+            if (_tex != null) mat.SetTexture("_BaseMap", _tex);
+            mat.SetColor("_BaseColor", tint);
+            mat.SetFloat("_SkyRemap", Mathf.Clamp01(skyRemap));
+            mat.SetFloat("_GlowIntensity", glowIntensity);
+            mat.SetFloat("_RevealProgress", 1.0f);
+            mat.SetFloat("_EdgeFeather", edgeFeather);
+            mat.SetFloat("_PulseStrength", pulseStrength);
+            mat.renderQueue = (int)RenderQueue.Transparent + renderQueueOffset;
+
+            _mat = mat;
+            _mr.sharedMaterial = mat;
+            _mr.shadowCastingMode = ShadowCastingMode.Off;
+            _mr.receiveShadows = false;
+            return _mat;
+        }
+
+        public void SetCutsceneVisualParams(float alpha, float revealProgress = 1.0f, float glowIntensity = -1f)
+        {
+            if (_mat == null) return;
+            if (_mat.HasProperty("_BaseColor"))
+            {
+                Color c = _mat.GetColor("_BaseColor");
+                c.a = Mathf.Clamp01(alpha);
+                _mat.SetColor("_BaseColor", c);
+            }
+            if (_mat.HasProperty("_RevealProgress"))
+            {
+                _mat.SetFloat("_RevealProgress", Mathf.Clamp01(revealProgress));
+            }
+            if (glowIntensity >= 0f && _mat.HasProperty("_GlowIntensity"))
+            {
+                _mat.SetFloat("_GlowIntensity", glowIntensity);
+            }
+        }
+
         private void EnsureContactShadow()
         {
             bool shouldShow = EnableContactShadow && !BattleIdleAnim && string.IsNullOrEmpty(_customTexturePath);
