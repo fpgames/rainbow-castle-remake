@@ -17,9 +17,9 @@ namespace RainbowEngine.Unity.HD2D
         public bool IsWalking;
         public float WalkFrameRate = 6f;
         public bool EnableIdleAnim = true;
-        public float OverworldIdleRate = 0.90f;
+        public float OverworldIdleRate = 1f / 2.8f; // 2.8s per idle frame (~5.6s full breath cycle)
         public bool BattleIdleAnim;
-        public float IdleFrameRate = 1.35f;
+        public float IdleFrameRate = 0.85f;
         public float IdlePhaseOffset;
         public float WorldWidth = 0.96f;
         public float WorldHeight = 1.44f;
@@ -199,7 +199,7 @@ namespace RainbowEngine.Unity.HD2D
             {
                 _wasWalking = false;
                 // Battle-ready idle cadence: 4x4 HD uses dedicated IdleA/IdleB breathing; 3x4 Retro cycles through Col 1
-                float beat = Time.time * Mathf.Max(0.25f, IdleFrameRate) + EffectiveIdlePhase;
+                float beat = Time.time * Mathf.Max(0.1f, IdleFrameRate) + EffectiveIdlePhase;
                 int step = Mathf.FloorToInt(beat);
                 int f = ResolveBattleIdleCol(step, _cols, _rows);
                 if (f != _currentFrame)
@@ -211,8 +211,8 @@ namespace RainbowEngine.Unity.HD2D
             else if (Application.isPlaying && !IsWalking && EnableIdleAnim && _cols == 4 && _rows == 4)
             {
                 _wasWalking = false;
-                // Calm overworld HD-2D breathing idle (Col 0 IdleA <-> Col 1 IdleB, feet planted on ground)
-                float beat = Time.time * Mathf.Max(0.25f, OverworldIdleRate) + EffectiveIdlePhase;
+                // Calm overworld HD-2D breathing idle (Col 0 IdleA <-> Col 1 IdleB, 2.8s per frame, feet planted)
+                float beat = Time.time * Mathf.Max(0.1f, OverworldIdleRate) + EffectiveIdlePhase;
                 int f = ((Mathf.FloorToInt(beat) % 2) + 2) % 2;
                 if (f != _currentFrame)
                 {
