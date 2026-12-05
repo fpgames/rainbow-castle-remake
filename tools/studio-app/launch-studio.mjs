@@ -16,7 +16,18 @@ import { fileURLToPath } from 'node:url';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-const ARTIFACT_ID = 'art_0mx49zuqp0a3f998af7a6f6e0';
+function resolveArtifactId() {
+  const manifestPath = path.resolve(__dirname, '..', '..', 'artifacts', 'rainbow-castle-studio', '.artifact.json');
+  try {
+    const parsed = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
+    if (parsed && typeof parsed.id === 'string' && parsed.id.trim()) {
+      return parsed.id.trim();
+    }
+  } catch {}
+  return 'art_0mx49zuqp0a3f998af7a6f6e0';
+}
+
+const ARTIFACT_ID = resolveArtifactId();
 const LOG_PATH = path.join(__dirname, 'last-launch.log');
 const DRY_RUN = process.argv.includes('--dry-run');
 const PREFER_EDGE = process.argv.includes('--edge');
