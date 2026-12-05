@@ -332,6 +332,7 @@ namespace RainbowEngine.Core.Models
         [JsonProperty("scaleW")] public float ScaleW = 1.0f;
         [JsonProperty("scaleH")] public float ScaleH = 1.0f;
         [JsonProperty("name")] public string Name;
+        [JsonProperty("walkableFoliage")] public bool WalkableFoliage;
     }
 
     public sealed class TilesetElevationProfile

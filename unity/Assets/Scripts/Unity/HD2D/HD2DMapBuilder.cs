@@ -171,21 +171,21 @@ namespace RainbowEngine.Unity.HD2D
                 }
             }
 
-            // Detect 2-tile tall upright cabinets, multi-tile composite HD-2D props (beds, castle pillars), AND single-tile 28-deg billboard props
+            // Detect 2-tile tall upright cabinets, multi-tile composite HD-2D props (beds, castle pillars, statues), AND single-tile 28-deg billboard props across ALL tilesets
             var uprightCabinets = new List<(int tx, int ty, int topTile, int botTile)>();
             var compositeProps = new List<(Vector3 pos, string resPath, float w, float h, string name)>();
             var billboardSpawns = new List<(int tx, int ty, BillboardPropRule rule)>();
             var floorOverride = new Dictionary<Vector2Int, int>();
-            if (scene.MappicId == 2)
+            for (int ty = 0; ty < map.Height; ty++)
             {
-                for (int ty = 0; ty < map.Height; ty++)
+                for (int tx = 0; tx < map.Width; tx++)
                 {
-                    for (int tx = 0; tx < map.Width; tx++)
-                    {
-                        var key = new Vector2Int(tx, ty);
-                        if (floorOverride.ContainsKey(key)) continue;
+                    var key = new Vector2Int(tx, ty);
+                    if (floorOverride.ContainsKey(key)) continue;
 
-                        int topTid = map.GetGround(tx, ty);
+                    int topTid = map.GetGround(tx, ty);
+                    if (scene.MappicId == 2)
+                    {
                         if (ty < map.Height - 1)
                         {
                             int botTid = map.GetGround(tx, ty + 1);
@@ -193,7 +193,7 @@ namespace RainbowEngine.Unity.HD2D
                             if ((topTid == 88 || topTid == 89 || topTid == 90) && (botTid == 96 || botTid == 97 || botTid == 98))
                             {
                                 uprightCabinets.Add((tx, ty, topTid, botTid));
-                                int fillFloor = GuessNearbyFloorTile(map, tx, ty + 1, 53);
+                                int fillFloor = GuessNearbyFloorTile(map, db, scene.MappicId, tx, ty + 1, 53);
                                 floorOverride[key] = fillFloor;
                                 floorOverride[new Vector2Int(tx, ty + 1)] = fillFloor;
                                 continue;
@@ -203,6 +203,15 @@ namespace RainbowEngine.Unity.HD2D
                             {
                                 var botWorld = TileToWorld(tx, ty + 1, map.Height, 0.01f);
                                 compositeProps.Add((new Vector3(botWorld.x, 0.01f, botWorld.z + 0.25f), "Retro/props/m2_tall_86_87", 1.06f, 1.95f, $"CastlePillar_{tx}_{ty}"));
+                                floorOverride[key] = 37;
+                                floorOverride[new Vector2Int(tx, ty + 1)] = 37;
+                                continue;
+                            }
+                            // 2-tile tall royal gargoyle statues (t118 over t119) -> standing 28-deg HD-2D billboard on marble
+                            if (topTid == 118 && botTid == 119)
+                            {
+                                var botWorld = TileToWorld(tx, ty + 1, map.Height, 0.01f);
+                                compositeProps.Add((new Vector3(botWorld.x, 0.01f, botWorld.z + 0.22f), "Retro/props/m2_tall_118_119", 1.06f, 1.88f, $"GargoyleStatue_{tx}_{ty}"));
                                 floorOverride[key] = 37;
                                 floorOverride[new Vector2Int(tx, ty + 1)] = 37;
                                 continue;
@@ -223,13 +232,17 @@ namespace RainbowEngine.Unity.HD2D
                                 continue;
                             }
                         }
+                    }
 
-                        var propRule = db != null ? db.GetBillboardPropRule(scene.MappicId, topTid) : null;
-                        if (propRule != null)
-                        {
-                            billboardSpawns.Add((tx, ty, propRule));
-                            floorOverride[key] = propRule.BgTile;
-                        }
+                    var propRule = db != null ? db.GetBillboardPropRule(scene.MappicId, topTid) : null;
+                    if (propRule != null)
+                    {
+                        billboardSpawns.Add((tx, ty, propRule));
+                        int fallbackBg = scene.MappicId == 3 ? 56 : (scene.MappicId == 2 ? 2 : 1);
+                        int bgTid = propRule.BgTile > 0
+                            ? propRule.BgTile
+                            : GuessNearbyFloorTile(map, db, scene.MappicId, tx, ty, fallbackBg);
+                        floorOverride[key] = bgTid;
                     }
                 }
             }
@@ -864,7 +877,9 @@ namespace RainbowEngine.Unity.HD2D
                     float zStagger = ((sp.tx + sp.ty) & 1) == 0 ? 0.015f : -0.015f;
                     var worldPos = TileToWorld(sp.tx, sp.ty, map.Height, 0.01f);
                     pGo.transform.position = new Vector3(worldPos.x, worldPos.y, worldPos.z + zStagger);
-                    bool isWalkableFoliage = sp.rule.TileId == 39 || sp.rule.TileId == 47;
+                    bool isWalkableFoliage = sp.rule.WalkableFoliage
+                        || (scene.MappicId == 2 && (sp.rule.TileId == 39 || sp.rule.TileId == 47))
+                        || (scene.MappicId == 1 && (sp.rule.TileId == 39 || sp.rule.TileId == 46 || sp.rule.TileId == 47));
                     var pb = pGo.AddComponent<HD2DPropBillboard>();
                     pb.Initialize(resPath, sp.rule.ScaleW, sp.rule.ScaleH, 28f, isWalkableFoliage);
                 }
@@ -1416,19 +1431,40 @@ namespace RainbowEngine.Unity.HD2D
             return reachable;
         }
 
-        private static int GuessNearbyFloorTile(MapDef map, int tx, int ty, int fallbackTile)
+        private static int GuessNearbyFloorTile(MapDef map, ContentDatabase db, int mappicId, int tx, int ty, int fallbackTile)
         {
-            int[] dx = { 0, -1, 1, 0 };
-            int[] dy = { 1, 0, 0, -1 };
-            for (int i = 0; i < 4; i++)
+            int[] dx = { 0, -1, 1, 0, -1, 1, -1, 1 };
+            int[] dy = { 1, 0, 0, -1, 1, 1, -1, -1 };
+            for (int i = 0; i < dx.Length; i++)
             {
                 int nx = tx + dx[i];
                 int ny = ty + dy[i];
-                if (nx >= 0 && ny >= 0 && nx < map.Width && ny < map.Height && map.GetCollision(nx, ny) < 7)
+                if (nx < 0 || ny < 0 || nx >= map.Width || ny >= map.Height) continue;
+                if (map.GetCollision(nx, ny) >= 7) continue;
+
+                int tid = map.GetGround(nx, ny);
+                if (db != null && db.GetBillboardPropRule(mappicId, tid) != null) continue;
+
+                if (mappicId == 1)
                 {
-                    int tid = map.GetGround(nx, ny);
-                    if (tid == 53 || tid == 37 || tid == 35 || tid == 40 || tid == 1 || tid == 3)
+                    if (tid == 1 || tid == 2 || tid == 33) return tid;
+                    if (tid == 3 || tid == 4 || tid == 8 || tid == 9 || tid == 16 || tid == 17) return 2;
+                }
+                else if (mappicId == 2)
+                {
+                    if (tid == 53 || tid == 37 || tid == 35 || tid == 40 || tid == 1 || tid == 2 || tid == 3 || tid == 4)
                         return tid;
+                    if ((tid >= 8 && tid <= 11) || (tid >= 16 && tid <= 19))
+                        return 2;
+                    if ((tid >= 112 && tid <= 117) || (tid >= 120 && tid <= 123))
+                        return 113;
+                }
+                else if (mappicId == 3)
+                {
+                    if (tid == 56 || tid == 36 || tid == 1 || tid == 14 || tid == 47)
+                        return tid;
+                    if (tid == 5 || tid == 6 || tid == 7 || tid == 13 || tid == 15 || tid == 21 || tid == 22 || tid == 23)
+                        return 14;
                 }
             }
             return fallbackTile;

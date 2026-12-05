@@ -34,7 +34,10 @@ namespace RainbowEngine.Unity.HD2D
         public static bool ShouldEnableOcclusionSilhouette(string resourcePath)
         {
             if (string.IsNullOrEmpty(resourcePath)) return false;
-            return resourcePath.EndsWith("_t85", System.StringComparison.OrdinalIgnoreCase)
+            return resourcePath.EndsWith("m2_t84", System.StringComparison.OrdinalIgnoreCase)
+                || resourcePath.EndsWith("m2_t85", System.StringComparison.OrdinalIgnoreCase)
+                || resourcePath.EndsWith("m3_t53", System.StringComparison.OrdinalIgnoreCase)
+                || resourcePath.EndsWith("m3_t54", System.StringComparison.OrdinalIgnoreCase)
                 || resourcePath.IndexOf("chest", System.StringComparison.OrdinalIgnoreCase) >= 0;
         }
 
@@ -63,10 +66,20 @@ namespace RainbowEngine.Unity.HD2D
         {
             HD2DSpriteSource.OnAssetModeChanged += HandleAssetModeChanged;
             if (!ActiveProps.Contains(this)) ActiveProps.Add(this);
-            if (!string.IsNullOrEmpty(ResourcePath) && (ResourcePath.EndsWith("_t39") || ResourcePath.EndsWith("_t47")))
+            if (!string.IsNullOrEmpty(ResourcePath))
             {
-                IsWalkableFoliage = true;
-                WorldHeight = Mathf.Min(WorldHeight, 0.72f);
+                if (ResourcePath.EndsWith("m2_t39", System.StringComparison.OrdinalIgnoreCase)
+                    || ResourcePath.EndsWith("m2_t47", System.StringComparison.OrdinalIgnoreCase))
+                {
+                    IsWalkableFoliage = true;
+                    WorldHeight = Mathf.Min(WorldHeight, 0.72f);
+                }
+                else if (ResourcePath.EndsWith("m1_t39", System.StringComparison.OrdinalIgnoreCase)
+                    || ResourcePath.EndsWith("m1_t46", System.StringComparison.OrdinalIgnoreCase)
+                    || ResourcePath.EndsWith("m1_t47", System.StringComparison.OrdinalIgnoreCase))
+                {
+                    IsWalkableFoliage = true;
+                }
             }
             if (!_basePosCaptured)
             {
