@@ -15,6 +15,7 @@ namespace RainbowEngine.Unity.HD2D
         MysticAltarTower,
         // Specialized Prologue & Chapter 1 dramatic atmospheres:
         PrologueDawnSky,
+        ProloguePeacefulMorning,
         PrologueShatterStorm,
         DisasterCrimsonDusk,
         ImperialGoldenDusk,
@@ -152,8 +153,9 @@ namespace RainbowEngine.Unity.HD2D
             string name = scene.Name ?? string.Empty;
 
             // 0. Specialized Prologue Cutscene Moods (dramatic storytelling contrast without monochrome filters!)
-            if (id == 100) return NeoPixelSceneMood.PrologueDawnSky;       // 天空彩虹城堡：清澈晨曦金辉
-            if (id == 102) return NeoPixelSceneMood.PrologueShatterStorm;  // 七彩宝石飞散：蓝夜雷暴裂空
+            if (id == 100) return NeoPixelSceneMood.PrologueDawnSky;         // 天空彩虹城堡：晴朗自然日光蓝天
+            if (id == 101) return NeoPixelSceneMood.ProloguePeacefulMorning; // 和平的亚辛大陆：温暖晨曦微缩群像
+            if (id == 102) return NeoPixelSceneMood.PrologueShatterStorm;    // 七彩宝石飞散：蓝夜雷暴裂空
             if (id == 103) return NeoPixelSceneMood.DisasterCrimsonDusk;   // 大陆陷入混乱：冷蓝阴云压城 + 暖橙战火余烬
             if (id == 1001 || id == 1012) return NeoPixelSceneMood.ImperialGoldenDusk; // 萨班帝都序幕 & 太和古城
 
@@ -262,6 +264,51 @@ namespace RainbowEngine.Unity.HD2D
                         secondaryCoolPoolIntensity: 0.0f,
                         spawnGodRays: false,
                         godRayColor: new Color(1.00f, 0.98f, 0.88f, 0.0f));
+
+                case NeoPixelSceneMood.ProloguePeacefulMorning:
+                    // SC101 和平的亚辛大陆: warm sunlit morning diorama (crisp sunny gold x cool sky shadows,
+                    // cozy indoor hearths, high Bloom threshold 1.18 so architecture stays crisp while sparkles/lamps glow;
+                    // sets up stark emotional contrast before SC103 DisasterCrimsonDusk!)
+                    return new NeoPixelLightingProfile(
+                        mood: mood,
+                        sunEuler: new Vector3(32f, -34f, 0f),
+                        sunColor: new Color(1.00f, 0.94f, 0.80f),
+                        sunIntensity: 1.46f,
+                        shadowStrength: 0.78f,
+                        ambientSky: new Color(0.28f, 0.44f, 0.72f),
+                        ambientEquator: new Color(0.36f, 0.42f, 0.54f),
+                        ambientGround: new Color(0.16f, 0.18f, 0.28f),
+                        enableFog: false,
+                        fogColor: new Color(0.24f, 0.34f, 0.52f),
+                        fogStart: 32f,
+                        fogEnd: 82f,
+                        spriteDirectTint: new Vector4(1.20f, 1.16f, 1.10f, 0.92f),
+                        spriteIndirectTint: new Vector4(0.64f, 0.68f, 0.78f, 0.90f),
+                        realTimeShadowIntensity: 0.82f,
+                        bloomThreshold: 1.18f,
+                        bloomIntensity: 0.28f,
+                        bloomScatter: 0.58f,
+                        splitShadows: new Color(0.22f, 0.36f, 0.68f, 1f),
+                        splitHighlights: new Color(1.00f, 0.92f, 0.74f, 1f),
+                        splitBalance: 10f,
+                        postExposure: 0.05f,
+                        contrast: 10f,
+                        saturation: 11f,
+                        vignetteIntensity: 0.0f,
+                        vignetteColor: new Color(0.14f, 0.18f, 0.30f, 1f),
+                        vignetteSmoothness: 0.90f,
+                        darkenIndoorFloorTiles: true,
+                        enableHeroLantern: false,
+                        heroLanternColor: Color.clear,
+                        heroLanternRange: 0f,
+                        heroLanternIntensity: 0f,
+                        localPoolColor: new Color(1.00f, 0.76f, 0.36f),
+                        localPoolRange: 5.5f,
+                        localPoolIntensity: 2.9f,
+                        secondaryCoolPoolColor: new Color(0.42f, 0.84f, 1.00f),
+                        secondaryCoolPoolIntensity: 2.2f,
+                        spawnGodRays: true,
+                        godRayColor: new Color(1.00f, 0.92f, 0.70f, 0.045f));
 
                 case NeoPixelSceneMood.PrologueShatterStorm:
                     // SC102 七彩宝石飞散: stormy sapphire night + vivid golden/prismatic light pools!
