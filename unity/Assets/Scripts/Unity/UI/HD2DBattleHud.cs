@@ -966,8 +966,9 @@ namespace RainbowEngine.Unity.UI
                         float uW = 1f / c;
                         float vH = 1f / r;
                         int rowFromTop = r >= 3 ? 2 : 0;
+                        float uX = RainbowEngine.Unity.HD2D.HD2DSpriteSource.GetIdleCol(c, r) * uW;
                         float hFrac = headCrop ? 0.78f : 1f;
-                        uvRect = new Rect(0f, 1f - (rowFromTop + hFrac) * vH, uW, vH * hFrac);
+                        uvRect = new Rect(uX, 1f - (rowFromTop + hFrac) * vH, uW, vH * hFrac);
                     }
                     return customBattle;
                 }
@@ -984,8 +985,9 @@ namespace RainbowEngine.Unity.UI
                 float uW = 1f / cols;
                 float vH = 1f / rows;
                 int rowFromTop = rows >= 3 ? 2 : 0;
+                float uX = RainbowEngine.Unity.HD2D.HD2DSpriteSource.GetIdleCol(cols, rows) * uW;
                 float hFrac = headCrop ? 0.78f : 1f;
-                uvRect = new Rect(0f, 1f - (rowFromTop + hFrac) * vH, uW, vH * hFrac);
+                uvRect = new Rect(uX, 1f - (rowFromTop + hFrac) * vH, uW, vH * hFrac);
                 return spTex;
             }
 

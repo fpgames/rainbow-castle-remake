@@ -1,21 +1,21 @@
 {
-  "version": "1796394640",
+  "version": "1796443744",
   "issue": 35,
   "title": "NeoPixel 美术风格升级中心",
-  "summary": "彻底拆分为「场景对比（老版 vs 新版）」与「角色对比（老版 vs 新版）」两大独立频道：场景侧覆盖 12 组最新实景（已同步 PR #32 光影大改与 PR #34 迷宫可读性优化）、3 套最新核心瓦片原表与 26 件场景道具（全部完工 ✅）；角色侧覆盖全员 17/17 位主角/NPC 实时步态+原表对照、7/7 件剧情特殊精灵、5 组最新场景同框实机入景对比以及全部战斗/怪物图鉴。",
+  "summary": "彻底拆分为「场景对比（老版 vs 新版）」与「角色对比（老版 vs 新版）」两大独立频道：场景侧覆盖 12 组最新实景（已同步 PR #32 光影大改与 PR #34 迷宫可读性优化）、3 套最新核心瓦片原表与 0 件场景道具（全部完工 ✅）；角色侧覆盖全员 4/17 位主角/NPC 实时步态+原表对照、0/7 件剧情特殊精灵、5 组最新场景同框实机入景对比以及全部战斗/怪物图鉴。",
   "stats": {
     "scenesCaptured": 12,
     "totalGameMaps": 82,
     "tilesetsDone": 3,
     "tilesetsTotal": 3,
-    "propsDone": 26,
-    "propsTotal": 26,
-    "walkDone": 17,
+    "propsDone": 0,
+    "propsTotal": 0,
+    "walkDone": 4,
     "walkTotal": 17,
-    "specialDone": 7,
+    "specialDone": 0,
     "specialTotal": 7,
     "heroScenesCaptured": 5,
-    "battleSpecialDone": 7,
+    "battleSpecialDone": 0,
     "battleSpecialTotal": 51
   },
   "scenes": [
@@ -163,242 +163,7 @@
       "after": "assets/style-compare/after/mappic_3.png"
     }
   ],
-  "props": [
-    {
-      "id": "m2_t30",
-      "name": "灌木树篱",
-      "group": "outdoor",
-      "spec": "32×32 · 户外植被",
-      "status": "done",
-      "before": "assets/style-compare/before/props/m2_t30.png",
-      "after": "assets/style-compare/after/props/m2_t30.png"
-    },
-    {
-      "id": "m2_t31",
-      "name": "深色灌木",
-      "group": "outdoor",
-      "spec": "32×32 · 户外植被",
-      "status": "done",
-      "before": "assets/style-compare/before/props/m2_t31.png",
-      "after": "assets/style-compare/after/props/m2_t31.png"
-    },
-    {
-      "id": "m2_t39",
-      "name": "紫花草丛",
-      "group": "outdoor",
-      "spec": "32×32 · 户外植被",
-      "status": "done",
-      "before": "assets/style-compare/before/props/m2_t39.png",
-      "after": "assets/style-compare/after/props/m2_t39.png"
-    },
-    {
-      "id": "m2_t47",
-      "name": "红花草丛",
-      "group": "outdoor",
-      "spec": "32×32 · 户外植被",
-      "status": "done",
-      "before": "assets/style-compare/before/props/m2_t47.png",
-      "after": "assets/style-compare/after/props/m2_t47.png"
-    },
-    {
-      "id": "m2_t54",
-      "name": "圆蓬灌木",
-      "group": "outdoor",
-      "spec": "32×32 · 户外植被",
-      "status": "done",
-      "before": "assets/style-compare/before/props/m2_t54.png",
-      "after": "assets/style-compare/after/props/m2_t54.png"
-    },
-    {
-      "id": "m2_t55",
-      "name": "高丛灌木",
-      "group": "outdoor",
-      "spec": "32×32 · 户外植被",
-      "status": "done",
-      "before": "assets/style-compare/before/props/m2_t55.png",
-      "after": "assets/style-compare/after/props/m2_t55.png"
-    },
-    {
-      "id": "m2_t58",
-      "name": "旅店木招牌",
-      "group": "outdoor",
-      "spec": "32×32 · 城镇商业",
-      "status": "done",
-      "before": "assets/style-compare/before/props/m2_t58.png",
-      "after": "assets/style-compare/after/props/m2_t58.png"
-    },
-    {
-      "id": "m2_t59",
-      "name": "防具店招牌",
-      "group": "outdoor",
-      "spec": "32×32 · 城镇商业",
-      "status": "done",
-      "before": "assets/style-compare/before/props/m2_t59.png",
-      "after": "assets/style-compare/after/props/m2_t59.png"
-    },
-    {
-      "id": "m2_t60",
-      "name": "武器店招牌",
-      "group": "outdoor",
-      "spec": "32×32 · 城镇商业",
-      "status": "done",
-      "before": "assets/style-compare/before/props/m2_t60.png",
-      "after": "assets/style-compare/after/props/m2_t60.png"
-    },
-    {
-      "id": "m2_t61",
-      "name": "道具店招牌",
-      "group": "outdoor",
-      "spec": "32×32 · 城镇商业",
-      "status": "done",
-      "before": "assets/style-compare/before/props/m2_t61.png",
-      "after": "assets/style-compare/after/props/m2_t61.png"
-    },
-    {
-      "id": "m2_t75",
-      "name": "苔藓石井",
-      "group": "outdoor",
-      "spec": "32×32 · 城镇地标",
-      "status": "done",
-      "before": "assets/style-compare/before/props/m2_t75.png",
-      "after": "assets/style-compare/after/props/m2_t75.png"
-    },
-    {
-      "id": "m2_tall_86_87",
-      "name": "王宫石立柱",
-      "group": "indoor",
-      "spec": "32×64 · 王宫建筑",
-      "status": "done",
-      "before": "assets/style-compare/before/props/m2_tall_86_87.png",
-      "after": "assets/style-compare/after/props/m2_tall_86_87.png"
-    },
-    {
-      "id": "m2_wide_80_81",
-      "name": "胡桃木双人床 A",
-      "group": "indoor",
-      "spec": "64×32 · 室内家具",
-      "status": "done",
-      "before": "assets/style-compare/before/props/m2_wide_80_81.png",
-      "after": "assets/style-compare/after/props/m2_wide_80_81.png"
-    },
-    {
-      "id": "m2_wide_82_83",
-      "name": "亚麻大床 B",
-      "group": "indoor",
-      "spec": "64×32 · 室内家具",
-      "status": "done",
-      "before": "assets/style-compare/before/props/m2_wide_82_83.png",
-      "after": "assets/style-compare/after/props/m2_wide_82_83.png"
-    },
-    {
-      "id": "m2_t63",
-      "name": "壁炉木柴堆",
-      "group": "indoor",
-      "spec": "32×32 · 室内摆件",
-      "status": "done",
-      "before": "assets/style-compare/before/props/m2_t63.png",
-      "after": "assets/style-compare/after/props/m2_t63.png"
-    },
-    {
-      "id": "m2_t66",
-      "name": "橡木酒桶",
-      "group": "indoor",
-      "spec": "32×32 · 室内摆件",
-      "status": "done",
-      "before": "assets/style-compare/before/props/m2_t66.png",
-      "after": "assets/style-compare/after/props/m2_t66.png"
-    },
-    {
-      "id": "m2_t68",
-      "name": "橡木圆桌",
-      "group": "indoor",
-      "spec": "32×32 · 室内家具",
-      "status": "done",
-      "before": "assets/style-compare/before/props/m2_t68.png",
-      "after": "assets/style-compare/after/props/m2_t68.png"
-    },
-    {
-      "id": "m2_t69",
-      "name": "胡桃方桌",
-      "group": "indoor",
-      "spec": "32×32 · 室内家具",
-      "status": "done",
-      "before": "assets/style-compare/before/props/m2_t69.png",
-      "after": "assets/style-compare/after/props/m2_t69.png"
-    },
-    {
-      "id": "m2_t70",
-      "name": "朝左木椅",
-      "group": "indoor",
-      "spec": "32×32 · 室内家具",
-      "status": "done",
-      "before": "assets/style-compare/before/props/m2_t70.png",
-      "after": "assets/style-compare/after/props/m2_t70.png"
-    },
-    {
-      "id": "m2_t71",
-      "name": "朝右木椅",
-      "group": "indoor",
-      "spec": "32×32 · 室内家具",
-      "status": "done",
-      "before": "assets/style-compare/before/props/m2_t71.png",
-      "after": "assets/style-compare/after/props/m2_t71.png"
-    },
-    {
-      "id": "m2_t91",
-      "name": "朝上木椅",
-      "group": "indoor",
-      "spec": "32×32 · 室内家具",
-      "status": "done",
-      "before": "assets/style-compare/before/props/m2_t91.png",
-      "after": "assets/style-compare/after/props/m2_t91.png"
-    },
-    {
-      "id": "m2_t92",
-      "name": "朝下木椅",
-      "group": "indoor",
-      "spec": "32×32 · 室内家具",
-      "status": "done",
-      "before": "assets/style-compare/before/props/m2_t92.png",
-      "after": "assets/style-compare/after/props/m2_t92.png"
-    },
-    {
-      "id": "m2_t77",
-      "name": "粗布粮袋",
-      "group": "indoor",
-      "spec": "32×32 · 室内摆件",
-      "status": "done",
-      "before": "assets/style-compare/before/props/m2_t77.png",
-      "after": "assets/style-compare/after/props/m2_t77.png"
-    },
-    {
-      "id": "m2_t79",
-      "name": "水晶祭坛",
-      "group": "indoor",
-      "spec": "32×32 · 神殿/王宫",
-      "status": "done",
-      "before": "assets/style-compare/before/props/m2_t79.png",
-      "after": "assets/style-compare/after/props/m2_t79.png"
-    },
-    {
-      "id": "m2_t85",
-      "name": "铁箍宝箱",
-      "group": "indoor",
-      "spec": "32×32 · 探索奖励",
-      "status": "done",
-      "before": "assets/style-compare/before/props/m2_t85.png",
-      "after": "assets/style-compare/after/props/m2_t85.png"
-    },
-    {
-      "id": "m2_t125",
-      "name": "炼金药水桌",
-      "group": "indoor",
-      "spec": "32×32 · 室内摆件",
-      "status": "done",
-      "before": "assets/style-compare/before/props/m2_t125.png",
-      "after": "assets/style-compare/after/props/m2_t125.png"
-    }
-  ],
+  "props": [],
   "characterScenes": [
     {
       "sceneId": 2001,
@@ -519,7 +284,7 @@
     {
       "id": "walk_5",
       "group": "hero",
-      "status": "done",
+      "status": "pending",
       "title": "#5 阿达 Ada",
       "role": "序章主角 · 蓝银远征骑士",
       "spec": "96×192 · 3×4 帧 · 32×48/帧",
@@ -529,13 +294,13 @@
       "hdW": 96,
       "hdH": 192,
       "retro": "assets/hd2d/heroes/walk_5_orig.png",
-      "before": "assets/style-compare/before/sprites/5.png",
-      "after": "assets/style-compare/after/sprites/5.png"
+      "before": "assets/hd2d/heroes/walk_5_hd.png",
+      "after": null
     },
     {
       "id": "walk_11",
       "group": "npc",
-      "status": "done",
+      "status": "pending",
       "title": "#11 国王",
       "role": "彩虹城堡 / 诸国君主",
       "spec": "64×192 · 2×4 帧 · 32×48/帧",
@@ -545,13 +310,13 @@
       "hdW": 64,
       "hdH": 192,
       "retro": "assets/hd2d/npcs/walk_11_orig.png",
-      "before": "assets/style-compare/before/sprites/11.png",
-      "after": "assets/style-compare/after/sprites/11.png"
+      "before": "assets/hd2d/npcs/walk_11_hd.png",
+      "after": null
     },
     {
       "id": "walk_12",
       "group": "npc",
-      "status": "done",
+      "status": "pending",
       "title": "#12 大臣 / 村长",
       "role": "王宫重臣 · 各村长老",
       "spec": "64×192 · 2×4 帧 · 32×48/帧",
@@ -561,13 +326,13 @@
       "hdW": 64,
       "hdH": 192,
       "retro": "assets/hd2d/npcs/walk_12_orig.png",
-      "before": "assets/style-compare/before/sprites/12.png",
-      "after": "assets/style-compare/after/sprites/12.png"
+      "before": "assets/hd2d/npcs/walk_12_hd.png",
+      "after": null
     },
     {
       "id": "walk_13",
       "group": "npc",
-      "status": "done",
+      "status": "pending",
       "title": "#13 卫兵 / 卫兵队长",
       "role": "王城守卫 · 巡逻士兵",
       "spec": "64×192 · 2×4 帧 · 32×48/帧",
@@ -577,13 +342,13 @@
       "hdW": 64,
       "hdH": 192,
       "retro": "assets/hd2d/npcs/walk_13_orig.png",
-      "before": "assets/style-compare/before/sprites/13.png",
-      "after": "assets/style-compare/after/sprites/13.png"
+      "before": "assets/hd2d/npcs/walk_13_hd.png",
+      "after": null
     },
     {
       "id": "walk_14",
       "group": "npc",
-      "status": "done",
+      "status": "pending",
       "title": "#14 母亲 / 妇人",
       "role": "阿凯之母 · 村庄妇人",
       "spec": "64×192 · 2×4 帧 · 32×48/帧",
@@ -593,13 +358,13 @@
       "hdW": 64,
       "hdH": 192,
       "retro": "assets/hd2d/npcs/walk_14_orig.png",
-      "before": "assets/style-compare/before/sprites/14.png",
-      "after": "assets/style-compare/after/sprites/14.png"
+      "before": "assets/hd2d/npcs/walk_14_hd.png",
+      "after": null
     },
     {
       "id": "walk_15",
       "group": "npc",
-      "status": "done",
+      "status": "pending",
       "title": "#15 城镇居民 A（壮汉）",
       "role": "紫头巾大胡子壮汉",
       "spec": "64×192 · 2×4 帧 · 32×48/帧",
@@ -609,13 +374,13 @@
       "hdW": 64,
       "hdH": 192,
       "retro": "assets/hd2d/npcs/walk_15_orig.png",
-      "before": "assets/style-compare/before/sprites/15.png",
-      "after": "assets/style-compare/after/sprites/15.png"
+      "before": "assets/hd2d/npcs/walk_15_hd.png",
+      "after": null
     },
     {
       "id": "walk_16",
       "group": "npc",
-      "status": "done",
+      "status": "pending",
       "title": "#16 少女 / 道具店老板",
       "role": "红发宫女 · 城镇少女",
       "spec": "64×192 · 2×4 帧 · 32×48/帧",
@@ -625,13 +390,13 @@
       "hdW": 64,
       "hdH": 192,
       "retro": "assets/hd2d/npcs/walk_16_orig.png",
-      "before": "assets/style-compare/before/sprites/16.png",
-      "after": "assets/style-compare/after/sprites/16.png"
+      "before": "assets/hd2d/npcs/walk_16_hd.png",
+      "after": null
     },
     {
       "id": "walk_17",
       "group": "npc",
-      "status": "done",
+      "status": "pending",
       "title": "#17 智者 / 贤者",
       "role": "蓝袍持杖智者",
       "spec": "64×192 · 2×4 帧 · 32×48/帧",
@@ -641,13 +406,13 @@
       "hdW": 64,
       "hdH": 192,
       "retro": "assets/hd2d/npcs/walk_17_orig.png",
-      "before": "assets/style-compare/before/sprites/17.png",
-      "after": "assets/style-compare/after/sprites/17.png"
+      "before": "assets/hd2d/npcs/walk_17_hd.png",
+      "after": null
     },
     {
       "id": "walk_19",
       "group": "npc",
-      "status": "done",
+      "status": "pending",
       "title": "#19 城镇孩童",
       "role": "王城与村落小孩",
       "spec": "64×192 · 2×4 帧 · 32×48/帧",
@@ -657,13 +422,13 @@
       "hdW": 64,
       "hdH": 192,
       "retro": "assets/hd2d/npcs/walk_19_orig.png",
-      "before": "assets/style-compare/before/sprites/19.png",
-      "after": "assets/style-compare/after/sprites/19.png"
+      "before": "assets/hd2d/npcs/walk_19_hd.png",
+      "after": null
     },
     {
       "id": "walk_20",
       "group": "npc",
-      "status": "done",
+      "status": "pending",
       "title": "#20 学者 / 旅人",
       "role": "蓝发青年 · 学者",
       "spec": "64×192 · 2×4 帧 · 32×48/帧",
@@ -673,13 +438,13 @@
       "hdW": 64,
       "hdH": 192,
       "retro": "assets/hd2d/npcs/walk_20_orig.png",
-      "before": "assets/style-compare/before/sprites/20.png",
-      "after": "assets/style-compare/after/sprites/20.png"
+      "before": "assets/hd2d/npcs/walk_20_hd.png",
+      "after": null
     },
     {
       "id": "walk_21",
       "group": "npc",
-      "status": "done",
+      "status": "pending",
       "title": "#21 冒险者 / 村民",
       "role": "橘发大叔 · 村民",
       "spec": "64×192 · 2×4 帧 · 32×48/帧",
@@ -689,13 +454,13 @@
       "hdW": 64,
       "hdH": 192,
       "retro": "assets/hd2d/npcs/walk_21_orig.png",
-      "before": "assets/style-compare/before/sprites/21.png",
-      "after": "assets/style-compare/after/sprites/21.png"
+      "before": "assets/hd2d/npcs/walk_21_hd.png",
+      "after": null
     },
     {
       "id": "walk_22",
       "group": "npc",
-      "status": "done",
+      "status": "pending",
       "title": "#22 城镇居民 B（女郎）",
       "role": "紫发红衣女郎",
       "spec": "64×192 · 2×4 帧 · 32×48/帧",
@@ -705,13 +470,13 @@
       "hdW": 64,
       "hdH": 192,
       "retro": "assets/hd2d/npcs/walk_22_orig.png",
-      "before": "assets/style-compare/before/sprites/22.png",
-      "after": "assets/style-compare/after/sprites/22.png"
+      "before": "assets/hd2d/npcs/walk_22_hd.png",
+      "after": null
     },
     {
       "id": "walk_23",
       "group": "npc",
-      "status": "done",
+      "status": "pending",
       "title": "#23 小白猫 / 懒猫",
       "role": "彩虹镇绿眼小白猫",
       "spec": "64×192 · 2×4 帧 · 32×48/帧",
@@ -721,94 +486,94 @@
       "hdW": 64,
       "hdH": 192,
       "retro": "assets/hd2d/npcs/walk_23_orig.png",
-      "before": "assets/style-compare/before/sprites/23.png",
-      "after": "assets/style-compare/after/sprites/23.png"
+      "before": "assets/hd2d/npcs/walk_23_hd.png",
+      "after": null
     }
   ],
   "battleCharacters": [
     {
       "id": "special_24",
       "group": "special",
-      "status": "done",
+      "status": "pending",
       "title": "#24 武器店老板 / 地图事件",
       "role": "剧情特殊精灵",
       "spec": "80×24 → 160×48",
       "note": "Stage B 油画像素定稿：细像素笔触与体积法线同步更新",
       "retro": "assets/hd2d/specials/special_24_orig.png",
-      "before": "assets/style-compare/before/sprites/24.png",
-      "after": "assets/style-compare/after/sprites/24.png"
+      "before": "assets/hd2d/specials/special_24_hd.png",
+      "after": null
     },
     {
       "id": "special_30",
       "group": "special",
-      "status": "done",
+      "status": "pending",
       "title": "#30 彩虹城堡徽章 / 大型雕像",
       "role": "大型剧情特殊图",
       "spec": "112×112 → 224×224",
       "note": "Stage B 油画像素定稿：石雕与高光层次显著提升，去毛糙糊块",
       "retro": "assets/hd2d/specials/special_30_orig.png",
-      "before": "assets/style-compare/before/sprites/30.png",
-      "after": "assets/style-compare/after/sprites/30.png"
+      "before": "assets/hd2d/specials/special_30_hd.png",
+      "after": null
     },
     {
       "id": "special_31",
       "group": "special",
-      "status": "done",
+      "status": "pending",
       "title": "#31 大型 Boss / 神像",
       "role": "大型剧情特殊图",
       "spec": "96×96 → 192×192",
       "note": "Stage B 油画像素定稿：威严轮廓与金属/石质高光统一 NeoPixel 色调",
       "retro": "assets/hd2d/specials/special_31_orig.png",
-      "before": "assets/style-compare/before/sprites/31.png",
-      "after": "assets/style-compare/after/sprites/31.png"
+      "before": "assets/hd2d/specials/special_31_hd.png",
+      "after": null
     },
     {
       "id": "special_39",
       "group": "special",
-      "status": "done",
+      "status": "pending",
       "title": "#39 特殊横条动画",
       "role": "剧情演出动画帧",
       "spec": "176×46 → 352×92",
       "note": "Stage B 油画像素定稿：全帧笔触统一、边缘干净",
       "retro": "assets/hd2d/specials/special_39_orig.png",
-      "before": "assets/style-compare/before/sprites/39.png",
-      "after": "assets/style-compare/after/sprites/39.png"
+      "before": "assets/hd2d/specials/special_39_hd.png",
+      "after": null
     },
     {
       "id": "special_41",
       "group": "special",
-      "status": "done",
+      "status": "pending",
       "title": "#41 巨型 Boss / 飞艇",
       "role": "巨型剧情特殊图",
       "spec": "170×116 → 340×232",
       "note": "Stage B 油画像素定稿：中世纪机械/羽翼质感全面精细化",
       "retro": "assets/hd2d/specials/special_41_orig.png",
-      "before": "assets/style-compare/before/sprites/41.png",
-      "after": "assets/style-compare/after/sprites/41.png"
+      "before": "assets/hd2d/specials/special_41_hd.png",
+      "after": null
     },
     {
       "id": "special_43",
       "group": "special",
-      "status": "done",
+      "status": "pending",
       "title": "#43 四帧竖条动画",
       "role": "剧情演出动画帧",
       "spec": "32×64 → 64×128",
       "note": "Stage B 油画像素定稿：4 帧色阶与轮廓连贯稳定",
       "retro": "assets/hd2d/specials/special_43_orig.png",
-      "before": "assets/style-compare/before/sprites/43.png",
-      "after": "assets/style-compare/after/sprites/43.png"
+      "before": "assets/hd2d/specials/special_43_hd.png",
+      "after": null
     },
     {
       "id": "special_44",
       "group": "special",
-      "status": "done",
+      "status": "pending",
       "title": "#44 双帧特殊精灵",
       "role": "剧情演出动画帧",
       "spec": "80×96 → 160×192",
       "note": "Stage B 油画像素定稿：双帧动作自然清晰、亮部保真",
       "retro": "assets/hd2d/specials/special_44_orig.png",
-      "before": "assets/style-compare/before/sprites/44.png",
-      "after": "assets/style-compare/after/sprites/44.png"
+      "before": "assets/hd2d/specials/special_44_hd.png",
+      "after": null
     },
     {
       "id": "fighter_11",
@@ -1367,97 +1132,6 @@
       "spec": "64×192 · 2×4 帧 · 32×48/帧",
       "before": "assets/style-compare/before/hero_4.png",
       "after": "assets/style-compare/after/hero_4.png"
-    },
-    {
-      "id": "hero_5",
-      "title": "#5 阿达 Ada（序章主角 · 蓝银远征骑士）",
-      "spec": "96×192 · 3×4 帧 · 32×48/帧",
-      "before": "assets/style-compare/before/sprites/5.png",
-      "after": "assets/style-compare/after/sprites/5.png"
-    },
-    {
-      "id": "hero_11",
-      "title": "#11 国王（彩虹城堡 / 诸国君主）",
-      "spec": "64×192 · 2×4 帧 · 32×48/帧",
-      "before": "assets/style-compare/before/sprites/11.png",
-      "after": "assets/style-compare/after/sprites/11.png"
-    },
-    {
-      "id": "hero_12",
-      "title": "#12 大臣 / 村长（王宫重臣 · 各村长老）",
-      "spec": "64×192 · 2×4 帧 · 32×48/帧",
-      "before": "assets/style-compare/before/sprites/12.png",
-      "after": "assets/style-compare/after/sprites/12.png"
-    },
-    {
-      "id": "hero_13",
-      "title": "#13 卫兵 / 卫兵队长（王城守卫 · 巡逻士兵）",
-      "spec": "64×192 · 2×4 帧 · 32×48/帧",
-      "before": "assets/style-compare/before/sprites/13.png",
-      "after": "assets/style-compare/after/sprites/13.png"
-    },
-    {
-      "id": "hero_14",
-      "title": "#14 母亲 / 妇人（阿凯之母 · 村庄妇人）",
-      "spec": "64×192 · 2×4 帧 · 32×48/帧",
-      "before": "assets/style-compare/before/sprites/14.png",
-      "after": "assets/style-compare/after/sprites/14.png"
-    },
-    {
-      "id": "hero_15",
-      "title": "#15 城镇居民 A（壮汉）（紫头巾大胡子壮汉）",
-      "spec": "64×192 · 2×4 帧 · 32×48/帧",
-      "before": "assets/style-compare/before/sprites/15.png",
-      "after": "assets/style-compare/after/sprites/15.png"
-    },
-    {
-      "id": "hero_16",
-      "title": "#16 少女 / 道具店老板（红发宫女 · 城镇少女）",
-      "spec": "64×192 · 2×4 帧 · 32×48/帧",
-      "before": "assets/style-compare/before/sprites/16.png",
-      "after": "assets/style-compare/after/sprites/16.png"
-    },
-    {
-      "id": "hero_17",
-      "title": "#17 智者 / 贤者（蓝袍持杖智者）",
-      "spec": "64×192 · 2×4 帧 · 32×48/帧",
-      "before": "assets/style-compare/before/sprites/17.png",
-      "after": "assets/style-compare/after/sprites/17.png"
-    },
-    {
-      "id": "hero_19",
-      "title": "#19 城镇孩童（王城与村落小孩）",
-      "spec": "64×192 · 2×4 帧 · 32×48/帧",
-      "before": "assets/style-compare/before/sprites/19.png",
-      "after": "assets/style-compare/after/sprites/19.png"
-    },
-    {
-      "id": "hero_20",
-      "title": "#20 学者 / 旅人（蓝发青年 · 学者）",
-      "spec": "64×192 · 2×4 帧 · 32×48/帧",
-      "before": "assets/style-compare/before/sprites/20.png",
-      "after": "assets/style-compare/after/sprites/20.png"
-    },
-    {
-      "id": "hero_21",
-      "title": "#21 冒险者 / 村民（橘发大叔 · 村民）",
-      "spec": "64×192 · 2×4 帧 · 32×48/帧",
-      "before": "assets/style-compare/before/sprites/21.png",
-      "after": "assets/style-compare/after/sprites/21.png"
-    },
-    {
-      "id": "hero_22",
-      "title": "#22 城镇居民 B（女郎）（紫发红衣女郎）",
-      "spec": "64×192 · 2×4 帧 · 32×48/帧",
-      "before": "assets/style-compare/before/sprites/22.png",
-      "after": "assets/style-compare/after/sprites/22.png"
-    },
-    {
-      "id": "hero_23",
-      "title": "#23 小白猫 / 懒猫（彩虹镇绿眼小白猫）",
-      "spec": "64×192 · 2×4 帧 · 32×48/帧",
-      "before": "assets/style-compare/before/sprites/23.png",
-      "after": "assets/style-compare/after/sprites/23.png"
     }
   ]
 }

@@ -591,8 +591,8 @@ namespace RainbowEngine.Editor
                 {
                     int cols = Mathf.Max(1, walk.Cols);
                     int rows = Mathf.Max(1, walk.Rows);
-                    // Preview facing-left battle frame (row 3 from top -> bottom row in UV)
-                    uv = new Rect(0f, 0f, 1f / cols, 1f / rows);
+                    // Preview facing-left idle frame (row 3 from top -> bottom row in UV)
+                    uv = new Rect(walk.IdleCol * (1f / cols), 0f, 1f / cols, 1f / rows);
                 }
             }
             else if (actor.FighterImgId > 0)
@@ -1550,7 +1550,8 @@ namespace RainbowEngine.Editor
                         int cols = actor.SpriteGridCols > 0 ? actor.SpriteGridCols : Mathf.Max(1, walk.Cols);
                         int rows = actor.SpriteGridRows > 0 ? actor.SpriteGridRows : Mathf.Max(1, walk.Rows);
                         int rowFromTop = faceLeft ? (rows >= 4 ? 3 : 0) : (rows >= 2 ? 1 : 0);
-                        uv = new Rect(0f, 1f - (rowFromTop + 1f) / rows, 1f / cols, 1f / rows);
+                        int idleCol = RainbowEngine.Unity.HD2D.HD2DSpriteSource.GetIdleCol(cols, rows);
+                        uv = new Rect(idleCol * (1f / cols), 1f - (rowFromTop + 1f) / rows, 1f / cols, 1f / rows);
                     }
                 }
                 else if (actor.FighterImgId > 0)
