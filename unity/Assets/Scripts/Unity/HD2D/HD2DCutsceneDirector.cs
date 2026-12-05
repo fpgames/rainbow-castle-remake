@@ -126,6 +126,7 @@ namespace RainbowEngine.Unity.HD2D
             bool isSkyOrEffectSprite = ShouldDisableCutsceneShadows(y.CutsceneSpriteId);
             var bb = go.AddComponent<HD2DBillboardSprite>();
             bb.EnableOcclusionSilhouette = false;
+            bb.BlocksCharacterSilhouette = !isSkyOrEffectSprite;
             if (isSkyOrEffectSprite)
             {
                 bb.EnableContactShadow = false;

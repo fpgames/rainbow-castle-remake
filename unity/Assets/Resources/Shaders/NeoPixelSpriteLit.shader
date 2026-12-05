@@ -21,6 +21,7 @@ Shader "RainbowEngine/NeoPixelSpriteLit"
         _OcclusionSilhouette ("Enable Occlusion Silhouette (0/1)", Float) = 0.0
         _SilhouetteTint ("Occlusion Silhouette Tint & Opacity", Color) = (0.84, 0.88, 0.96, 0.92)
         _SilhouetteSat ("Occlusion Silhouette Saturation", Range(0, 1)) = 0.80
+        [HideInInspector] _CharacterStencilWrite ("Character Stencil Write Mask (0=Prop, 1=Character)", Int) = 0
     }
 
     SubShader
@@ -39,6 +40,19 @@ Shader "RainbowEngine/NeoPixelSpriteLit"
 
             ZWrite On
             Cull Off
+
+            // Mark URP user stencil bit 0 (0x01) on opaque character pixels so characters
+            // behind another character never draw an occlusion silhouette on top of them.
+            // Scene geometry (HD2DTilemapLit) and props (_CharacterStencilWrite = 0) keep bit 0 clear.
+            Stencil
+            {
+                Ref 1
+                WriteMask [_CharacterStencilWrite]
+                Comp Always
+                Pass Replace
+                Fail Keep
+                ZFail Keep
+            }
 
             HLSLPROGRAM
             #pragma vertex vert
@@ -267,6 +281,19 @@ Shader "RainbowEngine/NeoPixelSpriteLit"
             ZTest Greater
             Cull Off
             Blend SrcAlpha OneMinusSrcAlpha
+
+            // Only render silhouette when occluded by non-character geometry/props (stencil bit 0 == 0).
+            // Writing bit 0 on pass also prevents multiple characters behind the same wall from double-blending ghosts.
+            Stencil
+            {
+                Ref 1
+                ReadMask 1
+                WriteMask [_CharacterStencilWrite]
+                Comp NotEqual
+                Pass Replace
+                Fail Keep
+                ZFail Keep
+            }
 
             HLSLPROGRAM
             #pragma vertex SilVert

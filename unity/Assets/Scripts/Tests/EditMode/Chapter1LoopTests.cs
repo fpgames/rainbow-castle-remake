@@ -745,7 +745,9 @@ namespace RainbowEngine.Core.Tests
                 Assert.IsTrue(mat.HasProperty("_OcclusionSilhouette"), "Missing _OcclusionSilhouette property");
                 Assert.IsTrue(mat.HasProperty("_SilhouetteTint"), "Missing _SilhouetteTint property");
                 Assert.IsTrue(mat.HasProperty("_SilhouetteSat"), "Missing _SilhouetteSat property");
+                Assert.IsTrue(mat.HasProperty("_CharacterStencilWrite"), "Missing _CharacterStencilWrite property");
                 Assert.AreEqual(0f, mat.GetFloat("_OcclusionSilhouette"), 0.001f, "Default silhouette must be off unless enabled by entity type");
+                Assert.AreEqual(0f, mat.GetFloat("_CharacterStencilWrite"), 0.001f, "Default material must not write character stencil bit so props still trigger silhouettes");
             }
             finally
             {
@@ -757,22 +759,63 @@ namespace RainbowEngine.Core.Tests
             Assert.IsFalse(HD2DPropBillboard.ShouldEnableOcclusionSilhouette("props/m2_t68"), "Decorative table must not enable occlusion silhouette");
             Assert.IsFalse(HD2DPropBillboard.ShouldEnableOcclusionSilhouette("BattleArt/AncientTemple/arena_prop_temple_brazier"), "Battle arena props must not enable occlusion silhouette");
 
-            // HD2DBillboardSprite must strictly opt-in (default OFF) so cutscene/effect overlays never ghost behind clouds
+            // RenderQueue layering: Decorative Props (2450) < Silhouette Props/Chests (2455) < Characters (2460) <= Opaque ceiling (2500)
+            Assert.AreEqual(HD2DPropBillboard.DecorativePropRenderQueue, HD2DPropBillboard.ResolvePropRenderQueue("props/m2_t68"));
+            Assert.AreEqual(HD2DPropBillboard.SilhouettePropRenderQueue, HD2DPropBillboard.ResolvePropRenderQueue("props/m2_t85"));
+            Assert.Less(HD2DPropBillboard.DecorativePropRenderQueue, HD2DPropBillboard.SilhouettePropRenderQueue);
+            Assert.Less(HD2DPropBillboard.SilhouettePropRenderQueue, HD2DBillboardSprite.CharacterRenderQueue);
+            Assert.LessOrEqual(HD2DBillboardSprite.CharacterRenderQueue, (int)UnityEngine.Rendering.RenderQueue.AlphaTest + 50);
+
+            var propGo = new UnityEngine.GameObject("TestPropStencilAndQueue");
+            var chestGo = new UnityEngine.GameObject("TestChestStencilAndQueue");
+            try
+            {
+                var tableProp = propGo.AddComponent<HD2DPropBillboard>();
+                tableProp.Initialize("props/m2_t68", 1f, 1f);
+                var tableMat = propGo.GetComponent<UnityEngine.MeshRenderer>().sharedMaterial;
+                Assert.AreEqual(0f, tableMat.GetFloat("_OcclusionSilhouette"), 0.001f, "Decorative prop must keep silhouette off");
+                Assert.AreEqual(0f, tableMat.GetFloat("_CharacterStencilWrite"), 0.001f, "Decorative prop must never write character stencil bit");
+                Assert.AreEqual(HD2DPropBillboard.DecorativePropRenderQueue, tableMat.renderQueue, "Decorative prop must render before characters");
+
+                var chestProp = chestGo.AddComponent<HD2DPropBillboard>();
+                chestProp.Initialize("props/m2_t85", 1f, 1f);
+                var chestMat = chestGo.GetComponent<UnityEngine.MeshRenderer>().sharedMaterial;
+                Assert.AreEqual(1f, chestMat.GetFloat("_OcclusionSilhouette"), 0.001f, "Chest prop must enable silhouette");
+                Assert.AreEqual(0f, chestMat.GetFloat("_CharacterStencilWrite"), 0.001f, "Chest prop must not write character stencil bit so characters behind chests still silhouette");
+                Assert.AreEqual(HD2DPropBillboard.SilhouettePropRenderQueue, chestMat.renderQueue, "Chest prop must render after decorative props and before characters");
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(propGo);
+                UnityEngine.Object.DestroyImmediate(chestGo);
+            }
+
+            // HD2DBillboardSprite must strictly opt-in (default OFF) so cutscene/effect overlays never ghost behind clouds,
+            // while character billboards write stencil bit 0 so characters never trigger occlusion silhouettes on each other.
             var go = new UnityEngine.GameObject("TestBillboardSilhouetteDefault");
             try
             {
                 var bb = go.AddComponent<HD2DBillboardSprite>();
                 Assert.IsFalse(bb.EnableOcclusionSilhouette, "HD2DBillboardSprite must default EnableOcclusionSilhouette to false (opt-in whitelist)");
+                Assert.IsTrue(bb.BlocksCharacterSilhouette, "HD2DBillboardSprite must default BlocksCharacterSilhouette to true to block character-on-character ghosts");
                 var mr = go.GetComponent<UnityEngine.MeshRenderer>();
                 Assert.IsNotNull(mr);
                 Assert.IsNotNull(mr.sharedMaterial);
                 Assert.AreEqual(0f, mr.sharedMaterial.GetFloat("_OcclusionSilhouette"), 0.001f, "Default billboard material must keep _OcclusionSilhouette off");
+                Assert.AreEqual(1f, mr.sharedMaterial.GetFloat("_CharacterStencilWrite"), 0.001f, "Character billboard must write character stencil bit 0");
+                Assert.AreEqual(HD2DBillboardSprite.CharacterRenderQueue, mr.sharedMaterial.renderQueue, "Character billboard must render after props");
 
                 bb.SetOcclusionSilhouette(true);
                 Assert.AreEqual(1f, mr.sharedMaterial.GetFloat("_OcclusionSilhouette"), 0.001f, "Explicit character opt-in must enable _OcclusionSilhouette");
+                Assert.AreEqual(1f, mr.sharedMaterial.GetFloat("_CharacterStencilWrite"), 0.001f, "Character silhouette opt-in must retain character stencil write");
+                Assert.AreEqual(HD2DBillboardSprite.CharacterRenderQueue, mr.sharedMaterial.renderQueue);
 
                 bb.SetOcclusionSilhouette(false);
                 Assert.AreEqual(0f, mr.sharedMaterial.GetFloat("_OcclusionSilhouette"), 0.001f, "Disabling silhouette must reset _OcclusionSilhouette to 0");
+
+                bb.SetBlocksCharacterSilhouette(false);
+                Assert.AreEqual(0f, mr.sharedMaterial.GetFloat("_CharacterStencilWrite"), 0.001f, "Cutscene/overlay sprites with BlocksCharacterSilhouette=false must not write character stencil bit");
+                Assert.AreEqual((int)UnityEngine.Rendering.RenderQueue.AlphaTest, mr.sharedMaterial.renderQueue);
             }
             finally
             {
