@@ -16,6 +16,7 @@
  *   node tools/playtest/run_jev_playtest.mjs --check-api
  */
 
+import fs from "node:fs";
 import path from "node:path";
 import {
   MockJevClient,
@@ -25,7 +26,9 @@ import {
 } from "./jev_client.mjs";
 import { runPlaytestSession } from "./playtest_engine.mjs";
 import { publishRunToStudio } from "./publish_to_studio.mjs";
-import { UnityPlaytestBridge } from "./unity_bridge.mjs";
+import { HttpPlaytestBridge, UnityPlaytestBridge } from "./unity_bridge.mjs";
+
+const DEFAULT_PLAYTEST_EXE = "builds/playtest/RainbowCastlePlaytest.exe";
 
 function parseArgs(argv) {
   const opts = {
@@ -45,6 +48,11 @@ function parseArgs(argv) {
     checkApi: false,
     reportDir: "project-hub/playtest-reports",
     runId: null,
+    endpoint: null,
+    playerExe: null,
+    useEditor: false,
+    saveDir: null,
+    timeScale: 1.0,
   };
 
   for (let i = 0; i < argv.length; i++) {
@@ -67,23 +75,33 @@ function parseArgs(argv) {
     else if (a === "--check-api") opts.checkApi = true;
     else if (a === "--report-dir") opts.reportDir = argv[++i];
     else if (a === "--run-id") opts.runId = argv[++i];
+    else if (a === "--endpoint") opts.endpoint = argv[++i];
+    else if (a === "--player-exe") opts.playerExe = argv[++i];
+    else if (a === "--editor") opts.useEditor = true;
+    else if (a === "--save-dir") opts.saveDir = argv[++i];
+    else if (a === "--timescale") opts.timeScale = Number(argv[++i]);
     else if (a === "--help" || a === "-h") {
       console.log(`
 Rainbow Castle Jev System One Playtester
 Usage: node tools/playtest/run_jev_playtest.mjs [options]
 
 Options:
-  --mode <blind|regression|smoke>   Playtest mode (default: blind)
-  --chapter <1..4>                  Target chapter (default: 1)
-  --start <title|prologue|castle>   Starting entry point (default: castle)
-  --scope <all|smoke>               Session scope (default: all)
-  --max-steps <N>                   Max decision steps (default: 60)
-  --provider <auto|jev|mock>        Jev provider; auto uses live Jev if TYPESAFE_API_KEY is set
-  --model <id>                      TypeSafe model ID (default: jev-latest / jev-1.14.0)
-  --visual / --no-visual            Capture GameView PNGs and run Jev Noul/Score/Box visual QA
-  --stop-playmode                   Stop Unity PlayMode after session completes
-  --report-dir <dir>                Output report directory (default: project-hub/playtest-reports)
-  --check-api                       Verify TYPESAFE_API_KEY against GET /v1/models and exit
+  --mode <blind|regression|smoke>        Playtest mode (default: blind)
+  --chapter <0..4>                       Target chapter (0=Prologue, 1..4=Chapters, default: 1)
+  --start <title|title_prologue|prologue|castle|load:N>  Starting entry point (default: castle)
+  --scope <all|smoke>                    Session scope (default: all)
+  --max-steps <N>                        Max decision steps (default: 0 unlimited for regression, 60 for blind)
+  --provider <auto|jev|mock>             Jev provider; auto uses live Jev if TYPESAFE_API_KEY is set
+  --model <id>                           TypeSafe model ID (default: jev-latest)
+  --player-exe <path>                    Isolated Standalone .exe player (auto-detected if builds/playtest/RainbowCastlePlaytest.exe exists)
+  --endpoint <url>                       Connect to an already-running Standalone HTTP bridge (e.g. http://127.0.0.1:17801)
+  --save-dir <dir>                       Isolated save slot directory for Standalone .exe runs
+  --timescale <float>                    Optional Time.timeScale for Standalone .exe (0.5..4.0, default 1.0)
+  --editor                               Force legacy Unity Editor Pipeline CLI bridge
+  --visual / --no-visual                 Capture GameView PNGs and run Jev Noul/Score/Box visual QA
+  --stop-playmode                        Stop Unity PlayMode (Standalone .exe always exits cleanly on finish)
+  --report-dir <dir>                     Output report directory (default: project-hub/playtest-reports)
+  --check-api                            Verify TYPESAFE_API_KEY against GET /v1/models and exit
 `);
       process.exit(0);
     }
@@ -166,15 +184,34 @@ async function main() {
     jevClient = new TypeSafeJevClient({ model: opts.model, repoRoot });
   }
 
-  const bridge = new UnityPlaytestBridge({
-    repoRoot,
-    unityProjectPath: path.resolve(repoRoot, "unity"),
-  });
+  const defaultExeAbs = path.resolve(repoRoot, DEFAULT_PLAYTEST_EXE);
+  const resolvedExe = !opts.useEditor
+    ? (opts.playerExe ? path.resolve(repoRoot, opts.playerExe) : (fs.existsSync(defaultExeAbs) ? defaultExeAbs : null))
+    : null;
+
+  let bridge;
+  let bridgeLabel;
+  if (!opts.useEditor && (opts.endpoint || resolvedExe)) {
+    bridge = new HttpPlaytestBridge({
+      repoRoot,
+      endpoint: opts.endpoint,
+      exePath: resolvedExe,
+      saveDir: opts.saveDir,
+      timeScale: opts.timeScale,
+    });
+    bridgeLabel = opts.endpoint ? `Standalone HTTP (${opts.endpoint})` : `Isolated Standalone EXE (${path.basename(resolvedExe)})`;
+  } else {
+    bridge = new UnityPlaytestBridge({
+      repoRoot,
+      unityProjectPath: path.resolve(repoRoot, "unity"),
+    });
+    bridgeLabel = "Unity Editor Pipeline CLI";
+  }
 
   const resolvedMaxSteps = opts.maxSteps !== null ? opts.maxSteps : (opts.mode === "regression" ? 0 : 60);
   const maxStepsLabel = resolvedMaxSteps > 0 ? String(resolvedMaxSteps) : "unlimited(goal-driven)";
   console.log(
-    `[playtest] Starting session | provider=${jevClient.isLive ? `LIVE Jev (key:${jevClient.apiKeySource})` : "MOCK Jev"} (${jevClient.model}) | mode=${opts.mode} | start=${opts.start} | maxSteps=${maxStepsLabel} | visual=${opts.visual}`
+    `[playtest] Starting session | bridge=${bridgeLabel} | provider=${jevClient.isLive ? `LIVE Jev (key:${jevClient.apiKeySource})` : "MOCK Jev"} (${jevClient.model}) | mode=${opts.mode} | start=${opts.start} | maxSteps=${maxStepsLabel} | visual=${opts.visual}`
   );
 
   try {
@@ -217,7 +254,7 @@ async function main() {
       }
     }
   } finally {
-    if (opts.stopPlaymode) {
+    if (opts.stopPlaymode || bridge.ownsProcess) {
       await bridge.stopPlayMode();
     }
   }

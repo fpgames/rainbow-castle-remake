@@ -83,6 +83,17 @@ export class PlayerMemory {
 }
 
 /**
+ * Distinguish true scripted Boss encounters (canRun === false) from random wild encounters
+ * whose elite-sized monsters (e.g. Witch Forest 绿袍巫师/树精/蝎子王/火焰鸟) carry ActorDef.IsBoss = true
+ * for 3D sprite scaling while remaining escapable wild battles (canRun === true).
+ */
+export function isScriptedBossBattle(battle) {
+  if (!battle) return false;
+  if (typeof battle.canRun === "boolean") return !battle.canRun;
+  return (battle.enemies || []).some((e) => e.isBoss);
+}
+
+/**
  * Pure Truth-Table selector for Explore mode:
  * Prevents infinite loops if Jev repeats the same action >= 3 times by falling back to the
  * highest-probability alternative that hasn't been spammed.
@@ -160,6 +171,8 @@ export async function runPlaytestSession({
     const slot = Number(startMode.slice(5)) || 3;
     await bridge.reset("title");
     await bridge.actAndWait("load_slot", { slot });
+  } else if (startMode === "title_prologue") {
+    await bridge.reset("title");
   } else {
     await bridge.reset(startMode);
   }
@@ -216,13 +229,47 @@ export async function runPlaytestSession({
   const maxStagnantSteps = typeof stagnationLimit === "number" && stagnationLimit > 0 ? stagnationLimit : 220;
   let lastProgressSig = "";
   let stepsSinceProgress = 0;
+  let consecutiveBusyTicks = 0;
 
+  try {
   for (let step = 1; step <= effectiveMaxSteps; step++) {
     obs = await bridge.observe(obs.mode === "Explore" || true);
+    if (!obs.playing || obs.mode === "NotPlaying") {
+      stopReason = "playmode_stopped";
+      break;
+    }
     const sceneId = obs.scene?.id ?? 0;
     const sceneName = obs.scene?.name ?? `SC${sceneId}`;
     memory.recordScene(sceneId);
     memory.syncStoryProgress(obs);
+
+    // If Unity is mid-cutscene/animation (Busy/Booting), capture motion frames and wait without consuming progress budget
+    if (obs.mode === "Busy" || obs.mode === "Booting") {
+      consecutiveBusyTicks += 1;
+      if (recorder && typeof bridge.captureGameView === "function" && obs.mode === "Busy") {
+        const dst = recorder.nextFramePath(`b${step}_${consecutiveBusyTicks}_busy`);
+        try {
+          const p = await bridge.captureGameView(dst, { maxDim: 1280 });
+          recorder.addFrame({ filePath: p, step, sceneId, mode: "Busy", kind: "motion" });
+        } catch {
+          // Non-fatal frame drop while cutscene plays
+        }
+      }
+      if (consecutiveBusyTicks >= 120) {
+        findings.softlocks.push({
+          step,
+          sceneId,
+          sceneName,
+          reason: `连续 ${consecutiveBusyTicks} 次处于 ${obs.mode} 状态未能恢复交互，疑似过场卡死`,
+        });
+        stopReason = "busy_softlock";
+        break;
+      }
+      await new Promise((resolve) => setTimeout(resolve, 320));
+      step -= 1;
+      continue;
+    }
+    consecutiveBusyTicks = 0;
 
     // Track real progress for unlimited-step goal-driven runs (level-up, new scene, new key item/gem, new milestone)
     const partyLvSum = (obs.party || []).reduce((acc, m) => acc + (m.level ?? 1), 0);
@@ -262,7 +309,12 @@ export async function runPlaytestSession({
       }
     }
 
-    // Check victory/goal termination for Chapter 1
+    // Check victory/goal termination for Prologue (chapter=0) and Chapter 1 (chapter=1)
+    if (chapter === 0 && sceneId === 1006 && obs.mode === "Explore") {
+      if (obs.scene?.canSave) await bridge.act("save_slot", { slot: 3 });
+      stopReason = "prologue_completed";
+      break;
+    }
     const gems = obs.gemsOwned || [];
     if (chapter === 1 && gems.includes("黄宝石") && gems.includes("绿宝石") && sceneId === 1003) {
       stopReason = "chapter_1_completed";
@@ -343,10 +395,10 @@ export async function runPlaytestSession({
         });
         await inspectVisualAnswers(qaRes.answers, shot.imagePath, step, obs);
       }
-      const actName = startMode === "prologue" ? "start_prologue" : "start_castle";
+      const actName = startMode === "prologue" || startMode === "title_prologue" ? "start_prologue" : "start_castle";
       stepEntry.action = actName;
-      stepEntry.detail = startMode === "prologue" ? "标题页开始序章新游戏" : "标题页进入彩虹城堡主线";
-      const r = await bridge.actAndWait(actName);
+      stepEntry.detail = actName === "start_prologue" ? "标题页开始序章新游戏" : "标题页进入彩虹城堡主线";
+      const r = await bridge.actAndWait(actName, {}, motionTickOpt);
       obs = r.obs;
     } else if (obs.mode === "BlackNarration" || obs.mode === "Dialogue") {
       if (shot.asset) {
@@ -359,7 +411,7 @@ export async function runPlaytestSession({
       }
       stepEntry.action = "advance";
       stepEntry.detail = `推进对话 (${obs.dialogue?.speaker || "旁白"}): ${(obs.dialogue?.text || "").slice(0, 36)}`;
-      const r = await bridge.actAndWait("advance");
+      const r = await bridge.actAndWait("advance", {}, motionTickOpt);
       obs = r.obs;
     } else if (obs.mode === "Choice") {
       const req = buildDialogueChoiceRequest(obs, memory, { mode, visualRef: shot.asset ? "<game_frame>" : null });
@@ -395,7 +447,7 @@ export async function runPlaytestSession({
         memory.shopCheckedGoldByScene.set(sceneId, obs.player?.gold ?? 0);
         memory.needsTownResupply = false;
       }
-      const r = await bridge.actAndWait("choose", { index: picked.index });
+      const r = await bridge.actAndWait("choose", { index: picked.index }, motionTickOpt);
       obs = r.obs;
     } else if (obs.mode === "Shop") {
       const req = buildShopRequest(obs, { visualRef: shot.asset ? "<game_frame>" : null });
@@ -435,7 +487,7 @@ export async function runPlaytestSession({
       const outcomeStr = obs.battle?.outcome || "Unknown";
       const party = obs.party || [];
       const avgLv = party.length > 0 ? party.reduce((a, m) => a + (m.level ?? 1), 0) / party.length : 1;
-      const wasBoss = activeBattle?.isBoss || (obs.battle?.enemies || []).some((e) => e.isBoss);
+      const wasBoss = activeBattle ? activeBattle.isBoss : isScriptedBossBattle(obs.battle);
       const bossLevelCap = sceneId === 1009 ? 5 : sceneId === 1016 ? 10 : sceneId === 1023 ? 14 : 16;
       const isScriptedPrologueDefeat = sceneId === 1001;
       if (outcomeStr === "Defeat" && wasBoss && !isScriptedPrologueDefeat) {
@@ -474,7 +526,7 @@ export async function runPlaytestSession({
           sceneId,
           sceneName,
           enemies: (obs.battle?.enemies || []).map((e) => e.name),
-          isBoss: (obs.battle?.enemies || []).some((e) => e.isBoss),
+          isBoss: isScriptedBossBattle(obs.battle),
           lowestPartyHpPct: 100,
           turns: 0,
           outcome: "Ongoing",
@@ -625,6 +677,15 @@ export async function runPlaytestSession({
       stopReason = "smoke_passed";
       break;
     }
+  }
+  } catch (loopErr) {
+    stopReason = `bridge_error:${loopErr?.message?.slice(0, 80) || "unknown"}`;
+    findings.softlocks.push({
+      step: trace.length + 1,
+      sceneId: obs?.scene?.id ?? 0,
+      sceneName: obs?.scene?.name ?? "Unknown",
+      reason: `运行期间 Unity 桥接中断（已保留录像与轨迹）：${loopErr?.message || loopErr}`,
+    });
   }
 
   let videoInfo = null;

@@ -40,7 +40,10 @@ namespace RainbowEngine.Unity.HD2D
         public HD2DCutsceneDirector CutsceneDirector => _cutsceneDirector;
         public ScriptYield CurrentYield => _currentYield;
         public HD2DPlaytestAgent PlaytestAgent => _playtestAgent;
-        public string SaveRootDir => Path.Combine(Application.persistentDataPath, "RainbowCastleSaves");
+        public static string SaveRootDirOverride;
+        public string SaveRootDir => !string.IsNullOrWhiteSpace(SaveRootDirOverride)
+            ? SaveRootDirOverride
+            : Path.Combine(Application.persistentDataPath, "RainbowCastleSaves");
 
         private ContentDatabase _db;
         private GameState _state;

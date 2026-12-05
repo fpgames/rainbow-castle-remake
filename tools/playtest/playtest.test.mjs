@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
+import http from "node:http";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
@@ -25,15 +26,22 @@ import {
 import {
   PlayerMemory,
   formatMarkdownReport,
+  isScriptedBossBattle,
   resolveExploreChoice,
   runPlaytestSession,
 } from "./playtest_engine.mjs";
 import {
   buildHumanVerdict,
+  buildStudioRunTitle,
   condenseStoryChapters,
   groupFindingsForHumans,
 } from "./publish_to_studio.mjs";
-import { unwrapUnityCommandJson } from "./unity_bridge.mjs";
+import {
+  HttpPlaytestBridge,
+  UnityPlaytestBridge,
+  readPngDimensions,
+  unwrapUnityCommandJson,
+} from "./unity_bridge.mjs";
 
 test("TypeSafeJevClient serializes JSON request matching OpenAPI /v1/systemone and tracks cost", async () => {
   let captured = null;
@@ -404,4 +412,137 @@ test("unwrapUnityCommandJson unwraps Unity Pipeline CLI v1.0.1 envelope and pres
 
   const flat = JSON.stringify({ playing: true, mode: "Battle" });
   assert.deepEqual(unwrapUnityCommandJson(flat), { playing: true, mode: "Battle" });
+});
+
+test("isScriptedBossBattle distinguishes true Boss battles (canRun=false) from elite wild encounters", () => {
+  assert.equal(
+    isScriptedBossBattle({
+      canRun: true,
+      enemies: [{ name: "火焰鸟", isBoss: true }, { name: "绿袍巫师", isBoss: true }],
+    }),
+    false
+  );
+  assert.equal(
+    isScriptedBossBattle({
+      canRun: false,
+      enemies: [{ name: "女巫", isBoss: true }],
+    }),
+    true
+  );
+  assert.equal(
+    isScriptedBossBattle({
+      enemies: [{ name: "森林守护者", isBoss: true }],
+    }),
+    true
+  );
+});
+
+test("UnityPlaytestBridge.actAndWait invokes onMotionTick during Busy cutscenes on advance", async () => {
+  const bridge = new UnityPlaytestBridge({ repoRoot: process.cwd() });
+  bridge.act = async () => ({ ok: true });
+  const seq = [
+    { agentStatus: "idle", mode: "Busy", scene: { id: 100 } },
+    { agentStatus: "idle", mode: "Busy", scene: { id: 100 } },
+    { agentStatus: "idle", mode: "Dialogue", scene: { id: 100 } },
+  ];
+  let idx = 0;
+  bridge.observe = async () => seq[Math.min(idx++, seq.length - 1)];
+
+  const ticks = [];
+  const res = await bridge.actAndWait("advance", {}, {
+    pollMs: 10,
+    motionFrameIntervalMs: 0,
+    onMotionTick: async (o) => ticks.push(o.mode),
+  });
+  assert.equal(res.timedOut, false);
+  assert.equal(res.obs.mode, "Dialogue");
+  assert.ok(ticks.length >= 1);
+  assert.equal(ticks[0], "Busy");
+});
+
+test("buildStudioRunTitle accurately labels Prologue + Chapter 1 regression runs", () => {
+  const fullTitle = buildStudioRunTitle(
+    { mode: "regression", chapter: 1, startMode: "title_prologue", visitedScenes: [100, 104, 1001, 1006, 1023] },
+    [
+      { sceneId: 100, sceneName: "开场动画1" },
+      { sceneId: 1006, sceneName: "东亚大陆" },
+    ],
+    12
+  );
+  assert.match(fullTitle, /序章 \+ 第 1 章主线全流程回归/);
+  assert.match(fullTitle, /含 12 场战斗/);
+
+  const prologueOnly = buildStudioRunTitle(
+    { mode: "regression", chapter: 1, startMode: "prologue", visitedScenes: [100, 104, 1001, 1005] },
+    [{ sceneId: 100, sceneName: "开场动画1" }],
+    3
+  );
+  assert.match(prologueOnly, /^序章主线全流程回归/);
+});
+
+test("HttpPlaytestBridge drives observe/reset/actAndWait(Busy)/capture over loopback HTTP", async () => {
+  // Minimal valid 1280x720 PNG header buffer for IHDR fast-path check
+  const fakePngHeader = Buffer.alloc(24);
+  Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]).copy(fakePngHeader, 0);
+  fakePngHeader.writeUInt32BE(13, 8);
+  fakePngHeader.write("IHDR", 12);
+  fakePngHeader.writeUInt32BE(1280, 16);
+  fakePngHeader.writeUInt32BE(720, 20);
+
+  let observeCount = 0;
+  const server = http.createServer((req, res) => {
+    let body = "";
+    req.on("data", (c) => (body += c));
+    req.on("end", () => {
+      const json = body ? JSON.parse(body) : {};
+      res.setHeader("Content-Type", "application/json");
+      if (req.url.startsWith("/observe")) {
+        observeCount += 1;
+        const mode = observeCount === 2 ? "Busy" : "Dialogue";
+        res.end(JSON.stringify({ playing: true, mode, agentStatus: "idle", scene: { id: 100 } }));
+      } else if (req.url === "/reset") {
+        res.end(JSON.stringify({ ok: true, startMode: json.startMode, sceneId: 100, mode: "BlackNarration" }));
+      } else if (req.url === "/act") {
+        res.end(JSON.stringify({ ok: true, action: json.action }));
+      } else if (req.url === "/capture") {
+        fs.mkdirSync(path.dirname(json.outputPath), { recursive: true });
+        fs.writeFileSync(json.outputPath, fakePngHeader);
+        res.end(JSON.stringify({ ok: true, path: json.outputPath, width: 1280, height: 720 }));
+      } else {
+        res.statusCode = 404;
+        res.end(JSON.stringify({ ok: false }));
+      }
+    });
+  });
+
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const { port } = server.address();
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "rc-http-bridge-"));
+
+  try {
+    const bridge = new HttpPlaytestBridge({ endpoint: `http://127.0.0.1:${port}` });
+    const booted = await bridge.ensurePlayMode();
+    assert.equal(booted.playing, true);
+
+    const resetRes = await bridge.reset("prologue");
+    assert.equal(resetRes.ok, true);
+    assert.equal(resetRes.startMode, "prologue");
+
+    const ticks = [];
+    const actRes = await bridge.actAndWait("advance", {}, {
+      pollMs: 10,
+      motionFrameIntervalMs: 0,
+      onMotionTick: async (o) => ticks.push(o.mode),
+    });
+    assert.equal(actRes.timedOut, false);
+    assert.deepEqual(ticks, ["Busy"]);
+
+    const shotPath = path.join(tmpDir, "frame.png");
+    const captured = await bridge.captureGameView(shotPath);
+    assert.equal(captured, shotPath);
+    assert.deepEqual(readPngDimensions(shotPath), { width: 1280, height: 720 });
+  } finally {
+    server.close();
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
 });

@@ -477,18 +477,58 @@ export function buildHumanVerdict(summary, groupedFindings) {
 export function inferRunPurpose(summary, routeChain = []) {
   if (summary.purpose) return summary.purpose;
   const startCn =
-    summary.startMode === "title"
-      ? "从标题页开局"
-      : summary.startMode === "prologue"
-        ? "从序章剧情开局"
-        : "从彩虹城堡开局";
+    summary.startMode === "title_prologue"
+      ? "从标题页→序章开局"
+      : summary.startMode === "title"
+        ? "从标题页开局"
+        : summary.startMode === "prologue"
+          ? "从序章剧情开局"
+          : "从彩虹城堡开局";
   if (summary.mode === "blind") {
     return `不给攻略的新手盲测：${startCn}，验证玩家能否看懂引导自主推进，同时排查界面遮挡与画面穿帮`;
   }
   if (summary.mode === "regression") {
+    if (summary.chapter === 0) {
+      return `序章全过场主线回归：${startCn}，核验开场动画(SC100~104)、萨班帝都(SC1001)、彩虹城堡招丽莎(SC1003)至东亚大陆抵达闭环`;
+    }
     return `第 ${summary.chapter} 章主线通关回归：${startCn}，核验跨图、商店、战斗与存读档闭环`;
   }
   return `快速流程冒烟测试：${startCn}，验证实机桥接与基础游玩链路（${routeChain.length} 张图）`;
+}
+
+export function buildStudioRunTitle(summary, chapters = [], battleCount = 0) {
+  if (summary.title) return summary.title;
+  const routeChain = chapters.map((c) => c.sceneName);
+  const sceneIds = new Set([
+    ...(summary.visitedScenes || []),
+    ...chapters.map((c) => c.sceneId).filter(Boolean),
+  ]);
+  const hasPrologue =
+    summary.startMode === "prologue" ||
+    summary.startMode === "title_prologue" ||
+    [...sceneIds].some((id) => (id >= 100 && id <= 104) || id === 1001);
+  const hasChapter1 = summary.chapter !== 0 && [...sceneIds].some((id) => id >= 1006 && id <= 1025);
+  const scopePrefix =
+    summary.chapter === 0
+      ? "序章全过场"
+      : hasPrologue && hasChapter1
+        ? `序章 + 第 ${summary.chapter} 章`
+        : hasPrologue
+          ? "序章"
+          : `第 ${summary.chapter} 章`;
+  const modeSuffix =
+    summary.mode === "regression"
+      ? "主线全流程回归"
+      : summary.mode === "smoke"
+        ? "流程冒烟"
+        : battleCount > 0
+          ? "深度盲测"
+          : "开局盲测";
+  if (battleCount > 0 || summary.mode === "regression") {
+    const battlePart = battleCount > 0 ? ` · 含 ${battleCount} 场战斗` : "";
+    return `${scopePrefix}${modeSuffix}（跨 ${routeChain.length} 图${battlePart}）`;
+  }
+  return `${scopePrefix}${modeSuffix}（${routeChain.join(" → ")}）`;
 }
 
 export async function publishRunToStudio(runJsonPath, { studioDir = "artifacts/rainbow-castle-studio", maxRuns = 12 } = {}) {
@@ -581,11 +621,7 @@ export async function publishRunToStudio(runJsonPath, { studioDir = "artifacts/r
   const purpose = inferRunPurpose(summary, routeChain);
   const battleCount = (summary.findings?.battleRecords || []).length;
 
-  const distinctTitle =
-    summary.title ||
-    (battleCount > 0
-      ? `第 ${summary.chapter} 章深度盲测（跨 ${routeChain.length} 图 · 含 ${battleCount} 场战斗）`
-      : `第 ${summary.chapter} 章开局盲测（${routeChain.join(" → ")}）`);
+  const distinctTitle = buildStudioRunTitle(summary, chapters, battleCount);
 
   const gallery = [];
   const seenGallery = new Set();
