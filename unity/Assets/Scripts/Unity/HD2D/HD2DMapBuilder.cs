@@ -1210,8 +1210,10 @@ namespace RainbowEngine.Unity.HD2D
             else if (lp.Mood == NeoPixelSceneMood.PrologueDawnSky || lp.Mood == NeoPixelSceneMood.PrologueShatterStorm)
             {
                 BuildSkyBackdrop(lightsRoot.transform, scene, map, lp.Mood == NeoPixelSceneMood.PrologueDawnSky);
-                AddPointPool("SkyCastle_CoreA", heroWorldPos + new Vector3(-4.0f, 3.2f, 3.0f), lp.LocalPoolColor, lp.LocalPoolRange, lp.LocalPoolIntensity, 0.06f);
-                AddPointPool("SkyCastle_CoreB", heroWorldPos + new Vector3(4.2f, 3.2f, -2.5f), lp.SecondaryCoolPoolColor, lp.LocalPoolRange, lp.SecondaryCoolPoolIntensity, 0.06f);
+                if (lp.LocalPoolIntensity > 0.01f)
+                    AddPointPool("SkyCastle_CoreA", heroWorldPos + new Vector3(-4.0f, 3.2f, 3.0f), lp.LocalPoolColor, lp.LocalPoolRange, lp.LocalPoolIntensity, 0.06f);
+                if (lp.SecondaryCoolPoolIntensity > 0.01f)
+                    AddPointPool("SkyCastle_CoreB", heroWorldPos + new Vector3(4.2f, 3.2f, -2.5f), lp.SecondaryCoolPoolColor, lp.LocalPoolRange, lp.SecondaryCoolPoolIntensity, 0.06f);
             }
             else
             {
@@ -1590,14 +1592,14 @@ namespace RainbowEngine.Unity.HD2D
 
             if (isClearBlueSky)
             {
-                // SC100: Crisp clear blue sky from rich azure zenith to airy sunlit horizon mist (high contrast for white clouds + vivid rainbow)
-                mat.SetColor("_ZenithColor", new Color(0.08f, 0.35f, 0.80f, 1f));
-                mat.SetColor("_MidColor", new Color(0.22f, 0.58f, 0.93f, 1f));
-                mat.SetColor("_HorizonColor", new Color(0.76f, 0.92f, 1.00f, 1f));
-                mat.SetColor("_HaloColor", new Color(1.00f, 0.99f, 0.94f, 1f));
-                mat.SetFloat("_HaloStrength", 0.28f);
-                mat.SetFloat("_CirrusStrength", 0.14f);
-                mat.SetColor("_CirrusColor", new Color(0.95f, 0.99f, 1.00f, 1f));
+                // SC100: Rich, crisp Sword of Convallaria summer azure sky (deep cobalt zenith -> vibrant cerulean -> clear sky horizon, zero milky wash)
+                mat.SetColor("_ZenithColor", new Color(0.05f, 0.25f, 0.72f, 1f));
+                mat.SetColor("_MidColor", new Color(0.14f, 0.50f, 0.90f, 1f));
+                mat.SetColor("_HorizonColor", new Color(0.46f, 0.78f, 0.97f, 1f));
+                mat.SetColor("_HaloColor", new Color(1.00f, 0.97f, 0.86f, 1f));
+                mat.SetFloat("_HaloStrength", 0.12f);
+                mat.SetFloat("_CirrusStrength", 0.08f);
+                mat.SetColor("_CirrusColor", new Color(0.92f, 0.97f, 1.00f, 1f));
             }
             else
             {

@@ -466,7 +466,8 @@ namespace RainbowEngine.Unity.HD2D
             float glowIntensity = 1.0f,
             float edgeFeather = 0.0f,
             float pulseStrength = 0.0f,
-            int renderQueueOffset = 0)
+            int renderQueueOffset = 0,
+            float flowSpeed = 0.0f)
         {
             EnsureVisuals();
             var shader = Shader.Find("RainbowEngine/HD2DCutsceneSkySprite")
@@ -481,6 +482,7 @@ namespace RainbowEngine.Unity.HD2D
             mat.SetFloat("_RevealProgress", 1.0f);
             mat.SetFloat("_EdgeFeather", edgeFeather);
             mat.SetFloat("_PulseStrength", pulseStrength);
+            if (mat.HasProperty("_FlowSpeed")) mat.SetFloat("_FlowSpeed", flowSpeed);
             mat.renderQueue = (int)RenderQueue.Transparent + renderQueueOffset;
 
             _mat = mat;

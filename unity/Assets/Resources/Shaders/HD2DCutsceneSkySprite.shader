@@ -5,13 +5,14 @@ Shader "RainbowEngine/HD2DCutsceneSkySprite"
         _BaseMap ("Sprite Texture", 2D) = "white" {}
         _BaseColor ("Tint & Alpha", Color) = (1, 1, 1, 1)
         _SkyRemap ("Clear Sky Cloud Remap", Range(0, 1)) = 0.0
-        _ShadowColor ("Cloud Shadow Color", Color) = (0.56, 0.76, 0.94, 1)
-        _MidColor ("Cloud Mid Color", Color) = (0.86, 0.94, 1.0, 1)
-        _HighlightColor ("Cloud Highlight Color", Color) = (1.0, 1.0, 1.0, 1)
+        _ShadowColor ("Cloud Shadow Color", Color) = (0.34, 0.56, 0.84, 1)
+        _MidColor ("Cloud Mid Color", Color) = (0.74, 0.88, 0.98, 1)
+        _HighlightColor ("Cloud Highlight Color", Color) = (0.97, 0.99, 1.0, 1)
         _GlowIntensity ("HDR Glow Multiplier", Range(0.5, 3.0)) = 1.0
         _RevealProgress ("Top-To-Bottom Reveal", Range(0, 1)) = 1.0
         _EdgeFeather ("Horizontal Soft Edge Feather", Range(0, 0.35)) = 0.0
         _PulseStrength ("Luminous Shimmer Pulse", Range(0, 0.35)) = 0.0
+        _FlowSpeed ("Vertical Prismatic Flow Speed", Range(0, 2.0)) = 0.0
     }
 
     SubShader
@@ -65,6 +66,7 @@ Shader "RainbowEngine/HD2DCutsceneSkySprite"
                 half   _RevealProgress;
                 half   _EdgeFeather;
                 half   _PulseStrength;
+                half   _FlowSpeed;
             CBUFFER_END
 
             Varyings vert(Attributes IN)
@@ -114,12 +116,20 @@ Shader "RainbowEngine/HD2DCutsceneSkySprite"
                     alpha *= featherX * featherBot;
                 }
 
-                // Gentle luminous shimmer pulse for Rainbow & Fairy
+                // Gentle luminous shimmer pulse & cascading prismatic light-ribbons for Rainbow & Fairy
                 half pulse = 1.0h;
                 if (_PulseStrength > 0.001h)
                 {
-                    half wave = sin(_Time.y * 2.6h + IN.localUv.y * 5.0h) * 0.5h + 0.5h;
+                    half wave = sin(_Time.y * 2.8h + IN.localUv.y * 5.5h) * 0.5h + 0.5h;
                     pulse = 1.0h + (wave - 0.35h) * _PulseStrength;
+                }
+                if (_FlowSpeed > 0.001h)
+                {
+                    // Cascading vertical cathedral light-rays & sparkling starlight bands flowing down the Rainbow pillar
+                    half ray1 = sin(IN.localUv.x * 34.0h + sin(IN.localUv.y * 4.0h - _Time.y * _FlowSpeed * 1.4h) * 0.8h) * 0.5h + 0.5h;
+                    half ray2 = sin(IN.localUv.y * 14.0h + _Time.y * _FlowSpeed * 5.2h + IN.localUv.x * 6.0h) * 0.5h + 0.5h;
+                    half shimmer = pow(ray1, 2.2h) * 0.24h + pow(ray2, 3.0h) * 0.20h;
+                    rgb = rgb * (1.0h + shimmer) + half3(0.24h, 0.22h, 0.28h) * (shimmer * alpha);
                 }
 
                 rgb *= _BaseColor.rgb * _GlowIntensity * pulse;
