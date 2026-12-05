@@ -343,6 +343,7 @@ namespace RainbowEngine.Core.Models
         [JsonProperty("fenceHeight")] public float? FenceHeight;
         [JsonProperty("furnitureHeight")] public float? FurnitureHeight;
         [JsonProperty("water")] public List<int> Water = new List<int>();
+        [JsonProperty("flatTiles")] public List<int> FlatTiles = new List<int>();
         [JsonProperty("furniture")] public List<int> Furniture = new List<int>();
         [JsonProperty("solidFurniture")] public List<int> SolidFurniture = new List<int>();
         [JsonProperty("fences")] public List<int> Fences = new List<int>();

@@ -19,6 +19,7 @@ namespace RainbowEngine.Core.Database
         public BattleConfig BattleConfig { get; private set; }
 
         private readonly Dictionary<int, HashSet<int>> _waterTiles = new Dictionary<int, HashSet<int>>();
+        private readonly Dictionary<int, HashSet<int>> _flatTiles = new Dictionary<int, HashSet<int>>();
         private readonly Dictionary<int, HashSet<int>> _furnitureTiles = new Dictionary<int, HashSet<int>>();
         private readonly Dictionary<int, HashSet<int>> _solidFurnitureTiles = new Dictionary<int, HashSet<int>>();
         private readonly Dictionary<int, HashSet<int>> _fenceTiles = new Dictionary<int, HashSet<int>>();
@@ -127,6 +128,7 @@ namespace RainbowEngine.Core.Database
                         if (!int.TryParse(kv.Key, out var mpId) || kv.Value == null) continue;
                         db._tilesetProfiles[mpId] = kv.Value;
                         db._waterTiles[mpId] = new HashSet<int>(kv.Value.Water ?? new List<int>());
+                        db._flatTiles[mpId] = new HashSet<int>(kv.Value.FlatTiles ?? new List<int>());
                         db._furnitureTiles[mpId] = new HashSet<int>(kv.Value.Furniture ?? new List<int>());
                         db._solidFurnitureTiles[mpId] = new HashSet<int>(kv.Value.SolidFurniture ?? new List<int>());
                         db._fenceTiles[mpId] = new HashSet<int>(kv.Value.Fences ?? new List<int>());
@@ -168,6 +170,10 @@ namespace RainbowEngine.Core.Database
 
             if (_waterTiles.TryGetValue(mappicId, out var waters) && waters.Contains(tileId))
                 return cfg.WaterHeight;
+
+            // Explicitly flat terrain tiles (e.g. overworld hills t22) never extrude even when a legacy map cell has collision=7
+            if (_flatTiles.TryGetValue(mappicId, out var flatTiles) && flatTiles.Contains(tileId))
+                return cfg.DefaultWalkableHeight;
 
             // Structural 3D walls, fences, mountains, and always-solid furniture must ALWAYS rise
             // even where original 2005 J2ME maps left collision=0 on wall interiors/edges.
