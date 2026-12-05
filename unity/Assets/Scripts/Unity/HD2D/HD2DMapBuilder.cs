@@ -171,8 +171,9 @@ namespace RainbowEngine.Unity.HD2D
                 }
             }
 
-            // Detect 2-tile tall upright cabinets, multi-tile composite HD-2D props (beds, castle pillars, statues), AND single-tile 28-deg billboard props across ALL tilesets
+            // Detect 2-tile tall upright cabinets, standalone low dressers, multi-tile composite HD-2D props (beds, castle pillars, statues), AND single-tile 28-deg billboard props across ALL tilesets
             var uprightCabinets = new List<(int tx, int ty, int topTile, int botTile)>();
+            var lowCabinets = new List<(int tx, int ty, int tileId)>();
             var compositeProps = new List<(Vector3 pos, string resPath, float w, float h, string name)>();
             var billboardSpawns = new List<(int tx, int ty, BillboardPropRule rule)>();
             var floorOverride = new Dictionary<Vector2Int, int>();
@@ -216,6 +217,14 @@ namespace RainbowEngine.Unity.HD2D
                                 floorOverride[new Vector2Int(tx, ty + 1)] = 37;
                                 continue;
                             }
+                        }
+
+                        // Standalone low wooden drawer cabinets (unpaired t96/t97/t98 without upper wardrobe above)
+                        if (topTid == 96 || topTid == 97 || topTid == 98)
+                        {
+                            lowCabinets.Add((tx, ty, topTid));
+                            floorOverride[key] = GuessNearbyFloorTile(map, db, scene.MappicId, tx, ty, 53);
+                            continue;
                         }
 
                         // 2-tile wide unified horizontal beds (t80+t81 or t82+t83) -> unbroken 28-deg HD-2D billboard on continuous red carpet
@@ -675,9 +684,20 @@ namespace RainbowEngine.Unity.HD2D
                             tx < 0 ? -tx : (tx >= map.Width ? tx - map.Width + 1 : 0),
                             ty < 0 ? -ty : (ty >= map.Height ? ty - map.Height + 1 : 0));
 
-                        int tileId = map.GetGround(cx, cy);
+                        int rawTileId = map.GetGround(cx, cy);
+                        var borderRule = db != null ? db.GetBillboardPropRule(scene.MappicId, rawTileId) : null;
+                        int tileId = floorOverride.TryGetValue(new Vector2Int(cx, cy), out var ovBorder) ? ovBorder : rawTileId;
                         int topDrawTile = ResolveWallTopTile(scene.MappicId, tileId);
                         GetTileUv(topDrawTile, out float tu0, out float tu1, out float tvBot, out float tvTop);
+
+                        if (borderRule != null && edgeDist <= 6)
+                        {
+                            bool isNaturalBorderProp =
+                                (scene.MappicId == 1 && (rawTileId == 23 || rawTileId == 30 || rawTileId == 31 || rawTileId == 38 || rawTileId == 54 || rawTileId == 55))
+                                || (scene.MappicId == 2 && (rawTileId == 30 || rawTileId == 31 || rawTileId == 54 || rawTileId == 55));
+                            if (isNaturalBorderProp)
+                                billboardSpawns.Add((tx, ty, borderRule));
+                        }
 
                         float sh = heightGrid[cx, cy];
                         float x0 = tx;
@@ -779,6 +799,59 @@ namespace RainbowEngine.Unity.HD2D
                     new Vector3(x1, yTop, zFront),
                     Vector3.right,
                     uSide0, uSide1, vBotT, vTopT,
+                    woodSide);
+            }
+
+            // Build TRUE 3D LOW DRESSERS (standalone unpaired t96/t97/t98 with wooden tabletop instead of drawers on the roof!)
+            foreach (var cab in lowCabinets)
+            {
+                float x0 = cab.tx + 0.02f;
+                float x1 = cab.tx + 0.98f;
+                float zBack = (map.Height - 1 - cab.ty) + 0.98f;
+                float zFront = zBack - 0.72f;
+                float yBot = 0.005f;
+                float yTop = 0.62f;
+
+                GetTileUv(88, out float wu0, out float wu1, out float wvBot, out float wvTop);
+                GetTileUv(cab.tileId, out float bu0, out float bu1, out float vBotB, out float vTopB);
+
+                float vCapBot = Mathf.Lerp(wvBot, wvTop, 0.80f);
+                AddQuad(
+                    new Vector3(x0, yTop, zFront),
+                    new Vector3(x1, yTop, zFront),
+                    new Vector3(x1, yTop, zBack),
+                    new Vector3(x0, yTop, zBack),
+                    Vector3.up,
+                    wu0, wu1, vCapBot, wvTop,
+                    Color.white);
+
+                AddQuad(
+                    new Vector3(x0, yBot, zFront),
+                    new Vector3(x1, yBot, zFront),
+                    new Vector3(x1, yTop, zFront),
+                    new Vector3(x0, yTop, zFront),
+                    Vector3.back,
+                    bu0, bu1, vBotB, vTopB,
+                    Color.white);
+
+                float uSide0 = Mathf.Lerp(wu0, wu1, 0.02f);
+                float uSide1 = Mathf.Lerp(wu0, wu1, 0.14f);
+                Color woodSide = new Color(0.74f, 0.70f, 0.66f, 1f);
+                AddQuad(
+                    new Vector3(x0, yBot, zBack),
+                    new Vector3(x0, yBot, zFront),
+                    new Vector3(x0, yTop, zFront),
+                    new Vector3(x0, yTop, zBack),
+                    Vector3.left,
+                    uSide0, uSide1, wvBot, wvTop,
+                    woodSide);
+                AddQuad(
+                    new Vector3(x1, yBot, zFront),
+                    new Vector3(x1, yBot, zBack),
+                    new Vector3(x1, yTop, zBack),
+                    new Vector3(x1, yTop, zFront),
+                    Vector3.right,
+                    uSide0, uSide1, wvBot, wvTop,
                     woodSide);
             }
 
@@ -1452,9 +1525,9 @@ namespace RainbowEngine.Unity.HD2D
                 }
                 else if (mappicId == 2)
                 {
-                    if (tid == 53 || tid == 37 || tid == 35 || tid == 40 || tid == 1 || tid == 2 || tid == 3 || tid == 4)
+                    if (tid == 53 || tid == 37 || tid == 35 || tid == 40 || tid == 1 || tid == 2)
                         return tid;
-                    if ((tid >= 8 && tid <= 11) || (tid >= 16 && tid <= 19))
+                    if (tid == 3 || tid == 4 || (tid >= 8 && tid <= 11) || (tid >= 16 && tid <= 19))
                         return 2;
                     if ((tid >= 112 && tid <= 117) || (tid >= 120 && tid <= 123))
                         return 113;

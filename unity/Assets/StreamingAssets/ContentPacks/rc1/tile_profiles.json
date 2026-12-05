@@ -23,6 +23,9 @@
         20,
         21
       ],
+      "flatTiles": [
+        22
+      ],
       "furniture": [],
       "solidFurniture": [],
       "fences": [],
@@ -124,6 +127,7 @@
         22,
         23
       ],
+      "flatTiles": [],
       "furniture": [
         67,
         79,
@@ -131,11 +135,9 @@
         83,
         85,
         86,
-        87,
         125
       ],
       "solidFurniture": [
-        96,
         99,
         100,
         101
@@ -206,28 +208,28 @@
         },
         {
           "tileId": 58,
-          "bgTile": 3,
+          "bgTile": 0,
           "scaleW": 0.96,
           "scaleH": 1.08,
           "name": "Sign_Inn"
         },
         {
           "tileId": 59,
-          "bgTile": 3,
+          "bgTile": 0,
           "scaleW": 0.96,
           "scaleH": 1.08,
           "name": "Sign_Armor"
         },
         {
           "tileId": 60,
-          "bgTile": 3,
+          "bgTile": 0,
           "scaleW": 0.96,
           "scaleH": 1.08,
           "name": "Sign_Weapon"
         },
         {
           "tileId": 61,
-          "bgTile": 3,
+          "bgTile": 0,
           "scaleW": 0.96,
           "scaleH": 1.08,
           "name": "Sign_Item"
@@ -241,7 +243,7 @@
         },
         {
           "tileId": 75,
-          "bgTile": 4,
+          "bgTile": 2,
           "scaleW": 1.04,
           "scaleH": 1.08,
           "name": "Stone_Well"
@@ -392,6 +394,13 @@
           "scaleW": 0.94,
           "scaleH": 0.98,
           "name": "Treasure_Chest"
+        },
+        {
+          "tileId": 87,
+          "bgTile": 37,
+          "scaleW": 1.02,
+          "scaleH": 1.18,
+          "name": "Crystal_Pillar_Base"
         },
         {
           "tileId": 91,

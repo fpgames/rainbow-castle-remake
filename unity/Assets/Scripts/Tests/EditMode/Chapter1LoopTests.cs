@@ -949,8 +949,8 @@ namespace RainbowEngine.Core.Tests
             Assert.IsTrue(_db.GetBillboardPropRule(1, 46).WalkableFoliage);
             Assert.IsTrue(_db.GetBillboardPropRule(1, 47).WalkableFoliage);
 
-            // 2. Town/Castle/Interior (mappic 2): pots, boulders, signposts, closed chests, stools, crates, stumps, fences, thrones, statues
-            int[] m2NewExpected = { 74, 76, 78, 84, 93, 94, 95, 104, 105, 106, 107, 108, 109, 110, 111, 124 };
+            // 2. Town/Castle/Interior (mappic 2): pots, boulders, signposts, closed chests, crystal base, stools, crates, stumps, fences, thrones, statues
+            int[] m2NewExpected = { 74, 76, 78, 84, 87, 93, 94, 95, 104, 105, 106, 107, 108, 109, 110, 111, 124 };
             foreach (int tid in m2NewExpected)
             {
                 var rule = _db.GetBillboardPropRule(2, tid);
@@ -959,6 +959,11 @@ namespace RainbowEngine.Core.Tests
                 Assert.IsNotNull(Resources.Load<Texture2D>($"HD/props/m2_t{tid}"), $"Missing HD/props/m2_t{tid}");
                 Assert.IsNotNull(Resources.Load<Texture2D>($"NeoPixelNormals/HD/props/m2_t{tid}_nrm"), $"Missing NeoPixelNormals/HD/props/m2_t{tid}_nrm");
             }
+            // Stone_Well must use seamless sand (t2), shop signs must auto-detect floor (bgTile=0), and overworld hill t22 must never extrude even when blocked
+            Assert.AreEqual(2, _db.GetBillboardPropRule(2, 75).BgTile, "Stone_Well must sit on seamless sand t2 (not bordered path t4)");
+            foreach (int signTid in new[] { 58, 59, 60, 61 })
+                Assert.AreEqual(0, _db.GetBillboardPropRule(2, signTid).BgTile, $"Shop sign t{signTid} must auto-detect surrounding floor");
+            Assert.AreEqual(0f, _db.ResolveTileVisualHeight(1, 22, isBlocked: true, hasInvisiblePropNpc: false, isReachableWalkable: false), 0.001f, "Blocked overworld hill t22 (SC1017) must stay flat");
             Assert.IsNotNull(Resources.Load<Texture2D>("Retro/props/m2_tall_118_119"), "Missing Retro gargoyle statue cutout");
             Assert.IsNotNull(Resources.Load<Texture2D>("HD/props/m2_tall_118_119"), "Missing HD gargoyle statue cutout");
             Assert.IsNotNull(Resources.Load<Texture2D>("NeoPixelNormals/HD/props/m2_tall_118_119_nrm"), "Missing HD gargoyle statue normal");
