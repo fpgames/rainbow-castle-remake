@@ -62,7 +62,7 @@ namespace RainbowEngine.Unity.Battle
             _heroSprite.BillboardTiltDegrees = 14f;
             _heroSprite.BillboardRollDegrees = 0f;
             _heroSprite.BattleIdleAnim = true;
-            _heroSprite.IdleFrameRate = 0.85f;
+            _heroSprite.IdleFrameRate = 1.25f;
             _heroSprite.IdlePhaseOffset = _idlePhase;
             _heroSprite.WorldWidth = BillboardWidth;
             _heroSprite.WorldHeight = BillboardHeight;
@@ -260,7 +260,7 @@ namespace RainbowEngine.Unity.Battle
                 if (_heroSprite != null)
                 {
                     _heroSprite.BattleIdleAnim = !_isActing;
-                    _heroSprite.IdleFrameRate = _isActiveTurn ? 1.20f : (_isLowHp ? 0.55f : 0.85f);
+                    _heroSprite.IdleFrameRate = _isActiveTurn ? 1.80f : (_isLowHp ? 0.75f : 1.25f);
                     _heroSprite.BillboardTiltDegrees = _isLowHp ? 22f : 14f;
                     float swayAmp = _isLowHp ? 2.4f : (_isActiveTurn ? 1.9f : 1.3f);
                     _heroSprite.BillboardRollDegrees = _isActing ? 0f : Mathf.Sin(t * 1.55f + _idlePhase) * swayAmp;
