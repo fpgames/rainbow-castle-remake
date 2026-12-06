@@ -31,6 +31,7 @@ namespace RainbowEngine.Unity.HD2D
         private Vector3? _cutsceneLookOverride;
         private float? _cutsceneDistanceOverride;
         private float? _cutscenePitchOverride;
+        private bool _cutsceneUnclamped;
         private float _cutsceneExtraEdgeMargin;
         private float _shakeAmplitude;
         private float _shakeDuration;
@@ -62,8 +63,14 @@ namespace RainbowEngine.Unity.HD2D
         public void SetCutscenePitchOverride(float? pitchDegrees, bool snap = false)
         {
             _cutscenePitchOverride = pitchDegrees.HasValue
-                ? Mathf.Clamp(pitchDegrees.Value, 22f, 75f)
+                ? Mathf.Clamp(pitchDegrees.Value, 18f, 75f)
                 : (float?)null;
+            if (snap) SnapToTarget();
+        }
+
+        public void SetCutsceneUnclamped(bool unclamped, bool snap = false)
+        {
+            _cutsceneUnclamped = unclamped;
             if (snap) SnapToTarget();
         }
 
@@ -86,6 +93,7 @@ namespace RainbowEngine.Unity.HD2D
             _cutsceneLookOverride = null;
             _cutsceneDistanceOverride = null;
             _cutscenePitchOverride = null;
+            _cutsceneUnclamped = false;
             _cutsceneExtraEdgeMargin = 0f;
             _shakeAmplitude = 0f;
             _shakeDuration = 0f;
@@ -229,7 +237,7 @@ namespace RainbowEngine.Unity.HD2D
             Vector3 lookPoint = _cutsceneLookOverride.HasValue
                 ? _cutsceneLookOverride.Value + LookOffset
                 : activeTarget.position + LookOffset;
-            if (!_overviewMode && _mapWidth > 0 && _mapHeight > 0)
+            if (!_overviewMode && !_cutsceneUnclamped && _mapWidth > 0 && _mapHeight > 0)
             {
                 float aspect = _cam != null && _cam.aspect > 0.01f ? _cam.aspect : (16f / 9f);
                 lookPoint = ComputeClampedLookPoint(lookPoint, _mapWidth, _mapHeight, dist, pitch, BaseFov, aspect);
@@ -284,7 +292,7 @@ namespace RainbowEngine.Unity.HD2D
             Vector3 lookPoint = _cutsceneLookOverride.HasValue
                 ? _cutsceneLookOverride.Value + LookOffset
                 : activeTarget.position + LookOffset;
-            if (!_overviewMode && _mapWidth > 0 && _mapHeight > 0)
+            if (!_overviewMode && !_cutsceneUnclamped && _mapWidth > 0 && _mapHeight > 0)
             {
                 float aspect = _cam != null && _cam.aspect > 0.01f ? _cam.aspect : (16f / 9f);
                 lookPoint = ComputeClampedLookPoint(lookPoint, _mapWidth, _mapHeight, activeBaseDist, pitch, BaseFov, aspect);
