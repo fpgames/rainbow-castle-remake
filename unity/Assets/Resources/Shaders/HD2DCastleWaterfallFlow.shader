@@ -6,8 +6,8 @@ Shader "RainbowEngine/HD2DCastleWaterfallFlow"
         _DeepColor ("Current Shadow Color", Color) = (0.48, 0.67, 0.88, 1)
         _MidColor ("Cascade Mid Color", Color) = (0.78, 0.91, 0.99, 1)
         _FoamColor ("Sparkling Foam Color", Color) = (1.06, 1.09, 1.12, 1)
-        _FlowSpeed ("Cascade Flow Speed", Range(0.2, 4.0)) = 1.45
-        _Opacity ("Flow Overlay Opacity", Range(0, 1)) = 0.72
+        _FlowSpeed ("Cascade Flow Speed", Range(0.1, 2.0)) = 0.36
+        _Opacity ("Flow Overlay Opacity", Range(0, 1)) = 0.70
     }
 
     SubShader
@@ -66,13 +66,6 @@ Shader "RainbowEngine/HD2DCastleWaterfallFlow"
                 return frac(p);
             }
 
-            float Hash21(float2 p)
-            {
-                p = frac(p * float2(123.34, 456.21));
-                p += dot(p, p + 45.32);
-                return frac(p.x * p.y);
-            }
-
             Varyings vert(Attributes IN)
             {
                 Varyings OUT;
@@ -100,53 +93,48 @@ Shader "RainbowEngine/HD2DCastleWaterfallFlow"
                 float streamU = dataLin.g;  // 0..1 across stream width (right-bank anchored)
                 half foamZone = dataLin.b;  // top crest + bottom mist intensity
 
-                // Crisp NeoPixel quantization matching 30.png pixel-art density
+                // Monumental colossal-scale slow waterfall (~3s transit from cliff lip to misty tail, zero frantic strobe!)
                 float uCol = floor(streamU * 10.0);
-                float uColFine = floor(streamU * 16.0);
+                float uColFine = floor(streamU * 15.0);
                 float colPhase = Hash11(uCol + 3.17);
                 float colPhaseFine = Hash11(uColFine + 17.41);
 
+                // Smooth continuous vertical glide at 60fps while preserving crisp vertical cel stream columns
                 float t = _Time.y * (float)_FlowSpeed;
-                float vQuant = floor(flowV * 96.0) / 96.0;
 
-                // Layer 1: Graceful long vertical cel current bands flowing smoothly downward (flowV - t)
-                float curScroll = vQuant * 3.2 - t * 1.15 + colPhase * 6.283;
-                float curWave = sin(curScroll * 6.283) * 0.5 + 0.5;
-                float curStep = step(0.44, curWave);
+                // Layer 1: Weighty slow-moving deep cel current bands descending gracefully
+                float curWave = sin((flowV * 2.4 - t * 0.85 + colPhase) * 6.28318) * 0.5 + 0.5;
+                float curStep = smoothstep(0.32, 0.68, curWave);
 
-                // Layer 2: Elongated hand-drawn vertical white foam ribbons pouring continuously down
-                float foamScroll = vQuant * 3.8 - t * 1.75 + colPhaseFine * 9.42;
-                float streakCell = floor(foamScroll * 1.8);
-                float streakRand = Hash21(float2(uColFine, streakCell));
-                float streakLocal = frac(foamScroll * 1.8);
-                float longRibbon = step(0.56, streakRand) * step(0.14, streakLocal) * step(streakLocal, 0.88);
+                // Layer 2: Long, silky, continuous vertical foam ribbons gliding smoothly downward
+                float ribA = sin((flowV * 3.1 - t * 1.15 + colPhaseFine * 2.3) * 6.28318) * 0.5 + 0.5;
+                float ribB = sin((flowV * 1.7 - t * 0.72 + colPhase * 3.7) * 6.28318) * 0.5 + 0.5;
+                float longRibbon = smoothstep(0.60, 0.86, ribA * 0.62 + ribB * 0.38);
 
-                // Layer 3: Fine rapid water glints catching sunlight along the cascade
-                float sparkScroll = vQuant * 7.5 - t * 2.40 + colPhase * 13.7;
-                float sparkCell = floor(sparkScroll * 1.9);
-                float sparkRand = Hash21(float2(uColFine + 41.0, sparkCell));
-                float sparkDot = step(0.86, sparkRand);
+                // Layer 3: Gentle sunlit water glints drifting calmly downward
+                float glintWave = sin((flowV * 5.2 - t * 1.55 + colPhaseFine * 5.1) * 6.28318) * 0.5 + 0.5;
+                float softGlint = smoothstep(0.84, 0.97, glintWave) * smoothstep(0.35, 0.80, ribA);
 
-                // Top spilling lip frothy crest (continuous bubbling white crest where water spills over the cliff)
+                // Top spilling lip frothy crest (calm breathing froth where water spills over the stone arch)
                 float lipMask = exp(-pow(flowV / 0.11, 2.0));
-                float lipWave = sin(vQuant * 34.0 - t * 9.5 + uColFine * 1.7) * 0.5 + 0.5;
-                float topCrest = lipMask * step(0.36, lipWave);
+                float lipWave = sin((flowV * 4.5 - t * 1.60 + colPhaseFine) * 6.28318) * 0.5 + 0.5;
+                float topCrest = lipMask * smoothstep(0.28, 0.74, lipWave);
 
-                // Bottom spray dissolution: animated airy mist shreds trailing downward at the tail
-                float botZone = saturate((flowV - 0.74) / 0.26);
-                float mistWave = sin(vQuant * 22.0 - t * 8.2 + colPhase * 6.283) * 0.5 + 0.5;
-                float botMistFoam = botZone * step(0.40, mistWave) * 0.80;
+                // Bottom spray dissolution: unhurried airy mist slowly unspooling off the tail
+                float botZone = saturate((flowV - 0.72) / 0.28);
+                float mistWave = sin((flowV * 3.0 - t * 1.10 + colPhase) * 6.28318) * 0.5 + 0.5;
+                float botMistFoam = botZone * smoothstep(0.35, 0.80, mistWave) * 0.65;
 
                 // Natural sunlit directional shading across the cascade (cooler shaded left -> brighter sunlit right)
                 float sideLight = smoothstep(0.08, 0.86, streamU);
 
                 half3 col = lerp(_DeepColor.rgb, _MidColor.rgb, (half)saturate(0.34 + 0.40 * curStep + 0.26 * sideLight));
-                half foamStrength = (half)saturate(longRibbon * 0.76 + sparkDot * 0.90 + topCrest * 0.90 + botMistFoam * 0.70);
+                half foamStrength = (half)saturate(longRibbon * 0.72 + softGlint * 0.82 + topCrest * 0.85 + botMistFoam * 0.58);
                 col = lerp(col, _FoamColor.rgb, foamStrength);
-                col += _FoamColor.rgb * ((half)(sparkDot * 0.12 + topCrest * 0.08) * foamZone);
+                col += _FoamColor.rgb * ((half)(softGlint * 0.10 + topCrest * 0.06) * foamZone);
 
-                float tailFlicker = lerp(1.0, 0.58 + 0.42 * mistWave, botZone * 0.58);
-                half alpha = saturate(mask * _Opacity * (half)tailFlicker * (0.76h + 0.24h * foamStrength));
+                float tailFlicker = lerp(1.0, 0.68 + 0.32 * mistWave, botZone * 0.48);
+                half alpha = saturate(mask * _Opacity * (half)tailFlicker * (0.72h + 0.28h * foamStrength));
 
                 return half4(col, alpha);
             }

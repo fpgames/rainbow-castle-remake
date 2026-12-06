@@ -43,6 +43,8 @@ namespace RainbowEngine.Unity.Audio
         };
 
         public static HD2DAudioManager Instance { get; private set; }
+        /// <summary>Notifies deterministic video recorders whenever a BGM or SFX action is triggered (kind="bgm"|"sfx", actionName).</summary>
+        public static event Action<string, string> OnAudioActionPlayed;
 
         public bool IsHarkenReady => _harken != null && _harken.IsReady;
         public int CurrentBgmTrackId => _currentBgmTrackId;
@@ -274,6 +276,7 @@ namespace RainbowEngine.Unity.Audio
                 _activeBgmFiring = firing;
                 _currentBgmTrackId = trackId;
                 _lastPlayedAction = actionName;
+                OnAudioActionPlayed?.Invoke("bgm", actionName);
             }
             else
             {
@@ -289,6 +292,7 @@ namespace RainbowEngine.Unity.Audio
             {
                 _lastPlayedAction = actionName;
                 _sfxPlayedCount++;
+                OnAudioActionPlayed?.Invoke("sfx", actionName);
             }
         }
 
