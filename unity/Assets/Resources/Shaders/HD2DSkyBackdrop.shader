@@ -10,6 +10,9 @@ Shader "RainbowEngine/HD2DSkyBackdrop"
         _HaloStrength ("Halo Strength", Range(0, 1)) = 0.34
         _CirrusStrength ("Distant Cirrus Cloud Strength", Range(0, 0.5)) = 0.16
         _CirrusColor ("Distant Cirrus Color", Color) = (0.94, 0.98, 1.00, 1)
+        _StormCloudStrength ("Storm Cloud Bank Strength", Range(0, 1)) = 0.0
+        _StormCloudColor ("Storm Cloud Color", Color) = (0.04, 0.06, 0.16, 1)
+        _LightningFlash ("Dynamic Lightning Flash", Range(0, 1)) = 0.0
     }
 
     SubShader
@@ -56,6 +59,9 @@ Shader "RainbowEngine/HD2DSkyBackdrop"
                 half   _HaloStrength;
                 half   _CirrusStrength;
                 half4  _CirrusColor;
+                half   _StormCloudStrength;
+                half4  _StormCloudColor;
+                half   _LightningFlash;
             CBUFFER_END
 
             float Hash21(float2 p)
@@ -113,6 +119,31 @@ Shader "RainbowEngine/HD2DSkyBackdrop"
                     half dist = (half)length(d);
                     half halo = exp(-dist * dist * 42.0h);
                     sky = lerp(sky, _HaloColor.rgb, halo * _HaloStrength);
+                }
+
+                // Optional brooding storm cloud banks & lightning cleft illumination (SC102 only; 0 on SC100)
+                if (_StormCloudStrength > 0.001h)
+                {
+                    float2 sp1 = float2(IN.uv.x * 6.5 - _Time.y * 0.055, IN.uv.y * 10.5 + 1.4);
+                    float2 sp2 = float2(IN.uv.x * 13.0 - _Time.y * 0.095, IN.uv.y * 18.0 - 2.2);
+                    float sn = ValueNoise(sp1) * 0.62 + ValueNoise(sp2) * 0.38;
+                    half cloudBank = smoothstep(0.36h, 0.80h, (half)sn);
+
+                    // Frame the castle with heavier thunderheads around top & sides while keeping a readable storm-eye behind the castle
+                    float2 eyeD = (IN.uv - _HaloCenter.xy) * float2(1.15, 1.55);
+                    half eyeClear = 1.0h - exp(-dot(eyeD, eyeD) * 20.0h);
+                    half topWeight = smoothstep(0.18h, 0.92h, v) * 0.68h + 0.32h;
+                    half stormMask = saturate(cloudBank * _StormCloudStrength * topWeight * (0.45h + 0.55h * eyeClear));
+                    sky = lerp(sky, _StormCloudColor.rgb, stormMask);
+
+                    // Lightning flash illuminates cloud clefts & upper sky dramatically while preserving deep storm indigo
+                    if (_LightningFlash > 0.001h)
+                    {
+                        half cleft = smoothstep(0.50h, 0.78h, (half)sn) * (1.0h - smoothstep(0.76h, 0.92h, (half)sn));
+                        half upperFocus = smoothstep(0.20h, 0.85h, v);
+                        half flashGlow = _LightningFlash * (0.07h + 0.42h * cleft * (0.45h + 0.55h * upperFocus));
+                        sky += half3(0.42h, 0.68h, 1.00h) * flashGlow;
+                    }
                 }
 
                 return half4(sky, 1.0h);

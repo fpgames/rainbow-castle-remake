@@ -32,6 +32,9 @@ namespace RainbowEngine.Unity.HD2D
         private float? _cutsceneDistanceOverride;
         private float? _cutscenePitchOverride;
         private float _cutsceneExtraEdgeMargin;
+        private float _shakeAmplitude;
+        private float _shakeDuration;
+        private float _shakeElapsed;
 
         public bool IsOverviewMode => _overviewMode;
 
@@ -70,6 +73,13 @@ namespace RainbowEngine.Unity.HD2D
             if (snap) SnapToTarget();
         }
 
+        public void TriggerCutsceneShake(float amplitude, float duration)
+        {
+            _shakeAmplitude = Mathf.Clamp(amplitude, 0f, 1.2f);
+            _shakeDuration = Mathf.Clamp(duration, 0.05f, 2.0f);
+            _shakeElapsed = 0f;
+        }
+
         public void ClearCutsceneCamera()
         {
             _cutsceneTarget = null;
@@ -77,6 +87,9 @@ namespace RainbowEngine.Unity.HD2D
             _cutsceneDistanceOverride = null;
             _cutscenePitchOverride = null;
             _cutsceneExtraEdgeMargin = 0f;
+            _shakeAmplitude = 0f;
+            _shakeDuration = 0f;
+            _shakeElapsed = 0f;
         }
 
         public void SetMapBounds(int mapWidth, int mapHeight)
@@ -231,7 +244,25 @@ namespace RainbowEngine.Unity.HD2D
 
             if (Application.isPlaying)
             {
-                transform.position = Vector3.SmoothDamp(transform.position, desiredPos, ref _velocity, FollowSmoothTime);
+                Vector3 smoothed = Vector3.SmoothDamp(transform.position, desiredPos, ref _velocity, FollowSmoothTime);
+                if (_shakeAmplitude > 0.001f && _shakeDuration > 0.001f)
+                {
+                    _shakeElapsed += Time.deltaTime;
+                    if (_shakeElapsed >= _shakeDuration)
+                    {
+                        _shakeAmplitude = 0f;
+                        _shakeDuration = 0f;
+                    }
+                    else
+                    {
+                        float decay = 1f - (_shakeElapsed / _shakeDuration);
+                        decay *= decay;
+                        float sx = Mathf.Sin(_shakeElapsed * 52f) * _shakeAmplitude * decay;
+                        float sy = Mathf.Cos(_shakeElapsed * 67f) * _shakeAmplitude * 0.65f * decay;
+                        smoothed += (rot * Vector3.right) * sx + (rot * Vector3.up) * sy;
+                    }
+                }
+                transform.position = smoothed;
             }
             else
             {
