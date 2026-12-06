@@ -2859,7 +2859,7 @@ namespace RainbowEngine.Unity.HD2D
             _sc103SiegeFires.Clear();
         }
 
-        private void AttachSC103NeoPixelSiegeFire(Transform parent, int fireIndex)
+        private void AttachSC103NeoPixelSiegeFire(Transform parent, int fireIndex, bool spawnSmoke = true)
         {
             if (parent == null) return;
             var baseTex = Resources.Load<Texture2D>("VFX/Flipbooks/siege_fire");
@@ -2958,8 +2958,8 @@ namespace RainbowEngine.Unity.HD2D
             _sc103SiegeFires.Add(inst);
             UpdateSingleSC103Fire(inst, Time.time, Camera.main);
 
-            // Spawn stepped Sword of Convallaria rising pixel smoke plumes above alternate fires (rich depth without hiding NPCs)
-            if (fireIndex % 2 == 0)
+            // Spawn stepped Sword of Convallaria rising pixel smoke plumes above alternate siege fires only (never on palace braziers)
+            if (spawnSmoke && fireIndex % 2 == 0)
             {
                 SpawnSC103SmokePlume(root.transform, worldSize);
             }
@@ -3373,7 +3373,8 @@ namespace RainbowEngine.Unity.HD2D
             flameAnchor.transform.SetParent(root.transform, false);
             flameAnchor.transform.localPosition = new Vector3(0f, 0.44f, -0.04f);
             flameAnchor.transform.localScale = Vector3.one * 0.48f;
-            AttachSC103NeoPixelSiegeFire(flameAnchor.transform, 100 + index);
+            // Ceremonial royal palace braziers burn clean golden flames without battlefield siege smoke
+            AttachSC103NeoPixelSiegeFire(flameAnchor.transform, 100 + index, spawnSmoke: false);
 
             // 3) Warm-Gold Flickering Royal Torchlight Point Pool (every brazier illuminates throne & colonnade!)
             var lgo = new GameObject($"SC104_BrazierLight_{index}");
