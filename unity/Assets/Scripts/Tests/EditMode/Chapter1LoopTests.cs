@@ -912,6 +912,35 @@ namespace RainbowEngine.Core.Tests
         }
 
         [Test]
+        public void SC103_SiegeFireFlipbooksSmokeAndParams_LoadCleanlyWithDesyncedPhases()
+        {
+            Assert.IsNotNull(Resources.Load<Texture2D>("VFX/Flipbooks/siege_fire"), "SC103 NeoPixel siege_fire base flipbook must exist");
+            Assert.IsNotNull(Resources.Load<Texture2D>("VFX/Flipbooks/siege_fire_glow"), "SC103 NeoPixel siege_fire_glow HDR flipbook must exist");
+            Assert.IsNotNull(Resources.Load<Texture2D>("HD/vfx/neopixel_smoke_puff"), "SC103 NeoPixel smoke puff texture must exist");
+
+            var phases = new HashSet<int>();
+            var sizes = new HashSet<int>();
+            for (int i = 0; i < 8; i++)
+            {
+                HD2DCutsceneDirector.ResolveSC103FireParams(i, out float sz, out float fps, out float ph, out bool flip);
+                Assert.Greater(sz, 1.0f);
+                Assert.Less(sz, 1.8f);
+                Assert.Greater(fps, 10f);
+                Assert.AreEqual((i % 2) == 1, flip);
+                phases.Add(Mathf.RoundToInt(ph * 10f));
+                sizes.Add(Mathf.RoundToInt(sz * 100f));
+            }
+            Assert.GreaterOrEqual(phases.Count, 6, "SC103 siege fires must stagger frame phases so flames never pulse in lockstep");
+            Assert.GreaterOrEqual(sizes.Count, 6, "SC103 siege fires must vary scale organically across fire clusters");
+
+            var sc103Scene = _db.GetScene(103);
+            var sc103Map = _db.GetMap(sc103Scene.MapId);
+            var chaosProfile = NeoPixelSceneLighting.Resolve(sc103Scene, sc103Map);
+            Assert.AreEqual(NeoPixelSceneMood.DisasterCrimsonDusk, chaosProfile.Mood);
+            Assert.AreEqual(0f, NeoPixelSceneLighting.ResolveCloudShadowStrength(chaosProfile.Mood), "SC103 night storm must keep sunlit cloud shadow at 0");
+        }
+
+        [Test]
         public void NeoPixel_All82Scenes_ResolveValidDistinctLightingProfiles()
         {
             var moodsSeen = new HashSet<NeoPixelSceneMood>();
