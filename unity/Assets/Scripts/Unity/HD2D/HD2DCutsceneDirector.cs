@@ -1256,14 +1256,13 @@ namespace RainbowEngine.Unity.HD2D
         {
             if (_sc102SkyBackdropMat == null) CacheSC102SkyBackdropMaterial();
 
-            // Spawn a fine, forked dual-layer pixel-fantasy lightning arc briefly piercing the storm clouds
-            GameObject boltGo = SpawnSC102LightningBolt(boltAnchorWorld);
-
+            // Pure atmospheric sheet-lightning illumination through the storm cloud clefts
+            // (dedicated hand-crafted lightning bolt VFX will be unified in the later VFX pass).
             float t = 0f;
             while (t < duration)
             {
                 float u = Mathf.Clamp01(t / duration);
-                // Crisp double-flicker storm flash envelope
+                // Crisp double-flicker storm sheet-lightning envelope
                 float env = u < 0.35f
                     ? (1f - u / 0.35f) * 0.95f
                     : (u < 0.56f ? ((u - 0.35f) / 0.21f) * 0.78f : (1f - (u - 0.56f) / 0.44f) * 0.78f);
@@ -1271,10 +1270,6 @@ namespace RainbowEngine.Unity.HD2D
                 if (_sc102SkyBackdropMat != null && _sc102SkyBackdropMat.HasProperty("_LightningFlash"))
                 {
                     _sc102SkyBackdropMat.SetFloat("_LightningFlash", flash);
-                }
-                if (boltGo != null)
-                {
-                    boltGo.SetActive(flash > intensity * 0.28f);
                 }
                 t += Time.deltaTime;
                 yield return null;
@@ -1284,76 +1279,6 @@ namespace RainbowEngine.Unity.HD2D
             {
                 _sc102SkyBackdropMat.SetFloat("_LightningFlash", 0f);
             }
-            if (boltGo != null) Destroy(boltGo);
-        }
-
-        private GameObject SpawnSC102LightningBolt(Vector3 strikePos)
-        {
-            if (_dynamicParent == null) return null;
-            var root = new GameObject("SC102_LightningBolt");
-            root.transform.SetParent(_dynamicParent, false);
-
-            // Build organic 14-point jagged main bolt + 1 fine fork branch using deterministic seed from strikePos
-            const int ptsCount = 14;
-            var pts = new Vector3[ptsCount];
-            float seed = strikePos.x * 13.7f + strikePos.z * 7.3f + Time.time * 19.1f;
-            float xTilt = strikePos.x >= 24.5f ? 0.9f : -0.9f;
-            Vector3 top = strikePos + new Vector3(xTilt, 0.3f, 6.4f);
-            Vector3 bot = strikePos + new Vector3(0f, 0.3f, -0.4f);
-            float runningOffset = 0f;
-            for (int i = 0; i < ptsCount; i++)
-            {
-                float frac = i / (float)(ptsCount - 1);
-                Vector3 p = Vector3.Lerp(top, bot, frac);
-                if (i > 0 && i < ptsCount - 1)
-                {
-                    float jitter = (Mathf.Sin(seed + i * 2.91f) * 0.55f + Mathf.Cos(seed * 1.7f + i * 5.13f) * 0.45f) * 0.42f;
-                    runningOffset = Mathf.Clamp(runningOffset * 0.45f + jitter, -0.85f, 0.85f);
-                    p.x += runningOffset * Mathf.Sin(frac * Mathf.PI);
-                }
-                pts[i] = p;
-            }
-
-            void AddBoltStroke(string name, Vector3[] points, float startW, float endW, Color c0, Color c1, float alpha)
-            {
-                var strokeGo = new GameObject(name);
-                strokeGo.transform.SetParent(root.transform, false);
-                var lr = strokeGo.AddComponent<LineRenderer>();
-                lr.useWorldSpace = true;
-                lr.positionCount = points.Length;
-                lr.startWidth = startW;
-                lr.endWidth = endW;
-                lr.numCapVertices = 2;
-                lr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-                lr.receiveShadows = false;
-                lr.sharedMaterial = GetSharedCutsceneRibbonMaterial();
-                var g = new Gradient();
-                g.SetKeys(
-                    new[] { new GradientColorKey(c0, 0f), new GradientColorKey(c1, 1f) },
-                    new[] { new GradientAlphaKey(alpha, 0f), new GradientAlphaKey(alpha * 0.72f, 0.65f), new GradientAlphaKey(0f, 1f) });
-                lr.colorGradient = g;
-                lr.SetPositions(points);
-            }
-
-            // Outer soft electric-violet halo + razor-thin blazing white core
-            AddBoltStroke("Halo", pts, 0.44f, 0.10f, new Color(0.42f, 0.72f, 1.00f), new Color(0.55f, 0.45f, 1.00f), 0.52f);
-            AddBoltStroke("Core", pts, 0.085f, 0.02f, new Color(1.00f, 1.00f, 1.00f), new Color(0.75f, 0.92f, 1.00f), 0.96f);
-
-            // Delicate side fork branching off around point 5
-            var branch = new Vector3[6];
-            Vector3 branchOrigin = pts[5];
-            float branchDir = xTilt >= 0f ? -1.8f : 1.8f;
-            for (int i = 0; i < branch.Length; i++)
-            {
-                float bf = i / (float)(branch.Length - 1);
-                Vector3 bp = branchOrigin + new Vector3(branchDir * bf, 0f, -2.2f * bf);
-                if (i > 0 && i < branch.Length - 1) bp.x += Mathf.Sin(seed + i * 4.3f) * 0.25f;
-                branch[i] = bp;
-            }
-            AddBoltStroke("ForkHalo", branch, 0.22f, 0.04f, new Color(0.45f, 0.74f, 1.00f), new Color(0.50f, 0.50f, 1.00f), 0.40f);
-            AddBoltStroke("ForkCore", branch, 0.045f, 0.01f, new Color(0.96f, 0.98f, 1.00f), new Color(0.65f, 0.86f, 1.00f), 0.85f);
-
-            return root;
         }
 
         private void TriggerSC102GemShatterClimax(Vector3 towerCenter)
