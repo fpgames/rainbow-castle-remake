@@ -75,17 +75,30 @@ namespace RainbowEngine.Unity.HD2D
             public float BaseScale;
         }
 
+        private sealed class SC103SiegeFireInstance
+        {
+            public Transform Root;
+            public Material BaseMat;
+            public Material GlowMat;
+            public float Fps;
+            public float PhaseOffset;
+            public int LastFrame = -1;
+        }
+
         private readonly Dictionary<int, CutsceneActorRef> _dynamicSprites = new Dictionary<int, CutsceneActorRef>();
         private readonly Dictionary<int, Coroutine> _npcPathCoroutines = new Dictionary<int, Coroutine>();
         private readonly List<SC101EmoteBubble> _sc101Bubbles = new List<SC101EmoteBubble>();
         private readonly List<SC101Butterfly> _sc101Butterflies = new List<SC101Butterfly>();
+        private readonly List<SC103SiegeFireInstance> _sc103SiegeFires = new List<SC103SiegeFireInstance>();
         private GameObject _sc101AtmosphereRoot;
         private Canvas _sc101BubbleCanvas;
         private Canvas _montageFadeCanvas;
         private Image _montageFadeImage;
         private Coroutine _montageFadeCoroutine;
         private Coroutine _sc101NpcLifeCoroutine;
+        private Coroutine _sc103SiegeRumbleCoroutine;
         private int _sc101MoveCount;
+        private int _sc103FireSpawnCount;
         private int _sc102RainbowSpawnCount;
         private bool _sc102ShatterTriggered;
         private ParticleSystem _sc102RainbowSparklesPs;
@@ -122,11 +135,13 @@ namespace RainbowEngine.Unity.HD2D
             _sceneNpcs = sceneNpcs;
             _dynamicParent = dynamicParent;
             _sc101MoveCount = 0;
+            _sc103FireSpawnCount = 0;
             _sc102RainbowSpawnCount = 0;
             _sc102ShatterTriggered = false;
             _sc102RainbowSparklesPs = null;
             _sc102SkyBackdropMat = null;
             _sc102StormLightningCoroutine = null;
+            _sc103SiegeRumbleCoroutine = null;
 
             if (_state != null && _state.CurrentSceneId == 101 && _map != null)
             {
@@ -135,6 +150,10 @@ namespace RainbowEngine.Unity.HD2D
             else if (_state != null && _state.CurrentSceneId == 102 && _map != null)
             {
                 CacheSC102SkyBackdropMaterial();
+            }
+            else if (_state != null && _state.CurrentSceneId == 103 && _map != null)
+            {
+                SetupSC103ChaosMontage();
             }
         }
 
@@ -145,9 +164,12 @@ namespace RainbowEngine.Unity.HD2D
             _skyZoomCoroutine = null;
             _montageFadeCoroutine = null;
             _sc101NpcLifeCoroutine = null;
+            _sc103SiegeRumbleCoroutine = null;
             _sc102StormLightningCoroutine = null;
             _sc101MoveCount = 0;
+            _sc103FireSpawnCount = 0;
             _sc102RainbowSpawnCount = 0;
+            ClearSC103SiegeFires();
             _sc102ShatterTriggered = false;
             _sc102RainbowSparklesPs = null;
             if (_sc102SkyBackdropMat != null)
@@ -206,6 +228,10 @@ namespace RainbowEngine.Unity.HD2D
             if (_sc101Bubbles.Count > 0 || _sc101Butterflies.Count > 0)
             {
                 UpdateSC101LivingEnsemble(now);
+            }
+            if (_sc103SiegeFires.Count > 0)
+            {
+                UpdateSC103SiegeFires(now);
             }
         }
 
@@ -473,6 +499,14 @@ namespace RainbowEngine.Unity.HD2D
                     TriggerSC102GemShatterClimax(towerCenter);
                 }
             }
+            else if (y.CutsceneSpriteId == 44 && _state != null && _state.CurrentSceneId == 103)
+            {
+                // SC103 (开场动画4：大陆陷入混乱):
+                // Upgrade legacy 2-frame J2ME fire (44.png) into Sword of Convallaria NeoPixel dual-pass HDR looping siege fire + pixel smoke!
+                var legacyMr = go.GetComponent<MeshRenderer>();
+                if (legacyMr != null) legacyMr.enabled = false;
+                AttachSC103NeoPixelSiegeFire(go.transform, _sc103FireSpawnCount++);
+            }
 
             var actorRef = new CutsceneActorRef
             {
@@ -535,7 +569,8 @@ namespace RainbowEngine.Unity.HD2D
             {
                 if (_player != null)
                 {
-                    bool isSC101ShotCut = _state != null && _state.CurrentSceneId == 101 && _sc101MoveCount > 0;
+                    bool isMontageScene = _state != null && (_state.CurrentSceneId == 101 || _state.CurrentSceneId == 103);
+                    bool isSC101ShotCut = isMontageScene && _sc101MoveCount > 0;
                     _sc101MoveCount++;
                     _player.TeleportCutsceneTile(tx, ty, dir);
                     if (_state != null)
@@ -602,8 +637,9 @@ namespace RainbowEngine.Unity.HD2D
         {
             // Original RC1 runs at ~14 FPS (71ms/frame). Keep short flickers crisp and allow SC100 cloud-parting reveal (~4.5s max, Space to fast-forward).
             float sec = Mathf.Clamp(originalFrames * 0.055f, 0.04f, 4.5f);
-            bool isSC101InterShotDip = _state != null && _state.CurrentSceneId == 101 && originalFrames <= 4;
-            bool isSC101FinalFadeOut = _state != null && _state.CurrentSceneId == 101 && originalFrames >= 25;
+            bool isMontageScene = _state != null && (_state.CurrentSceneId == 101 || _state.CurrentSceneId == 103);
+            bool isSC101InterShotDip = isMontageScene && originalFrames <= 4;
+            bool isSC101FinalFadeOut = isMontageScene && originalFrames >= 25;
             if (isSC101InterShotDip)
             {
                 // Give a brief, graceful cinema fade-out dip before the next montage shot snaps in!
@@ -2521,12 +2557,13 @@ namespace RainbowEngine.Unity.HD2D
             }
         }
 
-        private static readonly Texture2D[] _sharedEmoteTextures = new Texture2D[3];
+        private static readonly Texture2D[] _sharedEmoteTextures = new Texture2D[6];
         private static Texture2D _sharedButterflyTexture;
+        private static Material _sharedNeoPixelSmokeMat;
 
         private static Texture2D GetSharedEmoteBubbleTexture(int kind)
         {
-            int idx = Mathf.Clamp(kind, 0, 2);
+            int idx = Mathf.Clamp(kind, 0, 5);
             if (_sharedEmoteTextures[idx] != null) return _sharedEmoteTextures[idx];
 
             // Crisp 24x24 pixel-art JRPG speech bubble (indigo outline + cream-white fill + colorful icon)
@@ -2605,7 +2642,7 @@ namespace RainbowEngine.Unity.HD2D
                 }
                 tex.SetPixel(9, 15, hi); tex.SetPixel(10, 15, hi);
             }
-            else
+            else if (idx == 2)
             {
                 // Cheerful Sky-Blue 3 Chat Dots (···)
                 Color dot = new Color(0.20f, 0.56f, 0.92f, 1f);
@@ -2616,6 +2653,61 @@ namespace RainbowEngine.Unity.HD2D
                         for (int dx = 0; dx <= 1; dx++)
                             tex.SetPixel(xs[d] + dx, dy, dot);
                 }
+            }
+            else if (idx == 3)
+            {
+                // Urgent Crimson-Red Exclamation (!)
+                Color red = new Color(0.92f, 0.16f, 0.18f, 1f);
+                Color hi  = new Color(1.00f, 0.56f, 0.36f, 1f);
+                for (int y = 13; y <= 18; y++)
+                {
+                    tex.SetPixel(11, y, y >= 17 ? hi : red);
+                    tex.SetPixel(12, y, red);
+                }
+                tex.SetPixel(11, 10, red); tex.SetPixel(12, 10, red);
+                tex.SetPixel(11, 11, red); tex.SetPixel(12, 11, red);
+            }
+            else if (idx == 4)
+            {
+                // Panic Sky-Cyan Sweatdrop (💦)
+                Color drop = new Color(0.16f, 0.62f, 0.96f, 1f);
+                Color hi   = new Color(0.76f, 0.94f, 1.00f, 1f);
+                int[,] rows = {
+                    {10, 13, 10},
+                    {9,  14, 11},
+                    {9,  14, 12},
+                    {10, 13, 13},
+                    {10, 13, 14},
+                    {11, 12, 15},
+                    {11, 12, 16},
+                    {11, 11, 17}
+                };
+                for (int i = 0; i < rows.GetLength(0); i++)
+                    for (int x = rows[i, 0]; x <= rows[i, 1]; x++)
+                        tex.SetPixel(x, rows[i, 2], drop);
+                tex.SetPixel(10, 12, hi); tex.SetPixel(10, 13, hi);
+            }
+            else
+            {
+                // Chaotic Panic Shock (?!)
+                Color qCol = new Color(0.92f, 0.44f, 0.08f, 1f);
+                Color eCol = new Color(0.92f, 0.16f, 0.18f, 1f);
+                // '?' on left (x 6..10)
+                int[,] qPts = {
+                    {7,18},{8,18},{9,18},
+                    {6,17},{10,17},{10,16},{9,15},{8,14},{8,13},
+                    {8,10},{8,11}
+                };
+                for (int i = 0; i < qPts.GetLength(0); i++)
+                    tex.SetPixel(qPts[i, 0], qPts[i, 1], qCol);
+                // '!' on right (x 14..15)
+                for (int y = 13; y <= 18; y++)
+                {
+                    tex.SetPixel(14, y, eCol);
+                    tex.SetPixel(15, y, eCol);
+                }
+                tex.SetPixel(14, 10, eCol); tex.SetPixel(15, 10, eCol);
+                tex.SetPixel(14, 11, eCol); tex.SetPixel(15, 11, eCol);
             }
 
             tex.Apply(false, true);
@@ -2676,6 +2768,431 @@ namespace RainbowEngine.Unity.HD2D
             tex.Apply(false, true);
             _sharedButterflyTexture = tex;
             return _sharedButterflyTexture;
+        }
+
+        // =====================================================================
+        // SC103 (开场动画4：大陆陷入混乱) — Sword of Convallaria NeoPixel Siege Chaos
+        // Mirrors SC101's exact 3-shot diorama composition on map 29 with blazing dual-pass
+        // HDR NeoPixel siege fires, flickering amber light pools, stepped pixel smoke & panic ensemble!
+        // =====================================================================
+
+        /// <summary>
+        /// Deterministic per-fire visual variation for SC103's 16 blazing building fires so
+        /// adjacent flames never animate in lockstep like clones.
+        /// </summary>
+        public static void ResolveSC103FireParams(int fireIndex, out float worldSize, out float fps, out float phaseOffset, out bool flipX)
+        {
+            int idx = Mathf.Abs(fireIndex);
+            float[] sizePattern = { 1.38f, 1.18f, 1.48f, 1.26f, 1.42f, 1.22f, 1.52f, 1.30f };
+            float[] fpsPattern  = { 13.5f, 15.2f, 12.6f, 14.4f, 13.0f, 15.6f, 12.9f, 14.8f };
+            worldSize = sizePattern[idx % sizePattern.Length];
+            fps = fpsPattern[(idx * 3) % fpsPattern.Length];
+            phaseOffset = ((idx * 0.37f) % 1.0f) * 16f;
+            flipX = (idx % 2) == 1;
+        }
+
+        private void SetupSC103ChaosMontage()
+        {
+            ClearSC101MontageVisuals();
+            ClearSC103SiegeFires();
+
+            // 1. Exact same miniature diorama framing & edge-void protection as SC101 (haunting before/after parallel!)
+            if (_cameraRig != null)
+            {
+                _cameraRig.SetCutscenePitchOverride(43f, snap: false);
+                _cameraRig.SetCutsceneDistanceOverride(17.8f, snap: false);
+                _cameraRig.SetCutsceneExtraEdgeMargin(1.6f, snap: true);
+            }
+
+            _sc101AtmosphereRoot = new GameObject("SC103_SiegeChaosEnsemble");
+            if (_dynamicParent != null) _sc101AtmosphereRoot.transform.SetParent(_dynamicParent, false);
+
+            // 2. Real-time flickering warm-amber firelight pools illuminating stone walls & trapped villagers
+            //    against the cold slate-indigo night (especially Shot 2 Courtyard Fire Trap, leaving empty Royal Hall eerie & cold!)
+            SpawnSC103FireLightPool("SC103_FirePool_WestA",      4.6f, 14.5f, range: 9.0f, intensity: 4.6f, phase: 0.2f);
+            SpawnSC103FireLightPool("SC103_FirePool_WestB",      7.0f, 13.2f, range: 7.5f, intensity: 3.6f, phase: 1.7f);
+            SpawnSC103FireLightPool("SC103_FirePool_CourtyardA", 5.2f, 26.2f, range: 9.8f, intensity: 5.4f, phase: 0.9f);
+            SpawnSC103FireLightPool("SC103_FirePool_CourtyardB", 9.6f, 24.4f, range: 9.5f, intensity: 5.0f, phase: 2.4f);
+            SpawnSC103FireLightPool("SC103_FirePool_CourtyardC", 10.6f, 28.6f, range: 8.8f, intensity: 4.6f, phase: 3.8f);
+            SpawnSC103FireLightPool("SC103_FirePool_EastA",      25.8f, 15.6f, range: 8.8f, intensity: 4.5f, phase: 1.3f);
+            SpawnSC103FireLightPool("SC103_FirePool_EastB",      30.4f, 16.4f, range: 8.5f, intensity: 4.4f, phase: 2.9f);
+
+            // 3. Head-aligned panic pixel bubbles (! / sweatdrop / ?!) mirroring SC101's peaceful bubbles!
+            //    (In Shot 2's 2x2 trapped group, place bubbles ONLY on back-row npc#2 & npc#4 so front-row bubbles never cover back-row faces!)
+            SpawnSC101EmoteBubble(npcId: 1, fallbackX: 11f, fallbackY: 14f, iconKind: 3, phaseOffset: 0.1f, cyclePeriod: 2.2f); // Shot 1 fleeing villager (!)
+            SpawnSC101EmoteBubble(npcId: 2, fallbackX: 11f, fallbackY: 26f, iconKind: 5, phaseOffset: 0.2f, cyclePeriod: 2.4f); // Shot 2 trapped back-left (?!)
+            SpawnSC101EmoteBubble(npcId: 4, fallbackX: 12f, fallbackY: 26f, iconKind: 4, phaseOffset: 1.2f, cyclePeriod: 2.4f); // Shot 2 trapped back-right (sweatdrop)
+            SpawnSC101EmoteBubble(npcId: 6, fallbackX: 29f, fallbackY: 17f, iconKind: 3, phaseOffset: 0.2f, cyclePeriod: 2.2f); // Shot 3 east fleeing (!)
+
+            // 4. Wind-swept Sword of Convallaria crisp NeoPixel HDR ember storm across all 3 burning quarters!
+            SpawnSC103EmberStorm("SC103_EmberStorm_West",      6.0f, 15.0f);
+            SpawnSC103EmberStorm("SC103_EmberStorm_Courtyard", 8.5f, 26.5f);
+            SpawnSC103EmberStorm("SC103_EmberStorm_East",     28.0f, 15.5f);
+
+            // 5. Frantic panic glances & restrained distant siege-rumble micro camera tremors
+            _sc101NpcLifeCoroutine = StartCoroutine(SC103NpcPanicLifeRoutine());
+            _sc103SiegeRumbleCoroutine = StartCoroutine(SC103SiegeRumbleRoutine());
+        }
+
+        private void ClearSC103SiegeFires()
+        {
+            for (int i = 0; i < _sc103SiegeFires.Count; i++)
+            {
+                var inst = _sc103SiegeFires[i];
+                if (inst == null) continue;
+                if (inst.BaseMat != null) Destroy(inst.BaseMat);
+                if (inst.GlowMat != null) Destroy(inst.GlowMat);
+            }
+            _sc103SiegeFires.Clear();
+        }
+
+        private void AttachSC103NeoPixelSiegeFire(Transform parent, int fireIndex)
+        {
+            if (parent == null) return;
+            var baseTex = Resources.Load<Texture2D>("VFX/Flipbooks/siege_fire");
+            var glowTex = Resources.Load<Texture2D>("VFX/Flipbooks/siege_fire_glow");
+            // Use URP/Unlit first (same as sky_thunder) so _BaseMap_ST UV frame slicing works 100% reliably!
+            var shader = Shader.Find("Universal Render Pipeline/Unlit")
+                ?? Shader.Find("Universal Render Pipeline/Particles/Unlit")
+                ?? Shader.Find("Sprites/Default");
+            if (baseTex == null || shader == null) return;
+
+            baseTex.filterMode = FilterMode.Point;
+            baseTex.wrapMode = TextureWrapMode.Clamp;
+            if (glowTex != null)
+            {
+                glowTex.filterMode = FilterMode.Bilinear;
+                glowTex.wrapMode = TextureWrapMode.Clamp;
+            }
+
+            ResolveSC103FireParams(fireIndex, out float worldSize, out float fps, out float phaseOffset, out bool flipX);
+
+            var root = new GameObject($"SC103_NeoPixelFire_{fireIndex}");
+            root.transform.SetParent(parent, false);
+            root.transform.localPosition = new Vector3(0f, 0.04f, -0.02f);
+
+            Material CreateFireMat(string matName, Texture2D tex, bool additive, Color tint, int queue)
+            {
+                var mat = new Material(shader) { name = matName };
+                if (mat.HasProperty("_BaseMap")) mat.SetTexture("_BaseMap", tex);
+                if (mat.HasProperty("_MainTex")) mat.SetTexture("_MainTex", tex);
+                if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", tint);
+                if (mat.HasProperty("_Color")) mat.SetColor("_Color", tint);
+                if (mat.HasProperty("_Surface")) mat.SetFloat("_Surface", 1f);
+                if (mat.HasProperty("_Blend")) mat.SetFloat("_Blend", additive ? 2f : 0f);
+                if (mat.HasProperty("_SrcBlend")) mat.SetFloat("_SrcBlend", (float)UnityEngine.Rendering.BlendMode.SrcAlpha);
+                if (mat.HasProperty("_DstBlend")) mat.SetFloat("_DstBlend", (float)(additive ? UnityEngine.Rendering.BlendMode.One : UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha));
+                if (mat.HasProperty("_ZWrite")) mat.SetFloat("_ZWrite", 0f);
+                mat.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+                mat.renderQueue = queue;
+                return mat;
+            }
+
+            Mesh CreateBottomPivotQuad(float width, float height, bool mirroredX)
+            {
+                float hw = width * 0.5f;
+                var m = new Mesh { name = "SC103_FireQuad" };
+                m.vertices = new[]
+                {
+                    new Vector3(-hw, 0f,     0f),
+                    new Vector3( hw, 0f,     0f),
+                    new Vector3( hw, height, 0f),
+                    new Vector3(-hw, height, 0f),
+                };
+                m.uv = mirroredX
+                    ? new[] { new Vector2(1f, 0f), new Vector2(0f, 0f), new Vector2(0f, 1f), new Vector2(1f, 1f) }
+                    : new[] { new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(1f, 1f), new Vector2(0f, 1f) };
+                m.triangles = new[] { 0, 2, 1, 0, 3, 2 };
+                m.RecalculateNormals();
+                return m;
+            }
+
+            var quadMesh = CreateBottomPivotQuad(worldSize * 1.12f, worldSize * 1.18f, flipX);
+            var baseMat = CreateFireMat("SC103_FireBaseMat", baseTex, additive: false, new Color(1.06f, 1.00f, 0.94f, 0.98f), 3054 + (fireIndex % 4));
+            Material glowMat = null;
+
+            GameObject AddQuadLayer(string name, Material mat, float localZ, float scaleMult)
+            {
+                var q = new GameObject(name);
+                q.transform.SetParent(root.transform, false);
+                q.transform.localPosition = new Vector3(0f, 0f, localZ);
+                q.transform.localScale = Vector3.one * scaleMult;
+                var mf = q.AddComponent<MeshFilter>();
+                mf.sharedMesh = quadMesh;
+                var mr = q.AddComponent<MeshRenderer>();
+                mr.sharedMaterial = mat;
+                mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                mr.receiveShadows = false;
+                return q;
+            }
+
+            AddQuadLayer("PixelFlameBase", baseMat, 0f, 1.0f);
+            if (glowTex != null)
+            {
+                glowMat = CreateFireMat("SC103_FireGlowMat", glowTex, additive: true, new Color(1.75f, 0.92f, 0.30f, 0.92f), 3058 + (fireIndex % 4));
+                AddQuadLayer("HdrFlameGlow", glowMat, -0.02f, 1.18f);
+            }
+
+            var inst = new SC103SiegeFireInstance
+            {
+                Root = root.transform,
+                BaseMat = baseMat,
+                GlowMat = glowMat,
+                Fps = fps,
+                PhaseOffset = phaseOffset,
+                LastFrame = -1
+            };
+            _sc103SiegeFires.Add(inst);
+            UpdateSingleSC103Fire(inst, Time.time, Camera.main);
+
+            // Spawn stepped Sword of Convallaria rising pixel smoke plumes above alternate fires (rich depth without hiding NPCs)
+            if (fireIndex % 2 == 0)
+            {
+                SpawnSC103SmokePlume(root.transform, worldSize);
+            }
+        }
+
+        private void UpdateSC103SiegeFires(float now)
+        {
+            var cam = _cameraRig != null ? _cameraRig.GetComponent<Camera>() : Camera.main;
+            if (cam == null) cam = Camera.main;
+            for (int i = 0; i < _sc103SiegeFires.Count; i++)
+            {
+                UpdateSingleSC103Fire(_sc103SiegeFires[i], now, cam);
+            }
+        }
+
+        private static void UpdateSingleSC103Fire(SC103SiegeFireInstance inst, float now, Camera cam)
+        {
+            if (inst?.Root == null || inst.BaseMat == null) return;
+            if (cam != null)
+            {
+                // Upright diorama billboard tilted gently toward the camera (matches HD2DBillboardSprite pitch!)
+                Vector3 fwd = cam.transform.forward;
+                Vector3 lookDir = new Vector3(fwd.x, fwd.y * 0.42f, fwd.z).normalized;
+                inst.Root.rotation = Quaternion.LookRotation(lookDir, Vector3.up);
+            }
+
+            const int cols = 4;
+            const int rows = 4;
+            const int total = 16;
+            int frame = Mathf.FloorToInt(now * inst.Fps + inst.PhaseOffset) % total;
+            if (frame < 0) frame += total;
+            if (frame == inst.LastFrame) return;
+            inst.LastFrame = frame;
+
+            int col = frame % cols;
+            int rowFromTop = frame / cols;
+            float cellW = 1f / cols;
+            float cellH = 1f / rows;
+            float uOff = col * cellW;
+            float vOff = 1f - (rowFromTop + 1) * cellH;
+            var st = new Vector4(cellW, cellH, uOff, vOff);
+            var scale = new Vector2(cellW, cellH);
+            var offset = new Vector2(uOff, vOff);
+            if (inst.BaseMat.HasProperty("_BaseMap_ST")) inst.BaseMat.SetVector("_BaseMap_ST", st);
+            if (inst.BaseMat.HasProperty("_BaseMap")) { inst.BaseMat.SetTextureScale("_BaseMap", scale); inst.BaseMat.SetTextureOffset("_BaseMap", offset); }
+            if (inst.BaseMat.HasProperty("_MainTex")) { inst.BaseMat.SetTextureScale("_MainTex", scale); inst.BaseMat.SetTextureOffset("_MainTex", offset); }
+            if (inst.GlowMat != null)
+            {
+                if (inst.GlowMat.HasProperty("_BaseMap_ST")) inst.GlowMat.SetVector("_BaseMap_ST", st);
+                if (inst.GlowMat.HasProperty("_BaseMap")) { inst.GlowMat.SetTextureScale("_BaseMap", scale); inst.GlowMat.SetTextureOffset("_BaseMap", offset); }
+                if (inst.GlowMat.HasProperty("_MainTex")) { inst.GlowMat.SetTextureScale("_MainTex", scale); inst.GlowMat.SetTextureOffset("_MainTex", offset); }
+            }
+        }
+
+        private void SpawnSC103FireLightPool(string name, float tileX, float tileY, float range, float intensity, float phase)
+        {
+            if (_sc101AtmosphereRoot == null || _map == null) return;
+            var lgo = new GameObject(name);
+            lgo.transform.SetParent(_sc101AtmosphereRoot.transform, false);
+            lgo.transform.position = TileFloatToWorld(tileX, tileY, 1.35f);
+
+            var l = lgo.AddComponent<Light>();
+            l.type = LightType.Point;
+            l.color = new Color(1.00f, 0.50f, 0.14f); // Vivid NeoPixel fiery amber-orange!
+            l.range = range;
+            l.intensity = intensity;
+            l.shadows = LightShadows.None;
+
+            var flicker = lgo.AddComponent<HD2DLanternFlicker>();
+            flicker.BaseIntensity = intensity;
+            flicker.Amplitude = 0.24f;
+            flicker.Speed = 6.2f + (phase % 1.4f);
+            flicker.PhaseOffset = phase;
+        }
+
+        private static void SpawnSC103SmokePlume(Transform fireRoot, float fireScale)
+        {
+            var go = new GameObject("SC103_NeoPixelSmoke");
+            go.transform.SetParent(fireRoot, false);
+            go.transform.localPosition = new Vector3(0f, fireScale * 0.78f, 0.08f);
+
+            var ps = go.AddComponent<ParticleSystem>();
+            var main = ps.main;
+            main.loop = true;
+            main.prewarm = true;
+            main.startLifetime = new ParticleSystem.MinMaxCurve(1.8f, 3.0f);
+            main.startSpeed = new ParticleSystem.MinMaxCurve(0.15f, 0.38f);
+            main.startSize = new ParticleSystem.MinMaxCurve(0.58f, 0.96f);
+            main.startRotation = new ParticleSystem.MinMaxCurve(0f, Mathf.PI * 2f);
+            main.maxParticles = 16;
+            main.simulationSpace = ParticleSystemSimulationSpace.World;
+            // Warm fire-lit ash-brown base rising into cool dark charcoal smoke!
+            main.startColor = new ParticleSystem.MinMaxGradient(
+                new Color(0.36f, 0.22f, 0.18f, 0.66f),
+                new Color(0.20f, 0.19f, 0.27f, 0.62f));
+
+            var em = ps.emission;
+            em.rateOverTime = 4.2f;
+
+            var shape = ps.shape;
+            shape.shapeType = ParticleSystemShapeType.Circle;
+            shape.radius = 0.28f;
+
+            var vel = ps.velocityOverLifetime;
+            vel.enabled = true;
+            vel.x = new ParticleSystem.MinMaxCurve(0.26f, 0.52f);
+            vel.y = new ParticleSystem.MinMaxCurve(0.68f, 1.15f);
+            vel.z = new ParticleSystem.MinMaxCurve(0.06f, 0.22f);
+
+            var sizeLife = ps.sizeOverLifetime;
+            sizeLife.enabled = true;
+            sizeLife.size = new ParticleSystem.MinMaxCurve(1f, new AnimationCurve(
+                new Keyframe(0f, 0.65f),
+                new Keyframe(0.55f, 1.35f),
+                new Keyframe(1f, 1.85f)));
+
+            var col = ps.colorOverLifetime;
+            col.enabled = true;
+            var grad = new Gradient();
+            grad.SetKeys(
+                new[]
+                {
+                    new GradientColorKey(new Color(0.65f, 0.42f, 0.32f), 0.0f),
+                    new GradientColorKey(new Color(0.24f, 0.24f, 0.34f), 0.45f),
+                    new GradientColorKey(new Color(0.16f, 0.18f, 0.28f), 1.0f),
+                },
+                new[]
+                {
+                    new GradientAlphaKey(0.0f, 0.0f),
+                    new GradientAlphaKey(0.56f, 0.20f),
+                    new GradientAlphaKey(0.38f, 0.65f),
+                    new GradientAlphaKey(0.0f, 1.0f),
+                });
+            col.color = grad;
+
+            ConfigureNeoPixelSmokeParticleRenderer(go, renderQueue: 3052);
+        }
+
+        private static void ConfigureNeoPixelSmokeParticleRenderer(GameObject go, int renderQueue = 3052)
+        {
+            var pr = go.GetComponent<ParticleSystemRenderer>();
+            if (pr == null) return;
+            if (_sharedNeoPixelSmokeMat == null)
+            {
+                var shader = Shader.Find("Universal Render Pipeline/Particles/Unlit")
+                    ?? Shader.Find("Sprites/Default");
+                var mat = new Material(shader) { name = "NeoPixel_SmokePuffMat" };
+                var tex = Resources.Load<Texture2D>("HD/vfx/neopixel_smoke_puff");
+                if (tex != null)
+                {
+                    tex.filterMode = FilterMode.Point;
+                    tex.wrapMode = TextureWrapMode.Clamp;
+                    if (mat.HasProperty("_BaseMap")) mat.SetTexture("_BaseMap", tex);
+                    if (mat.HasProperty("_MainTex")) mat.SetTexture("_MainTex", tex);
+                }
+                if (mat.HasProperty("_Surface")) mat.SetFloat("_Surface", 1f);
+                if (mat.HasProperty("_Blend")) mat.SetFloat("_Blend", 0f); // Alpha blend for dark smoke!
+                if (mat.HasProperty("_SrcBlend")) mat.SetFloat("_SrcBlend", (float)UnityEngine.Rendering.BlendMode.SrcAlpha);
+                if (mat.HasProperty("_DstBlend")) mat.SetFloat("_DstBlend", (float)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
+                if (mat.HasProperty("_ZWrite")) mat.SetFloat("_ZWrite", 0f);
+                mat.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+                mat.renderQueue = renderQueue;
+                _sharedNeoPixelSmokeMat = mat;
+            }
+            pr.sharedMaterial = _sharedNeoPixelSmokeMat;
+            pr.renderMode = ParticleSystemRenderMode.Billboard;
+            pr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            pr.receiveShadows = false;
+        }
+
+        private void SpawnSC103EmberStorm(string name, float tileX, float tileY)
+        {
+            if (_sc101AtmosphereRoot == null || _map == null) return;
+            var go = new GameObject(name);
+            go.transform.SetParent(_sc101AtmosphereRoot.transform, false);
+            go.transform.position = TileFloatToWorld(tileX, tileY, 0.85f);
+
+            var ps = go.AddComponent<ParticleSystem>();
+            var main = ps.main;
+            main.loop = true;
+            main.prewarm = true;
+            main.startLifetime = new ParticleSystem.MinMaxCurve(1.8f, 3.4f);
+            main.startSpeed = new ParticleSystem.MinMaxCurve(0.25f, 0.65f);
+            main.startSize = new ParticleSystem.MinMaxCurve(0.11f, 0.22f);
+            main.maxParticles = 42;
+            main.simulationSpace = ParticleSystemSimulationSpace.World;
+            main.startColor = new ParticleSystem.MinMaxGradient(
+                new Color(2.20f, 1.15f, 0.28f, 1.0f),
+                new Color(2.05f, 0.52f, 0.16f, 0.95f));
+
+            var em = ps.emission;
+            em.rateOverTime = 16f;
+
+            var shape = ps.shape;
+            shape.shapeType = ParticleSystemShapeType.Box;
+            shape.scale = new Vector3(11.5f, 1.2f, 9.5f);
+
+            var vel = ps.velocityOverLifetime;
+            vel.enabled = true;
+            vel.x = new ParticleSystem.MinMaxCurve(0.65f, 1.35f);
+            vel.y = new ParticleSystem.MinMaxCurve(0.45f, 1.05f);
+            vel.z = new ParticleSystem.MinMaxCurve(0.15f, 0.45f);
+
+            var col = ps.colorOverLifetime;
+            col.enabled = true;
+            var grad = new Gradient();
+            grad.SetKeys(
+                new[] { new GradientColorKey(new Color(1f, 0.92f, 0.65f), 0f), new GradientColorKey(new Color(1f, 0.42f, 0.14f), 1f) },
+                new[] { new GradientAlphaKey(0f, 0f), new GradientAlphaKey(1f, 0.18f), new GradientAlphaKey(0.82f, 0.72f), new GradientAlphaKey(0f, 1f) });
+            col.color = grad;
+
+            ConfigureNeoPixelStarParticleRenderer(go, renderQueue: 3144);
+        }
+
+        private IEnumerator SC103NpcPanicLifeRoutine()
+        {
+            // Trapped courtyard villagers (NPCs 2..5) glance frantically toward the surrounding flames & tremble
+            int[] trapped = { 2, 3, 4, 5 };
+            int step = 0;
+            while (_sc101AtmosphereRoot != null)
+            {
+                yield return new WaitForSeconds(0.58f);
+                if (_sceneNpcs == null) continue;
+                int id = trapped[step % trapped.Length];
+                step++;
+                if (_sceneNpcs.TryGetValue(id, out var go) && go != null)
+                {
+                    var bb = go.GetComponent<HD2DBillboardSprite>();
+                    if (bb != null)
+                    {
+                        int[] panicDirs = { 2, 1, 3, 0 };
+                        bb.SetDirection(panicDirs[(step + id) % panicDirs.Length]);
+                    }
+                    StartCoroutine(GentleTalkNodRoutine(go.transform));
+                }
+            }
+        }
+
+        private IEnumerator SC103SiegeRumbleRoutine()
+        {
+            yield return new WaitForSeconds(2.2f);
+            while (_sc101AtmosphereRoot != null)
+            {
+                _cameraRig?.TriggerCutsceneShake(0.10f, 0.30f);
+                yield return new WaitForSeconds(3.2f);
+            }
         }
     }
 }

@@ -1,0 +1,28 @@
+{
+  "key": "siege_fire",
+  "pack": "neopixel-custom",
+  "sourceId": "custom/soc-siege-fire",
+  "layerMode": "single",
+  "fps": 14,
+  "loop": true,
+  "frames": 16,
+  "columns": 4,
+  "rows": 4,
+  "frameW": 48,
+  "frameH": 48,
+  "sheetW": 192,
+  "sheetH": 192,
+  "pivotX": 0.5,
+  "pivotY": 0.92,
+  "hasBack": false,
+  "hasGlow": true,
+  "hasBackGlow": false,
+  "worldHeight": 1.35,
+  "lightColor": [
+    1.0,
+    0.5,
+    0.14
+  ],
+  "lightIntensity": 4.2,
+  "hdrGlowBoost": 1.85
+}
