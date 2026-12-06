@@ -35,7 +35,7 @@ namespace RainbowEngine.Unity.HD2D
             _bubbleRt.anchorMin = Vector2.zero;
             _bubbleRt.anchorMax = Vector2.zero;
             _bubbleRt.pivot = new Vector2(0.5f, 0f);
-            _bubbleRt.sizeDelta = new Vector2(210f, 44f);
+            _bubbleRt.sizeDelta = new Vector2(231f, 48f);
 
             var img = bgGo.AddComponent<Image>();
             img.color = new Color(0.08f, 0.11f, 0.22f, 0.92f);
@@ -54,11 +54,11 @@ namespace RainbowEngine.Unity.HD2D
 
             _label = txtGo.AddComponent<Text>();
             _label.font = uiFont != null ? uiFont : RainbowEngine.Unity.UI.JRPGUiArt.GameFont;
-            _label.fontSize = 22;
+            _label.fontSize = 24;
             _label.fontStyle = FontStyle.Normal;
             _label.resizeTextForBestFit = true;
-            _label.resizeTextMinSize = 15;
-            _label.resizeTextMaxSize = 23;
+            _label.resizeTextMinSize = 16;
+            _label.resizeTextMaxSize = 25;
             _label.alignment = TextAnchor.MiddleCenter;
             _label.color = new Color(1f, 0.94f, 0.68f, 1f);
             _label.raycastTarget = false;
@@ -81,7 +81,7 @@ namespace RainbowEngine.Unity.HD2D
         {
             // Match HD2DBillboardSprite (WorldHeight=1.44, BillboardTiltDegrees=28) exact head-top in world space
             const float tiltRad = 28f * Mathf.Deg2Rad;
-            const float headLen = 1.44f * 1.02f;
+            const float headLen = 1.44f * 0.96f;
             _npcHeadWorldPos = npcWorldPos + new Vector3(0f, headLen * Mathf.Cos(tiltRad), headLen * Mathf.Sin(tiltRad));
             string displayName = string.IsNullOrEmpty(npcName) ? "对话" : npcName;
             if (_label != null) _label.text = $"◆ [Space] {displayName}";
@@ -122,7 +122,7 @@ namespace RainbowEngine.Unity.HD2D
             _bubbleRt.anchorMin = anchor;
             _bubbleRt.anchorMax = anchor;
             _bubbleRt.localScale = Vector3.one * uiScale;
-            _bubbleRt.anchoredPosition = new Vector2(0f, (8f + bobPx) * uiScale);
+            _bubbleRt.anchoredPosition = new Vector2(0f, (4f + bobPx) * uiScale);
         }
     }
 }

@@ -1319,7 +1319,7 @@ namespace RainbowEngine.Unity.HD2D
             rt.anchorMin = Vector2.zero;
             rt.anchorMax = Vector2.zero;
             rt.pivot = new Vector2(0.5f, 0f); // Bottom-center right at the bubble tail tip!
-            rt.sizeDelta = new Vector2(48f, 48f); // Exact 2x crisp pixel-scale of 24x24 bubble texture at 720p!
+            rt.sizeDelta = new Vector2(53f, 53f); // +10% larger (from 48px) for crisp readability at 720p!
 
             var img = go.AddComponent<RawImage>();
             img.texture = GetSharedEmoteBubbleTexture(iconKind);
@@ -1530,7 +1530,7 @@ namespace RainbowEngine.Unity.HD2D
                 }
 
                 Vector3 headTop = b.Anchor != null
-                    ? b.Anchor.TransformPoint(new Vector3(0f, b.AnchorHeadHeight * 1.02f, 0f))
+                    ? b.Anchor.TransformPoint(new Vector3(0f, b.AnchorHeadHeight * 0.96f, 0f))
                     : b.FallbackPos;
                 // Normalized viewport projection (0..1) is 100% invariant to DPI scaleFactor, CanvasScaler, and resolution!
                 Vector3 vp = cam.WorldToViewportPoint(headTop);
@@ -1545,12 +1545,12 @@ namespace RainbowEngine.Unity.HD2D
                 float pop = u < 0.18f
                     ? Mathf.Sin((u / 0.18f) * Mathf.PI * 0.62f) * 1.06f
                     : (u > 0.80f ? Mathf.Clamp01((1f - u) / 0.20f) : 1.0f);
-                float bobPx = Mathf.Sin(cycleT * 4.5f) * 3.0f + u * 4.0f;
+                float bobPx = Mathf.Sin(cycleT * 4.5f) * 2.5f + u * 2.5f;
 
                 Vector2 anchor = new Vector2(vp.x, vp.y);
                 b.Rect.anchorMin = anchor;
                 b.Rect.anchorMax = anchor;
-                b.Rect.anchoredPosition = new Vector2(0f, (5f + bobPx) * uiScale);
+                b.Rect.anchoredPosition = new Vector2(0f, (1f + bobPx) * uiScale);
                 b.Rect.localScale = Vector3.one * (uiScale * Mathf.Clamp(pop, 0f, 1.12f));
                 if (b.Image != null)
                 {
