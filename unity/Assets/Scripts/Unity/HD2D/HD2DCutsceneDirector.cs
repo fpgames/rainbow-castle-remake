@@ -1233,11 +1233,16 @@ namespace RainbowEngine.Unity.HD2D
 
         private IEnumerator RunSC102StormLightningRoutine(Vector3 castlePos)
         {
-            // One clean PixelFX prelude thunderbolt striking behind the upper-left storm cloud bank (cloud naturally masks bottom)
+            // Atmospheric sheet-lightning flashes in the storm clouds build tension before the single climactic PixelFX strike on the castle!
             yield return new WaitForSeconds(0.75f);
             if (!_sc102ShatterTriggered)
             {
-                TriggerSC102LightningPulse(0.58f, 0.24f, castlePos + new Vector3(-5.8f, 0.20f, 4.75f), spawnPixelFxBolt: true, boltHeight: 8.2f, flipX: true, intensityScale: 0.92f, cropBottomFrac: 0.22f, behindClouds: true);
+                TriggerSC102LightningPulse(0.54f, 0.22f, castlePos + new Vector3(-5.8f, 0.20f, 3.60f), spawnPixelFxBolt: false);
+            }
+            yield return new WaitForSeconds(1.05f);
+            if (!_sc102ShatterTriggered)
+            {
+                TriggerSC102LightningPulse(0.64f, 0.22f, castlePos + new Vector3(4.5f, 0.20f, 3.20f), spawnPixelFxBolt: false);
             }
             _sc102StormLightningCoroutine = null;
         }
@@ -1247,16 +1252,15 @@ namespace RainbowEngine.Unity.HD2D
             float duration,
             Vector3 boltAnchorWorld,
             bool spawnPixelFxBolt = false,
-            float boltHeight = 8.4f,
+            float boltHeight = 10.5f,
             bool flipX = false,
             float intensityScale = 1.0f,
-            float cropBottomFrac = 0.18f,
             bool behindClouds = false)
         {
             StartCoroutine(LightningFlashRoutine(intensity, duration));
             if (spawnPixelFxBolt)
             {
-                StartCoroutine(PlaySC102PixelFxThunderRoutine(boltAnchorWorld, boltHeight, flipX, intensityScale, cropBottomFrac, behindClouds));
+                StartCoroutine(PlaySC102PixelFxThunderRoutine(boltAnchorWorld, boltHeight, flipX, intensityScale, behindClouds));
             }
         }
 
@@ -1288,15 +1292,15 @@ namespace RainbowEngine.Unity.HD2D
         }
 
         /// <summary>
-        /// Plays the project's bespoke dual-pass PixelFX lightning flipbook (VFX/Flipbooks/thunder + thunder_glow,
-        /// 7x6 grid, starting at strike impact frame 9 so zero dark charge orb appears in the open sky).
+        /// Plays the SC102 aerial PixelFX dual-pass lightning flipbook (VFX/Flipbooks/sky_thunder + sky_thunder_glow,
+        /// 5x4 grid, 20 frames): pure sky-strike bolt with 360-degree starburst electric tip and zero flat ground impact.
         /// </summary>
-        private IEnumerator PlaySC102PixelFxThunderRoutine(Vector3 strikeWorldPos, float worldHeight, bool flipX, float intensityScale, float cropBottomFrac, bool behindClouds = false)
+        private IEnumerator PlaySC102PixelFxThunderRoutine(Vector3 strikeWorldPos, float worldHeight, bool flipX, float intensityScale, bool behindClouds = false)
         {
             if (_dynamicParent == null) yield break;
-            var baseTex = Resources.Load<Texture2D>("VFX/Flipbooks/thunder");
+            var baseTex = Resources.Load<Texture2D>("VFX/Flipbooks/sky_thunder");
             if (baseTex == null) yield break;
-            var glowTex = Resources.Load<Texture2D>("VFX/Flipbooks/thunder_glow");
+            var glowTex = Resources.Load<Texture2D>("VFX/Flipbooks/sky_thunder_glow");
 
             baseTex.filterMode = FilterMode.Point;
             if (glowTex != null) glowTex.filterMode = FilterMode.Point;
@@ -1306,21 +1310,21 @@ namespace RainbowEngine.Unity.HD2D
                 ?? Shader.Find("Universal Render Pipeline/Unlit");
             if (shader == null) yield break;
 
-            const int cols = 7;
-            const int rows = 6;
-            const int startFrame = 9; // Clean full-bolt strike frame (skips frames 0..8 circular dark charge orb)
-            const int endFrame = 32;
-            const float fps = 22f; // Slightly bolder dramatic hang time so the lightning strike reads unmistakably
-            float keepFrac = Mathf.Clamp(1f - cropBottomFrac, 0.55f, 1.0f);
-            float aspect = (240f / (264f * keepFrac));
+            const int cols = 5;
+            const int rows = 4;
+            const int totalFrames = 20;
+            const float fps = 24f;
+            float aspect = 240f / 264f;
             float worldW = worldHeight * aspect;
+            // Starburst electric tip sits at y=198/264 = 75% from top => 25% from bottom of quad
+            float bottomOffset = -worldHeight * 0.25f;
 
-            var root = new GameObject("SC102_PixelFxThunder");
+            var root = new GameObject("SC102_PixelFxSkyThunder");
             root.transform.SetParent(_dynamicParent, false);
             root.transform.position = strikeWorldPos;
             root.transform.rotation = Quaternion.Euler(50f, 0f, 0f);
 
-            var quadMesh = new Mesh { name = "SC102_PixelFxQuad" };
+            var quadMesh = new Mesh { name = "SC102_PixelFxSkyQuad" };
             quadMesh.vertices = new[]
             {
                 new Vector3(-0.5f, 0f, 0f),
@@ -1341,7 +1345,7 @@ namespace RainbowEngine.Unity.HD2D
             {
                 var go = new GameObject(layerName);
                 go.transform.SetParent(root.transform, false);
-                go.transform.localPosition = new Vector3(0f, 0f, zOff);
+                go.transform.localPosition = new Vector3(0f, bottomOffset, zOff);
                 go.transform.localScale = new Vector3(flipX ? -worldW : worldW, worldHeight, 1f);
                 var mf = go.AddComponent<MeshFilter>();
                 mf.sharedMesh = quadMesh;
@@ -1373,31 +1377,29 @@ namespace RainbowEngine.Unity.HD2D
             Material glowMat = null;
             if (glowTex != null)
             {
-                float g = 2.65f * intensityScale;
+                float g = 2.60f * intensityScale;
                 glowMat = BuildLayer(
                     "HdrGlow",
                     glowTex,
                     additive: true,
-                    tint: new Color(0.84f * g, 0.95f * g, 1.15f * g, 1f),
+                    tint: new Color(0.72f * g, 0.92f * g, 1.20f * g, 1f),
                     queue: glowQueue,
                     zOff: -0.02f);
             }
 
             float cellW = 1f / cols;
             float cellH = 1f / rows;
-            int totalFrames = endFrame - startFrame + 1;
             float totalDur = totalFrames / fps;
             float elapsed = 0f;
 
             while (elapsed < totalDur && root != null)
             {
-                int frame = Mathf.Clamp(startFrame + Mathf.FloorToInt(elapsed * fps), startFrame, endFrame);
+                int frame = Mathf.Clamp(Mathf.FloorToInt(elapsed * fps), 0, totalFrames - 1);
                 int colIdx = frame % cols;
                 int rowFromTop = frame / cols;
                 float uOff = colIdx * cellW;
-                // Crop the bottom ground-scorch ring so the bolt lands cleanly in clouds or onto the castle spire crown!
-                float vOff = (1f - (rowFromTop + 1) * cellH) + cropBottomFrac * cellH;
-                var st = new Vector4(cellW, cellH * keepFrac, uOff, vOff);
+                float vOff = 1f - (rowFromTop + 1) * cellH;
+                var st = new Vector4(cellW, cellH, uOff, vOff);
                 baseMat.SetVector("_BaseMap_ST", st);
                 if (glowMat != null) glowMat.SetVector("_BaseMap_ST", st);
 
@@ -1413,9 +1415,9 @@ namespace RainbowEngine.Unity.HD2D
 
         private void TriggerSC102GemShatterClimax(Vector3 towerCenter)
         {
-            // 1) Crisp damped screen shake & climactic PixelFX thunderbolt striking straight into the Rainbow Castle spire!
+            // 1) Crisp damped screen shake & climactic aerial PixelFX sky-thunder striking straight into the Rainbow Castle spire!
             _cameraRig?.TriggerCutsceneShake(0.36f, 0.48f);
-            TriggerSC102LightningPulse(0.76f, 0.28f, towerCenter + new Vector3(0.0f, 0.55f, 0.20f), spawnPixelFxBolt: true, boltHeight: 11.2f, flipX: false, intensityScale: 1.18f, cropBottomFrac: 0.16f);
+            TriggerSC102LightningPulse(0.76f, 0.28f, towerCenter + new Vector3(0.0f, 0.55f, 0.65f), spawnPixelFxBolt: true, boltHeight: 12.2f, flipX: false, intensityScale: 1.15f, behindClouds: false);
 
             // 2) Dual-layer soft prismatic shockwave halo radiating from the Rainbow Castle spire
             StartCoroutine(RunSC102ShockwaveRingRoutine(towerCenter));

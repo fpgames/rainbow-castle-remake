@@ -901,8 +901,8 @@ namespace RainbowEngine.Core.Tests
             Assert.AreEqual(NeoPixelSceneMood.PrologueShatterStorm, stormProfile.Mood);
             Assert.GreaterOrEqual(stormProfile.BloomThreshold, 1.10f, "SC102 bloom threshold must stay above 1.10 to prevent misty grey clouds");
 
-            Assert.IsNotNull(Resources.Load<Texture2D>("VFX/Flipbooks/thunder"), "SC102 PixelFX thunder flipbook must exist");
-            Assert.IsNotNull(Resources.Load<Texture2D>("VFX/Flipbooks/thunder_glow"), "SC102 PixelFX thunder_glow flipbook must exist");
+            Assert.IsNotNull(Resources.Load<Texture2D>("VFX/Flipbooks/sky_thunder"), "SC102 aerial PixelFX sky_thunder flipbook must exist");
+            Assert.IsNotNull(Resources.Load<Texture2D>("VFX/Flipbooks/sky_thunder_glow"), "SC102 aerial PixelFX sky_thunder_glow flipbook must exist");
         }
 
         [Test]
