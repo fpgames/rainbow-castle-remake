@@ -1022,6 +1022,10 @@ namespace RainbowEngine.Unity.HD2D
             lightScope.RealTimeShadowIntensity = lp.RealTimeShadowIntensity;
             lightScope.ApplyGlobals();
 
+            var cloudScope = lightsRoot.AddComponent<NeoPixelCloudShadowScope>();
+            cloudScope.CloudShadowStrength = NeoPixelSceneLighting.ResolveCloudShadowStrength(lp.Mood);
+            cloudScope.ApplyGlobal();
+
             // SINGLE real-time directional light only (single main key-light architecture —
             // eliminates the double-directional white-wash so shadow weight & local light pools dominate!)
             var sunGo = new GameObject("Sun_DirectionalLight");
@@ -1624,17 +1628,22 @@ namespace RainbowEngine.Unity.HD2D
                 mat.SetFloat("_HaloStrength", 0.14f);
                 mat.SetFloat("_CirrusStrength", 0.09f);
                 mat.SetColor("_CirrusColor", new Color(0.95f, 0.98f, 1.00f, 1f));
+                mat.SetFloat("_StormCloudStrength", 0f);
+                mat.SetFloat("_LightningFlash", 0f);
             }
             else
             {
-                // SC102: Dramatic stormy sapphire sky for the seven gems scattering
-                mat.SetColor("_ZenithColor", new Color(0.04f, 0.10f, 0.30f, 1f));
-                mat.SetColor("_MidColor", new Color(0.09f, 0.21f, 0.52f, 1f));
-                mat.SetColor("_HorizonColor", new Color(0.18f, 0.35f, 0.66f, 1f));
-                mat.SetColor("_HaloColor", new Color(0.54f, 0.78f, 1.00f, 1f));
-                mat.SetFloat("_HaloStrength", 0.28f);
-                mat.SetFloat("_CirrusStrength", 0.12f);
-                mat.SetColor("_CirrusColor", new Color(0.36f, 0.54f, 0.84f, 1f));
+                // SC102: Brooding stormy indigo-sapphire sky mirroring SC100's floating castle framing
+                mat.SetColor("_ZenithColor", new Color(0.03f, 0.06f, 0.20f, 1f));
+                mat.SetColor("_MidColor", new Color(0.07f, 0.15f, 0.38f, 1f));
+                mat.SetColor("_HorizonColor", new Color(0.14f, 0.24f, 0.48f, 1f));
+                mat.SetColor("_HaloColor", new Color(0.58f, 0.78f, 1.00f, 1f));
+                mat.SetFloat("_HaloStrength", 0.30f);
+                mat.SetFloat("_CirrusStrength", 0.16f);
+                mat.SetColor("_CirrusColor", new Color(0.28f, 0.44f, 0.74f, 1f));
+                mat.SetFloat("_StormCloudStrength", 0.58f);
+                mat.SetColor("_StormCloudColor", new Color(0.04f, 0.06f, 0.16f, 1f));
+                mat.SetFloat("_LightningFlash", 0f);
             }
 
             mr.sharedMaterial = mat;

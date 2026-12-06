@@ -1,0 +1,21 @@
+{
+  "key": "sky_thunder",
+  "pack": "pixelfx",
+  "sourceId": "lightning/lightning-strike (aerial spire variant)",
+  "layerMode": "front",
+  "license": "MIT (patch-gg/pixelfx)",
+  "fps": 24,
+  "loop": false,
+  "frames": 20,
+  "columns": 5,
+  "rows": 4,
+  "frameW": 240,
+  "frameH": 264,
+  "sheetW": 1200,
+  "sheetH": 1056,
+  "pivotX": 0.4833,
+  "pivotY": 0.75,
+  "hasBack": false,
+  "hasGlow": true,
+  "hasBackGlow": false
+}

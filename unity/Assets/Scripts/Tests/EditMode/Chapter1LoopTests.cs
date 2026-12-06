@@ -861,6 +861,57 @@ namespace RainbowEngine.Core.Tests
         }
 
         [Test]
+        public void SC102_SevenRainbowGems_HaveDistinctColorsRadialScatterAndStormShaders()
+        {
+            var colors = new HashSet<string>();
+            var dirs = new List<Vector2>();
+            for (int npcId = 31; npcId <= 37; npcId++)
+            {
+                Color c = HD2DCutsceneDirector.ResolveSC102RainbowGemColor(npcId);
+                string key = $"{Mathf.RoundToInt(c.r * 255)},{Mathf.RoundToInt(c.g * 255)},{Mathf.RoundToInt(c.b * 255)}";
+                Assert.IsTrue(colors.Add(key), $"SC102 gem NPC {npcId} must have a distinct prismatic color");
+
+                Vector2 scatter = HD2DCutsceneDirector.ResolveSC102GemScatterVector(npcId);
+                Assert.Greater(scatter.magnitude, 12f, $"SC102 gem NPC {npcId} must scatter cleanly off-screen");
+                foreach (var prev in dirs)
+                {
+                    float dot = Vector2.Dot(prev.normalized, scatter.normalized);
+                    Assert.Less(dot, 0.96f, $"SC102 gem NPC {npcId} scatter direction must not overlap another gem");
+                }
+                dirs.Add(scatter);
+            }
+            Assert.AreEqual(7, colors.Count, "SC102 must define 7 distinct Rainbow Gem colors (Red..Violet)");
+
+            var skyBgSh = Resources.Load<Shader>("Shaders/HD2DSkyBackdrop");
+            Assert.IsNotNull(skyBgSh);
+            var bgMat = new Material(skyBgSh);
+            try
+            {
+                Assert.IsTrue(bgMat.HasProperty("_StormCloudStrength"), "Missing _StormCloudStrength for SC102 storm sky");
+                Assert.IsTrue(bgMat.HasProperty("_LightningFlash"), "Missing _LightningFlash for SC102 storm lightning");
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(bgMat);
+            }
+
+            var sc102Scene = _db.GetScene(102);
+            var sc102Map = _db.GetMap(sc102Scene.MapId);
+            var stormProfile = NeoPixelSceneLighting.Resolve(sc102Scene, sc102Map);
+            Assert.AreEqual(NeoPixelSceneMood.PrologueShatterStorm, stormProfile.Mood);
+            Assert.GreaterOrEqual(stormProfile.BloomThreshold, 1.10f, "SC102 bloom threshold must stay above 1.10 to prevent misty grey clouds");
+
+            Assert.IsNotNull(Resources.Load<Texture2D>("VFX/Flipbooks/sky_thunder"), "SC102 aerial PixelFX sky_thunder flipbook must exist");
+            Assert.IsNotNull(Resources.Load<Texture2D>("VFX/Flipbooks/sky_thunder_glow"), "SC102 aerial PixelFX sky_thunder_glow flipbook must exist");
+            Assert.IsNotNull(Resources.Load<Texture2D>("HD/vfx/rainbow_gem_facet"), "SC102 SoC-style faceted rainbow gem texture must exist");
+            Assert.IsNotNull(Resources.Load<Texture2D>("HD/vfx/neopixel_star_spark"), "SC102 SoC-style NeoPixel star spark texture must exist");
+            Assert.IsNotNull(Resources.Load<Texture2D>("HD/vfx/neopixel_energy_trail"), "SC102 SoC-style NeoPixel energy trail texture must exist");
+            var trailSh = Resources.Load<Shader>("Shaders/NeoPixelVfxTrail");
+            Assert.IsNotNull(trailSh, "NeoPixelVfxTrail shader must load");
+            Assert.IsTrue(trailSh.isSupported, "NeoPixelVfxTrail shader must compile cleanly");
+        }
+
+        [Test]
         public void NeoPixel_All82Scenes_ResolveValidDistinctLightingProfiles()
         {
             var moodsSeen = new HashSet<NeoPixelSceneMood>();

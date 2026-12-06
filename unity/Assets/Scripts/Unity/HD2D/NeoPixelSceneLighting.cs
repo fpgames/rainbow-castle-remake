@@ -146,6 +146,24 @@ namespace RainbowEngine.Unity.HD2D
 
     public static class NeoPixelSceneLighting
     {
+        /// <summary>
+        /// Sword of Convallaria style drifting sunlit cloud shadow intensity on 3D terrain & water.
+        /// Active on sunlit outdoor towns/overworlds (including SC101 & playable SC1029/SC1003/SC1001/SC1007);
+        /// disabled (0) in interiors, caves, night/storm scenes, and sky cutscenes.
+        /// </summary>
+        public static float ResolveCloudShadowStrength(NeoPixelSceneMood mood)
+        {
+            switch (mood)
+            {
+                case NeoPixelSceneMood.ProloguePeacefulMorning: return 0.22f;
+                case NeoPixelSceneMood.SunlitTown:              return 0.20f;
+                case NeoPixelSceneMood.WorldOverworld:          return 0.24f;
+                case NeoPixelSceneMood.ImperialGoldenDusk:      return 0.16f;
+                case NeoPixelSceneMood.MistyForest:             return 0.18f;
+                default:                                        return 0f;
+            }
+        }
+
         public static NeoPixelSceneMood ClassifyScene(SceneDef scene, MapDef map)
         {
             if (scene == null) return NeoPixelSceneMood.SunlitTown;
@@ -311,47 +329,47 @@ namespace RainbowEngine.Unity.HD2D
                         godRayColor: new Color(1.00f, 0.92f, 0.70f, 0.045f));
 
                 case NeoPixelSceneMood.PrologueShatterStorm:
-                    // SC102 七彩宝石飞散: stormy sapphire night + vivid golden/prismatic light pools!
+                    // SC102 七彩宝石飞散: brooding stormy sapphire night (clear castle silhouette, crisp HDR rainbow/gem bloom, zero grey haze)
                     return new NeoPixelLightingProfile(
                         mood: mood,
                         sunEuler: new Vector3(40f, -36f, 0f),
-                        sunColor: new Color(0.54f, 0.68f, 1.00f),
-                        sunIntensity: 0.94f,
+                        sunColor: new Color(0.56f, 0.72f, 1.00f),
+                        sunIntensity: 1.05f,
                         shadowStrength: 0.92f,
-                        ambientSky: new Color(0.14f, 0.20f, 0.42f),
-                        ambientEquator: new Color(0.22f, 0.26f, 0.46f),
-                        ambientGround: new Color(0.08f, 0.07f, 0.18f),
+                        ambientSky: new Color(0.16f, 0.24f, 0.48f),
+                        ambientEquator: new Color(0.22f, 0.28f, 0.50f),
+                        ambientGround: new Color(0.08f, 0.08f, 0.20f),
                         enableFog: false,
-                        fogColor: new Color(0.12f, 0.15f, 0.28f),
+                        fogColor: new Color(0.10f, 0.13f, 0.26f),
                         fogStart: 24f,
                         fogEnd: 64f,
-                        spriteDirectTint: new Vector4(1.66f, 1.62f, 1.66f, 0.90f),
-                        spriteIndirectTint: new Vector4(0.68f, 0.74f, 0.88f, 0.88f),
+                        spriteDirectTint: new Vector4(1.26f, 1.28f, 1.38f, 0.92f),
+                        spriteIndirectTint: new Vector4(0.62f, 0.70f, 0.90f, 0.90f),
                         realTimeShadowIntensity: 0.88f,
-                        bloomThreshold: 0.66f,
-                        bloomIntensity: 0.50f,
-                        bloomScatter: 0.74f,
-                        splitShadows: new Color(0.22f, 0.36f, 0.86f, 1f),
-                        splitHighlights: new Color(1.00f, 0.84f, 0.48f, 1f),
-                        splitBalance: 12f,
-                        postExposure: 0.14f,
-                        contrast: 13f,
-                        saturation: 4f,
-                        vignetteIntensity: 0.26f,
-                        vignetteColor: new Color(0.14f, 0.18f, 0.32f, 1f),
-                        vignetteSmoothness: 0.90f,
+                        bloomThreshold: 1.16f,
+                        bloomIntensity: 0.46f,
+                        bloomScatter: 0.72f,
+                        splitShadows: new Color(0.18f, 0.30f, 0.82f, 1f),
+                        splitHighlights: new Color(0.96f, 0.86f, 0.62f, 1f),
+                        splitBalance: 8f,
+                        postExposure: 0.06f,
+                        contrast: 12f,
+                        saturation: 6f,
+                        vignetteIntensity: 0.22f,
+                        vignetteColor: new Color(0.10f, 0.14f, 0.28f, 1f),
+                        vignetteSmoothness: 0.88f,
                         darkenIndoorFloorTiles: false,
                         enableHeroLantern: false,
                         heroLanternColor: Color.clear,
                         heroLanternRange: 0f,
                         heroLanternIntensity: 0f,
-                        localPoolColor: new Color(1.00f, 0.74f, 0.34f),
-                        localPoolRange: 9.5f,
-                        localPoolIntensity: 5.2f,
-                        secondaryCoolPoolColor: new Color(0.34f, 0.86f, 1.00f),
-                        secondaryCoolPoolIntensity: 4.4f,
+                        localPoolColor: new Color(0.76f, 0.84f, 1.00f),
+                        localPoolRange: 9.0f,
+                        localPoolIntensity: 2.2f,
+                        secondaryCoolPoolColor: new Color(0.36f, 0.72f, 1.00f),
+                        secondaryCoolPoolIntensity: 2.4f,
                         spawnGodRays: true,
-                        godRayColor: new Color(0.64f, 0.80f, 1.00f, 0.08f));
+                        godRayColor: new Color(0.52f, 0.74f, 1.00f, 0.065f));
 
                 case NeoPixelSceneMood.DisasterCrimsonDusk:
                     // SC103 大陆陷入混乱: dramatic stormy slate-indigo night + blazing amber firelight pools!
