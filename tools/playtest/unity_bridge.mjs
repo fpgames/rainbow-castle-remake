@@ -378,19 +378,51 @@ export class HttpPlaytestBridge {
     return { actRes, obs: timeoutObs, timedOut: true };
   }
 
-  async captureGameView(outputAbsPath, { maxDim = 1280 } = {}) {
+  async captureGameView(outputAbsPath, { maxDim = 1280, superSize = 1 } = {}) {
     const absPath = path.resolve(outputAbsPath);
     fs.mkdirSync(path.dirname(absPath), { recursive: true });
     const res = await this._fetchJson("/capture", {
       method: "POST",
-      body: { outputPath: absPath },
-      timeoutMs: 20_000,
+      body: { outputPath: absPath, superSize },
+      timeoutMs: 25_000,
     });
     if (!res.ok || !fs.existsSync(absPath)) {
       throw new Error(`HTTP capture failed for ${absPath}: ${res.error || "file missing"}`);
     }
-    await normalizeImageForJev(absPath, maxDim);
+    if (maxDim > 0) {
+      await normalizeImageForJev(absPath, maxDim);
+    }
     return absPath;
+  }
+
+  async startRecording(outputAbsPath, { fps = 60, superSize = 2, crf = 16, codec = "h264_nvenc" } = {}) {
+    const absPath = path.resolve(outputAbsPath);
+    fs.mkdirSync(path.dirname(absPath), { recursive: true });
+    const res = await this._fetchJson("/record_start", {
+      method: "POST",
+      body: { outputPath: absPath, fps, superSize, crf, codec },
+      timeoutMs: 20_000,
+    });
+    if (!res.ok) {
+      throw new Error(`HTTP record_start failed: ${res.error || JSON.stringify(res)}`);
+    }
+    return res;
+  }
+
+  async recordStatus() {
+    return this._fetchJson("/record_status", { method: "GET", timeoutMs: 15_000 });
+  }
+
+  async stopRecording() {
+    const res = await this._fetchJson("/record_stop", {
+      method: "POST",
+      body: {},
+      timeoutMs: 65_000,
+    });
+    if (!res.ok) {
+      throw new Error(`HTTP record_stop failed: ${res.error || JSON.stringify(res)}`);
+    }
+    return res;
   }
 
   async stopPlayMode() {

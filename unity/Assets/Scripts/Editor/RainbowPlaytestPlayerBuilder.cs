@@ -36,17 +36,21 @@ namespace RainbowEngine.Editor
         public static void PerformBuild()
         {
             string outPath = DefaultOutputRel;
+            bool development = true;
             var args = Environment.GetCommandLineArgs();
-            for (int i = 0; i < args.Length - 1; i++)
+            for (int i = 0; i < args.Length; i++)
             {
-                if (args[i] == "-buildOutput" || args[i] == "--output-path")
+                if ((args[i] == "-buildOutput" || args[i] == "--output-path") && i + 1 < args.Length)
                 {
                     outPath = args[i + 1];
-                    break;
+                }
+                else if (args[i] == "--release" || args[i] == "-release" || args[i] == "--development=false")
+                {
+                    development = false;
                 }
             }
 
-            var res = BuildInternal(outPath, development: true);
+            var res = BuildInternal(outPath, development: development);
             if (!(res.TryGetValue("ok", out var okVal) && okVal is bool b && b))
             {
                 throw new Exception($"Playtest Player build failed: {res["error"]}");
