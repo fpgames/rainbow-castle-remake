@@ -941,6 +941,29 @@ namespace RainbowEngine.Core.Tests
         }
 
         [Test]
+        public void SC104_PalaceCommission_AdaSpeakerPrefixAndSanctuaryAssets_Valid()
+        {
+            bool resolved = RainbowEngine.Unity.UI.RainbowUIManager.TryResolvePrefixedSpeaker(
+                "\\b阿达：\\c阿达领命。",
+                out string speakerName,
+                out int spriteId,
+                out string body);
+            Assert.IsTrue(resolved, "SC104 prefixed hero line must resolve speaker instead of falling back to 旁白");
+            Assert.AreEqual("阿达", speakerName);
+            Assert.AreEqual(5, spriteId);
+            Assert.AreEqual("阿达领命。", body);
+
+            Assert.IsFalse(
+                RainbowEngine.Unity.UI.RainbowUIManager.TryResolvePrefixedSpeaker("未知的旁白说明文字", out _, out _, out _),
+                "Plain narration without hero prefix must stay 旁白");
+
+            Assert.IsNotNull(Resources.Load<Texture2D>("BattleArt/CastleCourtyard/arena_prop_brazier"), "SC104 palace stone brazier prop must exist");
+            Assert.IsNotNull(Resources.Load<Texture2D>("HD/sprite/13"), "SC104 royal honor guard HD sprite 13 must exist");
+            Assert.IsNotNull(Resources.Load<Texture2D>("HD/sprite/5"), "SC104 Captain Ada HD sprite 5 must exist");
+            Assert.IsNotNull(Resources.Load<Texture2D>("HD/vfx/neopixel_magic_ring"), "SC104 NeoPixel oath ring texture must exist");
+        }
+
+        [Test]
         public void NeoPixel_All82Scenes_ResolveValidDistinctLightingProfiles()
         {
             var moodsSeen = new HashSet<NeoPixelSceneMood>();

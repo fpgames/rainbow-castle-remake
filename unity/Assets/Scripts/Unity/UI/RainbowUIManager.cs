@@ -840,6 +840,43 @@ namespace RainbowEngine.Unity.UI
             }
         }
 
+        /// <summary>
+        /// Resolves original RC1 hero/character prefix lines encoded via `say -1 "\b阿达：\c..."`
+        /// so dialogue boxes display the real speaker nameplate + HD pixel portrait instead of "旁白".
+        /// </summary>
+        public static bool TryResolvePrefixedSpeaker(string rawText, out string speakerName, out int portraitSpriteId, out string cleanedBody)
+        {
+            speakerName = null;
+            portraitSpriteId = 0;
+            cleanedBody = null;
+            if (string.IsNullOrWhiteSpace(rawText)) return false;
+
+            string cleaned = RainbowBlackNarrationOverlay.CleanMarkup(rawText).Trim();
+            int colonIdx = cleaned.IndexOf('：');
+            if (colonIdx < 0) colonIdx = cleaned.IndexOf(':');
+            if (colonIdx <= 0 || colonIdx > 8) return false;
+
+            string prefix = cleaned.Substring(0, colonIdx).Trim();
+            string body = cleaned.Substring(colonIdx + 1).Trim();
+            if (string.IsNullOrEmpty(body)) return false;
+
+            switch (prefix)
+            {
+                case "阿凯": portraitSpriteId = 1; break;
+                case "丽莎": portraitSpriteId = 2; break;
+                case "雷曼": portraitSpriteId = 3; break;
+                case "阿雅": portraitSpriteId = 4; break;
+                case "阿达": portraitSpriteId = 5; break;
+                case "国王": portraitSpriteId = 11; break;
+                case "大臣": portraitSpriteId = 12; break;
+                default: return false;
+            }
+
+            speakerName = prefix;
+            cleanedBody = body;
+            return true;
+        }
+
         public void ShowDialogue(ScriptYield yieldData, SceneDef scene)
         {
             if (_dialogueRoot == null || yieldData == null) return;
@@ -850,11 +887,20 @@ namespace RainbowEngine.Unity.UI
                 || string.IsNullOrEmpty(yieldData.SpeakerName)
                 || yieldData.SpeakerName == "旁白";
             string speaker = isNarrator ? "旁白" : yieldData.SpeakerName;
-            _dlgNameText.text = speaker;
+            string displayBody = RainbowBlackNarrationOverlay.CleanMarkup(yieldData.Text);
 
-            // Resolve speaker sprite portrait (narrator / info lines must not borrow hero portrait)
+            // Resolve speaker sprite portrait (narrator / info lines must not borrow hero portrait,
+            // unless the original script uses an explicit "\b<HeroName>：\c..." prefix like SC104's "阿达：阿达领命。")
             int spId = 0;
-            if (!isNarrator && yieldData.SpeakerId == 0)
+            if (isNarrator && yieldData.Kind == ScriptYieldKind.Say
+                && TryResolvePrefixedSpeaker(yieldData.Text, out string resolvedName, out int resolvedSpId, out string strippedBody))
+            {
+                isNarrator = false;
+                speaker = resolvedName;
+                spId = resolvedSpId;
+                displayBody = strippedBody;
+            }
+            else if (!isNarrator && yieldData.SpeakerId == 0)
             {
                 spId = _state.Party.Count > 0 ? Mathf.Clamp(_state.Party[0].ActorId, 1, 5) : 1;
             }
@@ -873,6 +919,7 @@ namespace RainbowEngine.Unity.UI
                     }
                 }
             }
+            _dlgNameText.text = speaker;
             ApplyFrontStandingSprite(_dlgPortrait, spId);
             bool hasPortrait = spId > 0 && _dlgPortrait != null && _dlgPortrait.texture != null && _dlgPortrait.color.a > 0.01f;
             if (_dlgPortraitFrame != null) _dlgPortraitFrame.SetActive(hasPortrait);
@@ -886,7 +933,7 @@ namespace RainbowEngine.Unity.UI
                 _dlgChoicesRoot.offsetMin = hasPortrait ? new Vector2(204, 18) : new Vector2(40, 18);
             }
 
-            _fullDialogueText = RainbowBlackNarrationOverlay.CleanMarkup(yieldData.Text);
+            _fullDialogueText = displayBody;
             _typewriterElapsed = 0f;
             _typewriterDone = false;
             _dlgBodyText.text = "";
