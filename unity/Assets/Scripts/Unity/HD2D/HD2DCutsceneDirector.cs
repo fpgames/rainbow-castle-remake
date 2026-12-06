@@ -53,6 +53,7 @@ namespace RainbowEngine.Unity.HD2D
             public RectTransform Rect;
             public RawImage Image;
             public Transform Anchor;
+            public HD2DBillboardSprite AnchorBillboard;
             public float AnchorHeadHeight;
             public Vector3 FallbackPos;
             public float PhaseOffset;
@@ -1305,12 +1306,13 @@ namespace RainbowEngine.Unity.HD2D
 
             Vector3 fallbackBase = TileFloatToWorld(fallbackX, fallbackY, 1.25f);
             Transform anchor = null;
+            HD2DBillboardSprite anchorBb = null;
             float headHeight = 1.44f;
             if (_sceneNpcs != null && _sceneNpcs.TryGetValue(npcId, out var npcGo) && npcGo != null)
             {
                 anchor = npcGo.transform;
-                var bb = npcGo.GetComponent<HD2DBillboardSprite>();
-                if (bb != null && bb.WorldHeight > 0.2f) headHeight = bb.WorldHeight;
+                anchorBb = npcGo.GetComponent<HD2DBillboardSprite>();
+                if (anchorBb != null && anchorBb.WorldHeight > 0.2f) headHeight = anchorBb.WorldHeight;
             }
 
             var go = new GameObject($"SC101_EmoteBubble_{npcId}");
@@ -1332,6 +1334,7 @@ namespace RainbowEngine.Unity.HD2D
                 Rect = rt,
                 Image = img,
                 Anchor = anchor,
+                AnchorBillboard = anchorBb,
                 AnchorHeadHeight = headHeight,
                 FallbackPos = fallbackBase,
                 PhaseOffset = phaseOffset,
@@ -1529,9 +1532,11 @@ namespace RainbowEngine.Unity.HD2D
                     continue;
                 }
 
-                Vector3 headTop = b.Anchor != null
-                    ? b.Anchor.TransformPoint(new Vector3(0f, b.AnchorHeadHeight * 0.96f, 0f))
-                    : b.FallbackPos;
+                Vector3 headTop = b.AnchorBillboard != null
+                    ? b.AnchorBillboard.GetExactHeadTopWorldPos()
+                    : (b.Anchor != null
+                        ? b.Anchor.TransformPoint(new Vector3(0f, b.AnchorHeadHeight * 0.94f, 0f))
+                        : b.FallbackPos);
                 // Normalized viewport projection (0..1) is 100% invariant to DPI scaleFactor, CanvasScaler, and resolution!
                 Vector3 vp = cam.WorldToViewportPoint(headTop);
                 if (vp.z <= 0.1f || vp.x < -0.04f || vp.x > 1.04f || vp.y < 0.10f || vp.y > 0.89f)
@@ -1545,12 +1550,13 @@ namespace RainbowEngine.Unity.HD2D
                 float pop = u < 0.18f
                     ? Mathf.Sin((u / 0.18f) * Mathf.PI * 0.62f) * 1.06f
                     : (u > 0.80f ? Mathf.Clamp01((1f - u) / 0.20f) : 1.0f);
-                float bobPx = Mathf.Sin(cycleT * 4.5f) * 2.5f + u * 2.5f;
+                // Subtle gentle breathing bob (2px) from an identical pixel-equal gap right above each sprite's actual hair!
+                float bobPx = Mathf.Sin(cycleT * 4.5f) * 2.0f;
 
                 Vector2 anchor = new Vector2(vp.x, vp.y);
                 b.Rect.anchorMin = anchor;
                 b.Rect.anchorMax = anchor;
-                b.Rect.anchoredPosition = new Vector2(0f, (1f + bobPx) * uiScale);
+                b.Rect.anchoredPosition = new Vector2(0f, (2f + bobPx) * uiScale);
                 b.Rect.localScale = Vector3.one * (uiScale * Mathf.Clamp(pop, 0f, 1.12f));
                 if (b.Image != null)
                 {

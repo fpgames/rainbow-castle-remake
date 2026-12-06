@@ -12,6 +12,7 @@ namespace RainbowEngine.Unity.HD2D
         private Canvas _canvas;
         private RectTransform _bubbleRt;
         private Text _label;
+        private HD2DBillboardSprite _targetBillboard;
         private Vector3 _npcHeadWorldPos;
         private bool _visible;
 
@@ -77,12 +78,20 @@ namespace RainbowEngine.Unity.HD2D
             Canvas.willRenderCanvases -= SyncScreenPosition;
         }
 
-        public void ShowAt(Vector3 npcWorldPos, string npcName)
+        public void ShowAt(Vector3 npcWorldPos, string npcName, HD2DBillboardSprite npcBillboard = null)
         {
-            // Match HD2DBillboardSprite (WorldHeight=1.44, BillboardTiltDegrees=28) exact head-top in world space
-            const float tiltRad = 28f * Mathf.Deg2Rad;
-            const float headLen = 1.44f * 0.96f;
-            _npcHeadWorldPos = npcWorldPos + new Vector3(0f, headLen * Mathf.Cos(tiltRad), headLen * Mathf.Sin(tiltRad));
+            _targetBillboard = npcBillboard;
+            if (_targetBillboard != null)
+            {
+                _npcHeadWorldPos = _targetBillboard.GetExactHeadTopWorldPos();
+            }
+            else
+            {
+                // Fallback matching HD2DBillboardSprite (WorldHeight=1.44, BillboardTiltDegrees=28)
+                const float tiltRad = 28f * Mathf.Deg2Rad;
+                const float headLen = 1.44f * 0.94f;
+                _npcHeadWorldPos = npcWorldPos + new Vector3(0f, headLen * Mathf.Cos(tiltRad), headLen * Mathf.Sin(tiltRad));
+            }
             string displayName = string.IsNullOrEmpty(npcName) ? "对话" : npcName;
             if (_label != null) _label.text = $"◆ [Space] {displayName}";
             if (!_visible)
@@ -95,6 +104,7 @@ namespace RainbowEngine.Unity.HD2D
 
         public void Hide()
         {
+            _targetBillboard = null;
             if (_visible)
             {
                 _visible = false;
@@ -107,7 +117,8 @@ namespace RainbowEngine.Unity.HD2D
             if (!_visible || _bubbleRt == null || _canvas == null) return;
             var cam = Camera.main;
             if (cam == null) return;
-            Vector3 vp = cam.WorldToViewportPoint(_npcHeadWorldPos);
+            Vector3 headPos = _targetBillboard != null ? _targetBillboard.GetExactHeadTopWorldPos() : _npcHeadWorldPos;
+            Vector3 vp = cam.WorldToViewportPoint(headPos);
             if (vp.z <= 0.1f)
             {
                 _bubbleRt.gameObject.SetActive(false);
@@ -117,7 +128,7 @@ namespace RainbowEngine.Unity.HD2D
             float scaleFactor = Mathf.Max(0.5f, _canvas.scaleFactor);
             float canvasH = _canvas.pixelRect.height / scaleFactor;
             float uiScale = Mathf.Max(0.5f, canvasH / 720f);
-            float bobPx = Mathf.Sin(Time.time * 4.2f) * 4.5f;
+            float bobPx = Mathf.Sin(Time.time * 4.2f) * 3.5f;
             Vector2 anchor = new Vector2(vp.x, vp.y);
             _bubbleRt.anchorMin = anchor;
             _bubbleRt.anchorMax = anchor;

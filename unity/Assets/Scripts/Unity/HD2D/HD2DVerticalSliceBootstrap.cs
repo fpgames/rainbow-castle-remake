@@ -360,10 +360,15 @@ namespace RainbowEngine.Unity.HD2D
                 _ui.RefreshHeader(PlayerController.IsSprinting);
                 _ui.UpdatePlayerMinimapDot(PlayerController.CurrentTile);
 
-                // Update 3D floating speech bubble above nearest interactable NPC
+                // Update floating speech bubble anchored to exact measured hair-top of nearest interactable NPC
                 if (!PlayerController.InputLocked && PlayerController.NearestInteractableNpc != null)
                 {
-                    _interactBubble?.ShowAt(PlayerController.NearestInteractableWorldPos, PlayerController.NearestInteractableNpc.Name);
+                    HD2DBillboardSprite npcBb = null;
+                    if (_npcObjects.TryGetValue(PlayerController.NearestInteractableNpc.Id, out var npcGo) && npcGo != null)
+                    {
+                        npcBb = npcGo.GetComponent<HD2DBillboardSprite>();
+                    }
+                    _interactBubble?.ShowAt(PlayerController.NearestInteractableWorldPos, PlayerController.NearestInteractableNpc.Name, npcBb);
                 }
                 else
                 {
