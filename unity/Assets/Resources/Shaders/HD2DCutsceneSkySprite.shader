@@ -13,6 +13,7 @@ Shader "RainbowEngine/HD2DCutsceneSkySprite"
         _EdgeFeather ("Horizontal Soft Edge Feather", Range(0, 0.35)) = 0.0
         _PulseStrength ("Luminous Shimmer Pulse", Range(0, 0.35)) = 0.0
         _FlowSpeed ("Vertical Prismatic Flow Speed", Range(0, 2.0)) = 0.0
+        [Enum(UnityEngine.Rendering.CompareFunction)] _ZTestMode ("ZTest Mode", Float) = 4
     }
 
     SubShader
@@ -31,6 +32,7 @@ Shader "RainbowEngine/HD2DCutsceneSkySprite"
 
             Blend SrcAlpha OneMinusSrcAlpha
             ZWrite Off
+            ZTest [_ZTestMode]
             Cull Off
 
             HLSLPROGRAM
