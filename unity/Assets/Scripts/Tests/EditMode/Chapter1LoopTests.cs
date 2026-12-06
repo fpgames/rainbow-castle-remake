@@ -903,6 +903,12 @@ namespace RainbowEngine.Core.Tests
 
             Assert.IsNotNull(Resources.Load<Texture2D>("VFX/Flipbooks/sky_thunder"), "SC102 aerial PixelFX sky_thunder flipbook must exist");
             Assert.IsNotNull(Resources.Load<Texture2D>("VFX/Flipbooks/sky_thunder_glow"), "SC102 aerial PixelFX sky_thunder_glow flipbook must exist");
+            Assert.IsNotNull(Resources.Load<Texture2D>("HD/vfx/rainbow_gem_facet"), "SC102 SoC-style faceted rainbow gem texture must exist");
+            Assert.IsNotNull(Resources.Load<Texture2D>("HD/vfx/neopixel_star_spark"), "SC102 SoC-style NeoPixel star spark texture must exist");
+            Assert.IsNotNull(Resources.Load<Texture2D>("HD/vfx/neopixel_energy_trail"), "SC102 SoC-style NeoPixel energy trail texture must exist");
+            var trailSh = Resources.Load<Shader>("Shaders/NeoPixelVfxTrail");
+            Assert.IsNotNull(trailSh, "NeoPixelVfxTrail shader must load");
+            Assert.IsTrue(trailSh.isSupported, "NeoPixelVfxTrail shader must compile cleanly");
         }
 
         [Test]

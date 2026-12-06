@@ -435,26 +435,35 @@ namespace RainbowEngine.Unity.HD2D
             }
             else if (y.CutsceneSpriteId == 43 && isSkyStormSC102)
             {
-                // SC102 Seven Rainbow Gems: visually echoes SC100's luminous fairy silhouette & comet ribbon,
-                // clustered tightly around the Rainbow Castle spire before bursting out in 7 vivid prismatic colors!
+                // SC102 Seven Rainbow Gems (Sword of Convallaria NeoPixel style):
+                // Crisp faceted pixel crystal gem + SoC scrolling pixelated energy trail + sharp dual-tone pixel star sparks!
                 Vector3 spireOrigin = TileToWorldFloat(24f, 16.4f, _map.Height, yLayer);
                 worldPos = Vector3.Lerp(worldPos, spireOrigin, 0.52f);
                 go.transform.position = worldPos;
 
                 Color gemColor = ResolveSC102RainbowGemColor(y.NpcId);
                 baseAlpha = 1.00f;
-                bb.SetWorldSize(worldW * 1.32f, worldH * 1.32f);
+
+                var gemTex = Resources.Load<Texture2D>("HD/vfx/rainbow_gem_facet");
+                if (gemTex != null)
+                {
+                    gemTex.filterMode = FilterMode.Point;
+                    bb.IsWalking = false;
+                    bb.Initialize(43, 0, go.name, "HD/vfx/rainbow_gem_facet", 1, 1);
+                }
+
+                bb.SetWorldSize(0.86f, 0.86f);
                 bb.SwitchToCutsceneSkyMaterial(
                     skyRemap: 0f,
                     tint: new Color(
-                        Mathf.Lerp(gemColor.r, 1f, 0.25f),
-                        Mathf.Lerp(gemColor.g, 1f, 0.25f),
-                        Mathf.Lerp(gemColor.b, 1f, 0.25f),
+                        Mathf.Lerp(gemColor.r, 1f, 0.12f),
+                        Mathf.Lerp(gemColor.g, 1f, 0.12f),
+                        Mathf.Lerp(gemColor.b, 1f, 0.12f),
                         baseAlpha),
-                    glowIntensity: 1.95f,
+                    glowIntensity: 1.56f,
                     edgeFeather: 0f,
-                    pulseStrength: 0.24f,
-                    renderQueueOffset: 48 + (y.NpcId % 7));
+                    pulseStrength: 0.20f,
+                    renderQueueOffset: 152 + (y.NpcId % 7));
                 AttachSC102RainbowGemVfx(go.transform, gemColor);
 
                 if (!_sc102ShatterTriggered)
@@ -1633,53 +1642,55 @@ namespace RainbowEngine.Unity.HD2D
 
         private static void AttachSC102RainbowGemVfx(Transform parent, Color gemColor)
         {
-            // 1) Vivid jewel-colored HDR comet ribbon (same material language as SC100's fairy trail, tinted to each of the 7 gems!)
+            // 1) Sword of Convallaria NeoPixel scrolling energy ribbon (UV scroll + pixel snap + pixel-block tail dissolve!)
             var ribbonGo = new GameObject("SC102_GemCometRibbon");
             ribbonGo.transform.SetParent(parent, false);
-            ribbonGo.transform.localPosition = new Vector3(0f, 0.52f, 0.02f);
+            ribbonGo.transform.localPosition = new Vector3(0f, 0.42f, 0.06f);
             var tr = ribbonGo.AddComponent<TrailRenderer>();
-            tr.time = 0.85f;
+            tr.time = 0.88f;
             tr.minVertexDistance = 0.06f;
-            tr.startWidth = 0.54f;
-            tr.endWidth = 0.0f;
-            tr.numCapVertices = 4;
-            tr.numCornerVertices = 4;
+            tr.startWidth = 0.56f;
+            tr.endWidth = 0.04f;
+            tr.numCapVertices = 2;
+            tr.numCornerVertices = 2;
+            tr.textureMode = LineTextureMode.Tile;
             tr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             tr.receiveShadows = false;
             var rGrad = new Gradient();
-            Color coreWhite = Color.Lerp(gemColor, Color.white, 0.62f);
-            Color deepTail = new Color(gemColor.r * 0.85f, gemColor.g * 0.85f, gemColor.b * 0.85f);
+            Color coreBright = Color.Lerp(gemColor, Color.white, 0.24f);
+            Color deepTail = new Color(gemColor.r * 0.92f, gemColor.g * 0.92f, gemColor.b * 0.92f);
             rGrad.SetKeys(
                 new[]
                 {
-                    new GradientColorKey(coreWhite, 0.00f),
-                    new GradientColorKey(gemColor,  0.32f),
-                    new GradientColorKey(deepTail,  1.00f),
+                    new GradientColorKey(coreBright, 0.00f),
+                    new GradientColorKey(gemColor,   0.28f),
+                    new GradientColorKey(deepTail,   1.00f),
                 },
                 new[]
                 {
-                    new GradientAlphaKey(0.96f, 0.00f),
-                    new GradientAlphaKey(0.62f, 0.45f),
+                    new GradientAlphaKey(0.95f, 0.00f),
+                    new GradientAlphaKey(0.72f, 0.45f),
                     new GradientAlphaKey(0.00f, 1.00f),
                 });
             tr.colorGradient = rGrad;
-            tr.sharedMaterial = GetSharedCutsceneRibbonMaterial();
+            tr.sharedMaterial = GetSharedNeoPixelEnergyTrailMaterial();
 
-            // 2) Luminous 4-point star-crystal aura core orbiting/centering the gem so all 7 colors pop unmistakably
+            // 2) Subtle diagonal SoC pixel glint aura sitting cleanly BEHIND the faceted gem (no side-handle spikes!)
             var coreGo = new GameObject("SC102_GemStarCore");
             coreGo.transform.SetParent(parent, false);
-            coreGo.transform.localPosition = new Vector3(0f, 0.52f, -0.02f);
+            coreGo.transform.localPosition = new Vector3(0f, 0.42f, 0.08f);
             var corePs = coreGo.AddComponent<ParticleSystem>();
             var cMain = corePs.main;
             cMain.loop = true;
-            cMain.startLifetime = new ParticleSystem.MinMaxCurve(0.24f, 0.36f);
+            cMain.startLifetime = new ParticleSystem.MinMaxCurve(0.26f, 0.40f);
             cMain.startSpeed = 0f;
-            cMain.startSize = new ParticleSystem.MinMaxCurve(1.05f, 1.48f);
-            cMain.maxParticles = 6;
+            cMain.startSize = new ParticleSystem.MinMaxCurve(1.05f, 1.38f);
+            cMain.startRotation = new ParticleSystem.MinMaxCurve(Mathf.PI * 0.25f, Mathf.PI * 0.25f);
+            cMain.maxParticles = 4;
             cMain.simulationSpace = ParticleSystemSimulationSpace.Local;
-            cMain.startColor = new Color(gemColor.r * 1.85f, gemColor.g * 1.85f, gemColor.b * 1.85f, 1f);
+            cMain.startColor = new Color(gemColor.r * 1.45f, gemColor.g * 1.45f, gemColor.b * 1.45f, 0.72f);
             var cEm = corePs.emission;
-            cEm.rateOverTime = 16f;
+            cEm.rateOverTime = 10f;
             var cShape = corePs.shape;
             cShape.enabled = false;
             var cCol = corePs.colorOverLifetime;
@@ -1687,41 +1698,41 @@ namespace RainbowEngine.Unity.HD2D
             var cGrad = new Gradient();
             cGrad.SetKeys(
                 new[] { new GradientColorKey(Color.white, 0f), new GradientColorKey(gemColor, 1f) },
-                new[] { new GradientAlphaKey(0.85f, 0f), new GradientAlphaKey(0.95f, 0.35f), new GradientAlphaKey(0f, 1f) });
+                new[] { new GradientAlphaKey(0.65f, 0f), new GradientAlphaKey(0.80f, 0.35f), new GradientAlphaKey(0f, 1f) });
             cCol.color = cGrad;
-            ConfigureSoftAdditiveParticleRenderer(coreGo);
+            ConfigureNeoPixelStarParticleRenderer(coreGo, renderQueue: 3142);
 
-            // 3) Trailing prismatic 4-point gem sparkles fluttering behind each comet!
+            // 3) Trailing crisp SoC pixel star-sparks fluttering off each comet arc!
             var trailGo = new GameObject("SC102_GemSparkleTrail");
             trailGo.transform.SetParent(parent, false);
-            trailGo.transform.localPosition = new Vector3(0f, 0.52f, 0f);
+            trailGo.transform.localPosition = new Vector3(0f, 0.42f, 0.04f);
             var ps = trailGo.AddComponent<ParticleSystem>();
             var main = ps.main;
             main.loop = true;
-            main.startLifetime = new ParticleSystem.MinMaxCurve(0.55f, 1.10f);
-            main.startSpeed = new ParticleSystem.MinMaxCurve(0.22f, 0.72f);
-            main.startSize = new ParticleSystem.MinMaxCurve(0.24f, 0.52f);
+            main.startLifetime = new ParticleSystem.MinMaxCurve(0.55f, 1.05f);
+            main.startSpeed = new ParticleSystem.MinMaxCurve(0.22f, 0.68f);
+            main.startSize = new ParticleSystem.MinMaxCurve(0.28f, 0.58f);
             main.maxParticles = 64;
             main.simulationSpace = ParticleSystemSimulationSpace.World;
             main.startColor = new ParticleSystem.MinMaxGradient(
-                new Color(gemColor.r * 1.75f, gemColor.g * 1.75f, gemColor.b * 1.75f, 1f),
-                new Color(Mathf.Lerp(gemColor.r, 1f, 0.55f) * 1.65f, Mathf.Lerp(gemColor.g, 1f, 0.55f) * 1.65f, Mathf.Lerp(gemColor.b, 1f, 0.55f) * 1.65f, 1f));
+                new Color(gemColor.r * 1.65f, gemColor.g * 1.65f, gemColor.b * 1.65f, 1f),
+                new Color(Mathf.Lerp(gemColor.r, 1f, 0.50f) * 1.60f, Mathf.Lerp(gemColor.g, 1f, 0.50f) * 1.60f, Mathf.Lerp(gemColor.b, 1f, 0.50f) * 1.60f, 1f));
 
             var em = ps.emission;
-            em.rateOverTime = 46f;
+            em.rateOverTime = 38f;
             var shape = ps.shape;
             shape.shapeType = ParticleSystemShapeType.Sphere;
-            shape.radius = 0.30f;
+            shape.radius = 0.34f;
 
             var col = ps.colorOverLifetime;
             col.enabled = true;
             var grad = new Gradient();
             grad.SetKeys(
                 new[] { new GradientColorKey(Color.white, 0f), new GradientColorKey(gemColor, 1f) },
-                new[] { new GradientAlphaKey(1.0f, 0f), new GradientAlphaKey(0.75f, 0.45f), new GradientAlphaKey(0f, 1f) });
+                new[] { new GradientAlphaKey(1.0f, 0f), new GradientAlphaKey(0.78f, 0.45f), new GradientAlphaKey(0f, 1f) });
             col.color = grad;
 
-            ConfigureSoftAdditiveParticleRenderer(trailGo);
+            ConfigureNeoPixelStarParticleRenderer(trailGo, renderQueue: 3144);
         }
 
         private static void AttachFairyTrailParticles(Transform parent, bool isClearBlueSky)
@@ -1800,6 +1811,66 @@ namespace RainbowEngine.Unity.HD2D
 
         private static Material _sharedCutsceneSparkleMat;
         private static Material _sharedCutsceneRibbonMat;
+        private static Material _sharedNeoPixelEnergyTrailMat;
+        private static Material _sharedNeoPixelStarMat;
+
+        private static Material GetSharedNeoPixelEnergyTrailMaterial()
+        {
+            if (_sharedNeoPixelEnergyTrailMat != null) return _sharedNeoPixelEnergyTrailMat;
+            var shader = Resources.Load<Shader>("Shaders/NeoPixelVfxTrail")
+                ?? Shader.Find("RainbowEngine/NeoPixelVfxTrail");
+            if (shader == null) return GetSharedCutsceneRibbonMaterial();
+
+            var mat = new Material(shader) { name = "NeoPixel_EnergyTrailMat" };
+            var tex = Resources.Load<Texture2D>("HD/vfx/neopixel_energy_trail");
+            if (tex != null)
+            {
+                tex.filterMode = FilterMode.Point;
+                tex.wrapMode = TextureWrapMode.Repeat;
+                mat.SetTexture("_BaseMap", tex);
+            }
+            mat.SetColor("_BaseColor", new Color(1.48f, 1.48f, 1.48f, 1f));
+            mat.SetFloat("_ScrollSpeed", 1.8f);
+            mat.SetFloat("_TileX", 0.55f);
+            mat.SetFloat("_PixelSnap", 72f);
+            mat.SetFloat("_DissolveStrength", 0.68f);
+            mat.SetFloat("_CoreBoost", 0.34f);
+            mat.renderQueue = 3143;
+            _sharedNeoPixelEnergyTrailMat = mat;
+            return _sharedNeoPixelEnergyTrailMat;
+        }
+
+        private static void ConfigureNeoPixelStarParticleRenderer(GameObject go, int renderQueue = 3144)
+        {
+            var pr = go.GetComponent<ParticleSystemRenderer>();
+            if (pr == null) return;
+            if (_sharedNeoPixelStarMat == null)
+            {
+                var shader = Shader.Find("Universal Render Pipeline/Particles/Unlit")
+                    ?? Shader.Find("Sprites/Default");
+                var mat = new Material(shader) { name = "NeoPixel_StarSparkMat" };
+                var tex = Resources.Load<Texture2D>("HD/vfx/neopixel_star_spark");
+                if (tex != null)
+                {
+                    tex.filterMode = FilterMode.Point;
+                    tex.wrapMode = TextureWrapMode.Clamp;
+                    if (mat.HasProperty("_BaseMap")) mat.SetTexture("_BaseMap", tex);
+                    if (mat.HasProperty("_MainTex")) mat.SetTexture("_MainTex", tex);
+                }
+                if (mat.HasProperty("_Surface")) mat.SetFloat("_Surface", 1f);
+                if (mat.HasProperty("_Blend")) mat.SetFloat("_Blend", 2f);
+                if (mat.HasProperty("_SrcBlend")) mat.SetFloat("_SrcBlend", (float)UnityEngine.Rendering.BlendMode.SrcAlpha);
+                if (mat.HasProperty("_DstBlend")) mat.SetFloat("_DstBlend", (float)UnityEngine.Rendering.BlendMode.One);
+                if (mat.HasProperty("_ZWrite")) mat.SetFloat("_ZWrite", 0f);
+                mat.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+                mat.renderQueue = renderQueue;
+                _sharedNeoPixelStarMat = mat;
+            }
+            pr.sharedMaterial = _sharedNeoPixelStarMat;
+            pr.renderMode = ParticleSystemRenderMode.Billboard;
+            pr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            pr.receiveShadows = false;
+        }
 
         private static Material GetSharedCutsceneRibbonMaterial()
         {
