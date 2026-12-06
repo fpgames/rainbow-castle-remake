@@ -411,7 +411,21 @@ namespace RainbowEngine.Unity.HD2D
         private static void EnsureMaterials()
         {
             if (_softOrbTex == null) _softOrbTex = CreateSoftOrbTexture(32);
-            if (_starSparkTex == null) _starSparkTex = CreateStarSparkleTexture(32);
+            if (_starSparkTex == null)
+            {
+                // Prefer Sword of Convallaria NeoPixel crisp dual-tone pixel star across all town fountains & altar motes!
+                var neoStar = Resources.Load<Texture2D>("HD/vfx/neopixel_star_spark");
+                if (neoStar != null)
+                {
+                    neoStar.filterMode = FilterMode.Point;
+                    neoStar.wrapMode = TextureWrapMode.Clamp;
+                    _starSparkTex = neoStar;
+                }
+                else
+                {
+                    _starSparkTex = CreateStarSparkleTexture(32);
+                }
+            }
 
             var particleShader = Shader.Find("Universal Render Pipeline/Particles/Unlit")
                 ?? Shader.Find("Particles/Standard Unlit")

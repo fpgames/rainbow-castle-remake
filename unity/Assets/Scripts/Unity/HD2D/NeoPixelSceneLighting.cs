@@ -146,6 +146,24 @@ namespace RainbowEngine.Unity.HD2D
 
     public static class NeoPixelSceneLighting
     {
+        /// <summary>
+        /// Sword of Convallaria style drifting sunlit cloud shadow intensity on 3D terrain & water.
+        /// Active on sunlit outdoor towns/overworlds (including SC101 & playable SC1029/SC1003/SC1001/SC1007);
+        /// disabled (0) in interiors, caves, night/storm scenes, and sky cutscenes.
+        /// </summary>
+        public static float ResolveCloudShadowStrength(NeoPixelSceneMood mood)
+        {
+            switch (mood)
+            {
+                case NeoPixelSceneMood.ProloguePeacefulMorning: return 0.22f;
+                case NeoPixelSceneMood.SunlitTown:              return 0.20f;
+                case NeoPixelSceneMood.WorldOverworld:          return 0.24f;
+                case NeoPixelSceneMood.ImperialGoldenDusk:      return 0.16f;
+                case NeoPixelSceneMood.MistyForest:             return 0.18f;
+                default:                                        return 0f;
+            }
+        }
+
         public static NeoPixelSceneMood ClassifyScene(SceneDef scene, MapDef map)
         {
             if (scene == null) return NeoPixelSceneMood.SunlitTown;

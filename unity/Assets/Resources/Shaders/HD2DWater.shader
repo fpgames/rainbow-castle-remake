@@ -69,6 +69,7 @@ Shader "RainbowEngine/HD2DWater"
             SAMPLER(sampler_BaseMap);
 
             half _RealTimeShadowIntensity;
+            half _NeoPixelCloudShadow;
 
             CBUFFER_START(UnityPerMaterial)
                 float4 _BaseMap_ST;
@@ -185,6 +186,14 @@ Shader "RainbowEngine/HD2DWater"
                 Light mainLight = GetMainLight(shadowCoord);
                 half shadowInt = _RealTimeShadowIntensity > 0.001h ? _RealTimeShadowIntensity : 0.88h;
                 half mainShadow = lerp(1.0h, (half)mainLight.shadowAttenuation, shadowInt);
+                if (_NeoPixelCloudShadow > 0.001h)
+                {
+                    float2 cloudUV = (floor(IN.positionWS.xz * 2.0) * 0.5) * 0.062 + float2(t * 0.048, t * 0.022);
+                    float cw1 = valueNoise(cloudUV);
+                    float cw2 = valueNoise(cloudUV * 2.15 + float2(4.7, -3.1));
+                    float cloudMask = smoothstep(0.46, 0.78, cw1 * 0.68 + cw2 * 0.32);
+                    mainShadow *= (1.0h - (half)cloudMask * _NeoPixelCloudShadow);
+                }
                 float NdotL = saturate(dot(N, mainLight.direction));
 
                 half3 sh = max(SampleSH(N), 0.0h);

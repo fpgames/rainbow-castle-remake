@@ -69,6 +69,7 @@ Shader "RainbowEngine/HD2DTilemapLit"
             SAMPLER(sampler_NormalMap);
 
             half _RealTimeShadowIntensity;
+            half _NeoPixelCloudShadow;
 
             CBUFFER_START(UnityPerMaterial)
                 float4 _BaseMap_ST;
@@ -170,6 +171,15 @@ Shader "RainbowEngine/HD2DTilemapLit"
                 Light mainLight = GetMainLight(shadowCoord);
                 half shadowInt = _RealTimeShadowIntensity > 0.001h ? _RealTimeShadowIntensity : 0.86h;
                 half mainShadow = lerp(1.0h, (half)mainLight.shadowAttenuation, shadowInt);
+                // Sword of Convallaria style drifting sunlit cloud shadows (quantized subtly in world XZ; 0 in dungeons/night/sky)
+                if (_NeoPixelCloudShadow > 0.001h)
+                {
+                    float2 cloudUV = (floor(IN.positionWS.xz * 2.0) * 0.5) * 0.062 + float2(_Time.y * 0.048, _Time.y * 0.022);
+                    float c1 = TileValueNoise(cloudUV);
+                    float c2 = TileValueNoise(cloudUV * 2.15 + float2(4.7, -3.1));
+                    float cloudMask = smoothstep(0.46, 0.78, c1 * 0.68 + c2 * 0.32);
+                    mainShadow *= lerp(1.0h, 1.0h - (half)cloudMask * _NeoPixelCloudShadow, 1.0h);
+                }
                 float NdotL = saturate(dot(N, mainLight.direction));
                 half directMask = (half)(NdotL * mainShadow);
 

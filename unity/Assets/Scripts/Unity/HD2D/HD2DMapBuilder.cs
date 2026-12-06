@@ -1022,6 +1022,10 @@ namespace RainbowEngine.Unity.HD2D
             lightScope.RealTimeShadowIntensity = lp.RealTimeShadowIntensity;
             lightScope.ApplyGlobals();
 
+            var cloudScope = lightsRoot.AddComponent<NeoPixelCloudShadowScope>();
+            cloudScope.CloudShadowStrength = NeoPixelSceneLighting.ResolveCloudShadowStrength(lp.Mood);
+            cloudScope.ApplyGlobal();
+
             // SINGLE real-time directional light only (single main key-light architecture —
             // eliminates the double-directional white-wash so shadow weight & local light pools dominate!)
             var sunGo = new GameObject("Sun_DirectionalLight");
