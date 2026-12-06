@@ -35,7 +35,7 @@ namespace RainbowEngine.Unity.HD2D
             _bubbleRt.anchorMin = Vector2.zero;
             _bubbleRt.anchorMax = Vector2.zero;
             _bubbleRt.pivot = new Vector2(0.5f, 0f);
-            _bubbleRt.sizeDelta = new Vector2(168f, 34f);
+            _bubbleRt.sizeDelta = new Vector2(210f, 44f);
 
             var img = bgGo.AddComponent<Image>();
             img.color = new Color(0.08f, 0.11f, 0.22f, 0.92f);
@@ -54,11 +54,11 @@ namespace RainbowEngine.Unity.HD2D
 
             _label = txtGo.AddComponent<Text>();
             _label.font = uiFont != null ? uiFont : RainbowEngine.Unity.UI.JRPGUiArt.GameFont;
-            _label.fontSize = 18;
+            _label.fontSize = 22;
             _label.fontStyle = FontStyle.Normal;
             _label.resizeTextForBestFit = true;
-            _label.resizeTextMinSize = 13;
-            _label.resizeTextMaxSize = 19;
+            _label.resizeTextMinSize = 15;
+            _label.resizeTextMaxSize = 23;
             _label.alignment = TextAnchor.MiddleCenter;
             _label.color = new Color(1f, 0.94f, 0.68f, 1f);
             _label.raycastTarget = false;

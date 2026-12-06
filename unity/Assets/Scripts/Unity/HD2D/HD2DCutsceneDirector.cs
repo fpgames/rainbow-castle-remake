@@ -1319,7 +1319,7 @@ namespace RainbowEngine.Unity.HD2D
             rt.anchorMin = Vector2.zero;
             rt.anchorMax = Vector2.zero;
             rt.pivot = new Vector2(0.5f, 0f); // Bottom-center right at the bubble tail tip!
-            rt.sizeDelta = new Vector2(36f, 36f);
+            rt.sizeDelta = new Vector2(48f, 48f); // Exact 2x crisp pixel-scale of 24x24 bubble texture at 720p!
 
             var img = go.AddComponent<RawImage>();
             img.texture = GetSharedEmoteBubbleTexture(iconKind);
