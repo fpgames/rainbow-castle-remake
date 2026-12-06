@@ -830,6 +830,65 @@ namespace RainbowEngine.Core.Tests
         }
 
         [Test]
+        public void HD2DMapBuilder_NpcOcclusionSilhouette_DisabledWhileHeroEnabled()
+        {
+            var built = HD2DMapBuilder.BuildScene(_db, 1003);
+            Assert.IsNotNull(built, "BuildScene failed for SC1003");
+            try
+            {
+                Assert.IsNotNull(built.PlayerObject, "SC1003 must spawn Hero_Akai");
+                var heroBb = built.PlayerObject.GetComponent<HD2DBillboardSprite>();
+                Assert.IsNotNull(heroBb, "Hero must have HD2DBillboardSprite");
+                Assert.IsTrue(heroBb.EnableOcclusionSilhouette, "Hero must keep occlusion silhouette enabled");
+                Assert.IsTrue(heroBb.BlocksCharacterSilhouette, "Hero must keep character stencil write enabled");
+                var heroMr = heroBb.GetComponent<MeshRenderer>();
+                Assert.IsNotNull(heroMr?.sharedMaterial);
+                Assert.AreEqual(1f, heroMr.sharedMaterial.GetFloat("_OcclusionSilhouette"), 0.001f, "Hero material must enable _OcclusionSilhouette");
+
+                var npcsRoot = built.Root.transform.Find("NPCs");
+                Assert.IsNotNull(npcsRoot, "SC1003 must spawn NPCs container");
+                var npcBillboards = npcsRoot.GetComponentsInChildren<HD2DBillboardSprite>(true);
+                Assert.Greater(npcBillboards.Length, 0, "SC1003 must spawn visible NPCs");
+                foreach (var npcBb in npcBillboards)
+                {
+                    Assert.IsFalse(npcBb.EnableOcclusionSilhouette, $"NPC {npcBb.name} must disable occlusion silhouette");
+                    Assert.IsTrue(npcBb.BlocksCharacterSilhouette, $"NPC {npcBb.name} must still block hero silhouette via character stencil");
+                    var mr = npcBb.GetComponent<MeshRenderer>();
+                    Assert.IsNotNull(mr?.sharedMaterial, $"NPC {npcBb.name} missing material");
+                    Assert.AreEqual(0f, mr.sharedMaterial.GetFloat("_OcclusionSilhouette"), 0.001f, $"NPC {npcBb.name} material must keep _OcclusionSilhouette off");
+                    Assert.AreEqual(1f, mr.sharedMaterial.GetFloat("_CharacterStencilWrite"), 0.001f, $"NPC {npcBb.name} material must keep _CharacterStencilWrite on");
+                }
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(built.Root);
+            }
+
+            var scene = _db.GetScene(1003);
+            var map = _db.GetMap(scene.MapId);
+            var container = new GameObject("TestTransitionSceneContents");
+            try
+            {
+                HD2DMapBuilder.BuildSceneContentsInto(container.transform, _db, scene, map, Vector3.zero);
+                var npcsRoot = container.transform.Find("NPCs");
+                Assert.IsNotNull(npcsRoot);
+                var npcBillboards = npcsRoot.GetComponentsInChildren<HD2DBillboardSprite>(true);
+                Assert.Greater(npcBillboards.Length, 0);
+                foreach (var npcBb in npcBillboards)
+                {
+                    Assert.IsFalse(npcBb.EnableOcclusionSilhouette, $"Transition NPC {npcBb.name} must disable occlusion silhouette");
+                    Assert.IsTrue(npcBb.BlocksCharacterSilhouette, $"Transition NPC {npcBb.name} must still block hero silhouette");
+                    var mr = npcBb.GetComponent<MeshRenderer>();
+                    Assert.AreEqual(0f, mr.sharedMaterial.GetFloat("_OcclusionSilhouette"), 0.001f);
+                }
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(container);
+            }
+        }
+
+        [Test]
         public void SC100_ClearBlueSkyCutsceneShadersAndNormals_Valid()
         {
             var skySpriteSh = Resources.Load<Shader>("Shaders/HD2DCutsceneSkySprite");

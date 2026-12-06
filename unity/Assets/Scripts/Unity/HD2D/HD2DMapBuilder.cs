@@ -77,7 +77,7 @@ namespace RainbowEngine.Unity.HD2D
                 go.transform.SetParent(npcsContainer.transform, false);
                 go.transform.position = TileToWorld(npc.X, npc.Y, map.Height, 0.01f);
                 var bb = go.AddComponent<HD2DBillboardSprite>();
-                bb.EnableOcclusionSilhouette = true;
+                bb.EnableOcclusionSilhouette = false; // NPCs stay naturally occluded by tables/walls; reserve silhouette for Hero & chests
                 bb.Initialize(npc.SpriteId, npc.Dir);
                 npcCount++;
             }
@@ -1409,7 +1409,7 @@ namespace RainbowEngine.Unity.HD2D
                 go.transform.SetParent(npcsContainer.transform, false);
                 go.transform.position = TileToWorld(npc.X, npc.Y, map.Height, 0.01f);
                 var bb = go.AddComponent<HD2DBillboardSprite>();
-                bb.EnableOcclusionSilhouette = true;
+                bb.EnableOcclusionSilhouette = false; // NPCs stay naturally occluded by tables/walls; reserve silhouette for Hero & chests
                 bb.Initialize(npc.SpriteId, npc.Dir);
             }
 
