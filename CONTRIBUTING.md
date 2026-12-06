@@ -42,4 +42,6 @@ Refs #12
 ```
 
 ### Git LFS 提醒
-克隆与开发前请确保已安装并启用 Git LFS（`git lfs install`），不要手动覆盖 `.gitattributes` 中的二进制追踪规则，也不要提交 `unity/Library/`、日志或临时缓存文件。
+- 克隆与开发前请确保已安装并启用 Git LFS（`git lfs install`），不要手动覆盖 `.gitattributes` 中的二进制追踪规则，也不要提交 `unity/Library/`、日志或临时缓存文件。
+- 本仓库已通过根目录 `.lfsconfig` 接入 [`fp-super-lfs`](https://github.com/fpgames/fp-super-lfs) 加速下载：**`git clone` / `git lfs pull` 全程免登录零配置**；外部贡献者仅提交代码/配置/场景文本时不受影响；维护者推送新增 LFS 二进制资源时，首次会提示输入 GitHub 用户名与具有写入权限的 Personal Access Token（由本机 Credential Manager 缓存）。
+- 若需在 `README.md` 中新增或替换 GitHub 网页展示图，请放入 `docs/assets/`（已在 `.gitattributes` 排除出 LFS），避免网页端裂图。

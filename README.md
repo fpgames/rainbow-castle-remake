@@ -144,6 +144,7 @@ rainbow-castle-remake/
 ├── tools/                         # Python / Node.js 全套拆解、内容编译、音频、VFX 烘焙与桌面启动器
 ├── .agents/skills/                # 项目专属 Agent 工作流技能 (mivo-pixel-hd)
 ├── pixel-hd.config.json           # Pixel-HD 项目级配置（2× 倍数、质检阈值、入库规则）
+├── .lfsconfig                     # Git LFS 阿里云 OSS 加速端点配置（基于 fp-super-lfs，拉取免登录）
 ├── .gitignore                     # Unity / Node / Python / 临时抓帧 / 离线 vendor 忽略规则
 └── .gitattributes                 # Unity Smart Merge 与 Git LFS 二进制资产追踪规则
 ```
@@ -204,9 +205,11 @@ node tools/audio/build_harken_project.mjs
 
 ## Git LFS 与仓库瘦身策略
 
-为保证开源克隆速度与 GitHub 仓库健康度，本仓库已做好完整的 `.gitignore` 与 `.gitattributes` 分层：
+为保证开源克隆速度与 GitHub 仓库健康度，本仓库已做好完整的 `.gitignore`、`.gitattributes` 分层，并通过 [`.lfsconfig`](.lfsconfig) 接入开源的 [`fpgames/fp-super-lfs`](https://github.com/fpgames/fp-super-lfs) 阿里云 OSS 直连加速：
 
+- **零配置免登录拉取**：公开克隆与 `git lfs pull` 自动通过 `.lfsconfig` 匿名直连 OSS 预签名下载，无需额外配置或登录；维护者向仓库推送新增 LFS 二进制对象时，按提示填写一次 GitHub 用户名与 Personal Access Token 即可完成权限校验并直传 OSS。
 - **纳入 Git LFS 追踪**：原生库（`*.so`、`*.dll`、`*.dylib`、`*.a`、`*.bc`）、音频（`*.wav`、`*.ogg`、`*.mid` 及 `GeneratedPacks/**/*.bytes`）、图片与动图（`*.png`、`*.jpg`、`*.webp`）、字体（`*.otf`）、Effekseer 二进制资源（`*.efkefc`、`*.efkmodel`）与归档（`*.jar`）。
+- **README 展示图直存 Git**：`README.md` 首页展示的 4 张封面图及 `docs/assets/**` 在 `.gitattributes` 中排除出 LFS，直接存为普通 Git 对象，确保 GitHub 网页版原生渲染不裂图。
 - **已排除在仓库之外（`.gitignore`）**：
   - Unity 自动生成目录：`unity/Library/`、`Temp/`、`Obj/`、`Logs/`、`Builds/`、`UserSettings/` 及 IDE 工程文件
   - 构建缓存与依赖：`**/node_modules/`、`**/__pycache__/`、`**/*.cindy`、`audio/RainbowCastleAudio/.cache/`、`audio/raw_wav/`（与 `AudioSources/` 重复且可脚本一键重建）

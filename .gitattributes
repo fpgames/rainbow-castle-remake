@@ -115,3 +115,14 @@ unity/Assets/StreamingAssets/Audio/GeneratedPacks/**/*.bytes filter=lfs diff=lfs
 *.7z filter=lfs diff=lfs merge=lfs -text
 *.gz filter=lfs diff=lfs merge=lfs -text
 *.unitypackage filter=lfs diff=lfs merge=lfs -text
+
+# ==============================================================================
+# README / GitHub Web showcase images (stored directly in Git so GitHub renders
+# them natively when Git LFS is backed by external OSS via .lfsconfig)
+# ==============================================================================
+.lfsconfig text eol=lf
+docs/assets/** -filter -diff -merge -text
+project-hub/screenshots/overworld_atmos_final.png -filter -diff -merge -text
+project-hub/screenshots/overworld_hd_vs_retro_v3.png -filter -diff -merge -text
+project-hub/screenshots/battle_hd.png -filter -diff -merge -text
+project-hub/screenshots/effekseer_setC_18_showcase.jpg -filter -diff -merge -text
