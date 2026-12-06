@@ -1233,36 +1233,42 @@ namespace RainbowEngine.Unity.HD2D
 
         private IEnumerator RunSC102StormLightningRoutine(Vector3 castlePos)
         {
-            // Subtle opening distant lightning foreshadowing before the climax shatter
-            yield return new WaitForSeconds(0.55f);
+            // One clean PixelFX prelude thunderbolt striking behind the upper-left storm cloud bank (cloud naturally masks bottom)
+            yield return new WaitForSeconds(0.75f);
             if (!_sc102ShatterTriggered)
             {
-                TriggerSC102LightningPulse(0.52f, 0.14f, castlePos + new Vector3(-4.2f, 0.2f, 3.0f));
-            }
-            yield return new WaitForSeconds(1.15f);
-            if (!_sc102ShatterTriggered)
-            {
-                TriggerSC102LightningPulse(0.66f, 0.15f, castlePos + new Vector3(3.8f, 0.2f, 3.4f));
+                TriggerSC102LightningPulse(0.58f, 0.24f, castlePos + new Vector3(-5.8f, 0.20f, 4.75f), spawnPixelFxBolt: true, boltHeight: 8.2f, flipX: true, intensityScale: 0.92f, cropBottomFrac: 0.22f, behindClouds: true);
             }
             _sc102StormLightningCoroutine = null;
         }
 
-        private void TriggerSC102LightningPulse(float intensity, float duration, Vector3 boltAnchorWorld)
+        private void TriggerSC102LightningPulse(
+            float intensity,
+            float duration,
+            Vector3 boltAnchorWorld,
+            bool spawnPixelFxBolt = false,
+            float boltHeight = 8.4f,
+            bool flipX = false,
+            float intensityScale = 1.0f,
+            float cropBottomFrac = 0.18f,
+            bool behindClouds = false)
         {
-            StartCoroutine(LightningFlashRoutine(intensity, duration, boltAnchorWorld));
+            StartCoroutine(LightningFlashRoutine(intensity, duration));
+            if (spawnPixelFxBolt)
+            {
+                StartCoroutine(PlaySC102PixelFxThunderRoutine(boltAnchorWorld, boltHeight, flipX, intensityScale, cropBottomFrac, behindClouds));
+            }
         }
 
-        private IEnumerator LightningFlashRoutine(float intensity, float duration, Vector3 boltAnchorWorld)
+        private IEnumerator LightningFlashRoutine(float intensity, float duration)
         {
             if (_sc102SkyBackdropMat == null) CacheSC102SkyBackdropMaterial();
 
-            // Pure atmospheric sheet-lightning illumination through the storm cloud clefts
-            // (dedicated hand-crafted lightning bolt VFX will be unified in the later VFX pass).
+            // Atmospheric sheet-lightning illumination through the storm cloud clefts
             float t = 0f;
             while (t < duration)
             {
                 float u = Mathf.Clamp01(t / duration);
-                // Crisp double-flicker storm sheet-lightning envelope
                 float env = u < 0.35f
                     ? (1f - u / 0.35f) * 0.95f
                     : (u < 0.56f ? ((u - 0.35f) / 0.21f) * 0.78f : (1f - (u - 0.56f) / 0.44f) * 0.78f);
@@ -1281,11 +1287,135 @@ namespace RainbowEngine.Unity.HD2D
             }
         }
 
+        /// <summary>
+        /// Plays the project's bespoke dual-pass PixelFX lightning flipbook (VFX/Flipbooks/thunder + thunder_glow,
+        /// 7x6 grid, starting at strike impact frame 9 so zero dark charge orb appears in the open sky).
+        /// </summary>
+        private IEnumerator PlaySC102PixelFxThunderRoutine(Vector3 strikeWorldPos, float worldHeight, bool flipX, float intensityScale, float cropBottomFrac, bool behindClouds = false)
+        {
+            if (_dynamicParent == null) yield break;
+            var baseTex = Resources.Load<Texture2D>("VFX/Flipbooks/thunder");
+            if (baseTex == null) yield break;
+            var glowTex = Resources.Load<Texture2D>("VFX/Flipbooks/thunder_glow");
+
+            baseTex.filterMode = FilterMode.Point;
+            if (glowTex != null) glowTex.filterMode = FilterMode.Point;
+
+            var shader = Resources.Load<Shader>("Shaders/HD2DVfxBillboard")
+                ?? Shader.Find("RainbowEngine/HD2DVfxBillboard")
+                ?? Shader.Find("Universal Render Pipeline/Unlit");
+            if (shader == null) yield break;
+
+            const int cols = 7;
+            const int rows = 6;
+            const int startFrame = 9; // Clean full-bolt strike frame (skips frames 0..8 circular dark charge orb)
+            const int endFrame = 32;
+            const float fps = 22f; // Slightly bolder dramatic hang time so the lightning strike reads unmistakably
+            float keepFrac = Mathf.Clamp(1f - cropBottomFrac, 0.55f, 1.0f);
+            float aspect = (240f / (264f * keepFrac));
+            float worldW = worldHeight * aspect;
+
+            var root = new GameObject("SC102_PixelFxThunder");
+            root.transform.SetParent(_dynamicParent, false);
+            root.transform.position = strikeWorldPos;
+            root.transform.rotation = Quaternion.Euler(50f, 0f, 0f);
+
+            var quadMesh = new Mesh { name = "SC102_PixelFxQuad" };
+            quadMesh.vertices = new[]
+            {
+                new Vector3(-0.5f, 0f, 0f),
+                new Vector3( 0.5f, 0f, 0f),
+                new Vector3( 0.5f, 1f, 0f),
+                new Vector3(-0.5f, 1f, 0f),
+            };
+            quadMesh.uv = new[]
+            {
+                new Vector2(0f, 0f),
+                new Vector2(1f, 0f),
+                new Vector2(1f, 1f),
+                new Vector2(0f, 1f),
+            };
+            quadMesh.triangles = new[] { 0, 2, 1, 0, 3, 2 };
+
+            Material BuildLayer(string layerName, Texture2D tex, bool additive, Color tint, int queue, float zOff)
+            {
+                var go = new GameObject(layerName);
+                go.transform.SetParent(root.transform, false);
+                go.transform.localPosition = new Vector3(0f, 0f, zOff);
+                go.transform.localScale = new Vector3(flipX ? -worldW : worldW, worldHeight, 1f);
+                var mf = go.AddComponent<MeshFilter>();
+                mf.sharedMesh = quadMesh;
+                var mr = go.AddComponent<MeshRenderer>();
+                var mat = new Material(shader);
+                mat.SetTexture("_BaseMap", tex);
+                mat.SetColor("_BaseColor", tint);
+                mat.SetFloat("_SrcBlend", additive ? (float)UnityEngine.Rendering.BlendMode.One : (float)UnityEngine.Rendering.BlendMode.SrcAlpha);
+                mat.SetFloat("_DstBlend", additive ? (float)UnityEngine.Rendering.BlendMode.One : (float)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
+                mat.SetFloat("_ZTest", (float)UnityEngine.Rendering.CompareFunction.Always);
+                mat.SetFloat("_Cull", 0f);
+                mat.renderQueue = queue;
+                mr.sharedMaterial = mat;
+                mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                mr.receiveShadows = false;
+                return mat;
+            }
+
+            int baseQueue = behindClouds ? 3014 : 3132;
+            int glowQueue = behindClouds ? 3016 : 3134;
+            var baseMat = BuildLayer(
+                "BaseColor",
+                baseTex,
+                additive: false,
+                tint: new Color(0.98f, 0.99f, 1.00f, Mathf.Clamp01(0.98f * intensityScale)),
+                queue: baseQueue,
+                zOff: 0f);
+
+            Material glowMat = null;
+            if (glowTex != null)
+            {
+                float g = 2.65f * intensityScale;
+                glowMat = BuildLayer(
+                    "HdrGlow",
+                    glowTex,
+                    additive: true,
+                    tint: new Color(0.84f * g, 0.95f * g, 1.15f * g, 1f),
+                    queue: glowQueue,
+                    zOff: -0.02f);
+            }
+
+            float cellW = 1f / cols;
+            float cellH = 1f / rows;
+            int totalFrames = endFrame - startFrame + 1;
+            float totalDur = totalFrames / fps;
+            float elapsed = 0f;
+
+            while (elapsed < totalDur && root != null)
+            {
+                int frame = Mathf.Clamp(startFrame + Mathf.FloorToInt(elapsed * fps), startFrame, endFrame);
+                int colIdx = frame % cols;
+                int rowFromTop = frame / cols;
+                float uOff = colIdx * cellW;
+                // Crop the bottom ground-scorch ring so the bolt lands cleanly in clouds or onto the castle spire crown!
+                float vOff = (1f - (rowFromTop + 1) * cellH) + cropBottomFrac * cellH;
+                var st = new Vector4(cellW, cellH * keepFrac, uOff, vOff);
+                baseMat.SetVector("_BaseMap_ST", st);
+                if (glowMat != null) glowMat.SetVector("_BaseMap_ST", st);
+
+                elapsed += Time.deltaTime;
+                yield return null;
+            }
+
+            if (baseMat != null) Destroy(baseMat);
+            if (glowMat != null) Destroy(glowMat);
+            if (quadMesh != null) Destroy(quadMesh);
+            if (root != null) Destroy(root);
+        }
+
         private void TriggerSC102GemShatterClimax(Vector3 towerCenter)
         {
-            // 1) Crisp damped screen shake & deep storm cloud lightning flash right as the 7 jewels burst out
-            _cameraRig?.TriggerCutsceneShake(0.32f, 0.44f);
-            TriggerSC102LightningPulse(0.74f, 0.22f, towerCenter + new Vector3(0.35f, 0.1f, 0.8f));
+            // 1) Crisp damped screen shake & climactic PixelFX thunderbolt striking straight into the Rainbow Castle spire!
+            _cameraRig?.TriggerCutsceneShake(0.36f, 0.48f);
+            TriggerSC102LightningPulse(0.76f, 0.28f, towerCenter + new Vector3(0.0f, 0.55f, 0.20f), spawnPixelFxBolt: true, boltHeight: 11.2f, flipX: false, intensityScale: 1.18f, cropBottomFrac: 0.16f);
 
             // 2) Dual-layer soft prismatic shockwave halo radiating from the Rainbow Castle spire
             StartCoroutine(RunSC102ShockwaveRingRoutine(towerCenter));
