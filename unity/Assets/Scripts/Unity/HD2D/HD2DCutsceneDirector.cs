@@ -387,13 +387,18 @@ namespace RainbowEngine.Unity.HD2D
                 Color tint = isClearBlueSkySC100
                     ? new Color(1.00f, 1.00f, 1.00f, baseAlpha)
                     : (isSkyStormSC102 ? new Color(0.62f, 0.74f, 0.94f, baseAlpha) : new Color(1f, 1f, 1f, baseAlpha));
-                bb.SwitchToCutsceneSkyMaterial(
+                Material partingCloudMat = bb.SwitchToCutsceneSkyMaterial(
                     skyRemap: isClearBlueSkySC100 ? 0.95f : (isSkyStormSC102 ? 0.36f : 0.85f),
                     tint: tint,
                     glowIntensity: isClearBlueSkySC100 ? 1.00f : 0.88f,
                     edgeFeather: 0f,
                     pulseStrength: 0f,
                     renderQueueOffset: 30 + (y.NpcId % 8));
+                // Foreground parting clouds must strictly veil the bobbing Sky Castle until they part outward (prevents coplanar ZTest pop)
+                if (partingCloudMat != null && partingCloudMat.HasProperty("_ZTestMode"))
+                {
+                    partingCloudMat.SetFloat("_ZTestMode", (float)UnityEngine.Rendering.CompareFunction.Always);
+                }
                 fadeOutOnMove = true;
             }
             else if (y.CutsceneSpriteId == 31)
@@ -457,13 +462,17 @@ namespace RainbowEngine.Unity.HD2D
             {
                 // SC100 Winged Celestial Star-Fairy: HDR aquamarine-gold glow + comet ribbon trail + 4-point star sparkles!
                 baseAlpha = 0.98f;
-                bb.SwitchToCutsceneSkyMaterial(
+                Material fairyMat = bb.SwitchToCutsceneSkyMaterial(
                     skyRemap: 0f,
                     tint: new Color(1.00f, 1.00f, 1.00f, baseAlpha),
                     glowIntensity: 1.48f,
                     edgeFeather: 0f,
                     pulseStrength: 0.18f,
                     renderQueueOffset: 48);
+                if (fairyMat != null && fairyMat.HasProperty("_ZTestMode"))
+                {
+                    fairyMat.SetFloat("_ZTestMode", (float)UnityEngine.Rendering.CompareFunction.Always);
+                }
                 AttachFairyTrailParticles(go.transform, isClearBlueSky: true);
             }
             else if (y.CutsceneSpriteId == 43 && isSkyStormSC102)
