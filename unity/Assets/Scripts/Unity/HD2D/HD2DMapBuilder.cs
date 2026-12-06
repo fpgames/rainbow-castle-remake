@@ -156,6 +156,12 @@ namespace RainbowEngine.Unity.HD2D
         {
             indoorLightCenters = new List<Vector3>();
             var lightingProfile = NeoPixelSceneLighting.Resolve(scene, map);
+            if (lightingProfile.Mood == NeoPixelSceneMood.PrologueDawnSky || lightingProfile.Mood == NeoPixelSceneMood.PrologueShatterStorm)
+            {
+                // SC100 & SC102 are pure airborne sky vistas rendered by camera-aligned HD2D_SkyBackdrop;
+                // skip the legacy y=0 flat blue placeholder floor plane so it never bisects the sky or clips lower clouds!
+                return new List<Vector3>();
+            }
             var tex = HD2DSpriteSource.LoadMappic(scene.MappicId);
             int cols = 8;
             int tilePx = tex != null ? Mathf.Max(1, tex.width / cols) : 16;
@@ -1586,22 +1592,30 @@ namespace RainbowEngine.Unity.HD2D
             var mf = go.AddComponent<MeshFilter>();
             var mr = go.AddComponent<MeshRenderer>();
 
-            float pad = 16f;
-            float x0 = -pad;
-            float x1 = map.Width + pad;
-            float z0 = -pad;
-            float z1 = map.Height + pad;
-            float y = 0.02f;
+            // Camera-aligned grand sky canvas (tilted 26 deg to face the heroic sky camera squarely)
+            // anchored 18 units behind the floating castle so UV.y maps 1:1 to screen sky height with zero edge clipping!
+            const float skyPitchDeg = 26f;
+            Quaternion skyRot = Quaternion.Euler(skyPitchDeg, 0f, 0f);
+            Vector3 camForward = skyRot * Vector3.forward;
+            Vector3 camUp = skyRot * Vector3.up;
+            Vector3 castleBase = TileToWorld(24, 19, map.Height, 0.08f);
+            // Match HD2DCutsceneDirector's optical skyLook (8.4f * 0.465f = 3.91f) so horizon gradient & sunlit halo align dead-center behind the castle
+            Vector3 skyFocus = castleBase + camUp * 3.91f;
+            go.transform.position = skyFocus + camForward * 18.0f;
+            go.transform.rotation = skyRot;
+
+            const float halfW = 58f;
+            const float halfH = 34f;
 
             var mesh = new Mesh { name = "HD2D_SkyBackdropMesh" };
             mesh.vertices = new[]
             {
-                new Vector3(x0, y, z0),
-                new Vector3(x1, y, z0),
-                new Vector3(x1, y, z1),
-                new Vector3(x0, y, z1),
+                new Vector3(-halfW, -halfH, 0f),
+                new Vector3( halfW, -halfH, 0f),
+                new Vector3( halfW,  halfH, 0f),
+                new Vector3(-halfW,  halfH, 0f),
             };
-            mesh.normals = new[] { Vector3.up, Vector3.up, Vector3.up, Vector3.up };
+            mesh.normals = new[] { -Vector3.forward, -Vector3.forward, -Vector3.forward, -Vector3.forward };
             mesh.uv = new[]
             {
                 new Vector2(0f, 0f),
@@ -1613,36 +1627,34 @@ namespace RainbowEngine.Unity.HD2D
             mf.sharedMesh = mesh;
 
             var mat = new Material(shader) { name = $"HD2D_SkyBackdropMat_SC{scene?.Id ?? 0}" };
-            // Castle sits at tile (24, 19) on 50x50 map => world (24.5, 30.5) => UV around (0.49, 0.56)
-            float haloU = (24.5f - x0) / (x1 - x0);
-            float haloV = ((map.Height - 1f - 18.5f) - z0) / (z1 - z0);
-            mat.SetVector("_HaloCenter", new Vector4(haloU, haloV, 0f, 0f));
+            // Halo sits directly behind the floating Rainbow Castle visual center
+            mat.SetVector("_HaloCenter", new Vector4(0.50f, 0.485f, 0f, 0f));
 
             if (isClearBlueSky)
             {
-                // SC100: Bright, natural sunny azure sky (fresh cheerful daylight, zero milky wash & zero dark gloom)
-                mat.SetColor("_ZenithColor", new Color(0.09f, 0.36f, 0.82f, 1f));
-                mat.SetColor("_MidColor", new Color(0.22f, 0.60f, 0.94f, 1f));
-                mat.SetColor("_HorizonColor", new Color(0.58f, 0.85f, 0.99f, 1f));
-                mat.SetColor("_HaloColor", new Color(1.00f, 0.98f, 0.90f, 1f));
-                mat.SetFloat("_HaloStrength", 0.14f);
-                mat.SetFloat("_CirrusStrength", 0.09f);
-                mat.SetColor("_CirrusColor", new Color(0.95f, 0.98f, 1.00f, 1f));
+                // SC100: Crisp Makoto-Shinkai / Sword-of-Convallaria sunlit cel anime clear sky
+                mat.SetColor("_ZenithColor", new Color(0.06f, 0.28f, 0.76f, 1f));
+                mat.SetColor("_MidColor", new Color(0.22f, 0.60f, 0.96f, 1f));
+                mat.SetColor("_HorizonColor", new Color(0.76f, 0.92f, 1.00f, 1f));
+                mat.SetColor("_HaloColor", new Color(1.00f, 0.97f, 0.86f, 1f));
+                mat.SetFloat("_HaloStrength", 0.24f);
+                mat.SetFloat("_CirrusStrength", 0.14f);
+                mat.SetColor("_CirrusColor", new Color(0.98f, 0.99f, 1.00f, 1f));
                 mat.SetFloat("_StormCloudStrength", 0f);
                 mat.SetFloat("_LightningFlash", 0f);
             }
             else
             {
-                // SC102: Brooding stormy indigo-sapphire sky mirroring SC100's floating castle framing
-                mat.SetColor("_ZenithColor", new Color(0.03f, 0.06f, 0.20f, 1f));
-                mat.SetColor("_MidColor", new Color(0.07f, 0.15f, 0.38f, 1f));
-                mat.SetColor("_HorizonColor", new Color(0.14f, 0.24f, 0.48f, 1f));
-                mat.SetColor("_HaloColor", new Color(0.58f, 0.78f, 1.00f, 1f));
-                mat.SetFloat("_HaloStrength", 0.30f);
-                mat.SetFloat("_CirrusStrength", 0.16f);
-                mat.SetColor("_CirrusColor", new Color(0.28f, 0.44f, 0.74f, 1f));
-                mat.SetFloat("_StormCloudStrength", 0.58f);
-                mat.SetColor("_StormCloudColor", new Color(0.04f, 0.06f, 0.16f, 1f));
+                // SC102: Dramatic deep indigo-sapphire thunderhead storm sky mirroring SC100's heroic framing
+                mat.SetColor("_ZenithColor", new Color(0.02f, 0.04f, 0.16f, 1f));
+                mat.SetColor("_MidColor", new Color(0.07f, 0.13f, 0.34f, 1f));
+                mat.SetColor("_HorizonColor", new Color(0.16f, 0.22f, 0.44f, 1f));
+                mat.SetColor("_HaloColor", new Color(0.52f, 0.72f, 1.00f, 1f));
+                mat.SetFloat("_HaloStrength", 0.32f);
+                mat.SetFloat("_CirrusStrength", 0.15f);
+                mat.SetColor("_CirrusColor", new Color(0.30f, 0.44f, 0.74f, 1f));
+                mat.SetFloat("_StormCloudStrength", 0.66f);
+                mat.SetColor("_StormCloudColor", new Color(0.04f, 0.05f, 0.16f, 1f));
                 mat.SetFloat("_LightningFlash", 0f);
             }
 

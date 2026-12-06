@@ -11,6 +11,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
+using RainbowEngine.Unity.Audio;
 using Unity.Collections;
 using UnityEngine;
 using Debug = UnityEngine.Debug;
@@ -68,6 +69,24 @@ namespace RainbowEngine.Unity.HD2D
         private Thread _recWriterThread;
         private RenderTexture _recFallbackRt;
         private Texture2D _recFallbackTex;
+        private readonly object _recAudioLock = new object();
+        private List<Dictionary<string, object>> _recAudioCues = new List<Dictionary<string, object>>();
+
+        private void HandleRecordedAudioAction(string kind, string actionName)
+        {
+            if (!_recActive || string.IsNullOrEmpty(actionName)) return;
+            int captured = Volatile.Read(ref _recFramesCaptured);
+            double tSec = _recFps > 0 ? Math.Round((double)captured / _recFps, 3) : 0.0;
+            lock (_recAudioLock)
+            {
+                _recAudioCues.Add(new Dictionary<string, object>
+                {
+                    ["timeSec"] = tSec,
+                    ["kind"] = kind,
+                    ["action"] = actionName,
+                });
+            }
+        }
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
         private static void AutoBootstrapFromCommandLine()
@@ -474,6 +493,23 @@ namespace RainbowEngine.Unity.HD2D
                 _recStopwatch = Stopwatch.StartNew();
 
                 // Lock deterministic simulation step so every captured frame advances Time.time by exact 1/fps
+                lock (_recAudioLock)
+                {
+                    _recAudioCues = new List<Dictionary<string, object>>();
+                    var audioMgr = HD2DAudioManager.Instance;
+                    if (audioMgr != null && audioMgr.CurrentBgmTrackId >= 0)
+                    {
+                        _recAudioCues.Add(new Dictionary<string, object>
+                        {
+                            ["timeSec"] = 0.0,
+                            ["kind"] = "bgm",
+                            ["action"] = $"Play_BGM_{audioMgr.CurrentBgmTrackId}",
+                        });
+                    }
+                }
+                HD2DAudioManager.OnAudioActionPlayed -= HandleRecordedAudioAction;
+                HD2DAudioManager.OnAudioActionPlayed += HandleRecordedAudioAction;
+
                 Time.captureFramerate = _recFps;
                 _recActive = true;
                 _recCoroutine = StartCoroutine(RecordVideoRoutine());
@@ -763,6 +799,10 @@ namespace RainbowEngine.Unity.HD2D
             payload["ffmpegExitCode"] = exitCode;
             payload["ffmpegStderr"] = stderrText;
             payload["fileBytes"] = fileBytes;
+            lock (_recAudioLock)
+            {
+                payload["audioCues"] = new List<Dictionary<string, object>>(_recAudioCues);
+            }
 
             req.StatusCode = (bool)payload["ok"] ? 200 : 500;
             req.ResponseJson = JsonConvert.SerializeObject(payload);
@@ -771,6 +811,7 @@ namespace RainbowEngine.Unity.HD2D
 
         private void CleanupRecordingResources()
         {
+            HD2DAudioManager.OnAudioActionPlayed -= HandleRecordedAudioAction;
             try { _recWriteQueue?.Dispose(); } catch { }
             _recWriteQueue = null;
             _recWriterThread = null;

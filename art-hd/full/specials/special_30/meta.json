@@ -2,7 +2,7 @@
   "id": "special_30",
   "category": "specials",
   "kind": "single",
-  "name": "天空彩虹城堡浮空岛 #30 (铃兰之剑 NeoPixel)",
+  "name": "天空彩虹城堡浮空岛 #30 (新版七彩尖塔浮空城堡 · 铃兰之剑 NeoPixel)",
   "spriteId": 30,
   "sourceFile": "unity/Assets/Resources/Retro/sprite/30.png",
   "w": 112,
@@ -22,7 +22,7 @@
   },
   "ref": "art-hd/full/specials/special_30/ref.png",
   "status": "done",
-  "prompt": "Sword of Convallaria (铃兰之剑) NeoPixel HD-2D floating sky royal castle island: bright ivory-white sunlit European fantasy citadel with sapphire-blue and warm crimson-gold pointed spires, terraced marble courtyard and ramparts, lush emerald sunlit treetops, dual cascading silver-white waterfalls, and layered cool slate-blue floating cliff rock underside. Crisp pixel clusters, colored dark-indigo outlines, chroma-keyed clean binary alpha at 448x448 (4x exact NeoPixel density).",
+  "prompt": "Sword of Convallaria NeoPixel HD-2D floating sky Rainbow Castle matching the approved final App Logo architecture: sunlit cream-sandstone keep with tall central teal-green spire, cobalt-blue tower, terracotta-orange spire, violet-blue rear turret, waving dark-blue pennants, lush sunlit emerald trees, rugged warm-ochre & cool-indigo floating island rock cliff with tapered twin waterfalls and tiny satellite floating rocks, crisp colored dark-indigo outlines, clean binary alpha at 448x448.",
   "qa": {
     "metrics": {
       "silhouette": 0.999,
