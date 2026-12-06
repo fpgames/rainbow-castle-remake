@@ -142,6 +142,124 @@ namespace RainbowEngine.Unity.HD2D
             UpdateQuadVertices();
         }
 
+        private static readonly System.Collections.Generic.Dictionary<(int texId, int col, int row), Vector2> _headTopCache
+            = new System.Collections.Generic.Dictionary<(int, int, int), Vector2>();
+
+        /// <summary>
+        /// Returns the exact world-space position of this sprite's highest visible hair/head pixel
+        /// (horizontally centered on the character's upper head pixels), automatically normalizing across
+        /// tall/short sprites so floating bubbles always sit at an identical gap above every character's hair!
+        /// </summary>
+        public Vector3 GetExactHeadTopWorldPos()
+        {
+            Vector2 norm = GetHeadTopNormalizedOffset();
+            return transform.TransformPoint(new Vector3(norm.x * WorldWidth, norm.y * WorldHeight, 0f));
+        }
+
+        /// <summary>
+        /// Returns (centerOffsetX in [-0.5..0.5], topYRatio in [0..1]) for the current facing direction's idle cell.
+        /// Cached per (Texture2D instanceId, col, row) so pixel scanning runs only once per sprite sheet!
+        /// </summary>
+        public Vector2 GetHeadTopNormalizedOffset()
+        {
+            if (_tex == null || _cols <= 0 || _rows <= 0) return new Vector2(0f, 0.94f);
+            int col = Mathf.Clamp(IdleCol, 0, _cols - 1);
+            int rowFromTop = Mathf.Clamp(MapDirToRow(Direction), 0, _rows - 1);
+            var key = (_tex.GetInstanceID(), col, rowFromTop);
+            if (_headTopCache.TryGetValue(key, out var cached)) return cached;
+
+            Vector2 measured = MeasureCellHeadTop(_tex, _cols, _rows, col, rowFromTop);
+            _headTopCache[key] = measured;
+            return measured;
+        }
+
+        private static Vector2 MeasureCellHeadTop(Texture2D tex, int cols, int rows, int col, int rowFromTop)
+        {
+            int cellW = tex.width / cols;
+            int cellH = tex.height / rows;
+            if (cellW <= 2 || cellH <= 2) return new Vector2(0f, 0.94f);
+
+            int x0 = col * cellW;
+            int y0 = (rows - 1 - rowFromTop) * cellH;
+            Color32[] pixels = null;
+            Texture2D tempRead = null;
+            RenderTexture prevRt = null;
+            RenderTexture tmpRt = null;
+
+            try
+            {
+                if (tex.isReadable)
+                {
+                    pixels = tex.GetPixels32();
+                }
+                else
+                {
+                    tmpRt = RenderTexture.GetTemporary(tex.width, tex.height, 0, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+                    Graphics.Blit(tex, tmpRt);
+                    prevRt = RenderTexture.active;
+                    RenderTexture.active = tmpRt;
+                    tempRead = new Texture2D(tex.width, tex.height, TextureFormat.RGBA32, false);
+                    tempRead.ReadPixels(new Rect(0, 0, tex.width, tex.height), 0, 0);
+                    tempRead.Apply(false, false);
+                    pixels = tempRead.GetPixels32();
+                }
+            }
+            catch
+            {
+                return new Vector2(0f, 0.94f);
+            }
+            finally
+            {
+                if (tmpRt != null)
+                {
+                    RenderTexture.active = prevRt;
+                    RenderTexture.ReleaseTemporary(tmpRt);
+                }
+                if (tempRead != null) Destroy(tempRead);
+            }
+
+            if (pixels == null || pixels.Length < tex.width * tex.height) return new Vector2(0f, 0.94f);
+
+            int topLy = -1;
+            for (int ly = cellH - 1; ly >= 0; ly--)
+            {
+                int rowOffset = (y0 + ly) * tex.width + x0;
+                for (int lx = 0; lx < cellW; lx++)
+                {
+                    if (pixels[rowOffset + lx].a > 32)
+                    {
+                        topLy = ly;
+                        break;
+                    }
+                }
+                if (topLy >= 0) break;
+            }
+            if (topLy < 0) return new Vector2(0f, 0.94f);
+
+            // Measure horizontal center of the head band (top 30% of visible character height)
+            int headBandMinY = Mathf.Max(0, topLy - Mathf.Max(4, (int)(cellH * 0.28f)));
+            int minX = cellW, maxX = -1;
+            for (int ly = topLy; ly >= headBandMinY; ly--)
+            {
+                int rowOffset = (y0 + ly) * tex.width + x0;
+                for (int lx = 0; lx < cellW; lx++)
+                {
+                    if (pixels[rowOffset + lx].a > 32)
+                    {
+                        if (lx < minX) minX = lx;
+                        if (lx > maxX) maxX = lx;
+                    }
+                }
+            }
+
+            float topRatio = Mathf.Clamp((topLy + 1f) / cellH, 0.55f, 1.0f);
+            float cxOffset = (maxX >= minX)
+                ? (((minX + maxX) * 0.5f) - (cellW - 1) * 0.5f) / cellW
+                : 0f;
+            cxOffset = Mathf.Clamp(cxOffset, -0.18f, 0.18f);
+            return new Vector2(cxOffset, topRatio);
+        }
+
         private void UpdateQuadVertices()
         {
             if (_quadMesh == null) return;

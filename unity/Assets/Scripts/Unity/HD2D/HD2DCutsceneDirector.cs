@@ -5,6 +5,7 @@ using RainbowEngine.Core.Models;
 using RainbowEngine.Core.Scripting;
 using RainbowEngine.Core.State;
 using UnityEngine;
+using UnityEngine.UI;
 
 namespace RainbowEngine.Unity.HD2D
 {
@@ -46,13 +47,59 @@ namespace RainbowEngine.Unity.HD2D
         private Dictionary<int, GameObject> _sceneNpcs;
         private Transform _dynamicParent;
 
+        private sealed class SC101EmoteBubble
+        {
+            public GameObject Root;
+            public RectTransform Rect;
+            public RawImage Image;
+            public Transform Anchor;
+            public HD2DBillboardSprite AnchorBillboard;
+            public float AnchorHeadHeight;
+            public Vector3 FallbackPos;
+            public float PhaseOffset;
+            public float CyclePeriod;
+            public float ActiveDuration;
+        }
+
+        private sealed class SC101Butterfly
+        {
+            public Transform Root;
+            public Vector3 Center;
+            public float RadiusX;
+            public float RadiusZ;
+            public float BaseY;
+            public float Speed;
+            public float Phase;
+            public float FlapSpeed;
+            public float BaseScale;
+        }
+
         private readonly Dictionary<int, CutsceneActorRef> _dynamicSprites = new Dictionary<int, CutsceneActorRef>();
         private readonly Dictionary<int, Coroutine> _npcPathCoroutines = new Dictionary<int, Coroutine>();
+        private readonly List<SC101EmoteBubble> _sc101Bubbles = new List<SC101EmoteBubble>();
+        private readonly List<SC101Butterfly> _sc101Butterflies = new List<SC101Butterfly>();
+        private GameObject _sc101AtmosphereRoot;
+        private Canvas _sc101BubbleCanvas;
+        private Canvas _montageFadeCanvas;
+        private Image _montageFadeImage;
+        private Coroutine _montageFadeCoroutine;
+        private Coroutine _sc101NpcLifeCoroutine;
+        private int _sc101MoveCount;
         private Coroutine _blockingCoroutine;
         private Coroutine _skyZoomCoroutine;
         private bool _fastForwardRequested;
 
         public bool IsBlockingCutscene => _blockingCoroutine != null;
+
+        private void OnEnable()
+        {
+            Canvas.willRenderCanvases += SyncSC101BubblesOnCanvasRender;
+        }
+
+        private void OnDisable()
+        {
+            Canvas.willRenderCanvases -= SyncSC101BubblesOnCanvasRender;
+        }
 
         public void Bind(
             HD2DPlayerController player,
@@ -68,6 +115,12 @@ namespace RainbowEngine.Unity.HD2D
             _state = state;
             _sceneNpcs = sceneNpcs;
             _dynamicParent = dynamicParent;
+            _sc101MoveCount = 0;
+
+            if (_state != null && _state.CurrentSceneId == 101 && _map != null)
+            {
+                SetupSC101PeacefulTownMontage();
+            }
         }
 
         public void ClearAll()
@@ -75,6 +128,9 @@ namespace RainbowEngine.Unity.HD2D
             StopAllCoroutines();
             _blockingCoroutine = null;
             _skyZoomCoroutine = null;
+            _montageFadeCoroutine = null;
+            _sc101NpcLifeCoroutine = null;
+            _sc101MoveCount = 0;
             _fastForwardRequested = false;
             _npcPathCoroutines.Clear();
 
@@ -83,6 +139,8 @@ namespace RainbowEngine.Unity.HD2D
                 if (kv.Value?.Root != null) Destroy(kv.Value.Root);
             }
             _dynamicSprites.Clear();
+
+            ClearSC101MontageVisuals();
 
             if (_player != null)
             {
@@ -95,28 +153,35 @@ namespace RainbowEngine.Unity.HD2D
 
         private void Update()
         {
-            if (_dynamicSprites.Count == 0) return;
             float now = Time.time;
-            foreach (var kv in _dynamicSprites)
+            if (_dynamicSprites.Count > 0)
             {
-                var actor = kv.Value;
-                if (actor?.Root == null) continue;
-                if (actor.BobAmpY <= 0f && Mathf.Abs(actor.DriftSpeedX) <= 0.0001f) continue;
+                foreach (var kv in _dynamicSprites)
+                {
+                    var actor = kv.Value;
+                    if (actor?.Root == null) continue;
+                    if (actor.BobAmpY <= 0f && Mathf.Abs(actor.DriftSpeedX) <= 0.0001f) continue;
 
-                float elapsed = now - actor.SpawnTime;
-                Vector3 pos = actor.BasePos;
-                if (Mathf.Abs(actor.DriftSpeedX) > 0.0001f)
-                {
-                    // Gentle bounded horizontal cloud drift
-                    pos.x += Mathf.Sin(elapsed * 0.28f + actor.BobPhase) * actor.DriftSpeedX * 3.4f;
+                    float elapsed = now - actor.SpawnTime;
+                    Vector3 pos = actor.BasePos;
+                    if (Mathf.Abs(actor.DriftSpeedX) > 0.0001f)
+                    {
+                        // Gentle bounded horizontal cloud drift
+                        pos.x += Mathf.Sin(elapsed * 0.28f + actor.BobPhase) * actor.DriftSpeedX * 3.4f;
+                    }
+                    if (actor.BobAmpY > 0f)
+                    {
+                        float bob = Mathf.Sin(elapsed * actor.BobFreq + actor.BobPhase) * actor.BobAmpY;
+                        pos.y += bob;
+                        pos.z += bob * 0.35f;
+                    }
+                    actor.Root.transform.position = pos;
                 }
-                if (actor.BobAmpY > 0f)
-                {
-                    float bob = Mathf.Sin(elapsed * actor.BobFreq + actor.BobPhase) * actor.BobAmpY;
-                    pos.y += bob;
-                    pos.z += bob * 0.35f;
-                }
-                actor.Root.transform.position = pos;
+            }
+
+            if (_sc101Bubbles.Count > 0 || _sc101Butterflies.Count > 0)
+            {
+                UpdateSC101LivingEnsemble(now);
             }
         }
 
@@ -322,6 +387,8 @@ namespace RainbowEngine.Unity.HD2D
             {
                 if (_player != null)
                 {
+                    bool isSC101ShotCut = _state != null && _state.CurrentSceneId == 101 && _sc101MoveCount > 0;
+                    _sc101MoveCount++;
                     _player.TeleportCutsceneTile(tx, ty, dir);
                     if (_state != null)
                     {
@@ -330,6 +397,10 @@ namespace RainbowEngine.Unity.HD2D
                         _state.PlayerDir = dir;
                     }
                     _cameraRig?.SnapToTarget();
+                    if (isSC101ShotCut)
+                    {
+                        TriggerSC101MontageFadeIn(0.46f);
+                    }
                 }
                 return;
             }
@@ -383,6 +454,19 @@ namespace RainbowEngine.Unity.HD2D
         {
             // Original RC1 runs at ~14 FPS (71ms/frame). Keep short flickers crisp and allow SC100 cloud-parting reveal (~4.5s max, Space to fast-forward).
             float sec = Mathf.Clamp(originalFrames * 0.055f, 0.04f, 4.5f);
+            bool isSC101InterShotDip = _state != null && _state.CurrentSceneId == 101 && originalFrames <= 4;
+            bool isSC101FinalFadeOut = _state != null && _state.CurrentSceneId == 101 && originalFrames >= 25;
+            if (isSC101InterShotDip)
+            {
+                // Give a brief, graceful cinema fade-out dip before the next montage shot snaps in!
+                sec = Mathf.Max(sec, 0.24f);
+                TriggerSC101MontageFadeOut(sec * 0.92f);
+            }
+            else if (isSC101FinalFadeOut)
+            {
+                // Hold the sunlit council/courtyard shot, then softly fade out right before SC102!
+                StartCoroutine(DelayedSC101FinalFadeOut(Mathf.Max(0.4f, sec - 0.50f), 0.46f));
+            }
             if (_blockingCoroutine != null) StopCoroutine(_blockingCoroutine);
             _fastForwardRequested = false;
             _blockingCoroutine = StartCoroutine(DelayRoutine(sec, onComplete));
@@ -1036,6 +1120,625 @@ namespace RainbowEngine.Unity.HD2D
                 if (int.TryParse(parts[0], out int r) && r > 0) rows = r;
                 if (int.TryParse(parts[1], out int c) && c > 0) cols = c;
             }
+        }
+
+        // =====================================================================
+        // SC101 (开场动画2：和平的亚辛大陆) — HD-2D Miniature Montage & Living Town
+        // =====================================================================
+
+        private void SetupSC101PeacefulTownMontage()
+        {
+            ClearSC101MontageVisuals();
+
+            // 1. Intimate handcrafted miniature diorama camera framing + safe edge margin (zero west-wall void!)
+            if (_cameraRig != null)
+            {
+                _cameraRig.SetCutscenePitchOverride(43f, snap: false);
+                _cameraRig.SetCutsceneDistanceOverride(17.8f, snap: false);
+                _cameraRig.SetCutsceneExtraEdgeMargin(1.6f, snap: true);
+            }
+
+            _sc101AtmosphereRoot = new GameObject("SC101_PeacefulTownEnsemble");
+            if (_dynamicParent != null) _sc101AtmosphereRoot.transform.SetParent(_dynamicParent, false);
+
+            // 2. Crisp pixel-art emote speech bubbles above conversing & happy villagers across all 3 montage shots:
+            //    0 = Music Note (♪), 1 = Warm Heart (♥), 2 = Friendly Chat Dots (···)
+            //    (Place garden chat bubble on back-row npc#4 so front-row npc#3's face is never occluded!)
+            SpawnSC101EmoteBubble(npcId: 4,  fallbackX: 10f, fallbackY: 15f, iconKind: 1, phaseOffset: 0.4f, cyclePeriod: 3.0f); // Garden path chat ♥
+            SpawnSC101EmoteBubble(npcId: 1,  fallbackX: 7f,  fallbackY: 12f, iconKind: 0, phaseOffset: 0.9f, cyclePeriod: 3.4f); // West cottage ♪
+            SpawnSC101EmoteBubble(npcId: 5,  fallbackX: 5f,  fallbackY: 24f, iconKind: 1, phaseOffset: 0.2f, cyclePeriod: 3.0f); // Dining cottage A ♥
+            SpawnSC101EmoteBubble(npcId: 6,  fallbackX: 6f,  fallbackY: 25f, iconKind: 2, phaseOffset: 1.4f, cyclePeriod: 3.0f); // Dining cottage B ···
+            SpawnSC101EmoteBubble(npcId: 8,  fallbackX: 10f, fallbackY: 25f, iconKind: 0, phaseOffset: 0.5f, cyclePeriod: 3.2f); // Hearth table ♪
+            SpawnSC101EmoteBubble(npcId: 9,  fallbackX: 11f, fallbackY: 26f, iconKind: 2, phaseOffset: 1.9f, cyclePeriod: 3.2f); // Hearth table ···
+            SpawnSC101EmoteBubble(npcId: 11, fallbackX: 30f, fallbackY: 10f, iconKind: 2, phaseOffset: 0.3f, cyclePeriod: 3.1f); // Royal council ···
+            SpawnSC101EmoteBubble(npcId: 12, fallbackX: 31f, fallbackY: 11f, iconKind: 0, phaseOffset: 1.6f, cyclePeriod: 3.1f); // Royal council ♪
+            SpawnSC101EmoteBubble(npcId: 13, fallbackX: 29f, fallbackY: 18f, iconKind: 1, phaseOffset: 0.9f, cyclePeriod: 3.4f); // East cottage ♥
+
+            // 3. Delicate fluttering pixel butterflies weaving over garden paths, fountains & palace courtyard
+            SpawnSC101Butterfly(tileX: 9.8f,  tileY: 14.2f, radiusX: 1.4f, radiusZ: 1.1f, baseY: 1.25f, speed: 1.15f, phase: 0.0f, tint: new Color(1.00f, 0.92f, 0.38f)); // Sunny gold
+            SpawnSC101Butterfly(tileX: 11.4f, tileY: 18.2f, radiusX: 1.6f, radiusZ: 1.2f, baseY: 1.35f, speed: 0.95f, phase: 1.7f, tint: new Color(1.00f, 0.80f, 0.90f)); // Sakura pink
+            SpawnSC101Butterfly(tileX: 14.5f, tileY: 19.0f, radiusX: 1.7f, radiusZ: 1.3f, baseY: 1.20f, speed: 1.05f, phase: 3.1f, tint: new Color(0.95f, 0.99f, 1.00f)); // Snow white (West fountain)
+            SpawnSC101Butterfly(tileX: 18.0f, tileY: 20.5f, radiusX: 1.8f, radiusZ: 1.2f, baseY: 1.30f, speed: 0.92f, phase: 4.4f, tint: new Color(1.00f, 0.92f, 0.42f)); // Sunny gold (Promenade)
+            SpawnSC101Butterfly(tileX: 22.5f, tileY: 19.0f, radiusX: 1.7f, radiusZ: 1.3f, baseY: 1.22f, speed: 1.12f, phase: 2.3f, tint: new Color(0.95f, 0.99f, 1.00f)); // Snow white (East fountain)
+            SpawnSC101Butterfly(tileX: 26.8f, tileY: 15.5f, radiusX: 1.5f, radiusZ: 1.1f, baseY: 1.28f, speed: 1.00f, phase: 5.2f, tint: new Color(1.00f, 0.82f, 0.92f)); // Sakura pink (East garden)
+
+            // 4. Sparkling sunlight glints dancing across BOTH blue courtyard fountains
+            SpawnSC101FountainSparkles("SC101_FountainSparkles_West", 14.5f, 19.0f);
+            SpawnSC101FountainSparkles("SC101_FountainSparkles_East", 22.5f, 19.0f);
+
+            // 5. Gentle sunlit morning sakura petals drifting across all 3 montage areas
+            SpawnSC101MorningPetals("SC101_MorningPetals_West", 9.0f, 18.0f);
+            SpawnSC101MorningPetals("SC101_MorningPetals_East", 25.0f, 14.0f);
+
+            // 6. Subtle organic NPC glances so conversing pairs feel alive instead of frozen statues
+            _sc101NpcLifeCoroutine = StartCoroutine(SC101NpcGentleLifeRoutine());
+        }
+
+        private void ClearSC101MontageVisuals()
+        {
+            if (_sc101NpcLifeCoroutine != null)
+            {
+                StopCoroutine(_sc101NpcLifeCoroutine);
+                _sc101NpcLifeCoroutine = null;
+            }
+            if (_montageFadeCoroutine != null)
+            {
+                StopCoroutine(_montageFadeCoroutine);
+                _montageFadeCoroutine = null;
+            }
+            if (_sc101AtmosphereRoot != null)
+            {
+                Destroy(_sc101AtmosphereRoot);
+                _sc101AtmosphereRoot = null;
+            }
+            if (_sc101BubbleCanvas != null)
+            {
+                Destroy(_sc101BubbleCanvas.gameObject);
+                _sc101BubbleCanvas = null;
+            }
+            if (_montageFadeCanvas != null)
+            {
+                Destroy(_montageFadeCanvas.gameObject);
+                _montageFadeCanvas = null;
+                _montageFadeImage = null;
+            }
+            _sc101Bubbles.Clear();
+            _sc101Butterflies.Clear();
+        }
+
+        private void EnsureMontageFadeOverlay()
+        {
+            if (_montageFadeCanvas != null && _montageFadeImage != null) return;
+            var go = new GameObject("SC101_MontageFadeCanvas");
+            go.transform.SetParent(transform, false);
+            var canvas = go.AddComponent<Canvas>();
+            canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+            // Strictly below letterbox film bars (which sit around 100+) so cinema bars stay solid!
+            canvas.sortingOrder = 45;
+
+            var imgGo = new GameObject("FadeCurtain");
+            imgGo.transform.SetParent(go.transform, false);
+            var rt = imgGo.AddComponent<RectTransform>();
+            rt.anchorMin = Vector2.zero;
+            rt.anchorMax = Vector2.one;
+            rt.offsetMin = Vector2.zero;
+            rt.offsetMax = Vector2.zero;
+            var img = imgGo.AddComponent<Image>();
+            img.color = new Color(0.06f, 0.05f, 0.08f, 0f);
+            img.raycastTarget = false;
+
+            _montageFadeCanvas = canvas;
+            _montageFadeImage = img;
+        }
+
+        private void TriggerSC101MontageFadeOut(float duration)
+        {
+            EnsureMontageFadeOverlay();
+            if (_montageFadeCoroutine != null) StopCoroutine(_montageFadeCoroutine);
+            _montageFadeCoroutine = StartCoroutine(MontageFadeRoutine(_montageFadeImage.color.a, 0.92f, duration));
+        }
+
+        private void TriggerSC101MontageFadeIn(float duration)
+        {
+            EnsureMontageFadeOverlay();
+            if (_montageFadeCoroutine != null) StopCoroutine(_montageFadeCoroutine);
+            _montageFadeImage.color = new Color(0.06f, 0.05f, 0.08f, 0.92f);
+            _montageFadeCoroutine = StartCoroutine(MontageFadeRoutine(0.92f, 0f, duration));
+        }
+
+        private IEnumerator DelayedSC101FinalFadeOut(float waitSeconds, float fadeDuration)
+        {
+            float t = 0f;
+            while (t < waitSeconds && !_fastForwardRequested)
+            {
+                t += Time.deltaTime;
+                yield return null;
+            }
+            if (!_fastForwardRequested)
+            {
+                TriggerSC101MontageFadeOut(fadeDuration);
+            }
+        }
+
+        private IEnumerator MontageFadeRoutine(float fromAlpha, float toAlpha, float duration)
+        {
+            float dur = Mathf.Max(0.05f, duration);
+            float t = 0f;
+            Color c = new Color(0.06f, 0.05f, 0.08f, fromAlpha);
+            while (t < dur && _montageFadeImage != null)
+            {
+                float u = Mathf.Clamp01(t / dur);
+                float ease = u * u * (3f - 2f * u);
+                c.a = Mathf.Lerp(fromAlpha, toAlpha, ease);
+                _montageFadeImage.color = c;
+                t += Time.deltaTime;
+                yield return null;
+            }
+            if (_montageFadeImage != null)
+            {
+                c.a = toAlpha;
+                _montageFadeImage.color = c;
+            }
+            _montageFadeCoroutine = null;
+        }
+
+        private Vector3 TileFloatToWorld(float tileX, float tileY, float y)
+        {
+            return new Vector3(tileX + 0.5f, y, (_map.Height - 1f - tileY) + 0.5f);
+        }
+
+        private void EnsureSC101BubbleCanvas()
+        {
+            if (_sc101BubbleCanvas != null) return;
+            var go = new GameObject("SC101_EmoteBubbleCanvas");
+            go.transform.SetParent(transform, false);
+            var canvas = go.AddComponent<Canvas>();
+            canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+            // Strictly below montage fade curtain (45) and letterbox film bars (100+)!
+            canvas.sortingOrder = 40;
+            _sc101BubbleCanvas = canvas;
+        }
+
+        private void SpawnSC101EmoteBubble(int npcId, float fallbackX, float fallbackY, int iconKind, float phaseOffset, float cyclePeriod)
+        {
+            if (_sc101AtmosphereRoot == null || _map == null) return;
+            EnsureSC101BubbleCanvas();
+
+            Vector3 fallbackBase = TileFloatToWorld(fallbackX, fallbackY, 1.25f);
+            Transform anchor = null;
+            HD2DBillboardSprite anchorBb = null;
+            float headHeight = 1.44f;
+            if (_sceneNpcs != null && _sceneNpcs.TryGetValue(npcId, out var npcGo) && npcGo != null)
+            {
+                anchor = npcGo.transform;
+                anchorBb = npcGo.GetComponent<HD2DBillboardSprite>();
+                if (anchorBb != null && anchorBb.WorldHeight > 0.2f) headHeight = anchorBb.WorldHeight;
+            }
+
+            var go = new GameObject($"SC101_EmoteBubble_{npcId}");
+            go.transform.SetParent(_sc101BubbleCanvas.transform, false);
+            var rt = go.AddComponent<RectTransform>();
+            rt.anchorMin = Vector2.zero;
+            rt.anchorMax = Vector2.zero;
+            rt.pivot = new Vector2(0.5f, 0f); // Bottom-center right at the bubble tail tip!
+            rt.sizeDelta = new Vector2(53f, 53f); // +10% larger (from 48px) for crisp readability at 720p!
+
+            var img = go.AddComponent<RawImage>();
+            img.texture = GetSharedEmoteBubbleTexture(iconKind);
+            img.raycastTarget = false;
+            go.SetActive(false);
+
+            _sc101Bubbles.Add(new SC101EmoteBubble
+            {
+                Root = go,
+                Rect = rt,
+                Image = img,
+                Anchor = anchor,
+                AnchorBillboard = anchorBb,
+                AnchorHeadHeight = headHeight,
+                FallbackPos = fallbackBase,
+                PhaseOffset = phaseOffset,
+                CyclePeriod = cyclePeriod,
+                ActiveDuration = 1.75f,
+            });
+        }
+
+        private void SpawnSC101Butterfly(float tileX, float tileY, float radiusX, float radiusZ, float baseY, float speed, float phase, Color tint)
+        {
+            if (_sc101AtmosphereRoot == null || _map == null) return;
+            Vector3 center = TileFloatToWorld(tileX, tileY, baseY);
+
+            var go = GameObject.CreatePrimitive(PrimitiveType.Quad);
+            go.name = $"SC101_Butterfly_{_sc101Butterflies.Count}";
+            var col = go.GetComponent<Collider>();
+            if (col != null) Destroy(col);
+            go.transform.SetParent(_sc101AtmosphereRoot.transform, false);
+            go.transform.position = center;
+            go.transform.rotation = Quaternion.Euler(43f, 0f, 0f);
+
+            var shader = Shader.Find("Universal Render Pipeline/Unlit") ?? Shader.Find("Sprites/Default");
+            var mat = new Material(shader) { name = "SC101_ButterflyMat" };
+            var tex = GetSharedButterflyTexture();
+            if (mat.HasProperty("_BaseMap")) mat.SetTexture("_BaseMap", tex);
+            if (mat.HasProperty("_MainTex")) mat.SetTexture("_MainTex", tex);
+            if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", tint);
+            if (mat.HasProperty("_Color")) mat.SetColor("_Color", tint);
+            if (mat.HasProperty("_Surface")) mat.SetFloat("_Surface", 1f);
+            if (mat.HasProperty("_Blend")) mat.SetFloat("_Blend", 0f);
+            if (mat.HasProperty("_SrcBlend")) mat.SetFloat("_SrcBlend", (float)UnityEngine.Rendering.BlendMode.SrcAlpha);
+            if (mat.HasProperty("_DstBlend")) mat.SetFloat("_DstBlend", (float)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
+            if (mat.HasProperty("_ZWrite")) mat.SetFloat("_ZWrite", 0f);
+            mat.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+            mat.renderQueue = 3130;
+
+            var mr = go.GetComponent<MeshRenderer>();
+            mr.sharedMaterial = mat;
+            mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            mr.receiveShadows = false;
+
+            _sc101Butterflies.Add(new SC101Butterfly
+            {
+                Root = go.transform,
+                Center = center,
+                RadiusX = radiusX,
+                RadiusZ = radiusZ,
+                BaseY = baseY,
+                Speed = speed,
+                Phase = phase,
+                FlapSpeed = 14f + (_sc101Butterflies.Count % 3) * 2.5f,
+                BaseScale = 0.42f,
+            });
+        }
+
+        private void SpawnSC101FountainSparkles(string name, float tileX, float tileY)
+        {
+            if (_sc101AtmosphereRoot == null || _map == null) return;
+            var go = new GameObject(name);
+            go.transform.SetParent(_sc101AtmosphereRoot.transform, false);
+            go.transform.position = TileFloatToWorld(tileX, tileY, 0.22f);
+
+            var ps = go.AddComponent<ParticleSystem>();
+            var main = ps.main;
+            main.loop = true;
+            main.startLifetime = new ParticleSystem.MinMaxCurve(0.65f, 1.35f);
+            main.startSpeed = new ParticleSystem.MinMaxCurve(0.05f, 0.20f);
+            main.startSize = new ParticleSystem.MinMaxCurve(0.22f, 0.44f);
+            main.maxParticles = 28;
+            main.simulationSpace = ParticleSystemSimulationSpace.World;
+            main.startColor = new ParticleSystem.MinMaxGradient(
+                new Color(1.35f, 1.50f, 1.60f, 0.95f),
+                new Color(1.50f, 1.45f, 1.10f, 0.95f));
+
+            var emission = ps.emission;
+            emission.rateOverTime = 16f;
+
+            var shape = ps.shape;
+            shape.shapeType = ParticleSystemShapeType.Box;
+            shape.scale = new Vector3(2.4f, 0.15f, 1.6f);
+
+            var col = ps.colorOverLifetime;
+            col.enabled = true;
+            var grad = new Gradient();
+            grad.SetKeys(
+                new[] { new GradientColorKey(Color.white, 0f), new GradientColorKey(new Color(0.75f, 0.96f, 1f), 1f) },
+                new[] { new GradientAlphaKey(0f, 0f), new GradientAlphaKey(0.95f, 0.35f), new GradientAlphaKey(0f, 1f) });
+            col.color = grad;
+
+            ConfigureSoftAdditiveParticleRenderer(go);
+        }
+
+        private void SpawnSC101MorningPetals(string name, float tileX, float tileY)
+        {
+            if (_sc101AtmosphereRoot == null || _map == null) return;
+            var go = new GameObject(name);
+            go.transform.SetParent(_sc101AtmosphereRoot.transform, false);
+            go.transform.position = TileFloatToWorld(tileX, tileY, 3.2f);
+
+            var ps = go.AddComponent<ParticleSystem>();
+            var main = ps.main;
+            main.loop = true;
+            main.startLifetime = new ParticleSystem.MinMaxCurve(3.6f, 5.8f);
+            main.startSpeed = new ParticleSystem.MinMaxCurve(0.15f, 0.35f);
+            main.startSize = new ParticleSystem.MinMaxCurve(0.14f, 0.24f);
+            main.maxParticles = 36;
+            main.simulationSpace = ParticleSystemSimulationSpace.World;
+            main.startColor = new ParticleSystem.MinMaxGradient(
+                new Color(1.00f, 0.84f, 0.90f, 0.88f),
+                new Color(1.00f, 0.97f, 0.82f, 0.85f));
+
+            var emission = ps.emission;
+            emission.rateOverTime = 7.5f;
+
+            var shape = ps.shape;
+            shape.shapeType = ParticleSystemShapeType.Box;
+            shape.scale = new Vector3(16f, 2.2f, 16f);
+
+            var vel = ps.velocityOverLifetime;
+            vel.enabled = true;
+            vel.x = new ParticleSystem.MinMaxCurve(0.32f, 0.65f);
+            vel.y = new ParticleSystem.MinMaxCurve(-0.35f, -0.15f);
+            vel.z = new ParticleSystem.MinMaxCurve(-0.22f, -0.08f);
+
+            var col = ps.colorOverLifetime;
+            col.enabled = true;
+            var grad = new Gradient();
+            grad.SetKeys(
+                new[] { new GradientColorKey(Color.white, 0f), new GradientColorKey(new Color(1f, 0.94f, 0.96f), 1f) },
+                new[] { new GradientAlphaKey(0f, 0f), new GradientAlphaKey(0.88f, 0.2f), new GradientAlphaKey(0.88f, 0.78f), new GradientAlphaKey(0f, 1f) });
+            col.color = grad;
+
+            ConfigureSoftAdditiveParticleRenderer(go);
+        }
+
+        private IEnumerator SC101NpcGentleLifeRoutine()
+        {
+            // Gentle living head-glances among chatting villager pairs so nobody looks frozen
+            var pairIds = new[] { 3, 4, 5, 6, 8, 9, 11, 12 };
+            int step = 0;
+            while (_state != null && _state.CurrentSceneId == 101)
+            {
+                yield return new WaitForSeconds(0.85f);
+                if (_sceneNpcs == null) continue;
+                int targetId = pairIds[step % pairIds.Length];
+                step++;
+                if (_sceneNpcs.TryGetValue(targetId, out var go) && go != null)
+                {
+                    var bb = go.GetComponent<HD2DBillboardSprite>();
+                    if (bb != null)
+                    {
+                        // Subtle lively breathing pulse by nudging localPosition slightly for a frame-cycle
+                        StartCoroutine(GentleTalkNodRoutine(go.transform));
+                    }
+                }
+            }
+        }
+
+        private static IEnumerator GentleTalkNodRoutine(Transform npc)
+        {
+            if (npc == null) yield break;
+            Vector3 p0 = npc.localPosition;
+            float dur = 0.28f;
+            float t = 0f;
+            while (t < dur && npc != null)
+            {
+                float hop = Mathf.Sin((t / dur) * Mathf.PI) * 0.085f;
+                npc.localPosition = new Vector3(p0.x, p0.y + hop, p0.z);
+                t += Time.deltaTime;
+                yield return null;
+            }
+            if (npc != null) npc.localPosition = p0;
+        }
+
+        private void SyncSC101BubblesOnCanvasRender()
+        {
+            if (_sc101Bubbles.Count == 0 || _sc101BubbleCanvas == null) return;
+            Camera cam = _cameraRig != null ? _cameraRig.GetComponent<Camera>() : Camera.main;
+            if (cam == null) cam = Camera.main;
+            if (cam == null) return;
+
+            float now = Time.time;
+            float scaleFactor = Mathf.Max(0.5f, _sc101BubbleCanvas.scaleFactor);
+            float canvasH = _sc101BubbleCanvas.pixelRect.height / scaleFactor;
+            float uiScale = Mathf.Max(0.5f, canvasH / 720f);
+
+            for (int i = 0; i < _sc101Bubbles.Count; i++)
+            {
+                var b = _sc101Bubbles[i];
+                if (b?.Root == null || b.Rect == null) continue;
+                float cycleT = (now + b.PhaseOffset) % b.CyclePeriod;
+                if (cycleT > b.ActiveDuration)
+                {
+                    if (b.Root.activeSelf) b.Root.SetActive(false);
+                    continue;
+                }
+
+                Vector3 headTop = b.AnchorBillboard != null
+                    ? b.AnchorBillboard.GetExactHeadTopWorldPos()
+                    : (b.Anchor != null
+                        ? b.Anchor.TransformPoint(new Vector3(0f, b.AnchorHeadHeight * 0.94f, 0f))
+                        : b.FallbackPos);
+                // Normalized viewport projection (0..1) is 100% invariant to DPI scaleFactor, CanvasScaler, and resolution!
+                Vector3 vp = cam.WorldToViewportPoint(headTop);
+                if (vp.z <= 0.1f || vp.x < -0.04f || vp.x > 1.04f || vp.y < 0.10f || vp.y > 0.89f)
+                {
+                    if (b.Root.activeSelf) b.Root.SetActive(false);
+                    continue;
+                }
+
+                if (!b.Root.activeSelf) b.Root.SetActive(true);
+                float u = cycleT / b.ActiveDuration;
+                float pop = u < 0.18f
+                    ? Mathf.Sin((u / 0.18f) * Mathf.PI * 0.62f) * 1.06f
+                    : (u > 0.80f ? Mathf.Clamp01((1f - u) / 0.20f) : 1.0f);
+                // Subtle gentle breathing bob (2px) from an identical pixel-equal gap right above each sprite's actual hair!
+                float bobPx = Mathf.Sin(cycleT * 4.5f) * 2.0f;
+
+                Vector2 anchor = new Vector2(vp.x, vp.y);
+                b.Rect.anchorMin = anchor;
+                b.Rect.anchorMax = anchor;
+                b.Rect.anchoredPosition = new Vector2(0f, (2f + bobPx) * uiScale);
+                b.Rect.localScale = Vector3.one * (uiScale * Mathf.Clamp(pop, 0f, 1.12f));
+                if (b.Image != null)
+                {
+                    float alpha = u < 0.12f ? (u / 0.12f) : (u > 0.80f ? (1f - u) / 0.20f : 1f);
+                    b.Image.color = new Color(1f, 1f, 1f, Mathf.Clamp01(alpha));
+                }
+            }
+        }
+
+        private void UpdateSC101LivingEnsemble(float now)
+        {
+            // 1. Update fluttering pixel butterflies (figure-8 flight + lively wing-flap)
+            for (int i = 0; i < _sc101Butterflies.Count; i++)
+            {
+                var bf = _sc101Butterflies[i];
+                if (bf?.Root == null) continue;
+                float t = now * bf.Speed + bf.Phase;
+                float ox = Mathf.Sin(t) * bf.RadiusX;
+                float oz = Mathf.Sin(t * 2f) * 0.55f * bf.RadiusZ;
+                float oy = Mathf.Sin(t * 3.1f + 0.6f) * 0.24f;
+                bf.Root.position = new Vector3(bf.Center.x + ox, bf.BaseY + oy, bf.Center.z + oz);
+
+                float flap = 0.28f + 0.72f * Mathf.Abs(Mathf.Sin(now * bf.FlapSpeed + bf.Phase));
+                bf.Root.localScale = new Vector3(bf.BaseScale * flap, bf.BaseScale, bf.BaseScale);
+            }
+        }
+
+        private static readonly Texture2D[] _sharedEmoteTextures = new Texture2D[3];
+        private static Texture2D _sharedButterflyTexture;
+
+        private static Texture2D GetSharedEmoteBubbleTexture(int kind)
+        {
+            int idx = Mathf.Clamp(kind, 0, 2);
+            if (_sharedEmoteTextures[idx] != null) return _sharedEmoteTextures[idx];
+
+            // Crisp 24x24 pixel-art JRPG speech bubble (indigo outline + cream-white fill + colorful icon)
+            const int S = 24;
+            var tex = new Texture2D(S, S, TextureFormat.RGBA32, false)
+            {
+                filterMode = FilterMode.Point,
+                wrapMode = TextureWrapMode.Clamp
+            };
+            Color clear = new Color(0f, 0f, 0f, 0f);
+            Color outline = new Color(0.18f, 0.20f, 0.34f, 1f);
+            Color fill = new Color(1.00f, 0.99f, 0.95f, 0.96f);
+            Color shade = new Color(0.88f, 0.90f, 0.96f, 0.96f);
+
+            for (int y = 0; y < S; y++)
+            {
+                for (int x = 0; x < S; x++)
+                {
+                    tex.SetPixel(x, y, clear);
+                }
+            }
+
+            // Rounded bubble body (x: 3..20, y: 6..21) + petite bottom pointer tail
+            for (int y = 6; y <= 21; y++)
+            {
+                for (int x = 3; x <= 20; x++)
+                {
+                    bool corner = (x == 3 || x == 20) && (y == 6 || y == 21);
+                    if (corner) continue;
+                    bool isBorder = (x == 3 || x == 20 || y == 6 || y == 21)
+                        || ((x == 4 || x == 19) && (y == 7 || y == 20));
+                    if (isBorder) tex.SetPixel(x, y, outline);
+                    else tex.SetPixel(x, y, y <= 8 ? shade : fill);
+                }
+            }
+            // Centered petite tail pointing straight down to the NPC's head (x = 11..12)
+            tex.SetPixel(10, 6, fill); tex.SetPixel(11, 6, fill); tex.SetPixel(12, 6, fill); tex.SetPixel(13, 6, fill);
+            tex.SetPixel(10, 5, outline); tex.SetPixel(11, 5, fill); tex.SetPixel(12, 5, fill); tex.SetPixel(13, 5, outline);
+            tex.SetPixel(10, 4, outline); tex.SetPixel(11, 4, fill); tex.SetPixel(12, 4, outline);
+            tex.SetPixel(11, 3, outline); tex.SetPixel(12, 3, outline);
+
+            if (idx == 0)
+            {
+                // Golden-Amber Eighth Music Note (♪)
+                Color note = new Color(0.96f, 0.62f, 0.08f, 1f);
+                Color hi = new Color(1.00f, 0.84f, 0.25f, 1f);
+                int[,] pts = {
+                    {8,10},{9,10},{10,10},{8,11},{9,11},{10,11},
+                    {10,12},{10,13},{10,14},{10,15},{10,16},{10,17},
+                    {11,17},{12,17},{13,18},{14,18},{15,18},
+                    {15,17},{15,16},{15,15},{15,14},{15,13},{15,12},
+                    {13,11},{14,11},{15,11},{13,12},{14,12}
+                };
+                for (int i = 0; i < pts.GetLength(0); i++)
+                    tex.SetPixel(pts[i, 0], pts[i, 1], i < 3 ? hi : note);
+            }
+            else if (idx == 1)
+            {
+                // Warm Rose-Coral Heart (♥)
+                Color heart = new Color(0.95f, 0.30f, 0.46f, 1f);
+                Color hi = new Color(1.00f, 0.68f, 0.76f, 1f);
+                int[,] rows = {
+                    {11, 12, 10},
+                    {10, 13, 11},
+                    {9,  14, 12},
+                    {8,  15, 13},
+                    {8,  15, 14},
+                    {8,  15, 15},
+                    {9,  10, 16},
+                    {13, 14, 16}
+                };
+                for (int i = 0; i < rows.GetLength(0); i++)
+                {
+                    for (int x = rows[i, 0]; x <= rows[i, 1]; x++)
+                        tex.SetPixel(x, rows[i, 2], heart);
+                }
+                tex.SetPixel(9, 15, hi); tex.SetPixel(10, 15, hi);
+            }
+            else
+            {
+                // Cheerful Sky-Blue 3 Chat Dots (···)
+                Color dot = new Color(0.20f, 0.56f, 0.92f, 1f);
+                int[] xs = { 7, 11, 15 };
+                for (int d = 0; d < xs.Length; d++)
+                {
+                    for (int dy = 13; dy <= 14; dy++)
+                        for (int dx = 0; dx <= 1; dx++)
+                            tex.SetPixel(xs[d] + dx, dy, dot);
+                }
+            }
+
+            tex.Apply(false, true);
+            _sharedEmoteTextures[idx] = tex;
+            return tex;
+        }
+
+        private static Texture2D GetSharedButterflyTexture()
+        {
+            if (_sharedButterflyTexture != null) return _sharedButterflyTexture;
+            // Crisp 16x16 dual-wing pixel butterfly (white base tinted per butterfly!)
+            const int S = 16;
+            var tex = new Texture2D(S, S, TextureFormat.RGBA32, false)
+            {
+                filterMode = FilterMode.Point,
+                wrapMode = TextureWrapMode.Clamp
+            };
+            Color clear = new Color(0f, 0f, 0f, 0f);
+            Color body = new Color(0.28f, 0.24f, 0.36f, 1f);
+            Color wing = new Color(1.00f, 1.00f, 1.00f, 0.96f);
+            Color rim = new Color(0.84f, 0.88f, 0.98f, 0.95f);
+
+            for (int y = 0; y < S; y++)
+                for (int x = 0; x < S; x++)
+                    tex.SetPixel(x, y, clear);
+
+            // Symmetric left & right upper + lower wings
+            string[] pat =
+            {
+                "................",
+                "................",
+                "..rrr......rrr..",
+                ".rwwwr....rwwwr.",
+                ".rwwwwr..rwwwwr.",
+                ".rwwwwwbbwwwwwr.",
+                "..rwwwwbbwwwwr..",
+                "...rrrbbbbbbb...",
+                "...rwwwbbwwwr...",
+                "..rwwwwbbwwwwr..",
+                "..rwwwr..rwwwr..",
+                "...rrr....rrr...",
+                ".......bb.......",
+                "................",
+                "................",
+                "................"
+            };
+            for (int y = 0; y < S; y++)
+            {
+                string row = pat[S - 1 - y];
+                for (int x = 0; x < S; x++)
+                {
+                    char c = row[x];
+                    if (c == 'b') tex.SetPixel(x, y, body);
+                    else if (c == 'w') tex.SetPixel(x, y, wing);
+                    else if (c == 'r') tex.SetPixel(x, y, rim);
+                }
+            }
+            tex.Apply(false, true);
+            _sharedButterflyTexture = tex;
+            return _sharedButterflyTexture;
         }
     }
 }
