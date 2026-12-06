@@ -432,7 +432,7 @@ namespace RainbowEngine.Unity.HD2D
                 if (m.Success && int.TryParse(m.Groups[1].Value, out var nid))
                 {
                     _npcObjects[nid] = child;
-                    child.GetComponent<HD2DBillboardSprite>()?.SetOcclusionSilhouette(true);
+                    child.GetComponent<HD2DBillboardSprite>()?.SetOcclusionSilhouette(false);
                 }
             }
         }

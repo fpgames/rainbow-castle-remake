@@ -12827,7 +12827,7 @@ MonoBehaviour:
   BillboardRollDegrees: 0
   EnableContactShadow: 1
   CastAndReceiveShadows: 1
-  EnableOcclusionSilhouette: 1
+  EnableOcclusionSilhouette: 0
   BlocksCharacterSilhouette: 1
 --- !u!1 &386373804
 GameObject:
@@ -13038,7 +13038,7 @@ MonoBehaviour:
   BillboardRollDegrees: 0
   EnableContactShadow: 1
   CastAndReceiveShadows: 1
-  EnableOcclusionSilhouette: 1
+  EnableOcclusionSilhouette: 0
   BlocksCharacterSilhouette: 1
 --- !u!1 &394131850
 GameObject:
@@ -18745,7 +18745,7 @@ MonoBehaviour:
   BillboardRollDegrees: 0
   EnableContactShadow: 1
   CastAndReceiveShadows: 1
-  EnableOcclusionSilhouette: 1
+  EnableOcclusionSilhouette: 0
   BlocksCharacterSilhouette: 1
 --- !u!1 &445238685
 GameObject:
@@ -27182,7 +27182,7 @@ MonoBehaviour:
   BillboardRollDegrees: 0
   EnableContactShadow: 1
   CastAndReceiveShadows: 1
-  EnableOcclusionSilhouette: 1
+  EnableOcclusionSilhouette: 0
   BlocksCharacterSilhouette: 1
 --- !u!1 &624637238
 GameObject:
@@ -28135,7 +28135,7 @@ MonoBehaviour:
   BillboardRollDegrees: 0
   EnableContactShadow: 1
   CastAndReceiveShadows: 1
-  EnableOcclusionSilhouette: 1
+  EnableOcclusionSilhouette: 0
   BlocksCharacterSilhouette: 1
 --- !u!1 &669642106
 GameObject:
@@ -28653,7 +28653,7 @@ MonoBehaviour:
   BillboardRollDegrees: 0
   EnableContactShadow: 1
   CastAndReceiveShadows: 1
-  EnableOcclusionSilhouette: 1
+  EnableOcclusionSilhouette: 0
   BlocksCharacterSilhouette: 1
 --- !u!1 &690004962
 GameObject:
@@ -32700,7 +32700,7 @@ MonoBehaviour:
   BillboardRollDegrees: 0
   EnableContactShadow: 1
   CastAndReceiveShadows: 1
-  EnableOcclusionSilhouette: 1
+  EnableOcclusionSilhouette: 0
   BlocksCharacterSilhouette: 1
 --- !u!1 &892995278
 GameObject:
@@ -33596,7 +33596,7 @@ MonoBehaviour:
   BillboardRollDegrees: 0
   EnableContactShadow: 1
   CastAndReceiveShadows: 1
-  EnableOcclusionSilhouette: 1
+  EnableOcclusionSilhouette: 0
   BlocksCharacterSilhouette: 1
 --- !u!1 &929682723
 GameObject:
@@ -36520,7 +36520,7 @@ MonoBehaviour:
   BillboardRollDegrees: 0
   EnableContactShadow: 1
   CastAndReceiveShadows: 1
-  EnableOcclusionSilhouette: 1
+  EnableOcclusionSilhouette: 0
   BlocksCharacterSilhouette: 1
 --- !u!43 &1069381024
 Mesh:
@@ -36964,7 +36964,7 @@ MonoBehaviour:
   BillboardRollDegrees: 0
   EnableContactShadow: 1
   CastAndReceiveShadows: 1
-  EnableOcclusionSilhouette: 1
+  EnableOcclusionSilhouette: 0
   BlocksCharacterSilhouette: 1
 --- !u!1 &1090526687
 GameObject:
@@ -39055,7 +39055,7 @@ MonoBehaviour:
   BillboardRollDegrees: 0
   EnableContactShadow: 1
   CastAndReceiveShadows: 1
-  EnableOcclusionSilhouette: 1
+  EnableOcclusionSilhouette: 0
   BlocksCharacterSilhouette: 1
 --- !u!1 &1205411274
 GameObject:
@@ -48126,7 +48126,7 @@ MonoBehaviour:
   BillboardRollDegrees: 0
   EnableContactShadow: 1
   CastAndReceiveShadows: 1
-  EnableOcclusionSilhouette: 1
+  EnableOcclusionSilhouette: 0
   BlocksCharacterSilhouette: 1
 --- !u!1 &1449664009
 GameObject:
@@ -49256,7 +49256,7 @@ MonoBehaviour:
   BillboardRollDegrees: 0
   EnableContactShadow: 1
   CastAndReceiveShadows: 1
-  EnableOcclusionSilhouette: 1
+  EnableOcclusionSilhouette: 0
   BlocksCharacterSilhouette: 1
 --- !u!21 &1501234997
 Material:
@@ -52200,7 +52200,7 @@ MonoBehaviour:
   BillboardRollDegrees: 0
   EnableContactShadow: 1
   CastAndReceiveShadows: 1
-  EnableOcclusionSilhouette: 1
+  EnableOcclusionSilhouette: 0
   BlocksCharacterSilhouette: 1
 --- !u!1 &1628703096
 GameObject:
@@ -53249,7 +53249,7 @@ MonoBehaviour:
   BillboardRollDegrees: 0
   EnableContactShadow: 1
   CastAndReceiveShadows: 1
-  EnableOcclusionSilhouette: 1
+  EnableOcclusionSilhouette: 0
   BlocksCharacterSilhouette: 1
 --- !u!1 &1675940182
 GameObject:
@@ -54489,7 +54489,7 @@ MonoBehaviour:
   BillboardRollDegrees: 0
   EnableContactShadow: 1
   CastAndReceiveShadows: 1
-  EnableOcclusionSilhouette: 1
+  EnableOcclusionSilhouette: 0
   BlocksCharacterSilhouette: 1
 --- !u!1 &1729229447
 GameObject:
@@ -55487,7 +55487,7 @@ MonoBehaviour:
   BillboardRollDegrees: 0
   EnableContactShadow: 1
   CastAndReceiveShadows: 1
-  EnableOcclusionSilhouette: 1
+  EnableOcclusionSilhouette: 0
   BlocksCharacterSilhouette: 1
 --- !u!1 &1776646700
 GameObject:
@@ -55608,7 +55608,7 @@ MonoBehaviour:
   BillboardRollDegrees: 0
   EnableContactShadow: 1
   CastAndReceiveShadows: 1
-  EnableOcclusionSilhouette: 1
+  EnableOcclusionSilhouette: 0
   BlocksCharacterSilhouette: 1
 --- !u!1 &1780756716
 GameObject:
@@ -56868,7 +56868,7 @@ MonoBehaviour:
   BillboardRollDegrees: 0
   EnableContactShadow: 1
   CastAndReceiveShadows: 1
-  EnableOcclusionSilhouette: 1
+  EnableOcclusionSilhouette: 0
   BlocksCharacterSilhouette: 1
 --- !u!21 &1843710257
 Material:
