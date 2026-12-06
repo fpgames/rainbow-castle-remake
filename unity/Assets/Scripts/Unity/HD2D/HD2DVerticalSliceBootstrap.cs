@@ -809,6 +809,7 @@ namespace RainbowEngine.Unity.HD2D
                     _currentYield = y;
                     _ui.BlackNarrationOverlay?.Hide();
                     _ui.ShowDialogue(y, _scene);
+                    _cutsceneDirector?.OnDialogueShown(y);
                     return;
                 }
             }

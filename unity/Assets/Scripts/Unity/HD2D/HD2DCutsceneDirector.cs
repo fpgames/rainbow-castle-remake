@@ -99,6 +99,7 @@ namespace RainbowEngine.Unity.HD2D
         private Coroutine _sc103SiegeRumbleCoroutine;
         private int _sc101MoveCount;
         private int _sc103FireSpawnCount;
+        private int _sc104SerialCount;
         private int _sc102RainbowSpawnCount;
         private bool _sc102ShatterTriggered;
         private ParticleSystem _sc102RainbowSparklesPs;
@@ -136,6 +137,7 @@ namespace RainbowEngine.Unity.HD2D
             _dynamicParent = dynamicParent;
             _sc101MoveCount = 0;
             _sc103FireSpawnCount = 0;
+            _sc104SerialCount = 0;
             _sc102RainbowSpawnCount = 0;
             _sc102ShatterTriggered = false;
             _sc102RainbowSparklesPs = null;
@@ -155,6 +157,10 @@ namespace RainbowEngine.Unity.HD2D
             {
                 SetupSC103ChaosMontage();
             }
+            else if (_state != null && _state.CurrentSceneId == 104 && _map != null)
+            {
+                SetupSC104PalaceCommission();
+            }
         }
 
         public void ClearAll()
@@ -168,6 +174,7 @@ namespace RainbowEngine.Unity.HD2D
             _sc102StormLightningCoroutine = null;
             _sc101MoveCount = 0;
             _sc103FireSpawnCount = 0;
+            _sc104SerialCount = 0;
             _sc102RainbowSpawnCount = 0;
             ClearSC103SiegeFires();
             _sc102ShatterTriggered = false;
@@ -680,6 +687,12 @@ namespace RainbowEngine.Unity.HD2D
             {
                 if (blocksScript) onComplete?.Invoke();
                 return;
+            }
+
+            if (_state != null && _state.CurrentSceneId == 104 && actorId == 0)
+            {
+                _sc104SerialCount++;
+                OnSC104AdaMarchStarted(_sc104SerialCount);
             }
 
             if (blocksScript)
@@ -3193,6 +3206,375 @@ namespace RainbowEngine.Unity.HD2D
                 _cameraRig?.TriggerCutsceneShake(0.10f, 0.30f);
                 yield return new WaitForSeconds(3.2f);
             }
+        }
+
+        // =====================================================================
+        // SC104 (开场动画5：彩虹城堡王宫·阿达领命) — Sword of Convallaria Royal Sanctuary Ceremony
+        // Solemn throne-room framing (zero right-edge void), 6 NeoPixel sacred palace braziers,
+        // cathedral God Rays, golden star-dust motes, 4 honor guards, and Ada's golden Oath Aura!
+        // =====================================================================
+
+        /// <summary>
+        /// Called by HD2DVerticalSliceBootstrap whenever a dialogue line displays during a cutscene.
+        /// Drives SC104 solemn royal gestures & Ada's Sword of Convallaria golden Oath Aura!
+        /// </summary>
+        public void OnDialogueShown(ScriptYield yieldData)
+        {
+            if (yieldData == null || _state == null || _state.CurrentSceneId != 104) return;
+            if (yieldData.SpeakerId == 1)
+            {
+                if (_sceneNpcs != null && _sceneNpcs.TryGetValue(1, out var kingGo) && kingGo != null)
+                    StartCoroutine(GentleTalkNodRoutine(kingGo.transform));
+                if (_sceneNpcs != null && _sceneNpcs.TryGetValue(2, out var chanGo) && chanGo != null)
+                    chanGo.GetComponent<HD2DBillboardSprite>()?.SetDirection(3);
+            }
+            else if (!string.IsNullOrEmpty(yieldData.Text) && yieldData.Text.Contains("阿达领命"))
+            {
+                if (_player != null)
+                {
+                    StartCoroutine(GentleTalkNodRoutine(_player.transform));
+                    StartCoroutine(TriggerSC104AdaOathAuraRoutine(_player.transform.position));
+                }
+            }
+        }
+
+        private void SetupSC104PalaceCommission()
+        {
+            ClearSC101MontageVisuals();
+            ClearSC103SiegeFires();
+
+            // 1. Intimate majestic Royal Throne Room framing (tight close-up + safe edge margin eliminates right-side black wall void!)
+            if (_cameraRig != null)
+            {
+                _cameraRig.SetCutscenePitchOverride(41f, snap: false);
+                _cameraRig.SetCutsceneDistanceOverride(16.2f, snap: false);
+                _cameraRig.SetCutsceneExtraEdgeMargin(2.4f, snap: true);
+                _cameraRig.SetCutsceneLookOverride(TileFloatToWorld(28.5f, 9.4f, 0.55f), snap: true);
+            }
+
+            _sc101AtmosphereRoot = new GameObject("SC104_RoyalPalaceCeremony");
+            if (_dynamicParent != null) _sc101AtmosphereRoot.transform.SetParent(_dynamicParent, false);
+
+            // 2. 6 Carved Stone Palace Braziers with Dual-Pass HDR NeoPixel Golden Ceremonial Flames + Flickering Warm-Gold Light Pools
+            //    Symmetrically perched atop the flanking colonnade stone pillars along the Royal Red Carpet!
+            Vector2[] brazierTiles =
+            {
+                new Vector2(27.25f,  5.9f), // Throne dais left
+                new Vector2(30.75f,  5.9f), // Throne dais right
+                new Vector2(27.25f,  9.5f), // Mid-hall left
+                new Vector2(30.75f,  9.5f), // Mid-hall right
+                new Vector2(27.25f, 12.9f), // Entrance colonnade left
+                new Vector2(30.75f, 12.9f), // Entrance colonnade right
+            };
+            for (int i = 0; i < brazierTiles.Length; i++)
+            {
+                SpawnSC104PalaceBrazier(brazierTiles[i].x, brazierTiles[i].y, i);
+            }
+
+            // 3. 4 Ceremonial Royal Palace Guards (HD/sprite/13) standing cleanly at attention along the Red Carpet corridor
+            SpawnSC104HonorGuard("SC104_Guard_NW", 28,  8, dir: 1); // Facing East (inward)
+            SpawnSC104HonorGuard("SC104_Guard_NE", 30,  8, dir: 3); // Facing West (inward)
+            SpawnSC104HonorGuard("SC104_Guard_SW", 28, 11, dir: 1); // Facing East (inward)
+            SpawnSC104HonorGuard("SC104_Guard_SE", 30, 11, dir: 3); // Facing West (inward)
+
+            // 4. 3 Whisper-Soft Slanted Sword of Convallaria Cathedral God Rays + Golden NeoPixel Dust Motes
+            SpawnSC104CathedralGodRays();
+            SpawnSC104SanctuaryGoldDust();
+
+            // 5. Crisp solemn head-aligned exclamation / crown-focus aura on King when commissioning
+            TriggerSC101MontageFadeIn(0.55f);
+        }
+
+        private void OnSC104AdaMarchStarted(int marchIndex)
+        {
+            if (_cameraRig == null || _map == null) return;
+            if (marchIndex == 1)
+            {
+                // Entering the Royal Hall: gently glide camera up the red carpet and push in toward the Throne Dais!
+                if (_skyZoomCoroutine != null) StopCoroutine(_skyZoomCoroutine);
+                _skyZoomCoroutine = StartCoroutine(RunSC104CameraMoveRoutine(
+                    fromLook: TileFloatToWorld(28.5f, 9.4f, 0.55f),
+                    toLook: TileFloatToWorld(28.8f, 7.6f, 0.60f),
+                    fromDist: 16.2f,
+                    toDist: 14.0f,
+                    duration: 2.6f,
+                    fadeOutAtEnd: false));
+            }
+            else if (marchIndex == 2)
+            {
+                // Departing on the quest: dignified pull-back + silky fade-out into "阿达追踪宝石下落" narration!
+                if (_skyZoomCoroutine != null) StopCoroutine(_skyZoomCoroutine);
+                _skyZoomCoroutine = StartCoroutine(RunSC104CameraMoveRoutine(
+                    fromLook: TileFloatToWorld(28.8f, 7.6f, 0.60f),
+                    toLook: TileFloatToWorld(28.5f, 10.6f, 0.55f),
+                    fromDist: 14.0f,
+                    toDist: 16.0f,
+                    duration: 2.1f,
+                    fadeOutAtEnd: true));
+            }
+        }
+
+        private IEnumerator RunSC104CameraMoveRoutine(
+            Vector3 fromLook,
+            Vector3 toLook,
+            float fromDist,
+            float toDist,
+            float duration,
+            bool fadeOutAtEnd)
+        {
+            float t = 0f;
+            bool fadeTriggered = false;
+            while (t < duration && _cameraRig != null)
+            {
+                float u = Mathf.Clamp01(t / duration);
+                float ease = u * u * (3f - 2f * u);
+                _cameraRig.SetCutsceneLookOverride(Vector3.Lerp(fromLook, toLook, ease), snap: false);
+                _cameraRig.SetCutsceneDistanceOverride(Mathf.Lerp(fromDist, toDist, ease), snap: false);
+                if (fadeOutAtEnd && !fadeTriggered && u >= 0.70f)
+                {
+                    fadeTriggered = true;
+                    TriggerSC101MontageFadeOut(0.55f);
+                }
+                t += Time.deltaTime;
+                yield return null;
+            }
+            if (_cameraRig != null)
+            {
+                _cameraRig.SetCutsceneLookOverride(toLook, snap: false);
+                _cameraRig.SetCutsceneDistanceOverride(toDist, snap: false);
+            }
+            _skyZoomCoroutine = null;
+        }
+
+        private void SpawnSC104PalaceBrazier(float tileX, float tileY, int index)
+        {
+            if (_sc101AtmosphereRoot == null || _map == null) return;
+            var root = new GameObject($"SC104_PalaceBrazier_{index}");
+            root.transform.SetParent(_sc101AtmosphereRoot.transform, false);
+            // Sit atop the 0.90m stone colonnade pillars framing the royal red carpet!
+            root.transform.position = TileFloatToWorld(tileX, tileY, 0.92f);
+
+            // 1) Carved Stone Palace Brazier billboard (HD BattleArt CastleCourtyard prop)
+            var brazierTex = Resources.Load<Texture2D>("BattleArt/CastleCourtyard/arena_prop_brazier");
+            if (brazierTex != null)
+            {
+                var propGo = new GameObject("StoneBrazier");
+                propGo.transform.SetParent(root.transform, false);
+                propGo.transform.localPosition = Vector3.zero;
+                var bb = propGo.AddComponent<HD2DBillboardSprite>();
+                bb.CastAndReceiveShadows = false;
+                bb.EnableContactShadow = false;
+                bb.Initialize(0, 0, "StoneBrazier", "BattleArt/CastleCourtyard/arena_prop_brazier", 1, 1);
+                bb.SetWorldSize(0.76f, 0.76f);
+            }
+
+            // 2) Crisp Sword of Convallaria Dual-Pass HDR NeoPixel Ceremonial Golden Flame atop the brazier bowl!
+            var flameAnchor = new GameObject("CeremonialFlameAnchor");
+            flameAnchor.transform.SetParent(root.transform, false);
+            flameAnchor.transform.localPosition = new Vector3(0f, 0.44f, -0.04f);
+            flameAnchor.transform.localScale = Vector3.one * 0.48f;
+            AttachSC103NeoPixelSiegeFire(flameAnchor.transform, 100 + index);
+
+            // 3) Warm-Gold Flickering Royal Torchlight Point Pool (every brazier illuminates throne & colonnade!)
+            var lgo = new GameObject($"SC104_BrazierLight_{index}");
+            lgo.transform.SetParent(root.transform, false);
+            lgo.transform.localPosition = new Vector3(0f, 0.85f, 0f);
+            var l = lgo.AddComponent<Light>();
+            l.type = LightType.Point;
+            l.color = new Color(1.00f, 0.74f, 0.34f); // Regal warm sunlit-amber torchlight
+            l.range = 7.2f;
+            l.intensity = 3.2f;
+            l.shadows = LightShadows.None;
+            var flicker = lgo.AddComponent<HD2DLanternFlicker>();
+            flicker.BaseIntensity = 3.2f;
+            flicker.Amplitude = 0.14f;
+            flicker.Speed = 4.6f + (index % 3) * 0.6f;
+            flicker.PhaseOffset = index * 1.15f;
+        }
+
+        private void SpawnSC104HonorGuard(string name, int tileX, int tileY, int dir)
+        {
+            if (_sc101AtmosphereRoot == null || _map == null) return;
+            var go = new GameObject(name);
+            go.transform.SetParent(_sc101AtmosphereRoot.transform, false);
+            go.transform.position = HD2DMapBuilder.TileToWorld(tileX, tileY, _map.Height, 0.01f);
+            var bb = go.AddComponent<HD2DBillboardSprite>();
+            bb.Initialize(13, dir, name, null, 2, 4);
+            bb.SetDirection(dir);
+            bb.IsWalking = false;
+        }
+
+        private void SpawnSC104CathedralGodRays()
+        {
+            if (_sc101AtmosphereRoot == null || _map == null) return;
+            var godRayShader = Resources.Load<Shader>("Shaders/NeoPixelGodRay")
+                ?? Shader.Find("RainbowEngine/NeoPixelGodRay");
+            if (godRayShader == null) return;
+
+            var rayMat = new Material(godRayShader) { name = "SC104_RoyalCathedralGodRayMat" };
+            rayMat.SetColor("_BaseColor", new Color(1.00f, 0.92f, 0.68f, 0.095f));
+            rayMat.SetFloat("_ShimmerSpeed", 0.24f);
+            rayMat.SetFloat("_Softness", 2.75f);
+            rayMat.renderQueue = 3075;
+
+            Vector3[] rayWorldPoints =
+            {
+                TileFloatToWorld(28.2f,  6.2f, 3.8f),
+                TileFloatToWorld(29.4f,  8.6f, 3.9f),
+                TileFloatToWorld(28.8f, 11.4f, 3.8f),
+            };
+            for (int i = 0; i < rayWorldPoints.Length; i++)
+            {
+                var beam = GameObject.CreatePrimitive(PrimitiveType.Quad);
+                beam.name = $"SC104_CathedralGodRay_{i}";
+                beam.transform.SetParent(_sc101AtmosphereRoot.transform, false);
+                beam.transform.position = rayWorldPoints[i];
+                beam.transform.rotation = Quaternion.Euler(30f, 0f, -24f);
+                beam.transform.localScale = new Vector3(2.9f + (i == 0 ? 0.6f : 0f), 10.5f, 1f);
+                var col = beam.GetComponent<Collider>();
+                if (col != null) Destroy(col);
+                var mr = beam.GetComponent<MeshRenderer>();
+                mr.sharedMaterial = rayMat;
+                mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                mr.receiveShadows = false;
+            }
+        }
+
+        private void SpawnSC104SanctuaryGoldDust()
+        {
+            if (_sc101AtmosphereRoot == null || _map == null) return;
+            var go = new GameObject("SC104_SanctuaryGoldDust");
+            go.transform.SetParent(_sc101AtmosphereRoot.transform, false);
+            go.transform.position = TileFloatToWorld(29.0f, 8.5f, 2.2f);
+
+            var ps = go.AddComponent<ParticleSystem>();
+            var main = ps.main;
+            main.loop = true;
+            main.prewarm = true;
+            main.startLifetime = new ParticleSystem.MinMaxCurve(2.8f, 4.8f);
+            main.startSpeed = new ParticleSystem.MinMaxCurve(0.05f, 0.16f);
+            main.startSize = new ParticleSystem.MinMaxCurve(0.10f, 0.22f);
+            main.maxParticles = 36;
+            main.simulationSpace = ParticleSystemSimulationSpace.World;
+            main.startColor = new ParticleSystem.MinMaxGradient(
+                new Color(1.65f, 1.42f, 0.72f, 0.85f),
+                new Color(1.55f, 1.55f, 1.15f, 0.80f));
+
+            var em = ps.emission;
+            em.rateOverTime = 10f;
+
+            var shape = ps.shape;
+            shape.shapeType = ParticleSystemShapeType.Box;
+            shape.scale = new Vector3(7.5f, 2.8f, 9.5f);
+
+            var vel = ps.velocityOverLifetime;
+            vel.enabled = true;
+            vel.x = new ParticleSystem.MinMaxCurve(0.08f, 0.22f);
+            vel.y = new ParticleSystem.MinMaxCurve(-0.18f, -0.06f);
+            vel.z = new ParticleSystem.MinMaxCurve(-0.06f, 0.06f);
+
+            var col = ps.colorOverLifetime;
+            col.enabled = true;
+            var grad = new Gradient();
+            grad.SetKeys(
+                new[] { new GradientColorKey(Color.white, 0f), new GradientColorKey(new Color(1f, 0.92f, 0.65f), 1f) },
+                new[] { new GradientAlphaKey(0f, 0f), new GradientAlphaKey(0.90f, 0.30f), new GradientAlphaKey(0f, 1f) });
+            col.color = grad;
+
+            ConfigureNeoPixelStarParticleRenderer(go, renderQueue: 3144);
+        }
+
+        private IEnumerator TriggerSC104AdaOathAuraRoutine(Vector3 adaWorldPos)
+        {
+            if (_sc101AtmosphereRoot == null) yield break;
+
+            // 1) Crisp Sword of Convallaria NeoPixel golden rising star-sparks around Captain Ada!
+            var sparkGo = new GameObject("SC104_AdaOathSparks");
+            sparkGo.transform.SetParent(_sc101AtmosphereRoot.transform, false);
+            sparkGo.transform.position = adaWorldPos + new Vector3(0f, 0.35f, 0f);
+            var ps = sparkGo.AddComponent<ParticleSystem>();
+            var main = ps.main;
+            main.loop = false;
+            main.duration = 1.6f;
+            main.startLifetime = new ParticleSystem.MinMaxCurve(0.85f, 1.45f);
+            main.startSpeed = new ParticleSystem.MinMaxCurve(0.45f, 1.25f);
+            main.startSize = new ParticleSystem.MinMaxCurve(0.18f, 0.36f);
+            main.maxParticles = 28;
+            main.simulationSpace = ParticleSystemSimulationSpace.World;
+            main.startColor = new ParticleSystem.MinMaxGradient(
+                new Color(1.85f, 1.55f, 0.62f, 1f),
+                new Color(1.35f, 1.68f, 1.85f, 1f));
+            var em = ps.emission;
+            em.rateOverTime = 0f;
+            em.SetBursts(new[] { new ParticleSystem.Burst(0f, 22) });
+            var shape = ps.shape;
+            shape.shapeType = ParticleSystemShapeType.Circle;
+            shape.radius = 0.45f;
+            var vel = ps.velocityOverLifetime;
+            vel.enabled = true;
+            vel.x = new ParticleSystem.MinMaxCurve(-0.12f, 0.12f);
+            vel.y = new ParticleSystem.MinMaxCurve(0.65f, 1.45f);
+            vel.z = new ParticleSystem.MinMaxCurve(-0.12f, 0.12f);
+            var col = ps.colorOverLifetime;
+            col.enabled = true;
+            var grad = new Gradient();
+            grad.SetKeys(
+                new[] { new GradientColorKey(Color.white, 0f), new GradientColorKey(new Color(1f, 0.90f, 0.55f), 1f) },
+                new[] { new GradientAlphaKey(1f, 0f), new GradientAlphaKey(0.85f, 0.45f), new GradientAlphaKey(0f, 1f) });
+            col.color = grad;
+            ConfigureNeoPixelStarParticleRenderer(sparkGo, renderQueue: 3144);
+            Destroy(sparkGo, 2.6f);
+
+            // 2) Dignified expanding NeoPixel golden arcane oath ring around Ada's feet on the red carpet!
+            var ringTex = Resources.Load<Texture2D>("HD/vfx/neopixel_magic_ring");
+            var shader = Shader.Find("Universal Render Pipeline/Unlit")
+                ?? Shader.Find("Universal Render Pipeline/Particles/Unlit")
+                ?? Shader.Find("Sprites/Default");
+            if (ringTex == null || shader == null) yield break;
+            ringTex.filterMode = FilterMode.Point;
+            ringTex.wrapMode = TextureWrapMode.Clamp;
+
+            var ringMat = new Material(shader) { name = "SC104_AdaOathRingMat" };
+            if (ringMat.HasProperty("_BaseMap")) ringMat.SetTexture("_BaseMap", ringTex);
+            if (ringMat.HasProperty("_MainTex")) ringMat.SetTexture("_MainTex", ringTex);
+            if (ringMat.HasProperty("_Surface")) ringMat.SetFloat("_Surface", 1f);
+            if (ringMat.HasProperty("_Blend")) ringMat.SetFloat("_Blend", 2f);
+            if (ringMat.HasProperty("_SrcBlend")) ringMat.SetFloat("_SrcBlend", (float)UnityEngine.Rendering.BlendMode.SrcAlpha);
+            if (ringMat.HasProperty("_DstBlend")) ringMat.SetFloat("_DstBlend", (float)UnityEngine.Rendering.BlendMode.One);
+            if (ringMat.HasProperty("_ZWrite")) ringMat.SetFloat("_ZWrite", 0f);
+            ringMat.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+            ringMat.renderQueue = 3136;
+
+            var q = GameObject.CreatePrimitive(PrimitiveType.Quad);
+            q.name = "SC104_AdaOathRing";
+            q.transform.SetParent(_sc101AtmosphereRoot.transform, false);
+            q.transform.position = adaWorldPos + new Vector3(0f, 0.10f, 0f);
+            q.transform.rotation = Quaternion.Euler(90f, 0f, 0f);
+            var qCol = q.GetComponent<Collider>();
+            if (qCol != null) Destroy(qCol);
+            var mr = q.GetComponent<MeshRenderer>();
+            mr.sharedMaterial = ringMat;
+            mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            mr.receiveShadows = false;
+
+            float dur = 0.85f;
+            float t = 0f;
+            while (t < dur && q != null)
+            {
+                float u = Mathf.Clamp01(t / dur);
+                float ease = 1f - Mathf.Pow(1f - u, 2.4f);
+                float fade = Mathf.Sin(u * Mathf.PI);
+                float sz = Mathf.Lerp(0.85f, 3.2f, ease);
+                q.transform.localScale = new Vector3(sz, sz, 1f);
+                q.transform.rotation = Quaternion.Euler(90f, u * 48f, 0f);
+                var c = new Color(1.85f, 1.52f, 0.65f, 0.80f * fade);
+                if (ringMat.HasProperty("_BaseColor")) ringMat.SetColor("_BaseColor", c);
+                if (ringMat.HasProperty("_Color")) ringMat.SetColor("_Color", c);
+                t += Time.deltaTime;
+                yield return null;
+            }
+            if (ringMat != null) Destroy(ringMat);
+            if (q != null) Destroy(q);
         }
     }
 }
