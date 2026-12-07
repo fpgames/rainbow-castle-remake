@@ -207,7 +207,7 @@ node tools/audio/build_harken_project.mjs
 
 为保证开源克隆速度与 GitHub 仓库健康度，本仓库已做好完整的 `.gitignore`、`.gitattributes` 分层，并通过 [`.lfsconfig`](.lfsconfig) 接入开源的 [`fpgames/fp-super-lfs`](https://github.com/fpgames/fp-super-lfs) 阿里云 OSS 直连加速：
 
-- **零配置免登录拉取**：公开克隆与 `git lfs pull` 自动通过 `.lfsconfig` 匿名直连 OSS 预签名下载，无需额外配置或登录；维护者向仓库推送新增 LFS 二进制对象时，按提示填写一次 GitHub 用户名与 Personal Access Token 即可完成权限校验并直传 OSS。
+- **零配置免登录拉取 & 外部 Fork 安全提交 LFS**：公开克隆与 `git lfs pull` 自动通过 `.lfsconfig` 匿名直连 OSS 预签名下载，无需额外配置或登录；外部 Fork 贡献者提交包含新增 LFS 资源的 PR 时，只需在首次推送时输入 GitHub 用户名和只读 PAT 核验 Fork 身份，资源会自动上传到隔离暂存区，待维护者 Approve / 打标 `lfs-approved` / 合并 PR 后由 GitHub Actions 自动校验 SHA-256 并转正入正式库（详见 [`CONTRIBUTING.md`](CONTRIBUTING.md)）。
 - **纳入 Git LFS 追踪**：原生库（`*.so`、`*.dll`、`*.dylib`、`*.a`、`*.bc`）、音频（`*.wav`、`*.ogg`、`*.mid` 及 `GeneratedPacks/**/*.bytes`）、图片与动图（`*.png`、`*.jpg`、`*.webp`）、字体（`*.otf`）、Effekseer 二进制资源（`*.efkefc`、`*.efkmodel`）与归档（`*.jar`）。
 - **README 展示图直存 Git**：`README.md` 首页展示的 4 张封面图及 `docs/assets/**` 在 `.gitattributes` 中排除出 LFS，直接存为普通 Git 对象，确保 GitHub 网页版原生渲染不裂图。
 - **已排除在仓库之外（`.gitignore`）**：
