@@ -674,10 +674,33 @@ namespace RainbowEngine.Unity.Battle
             public float BaseAlpha;
         }
 
+        private enum MeshWaveMode
+        {
+            CanopyRustle,
+            BottomPinnedFoliage,
+            TopPinnedBanner,
+        }
+
+        private sealed class AmbientMeshWaveEntry
+        {
+            public Mesh Mesh;
+            public Vector3[] BaseVerts;
+            public Vector3[] WorkVerts;
+            public Vector2[] Uvs;
+            public float[] Weights;
+            public MeshWaveMode Mode;
+            public float AmpX;
+            public float AmpY;
+            public float AmpZ;
+            public float Freq;
+            public float Phase;
+        }
+
         private readonly List<AmbientScrollLayer> _ambientScrollLayers = new();
         private readonly List<AmbientBirdEntry> _ambientBirds = new();
         private readonly List<AmbientSwayEntry> _ambientSways = new();
         private readonly List<AmbientRiftPulse> _ambientRiftPulses = new();
+        private readonly List<AmbientMeshWaveEntry> _ambientMeshWaves = new();
 
         private void ClearAmbientMotion()
         {
@@ -685,6 +708,7 @@ namespace RainbowEngine.Unity.Battle
             _ambientBirds.Clear();
             _ambientSways.Clear();
             _ambientRiftPulses.Clear();
+            _ambientMeshWaves.Clear();
         }
 
         private sealed class VfxPulseLightEntry
@@ -1920,12 +1944,121 @@ namespace RainbowEngine.Unity.Battle
                 BasePos = localPos,
                 BaseTiltX = 0f,
                 SwayXDeg = 0f,
-                SwayZDeg = 1.6f,
+                SwayZDeg = 0f,
                 BobY = bobY,
                 Freq = freq,
                 Phase = phase,
                 OptionalMat = mat,
                 BaseColor = tint,
+            });
+        }
+
+        /// <summary>
+        /// Replaces a billboard's 4-vertex quad with a subdivided vertex-pinned mesh so ONLY leaves or hanging cloth ripple,
+        /// while solid tree trunks, ground roots, and banner iron crossbars remain 100% immovable (zero rigid cardboard rocking!).
+        /// </summary>
+        private void AttachLayeredMeshWave(
+            GameObject propGo, MeshWaveMode mode, int cols, int rows,
+            float ampX, float ampY, float ampZ, float freq, float phase)
+        {
+            if (propGo == null) return;
+            var mf = propGo.GetComponent<MeshFilter>();
+            if (mf == null) return;
+
+            int vx = Mathf.Max(2, cols) + 1;
+            int vy = Mathf.Max(2, rows) + 1;
+            int count = vx * vy;
+            var baseVerts = new Vector3[count];
+            var workVerts = new Vector3[count];
+            var normals = new Vector3[count];
+            var uvs = new Vector2[count];
+            var weights = new float[count];
+            var tris = new int[cols * rows * 6];
+            Vector3 propNormal = new Vector3(0f, 0.42f, -0.907f);
+
+            int idx = 0;
+            for (int iy = 0; iy < vy; iy++)
+            {
+                float fy = (float)iy / rows; // 0 bottom .. 1 top
+                float uvY = Mathf.Lerp(0.005f, 0.995f, fy);
+                for (int ix = 0; ix < vx; ix++)
+                {
+                    float fx = (float)ix / cols; // 0 left .. 1 right
+                    float uvX = Mathf.Lerp(0.005f, 0.995f, fx);
+                    var v = new Vector3(fx - 0.5f, fy, 0f);
+                    baseVerts[idx] = v;
+                    workVerts[idx] = v;
+                    normals[idx] = propNormal;
+                    uvs[idx] = new Vector2(uvX, uvY);
+
+                    float w;
+                    switch (mode)
+                    {
+                        case MeshWaveMode.CanopyRustle:
+                        {
+                            // Tree canopy overlay: gentle outer-crown rustle, zero pull near branch crotch
+                            float topW = Mathf.SmoothStep(0.32f, 0.88f, fy);
+                            float edgeW = 0.55f + 0.45f * Mathf.Abs(fx - 0.5f) * 2f;
+                            w = topW * edgeW;
+                            break;
+                        }
+                        case MeshWaveMode.BottomPinnedFoliage:
+                        {
+                            // Grounded bushes: bottom 32% strictly 0.000 pinned to turf (zero seesaw or lift!)
+                            float u = Mathf.SmoothStep(0.32f, 0.94f, fy);
+                            w = u * u;
+                            break;
+                        }
+                        case MeshWaveMode.TopPinnedBanner:
+                        default:
+                        {
+                            // Hanging banner: top iron crossbar & mounting loops (v >= 0.84) strictly 0.000 bolted to stone!
+                            float u = Mathf.SmoothStep(0.84f, 0.04f, fy);
+                            w = u * u;
+                            break;
+                        }
+                    }
+                    weights[idx] = w;
+                    idx++;
+                }
+            }
+
+            int ti = 0;
+            for (int iy = 0; iy < rows; iy++)
+            {
+                for (int ix = 0; ix < cols; ix++)
+                {
+                    int bl = iy * vx + ix;
+                    int br = bl + 1;
+                    int tl = bl + vx;
+                    int tr = tl + 1;
+                    tris[ti++] = bl; tris[ti++] = tr; tris[ti++] = br;
+                    tris[ti++] = bl; tris[ti++] = tl; tris[ti++] = tr;
+                }
+            }
+
+            var mesh = new Mesh { name = $"HD2D_LayeredWaveMesh_{propGo.name}" };
+            mesh.MarkDynamic();
+            mesh.vertices = workVerts;
+            mesh.normals = normals;
+            mesh.uv = uvs;
+            mesh.triangles = tris;
+            mesh.RecalculateBounds();
+            mf.sharedMesh = mesh;
+
+            _ambientMeshWaves.Add(new AmbientMeshWaveEntry
+            {
+                Mesh = mesh,
+                BaseVerts = baseVerts,
+                WorkVerts = workVerts,
+                Uvs = uvs,
+                Weights = weights,
+                Mode = mode,
+                AmpX = ampX,
+                AmpY = ampY,
+                AmpZ = ampZ,
+                Freq = freq,
+                Phase = phase,
             });
         }
 
@@ -1951,22 +2084,6 @@ namespace RainbowEngine.Unity.Battle
                 BaseAlpha = baseAlpha,
                 PeakAlpha = peakAlpha,
                 Period = Mathf.Max(2f, period),
-                Phase = phase,
-            });
-        }
-
-        private void RegisterPropSway(Transform tf, float baseTiltX, float swayXDeg, float swayZDeg, float freq, float phase, float bobY = 0f)
-        {
-            if (tf == null) return;
-            _ambientSways.Add(new AmbientSwayEntry
-            {
-                Tf = tf,
-                BasePos = tf.localPosition,
-                BaseTiltX = baseTiltX,
-                SwayXDeg = swayXDeg,
-                SwayZDeg = swayZDeg,
-                BobY = bobY,
-                Freq = freq,
                 Phase = phase,
             });
         }
@@ -2029,6 +2146,53 @@ namespace RainbowEngine.Unity.Battle
                 env *= env;
                 float a = Mathf.Lerp(r.BaseAlpha, r.PeakAlpha, env) * dimFade;
                 r.Mat.SetColor("_BaseColor", new Color(r.BaseColor.r, r.BaseColor.g, r.BaseColor.b, a));
+            }
+
+            for (int i = 0; i < _ambientMeshWaves.Count; i++)
+            {
+                var mw = _ambientMeshWaves[i];
+                if (mw.Mesh == null) continue;
+                var bv = mw.BaseVerts;
+                var wv = mw.WorkVerts;
+                var uvs = mw.Uvs;
+                var ws = mw.Weights;
+                int n = bv.Length;
+                float tf = t * mw.Freq + mw.Phase;
+
+                if (mw.Mode == MeshWaveMode.TopPinnedBanner)
+                {
+                    for (int k = 0; k < n; k++)
+                    {
+                        float w = ws[k];
+                        if (w <= 0.0001f) { wv[k] = bv[k]; continue; }
+                        float u = uvs[k].x;
+                        float v = uvs[k].y;
+                        // Downward-traveling silk cloth wave along the hanging tapestry
+                        float travel = tf - v * 6.4f + u * 2.2f;
+                        float dx = Mathf.Sin(travel * 0.72f + 0.8f) * mw.AmpX * w;
+                        float dy = Mathf.Cos(travel) * mw.AmpY * w;
+                        float dz = Mathf.Sin(travel) * mw.AmpZ * w;
+                        wv[k] = new Vector3(bv[k].x + dx, bv[k].y + dy, bv[k].z + dz);
+                    }
+                }
+                else
+                {
+                    for (int k = 0; k < n; k++)
+                    {
+                        float w = ws[k];
+                        if (w <= 0.0001f) { wv[k] = bv[k]; continue; }
+                        float u = uvs[k].x;
+                        float v = uvs[k].y;
+                        // Soft multi-cluster organic leaf rustle (never rocks trunk or grounded base!)
+                        float gust = Mathf.Sin(tf + u * 3.8f + v * 2.6f);
+                        float flutter = Mathf.Sin(tf * 1.85f - u * 6.2f + v * 4.1f);
+                        float dx = (gust * 0.72f + flutter * 0.28f) * mw.AmpX * w;
+                        float dy = flutter * mw.AmpY * w;
+                        float dz = gust * mw.AmpZ * w;
+                        wv[k] = new Vector3(bv[k].x + dx, bv[k].y + dy, bv[k].z + dz);
+                    }
+                }
+                mw.Mesh.vertices = wv;
             }
         }
 
@@ -2106,7 +2270,7 @@ namespace RainbowEngine.Unity.Battle
                 spb.Initialize("BattleArt/MeadowField/arena_prop_meadow_signpost", 2.05f, 2.15f, 15f, false);
             }
 
-            // 4. CONTINUOUS LAYERED WOODLAND HEDGEROW BANK + ASYMMETRIC LEFT OAK GROVE (100% anchored to turf!)
+            // 4. CONTINUOUS LAYERED WOODLAND HEDGEROW BANK + 2-LAYER OAK GROVE (100% rock-solid static trunks + pinned leaf rustle!)
             void SpawnMeadowBush(string name, Vector3 pos, float w, float h, float tilt = 13f, float swayPhase = 0f)
             {
                 SpawnPropContactShadow(parent, unlitShader, $"{name}_Shadow", pos, w * 1.05f, 1.15f, new Color(0.05f, 0.14f, 0.09f, 0.50f));
@@ -2115,7 +2279,8 @@ namespace RainbowEngine.Unity.Battle
                 go.transform.localPosition = pos;
                 var pb = go.AddComponent<HD2DPropBillboard>();
                 pb.Initialize("BattleArt/MeadowField/arena_prop_meadow_bush", w, h, tilt, false);
-                RegisterPropSway(go.transform, tilt, 0.35f, 0.75f, 0.58f, swayPhase);
+                // Bottom 32% strictly pinned to meadow turf; ONLY upper leaf tips rustle gently!
+                AttachLayeredMeshWave(go, MeshWaveMode.BottomPinnedFoliage, 8, 6, 0.0055f, 0.0020f, 0.004f, 1.15f, swayPhase);
             }
             // Stepped bush ridge higher on the wooded left, lower and airy across the open right valley
             SpawnMeadowBush("MeadowHedge_FarL",  new Vector3(-6.25f, -0.08f, 4.95f), 3.70f, 3.95f, 12f, 0.2f);
@@ -2129,14 +2294,23 @@ namespace RainbowEngine.Unity.Battle
             {
                 if (addShadow)
                     SpawnPropContactShadow(parent, unlitShader, $"{name}_Shadow", new Vector3(pos.x, 0f, pos.z - 0.10f), w * 1.02f, w * 0.50f, meadowCanopyShadow);
-                var go = new GameObject(name);
-                go.transform.SetParent(parent, false);
-                go.transform.localPosition = pos;
-                var pb = go.AddComponent<HD2DPropBillboard>();
-                pb.Initialize("BattleArt/MeadowField/arena_prop_meadow_tree", w, h, tilt, false);
-                RegisterPropSway(go.transform, tilt, 0.40f, 0.95f, 0.44f, swayPhase);
+
+                // Layer 0 (100% IMMOVABLE): Solid gnarled trunk, thick boughs, roots & shaded deep inner crown!
+                var trunkGo = new GameObject($"{name}_TrunkStatic");
+                trunkGo.transform.SetParent(parent, false);
+                trunkGo.transform.localPosition = pos;
+                var tpb = trunkGo.AddComponent<HD2DPropBillboard>();
+                tpb.Initialize("BattleArt/MeadowField/arena_prop_meadow_tree_trunk", w, h, tilt, false);
+
+                // Layer 1 (INDEPENDENT SOFT LEAF CANOPY): Outer sunlit leaf clusters softly rustling in front of static branches!
+                var canopyGo = new GameObject($"{name}_CanopyLeaves");
+                canopyGo.transform.SetParent(parent, false);
+                canopyGo.transform.localPosition = new Vector3(pos.x, pos.y, pos.z - 0.032f);
+                var cpb = canopyGo.AddComponent<HD2DPropBillboard>();
+                cpb.Initialize("BattleArt/MeadowField/arena_prop_meadow_tree_canopy", w, h, tilt, false);
+                AttachLayeredMeshWave(canopyGo, MeshWaveMode.CanopyRustle, 8, 8, 0.0085f, 0.0032f, 0.006f, 1.35f, swayPhase);
             }
-            // Sheltered woodland grove anchored on the LEFT flank + single tucked foreground-left shrub (ZERO mirrored 4-corner trees!)
+            // Sheltered woodland grove anchored on the LEFT flank + single tucked foreground-left shrub (ZERO rigid rocking!)
             SpawnMeadowTree("MeadowOak_GrandL",  new Vector3(-5.55f, -0.08f, 3.40f), 4.10f, 4.35f, 14f, true,  0.4f);
             SpawnMeadowTree("MeadowOak_FarL",    new Vector3(-7.45f, -0.10f, 4.55f), 4.45f, 4.65f, 12f, true,  1.8f);
             SpawnMeadowTree("MeadowShrub_ForeL", new Vector3(-6.35f, -0.42f, -1.80f), 2.15f, 1.90f, 18f, false, 2.9f);
@@ -2874,7 +3048,9 @@ namespace RainbowEngine.Unity.Battle
                 bGo.transform.localPosition = pos;
                 var pb = bGo.AddComponent<HD2DPropBillboard>();
                 pb.Initialize("BattleArt/CastleCourtyard/arena_prop_castle_banner", w, h, 3f, false);
-                RegisterPropSway(bGo.transform, 3f, 1.8f, 1.2f, 0.88f, phase);
+                // Top wrought-iron crossbar & brass finials (v >= 0.84) stay 100% bolted solid to the stone column;
+                // ONLY the hanging crimson tapestry cloth below ripples downward in the breeze!
+                AttachLayeredMeshWave(bGo, MeshWaveMode.TopPinnedBanner, 8, 12, 0.018f, 0.004f, 0.045f, 2.05f, phase);
             }
             // Mounted cleanly on the front face of solid stone columns (clear of cylinder Z + fully below top HUD!)
             SpawnRoyalBanner("CastleRoyalBanner_L", new Vector3(-2.45f, 1.58f, 3.16f), 1.26f, 1.68f, 0.3f);
