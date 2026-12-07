@@ -122,8 +122,8 @@ namespace RainbowEngine.Unity.Battle
         public bool IsOverlayVisible => _overlayVisible;
         public string LastOutcomeSummary => _lastOutcomeSummary;
 
-        private static readonly int[] ArenaBgIds = { 1, 2, 3, 6, 7 };
-        private static readonly string[] ArenaBgNames = { "1 草原", "2 洞窟", "3 古堡", "6 神殿", "7 魔神殿" };
+        private static readonly int[] ArenaBgIds = { 1, 2, 3, 6, 7, 8 };
+        private static readonly string[] ArenaBgNames = { "1 草原", "2 洞窟", "3 古堡", "6 神殿", "7 魔神殿", "8 幽林" };
         private static readonly int[] PlayableHeroPool = { 1, 2, 3, 4, 5 };
 
         private ContentDatabase _db;

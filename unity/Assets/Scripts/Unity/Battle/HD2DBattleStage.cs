@@ -732,20 +732,34 @@ namespace RainbowEngine.Unity.Battle
 
         /// <summary>
         /// Resolves the visual battle arena ID while preserving 100% original bgId mappings in scenes.json:
-        /// Chapter 4 Four Dark Altars (#27-#30), Shadow General Somon (#23), and Final Boss Demon God Somon (#10)
-        /// on bg=6 automatically elevate into the dedicated 5th arena DarkDemonHall (arenaId=7),
-        /// while Sanctuary Guardian (#24) and other temple fights stay in sunlit AncientTemple (6).
+        /// <summary>
+        /// Resolves the effective HD-2D arena ID:
+        /// - Chapter 4 Four Dark Altars (#27-#30), Shadow General Somon (#23), and Final Boss Demon God Somon (#10)
+        ///   on bg=6 automatically elevate into DarkDemonHall (arenaId=7), while Sanctuary Guardian (#24) stays in AncientTemple (6).
+        /// - Chapter 1 Forest Guardian (#13) and Witch Boss (#16 / #25) on bg=1 automatically elevate into MistyForest (arenaId=8).
         /// </summary>
         public static int ResolveEffectiveArenaId(BattleSession session, int requestedBgId)
         {
-            if (requestedBgId == 7) return 7;
-            if (requestedBgId == 6 && session != null && session.Enemies != null)
+            if (requestedBgId == 7 || requestedBgId == 8) return requestedBgId;
+            if (session != null && session.Enemies != null)
             {
-                for (int i = 0; i < session.Enemies.Count; i++)
+                if (requestedBgId == 6)
                 {
-                    int id = session.Enemies[i].ActorId;
-                    if (id == 10 || id == 23 || (id >= 27 && id <= 30))
-                        return 7;
+                    for (int i = 0; i < session.Enemies.Count; i++)
+                    {
+                        int id = session.Enemies[i].ActorId;
+                        if (id == 10 || id == 23 || (id >= 27 && id <= 30))
+                            return 7;
+                    }
+                }
+                else if (requestedBgId == 1)
+                {
+                    for (int i = 0; i < session.Enemies.Count; i++)
+                    {
+                        int id = session.Enemies[i].ActorId;
+                        if (id == 13 || id == 16 || id == 25)
+                            return 8;
+                    }
                 }
             }
             return requestedBgId;
@@ -999,6 +1013,17 @@ namespace RainbowEngine.Unity.Battle
                     splitHi = new Color(1.00f, 0.56f, 0.36f, 1f);
                     splitBal = -4f;
                     exp = 0.12f; con = 11f; sat = -4f; shadowInt = 0.86f;
+                    break;
+                case 8: // MistyForest — moonlit enchanted woodland (SC1008-1009 Misty Forest & SC1021-1023 Witch Forest): cool silver-teal moonlight + crisp warm lantern contrast!
+                    sky = new Color(0.12f, 0.24f, 0.30f);
+                    eq = new Color(0.18f, 0.30f, 0.34f);
+                    gnd = new Color(0.06f, 0.12f, 0.15f);
+                    directTint = new Vector4(1.68f, 1.82f, 1.84f, 0.92f);
+                    indirectTint = new Vector4(0.62f, 0.82f, 0.86f, 0.90f);
+                    splitSh = new Color(0.14f, 0.34f, 0.48f, 1f);
+                    splitHi = new Color(0.76f, 0.96f, 0.88f, 1f);
+                    splitBal = 2f;
+                    exp = 0.10f; con = 9f; sat = -4f; shadowInt = 0.86f;
                     break;
                 default: // CastleCourtyard — royal twilight terrace: crisp sandstone gold + violet dusk shadows!
                     sky = new Color(0.18f, 0.20f, 0.42f);
@@ -1429,6 +1454,9 @@ namespace RainbowEngine.Unity.Battle
                 case 7:
                     BuildDarkDemonHallDiorama(parent, theme);
                     return;
+                case 8:
+                    BuildMistyForestDiorama(parent, theme);
+                    return;
                 default:
                     BuildCastleBalconyDiorama(parent, theme, biomeMappicId);
                     return;
@@ -1738,7 +1766,8 @@ namespace RainbowEngine.Unity.Battle
 
         private static void SpawnDriftingOakLeaves(
             Transform parent, Shader unlitShader, string name,
-            Vector3 emitterCenter, Vector3 emitterBox, float rate)
+            Vector3 emitterCenter, Vector3 emitterBox, float rate,
+            Color? leafColorA = null, Color? leafColorB = null)
         {
             var go = new GameObject(name);
             go.transform.SetParent(parent, false);
@@ -1755,8 +1784,8 @@ namespace RainbowEngine.Unity.Battle
             main.gravityModifier = 0f;
             main.maxParticles = 18;
             main.startColor = new ParticleSystem.MinMaxGradient(
-                new Color(0.72f, 0.92f, 0.40f, 0.92f),
-                new Color(0.98f, 0.86f, 0.38f, 0.90f));
+                leafColorA ?? new Color(0.72f, 0.92f, 0.40f, 0.92f),
+                leafColorB ?? new Color(0.98f, 0.86f, 0.38f, 0.90f));
 
             var em = ps.emission;
             em.rateOverTime = rate;
@@ -2955,6 +2984,111 @@ namespace RainbowEngine.Unity.Battle
             SetupArenaLights(parent,
                 new Vector3(34f, -38f, 0f), ToColor(theme?.SunColor, new Color(1.0f, 0.74f, 0.62f)), 1.26f, 0.82f,
                 new Vector3(26f, 138f, 0f), new Color(0.54f, 0.32f, 0.88f), 0.66f);
+        }
+
+        /// <summary>
+        /// arenaId = 8 · Dedicated Chapter 1 Enchanted Forest Stage: Misty Forest (SC1008-1009) & Witch Forest (SC1021-1023).
+        /// Asymmetric gnarled willow-oak left flank + mossy druid spirit lantern shrine right flank + continuous fern rim
+        /// + drifting cool forest mist, wandering fireflies, moonbeams & falling forest leaves (zero rubber warping!).
+        /// </summary>
+        private void BuildMistyForestDiorama(Transform parent, RainbowEngine.Core.Models.BattleArenaThemeDef theme)
+        {
+            var unlitShader = Shader.Find("Universal Render Pipeline/Unlit") ?? Shader.Find("Standard");
+
+            string floorPath = !string.IsNullOrEmpty(theme?.FloorTex) ? theme.FloorTex : "BattleArt/MistyForest/arena_floor_misty_forest";
+            string skyPath = !string.IsNullOrEmpty(theme?.SkyTex) ? theme.SkyTex : "BattleArt/MistyForest/arena_sky_misty_forest";
+            var floorTex = Resources.Load<Texture2D>(floorPath);
+            var skyTex = Resources.Load<Texture2D>(skyPath);
+            Color forestShadow = new Color(0.14f, 0.30f, 0.36f, 1f);
+
+            var floorMat = CreateNeoPixelStageMat(
+                "MistyForestFloorMat", floorTex, floorPath, new Vector2(5.2f, 3.3f),
+                ToColor(theme?.StoneTint, new Color(0.90f, 0.96f, 0.94f)),
+                0.16f, 0.78f, 0.24f, forestShadow);
+
+            // 1. DAMP MOSSY WOODLAND CLEARING GROUND (seamless dark-teal moss & gnarled roots — crisp silhouette contrast!)
+            CreateStageBox(parent, "MistyForestMainGround", new Vector3(0f, -0.40f, -0.25f), new Vector3(23.5f, 0.80f, 11.20f), floorMat, false);
+
+            // 2. CONTINUOUS ORGANIC FERN & MOSSY ROOT UNDERGROWTH RIM (dissolves rear floor-to-mist horizon seam 100%!)
+            Color deepTealShadow = new Color(0.02f, 0.08f, 0.11f, 0.66f);
+            void SpawnFernBank(string name, Vector3 pos, float w, float h, float tilt = 13f)
+            {
+                SpawnPropContactShadow(parent, unlitShader, $"{name}_Shadow", new Vector3(pos.x, 0f, pos.z - 0.12f), Mathf.Abs(w) * 1.02f, 1.25f, new Color(0.02f, 0.08f, 0.11f, 0.56f));
+                var go = new GameObject(name);
+                go.transform.SetParent(parent, false);
+                go.transform.localPosition = pos;
+                var pb = go.AddComponent<HD2DPropBillboard>();
+                pb.Initialize("BattleArt/MistyForest/arena_prop_misty_ferns", w, h, tilt, false);
+            }
+            SpawnFernBank("MistyFerns_FarL",  new Vector3(-6.20f, -0.10f, 4.85f),  4.40f, 3.65f, 12f);
+            SpawnFernBank("MistyFerns_MidL",  new Vector3(-3.15f, -0.12f, 4.78f), -4.15f, 3.25f, 12f);
+            SpawnFernBank("MistyFerns_Ctr",   new Vector3( 0.10f, -0.14f, 4.92f),  4.10f, 2.95f, 12f);
+            SpawnFernBank("MistyFerns_MidR",  new Vector3( 3.25f, -0.12f, 4.82f), -4.15f, 3.10f, 12f);
+            SpawnFernBank("MistyFerns_FarR",  new Vector3( 6.25f, -0.10f, 4.88f),  4.45f, 3.55f, 12f);
+
+            // 3. ASYMMETRIC FOREST LANDMARKS (Left gnarled weeping willow-oak | Right mossy druid spirit stone lantern!)
+            void SpawnMistyTree(string name, Vector3 pos, float w, float h, float tilt = 14f, bool addShadow = true)
+            {
+                if (addShadow)
+                    SpawnPropContactShadow(parent, unlitShader, $"{name}_Shadow", new Vector3(pos.x, 0f, pos.z - 0.12f), w * 1.06f, w * 0.50f, deepTealShadow);
+                var go = new GameObject(name);
+                go.transform.SetParent(parent, false);
+                go.transform.localPosition = pos;
+                var pb = go.AddComponent<HD2DPropBillboard>();
+                pb.Initialize("BattleArt/MistyForest/arena_prop_misty_tree", w, h, tilt, false);
+            }
+            // Sheltered ancient willow-oak framing the Boss side on the LEFT + single tucked bottom-left foreground fern
+            SpawnMistyTree("MistyWillow_GrandL", new Vector3(-5.65f, -0.08f, 3.35f), 4.45f, 4.65f, 14f, true);
+            SpawnMistyTree("MistyWillow_FarL",   new Vector3(-7.65f, -0.10f, 4.55f), 4.75f, 4.90f, 12f, true);
+            SpawnFernBank("MistyFerns_ForeL",    new Vector3(-6.25f, -0.32f, -1.75f), 2.95f, 2.35f, 18f);
+
+            // Right-rear asymmetric landmark: Mossy woodland spirit stone lantern & glowing turquoise mushrooms!
+            {
+                Vector3 shPos = new Vector3(5.05f, -0.06f, 2.85f);
+                SpawnPropContactShadow(parent, unlitShader, "MistyShrine_ShadowSoft", new Vector3(shPos.x, 0f, shPos.z - 0.06f), 2.30f, 1.10f, new Color(0.02f, 0.08f, 0.11f, 0.58f));
+                SpawnPropContactShadow(parent, unlitShader, "MistyShrine_ShadowCore", new Vector3(shPos.x, 0f, shPos.z - 0.03f), 1.45f, 0.56f, new Color(0.01f, 0.04f, 0.07f, 0.68f));
+                var shGo = new GameObject("MistySpiritLanternShrine");
+                shGo.transform.SetParent(parent, false);
+                shGo.transform.localPosition = shPos;
+                var shb = shGo.AddComponent<HD2DPropBillboard>();
+                shb.Initialize("BattleArt/MistyForest/arena_prop_misty_shrine", 2.05f, 2.38f, 15f, false);
+
+                // Warm turquoise-amber lantern light illuminating nearby heroes & ferns softly
+                var ltGo = new GameObject("MistyShrineLanternLight");
+                ltGo.transform.SetParent(shGo.transform, false);
+                ltGo.transform.localPosition = new Vector3(0f, 1.45f, -0.42f);
+                var pt = ltGo.AddComponent<Light>();
+                pt.type = LightType.Point;
+                pt.color = new Color(0.46f, 0.96f, 0.82f);
+                pt.range = 6.2f;
+                pt.intensity = 3.6f;
+                _arenaPointLights.Add((pt, pt.intensity));
+            }
+
+            // 4. BACKLIT MOONLIT ENCHANTED FOREST HORIZON (glowing full moon shining cleanly above the clearing!)
+            BuildHorizonQuad(parent, unlitShader, skyTex, 8, ToColor(theme?.SkyTint, new Color(0.95f, 0.99f, 1.0f, 1f)), 2.25f, 36.8f, 16.4f);
+
+            // 5. SUBTLE LIVING FOREST AMBIENT MOTION (dual-layer drifting mist + drifting moonlit forest leaves + gentle fireflies + moonbeams!)
+            SpawnDistantScrollLayer(parent, unlitShader, "MistyForestFog_Near", GetSoftCloudBandTexture(),
+                new Vector3(0f, 1.15f, 8.4f), new Vector2(32.0f, 3.6f), new Color(0.42f, 0.86f, 0.84f, 0.22f),
+                new Vector2(2.3f, 1.0f), new Vector2(-0.011f, 0f), false, 0.12f, 0.42f, 0.4f);
+            SpawnDistantScrollLayer(parent, unlitShader, "MistyForestFog_Deep", GetSoftCloudBandTexture(),
+                new Vector3(0f, 2.75f, 11.2f), new Vector2(36.0f, 4.2f), new Color(0.32f, 0.74f, 0.82f, 0.15f),
+                new Vector2(2.0f, 1.0f), new Vector2(0.014f, 0f), false, 0.10f, 0.30f, 2.2f);
+            SpawnDriftingOakLeaves(parent, unlitShader, "MistyForestDriftingLeaves",
+                new Vector3(-5.15f, 3.15f, 3.15f), new Vector3(3.4f, 1.6f, 1.8f), 1.6f,
+                new Color(0.44f, 0.88f, 0.72f, 0.88f), new Color(0.68f, 0.96f, 0.78f, 0.86f));
+            SpawnAtmosphericParticles(parent, unlitShader, "MistyForestFireflies",
+                new Color(0.72f, 1.95f, 1.48f, 0.55f),
+                new Vector3(0.4f, 1.8f, 3.2f), new Vector3(13.5f, 3.4f, 5.2f), 4.6f, 0.06f, 0.15f, -0.02f);
+            SpawnArenaGodRays(parent, new Color(0.64f, 0.96f, 0.92f, 0.24f), -22f,
+                new[] { new Vector3(-2.4f, 2.9f, 4.3f), new Vector3(1.6f, 3.0f, 4.7f) },
+                new[] { new Vector2(3.4f, 9.2f), new Vector2(3.0f, 8.8f) });
+
+            // 6. COOL SILVER-CYAN MOONLIGHT KEY + WARM EMERALD-AMBER LANTERN BOUNCE FILL
+            SetupArenaLights(parent,
+                new Vector3(36f, -36f, 0f), ToColor(theme?.SunColor, new Color(0.74f, 0.94f, 0.96f)), 1.24f, 0.80f,
+                new Vector3(24f, 142f, 0f), new Color(0.48f, 0.86f, 0.68f), 0.58f);
         }
 
         private static Texture2D CreateMeadowDirtPathTexture()

@@ -36,7 +36,7 @@
       [
         1.55,
         0.02,
-        0.60
+        0.6
       ],
       [
         2.45,
@@ -51,22 +51,22 @@
     ],
     "4": [
       [
-        1.40,
+        1.4,
         0.02,
         0.78
       ],
       [
-        2.20,
+        2.2,
         0.02,
         0.24
       ],
       [
-        3.00,
+        3.0,
         0.02,
-        -0.30
+        -0.3
       ],
       [
-        3.80,
+        3.8,
         0.02,
         -0.84
       ]
@@ -87,14 +87,14 @@
         -0.38
       ],
       [
-        -1.50,
+        -1.5,
         0.02,
         0.58
       ]
     ],
     "3": [
       [
-        -4.10,
+        -4.1,
         0.02,
         -0.25
       ],
@@ -113,7 +113,7 @@
       [
         -4.25,
         0.02,
-        1.00
+        1.0
       ],
       [
         -3.25,
@@ -126,9 +126,9 @@
         1.05
       ],
       [
-        -1.00,
+        -1.0,
         0.02,
-        -0.70
+        -0.7
       ]
     ],
     "5": [
@@ -169,7 +169,7 @@
       "stoneTint": [
         0.94,
         0.96,
-        0.90
+        0.9
       ],
       "ambientSky": [
         0.48,
@@ -177,7 +177,7 @@
         0.88
       ],
       "ambientEquator": [
-        0.60,
+        0.6,
         0.66,
         0.56
       ],
@@ -204,7 +204,7 @@
       "wallTex": "BattleArt/CavernDepths/arena_rock_cavern",
       "skyTex": "BattleArt/CavernDepths/arena_sky_cavern",
       "stoneTint": [
-        0.90,
+        0.9,
         0.92,
         0.98
       ],
@@ -219,9 +219,9 @@
         0.56
       ],
       "ambientGround": [
-        0.20,
+        0.2,
         0.22,
-        0.30
+        0.3
       ],
       "sunColor": [
         0.74,
@@ -263,7 +263,7 @@
       "sunColor": [
         1.0,
         0.88,
-        0.70
+        0.7
       ],
       "skyTint": [
         1.0,
@@ -326,12 +326,12 @@
       ],
       "ambientEquator": [
         0.44,
-        0.20,
+        0.2,
         0.36
       ],
       "ambientGround": [
         0.18,
-        0.10,
+        0.1,
         0.22
       ],
       "sunColor": [
@@ -343,6 +343,43 @@
         0.96,
         0.92,
         0.98
+      ]
+    },
+    {
+      "id": 8,
+      "name": "迷雾幽林",
+      "floorTex": "BattleArt/MistyForest/arena_floor_misty_forest",
+      "wallTex": "BattleArt/MistyForest/arena_prop_misty_ferns",
+      "skyTex": "BattleArt/MistyForest/arena_sky_misty_forest",
+      "stoneTint": [
+        0.9,
+        0.96,
+        0.94
+      ],
+      "skyTint": [
+        0.95,
+        0.99,
+        1.0
+      ],
+      "sunColor": [
+        0.74,
+        0.94,
+        0.96
+      ],
+      "ambientSky": [
+        0.24,
+        0.42,
+        0.48
+      ],
+      "ambientEquator": [
+        0.3,
+        0.48,
+        0.46
+      ],
+      "ambientGround": [
+        0.12,
+        0.22,
+        0.24
       ]
     }
   ],

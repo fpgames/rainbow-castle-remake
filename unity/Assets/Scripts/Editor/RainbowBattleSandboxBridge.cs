@@ -99,7 +99,7 @@ namespace RainbowEngine.Editor
             [CliArg("heroes", "Comma-separated hero actor IDs, e.g. 1,2,3,4")] string heroes = "",
             [CliArg("hero-level", "Unified hero level 1..28 (0 = keep preset/default)")] int heroLevel = 0,
             [CliArg("enemies", "Comma-separated enemy/boss actor IDs (1..5), e.g. 14 or 42,49,40")] string enemies = "",
-            [CliArg("bg", "Arena bgId: 1=Meadow, 2=Cavern, 3=Castle, 6=Temple, 7=DarkDemonHall (0 = keep preset/default)")] int bg = 0,
+            [CliArg("bg", "Arena bgId: 1=Meadow, 2=Cavern, 3=Castle, 6=Temple, 7=DarkDemonHall, 8=MistyForest (0 = keep preset/default)")] int bg = 0,
             [CliArg("can-run", "Override canRun: true|false (empty = keep preset/default)")] string canRun = "",
             [CliArg("fallen-heroes", "Comma-separated 0-based hero indices starting fallen, e.g. 0 or 1")] string fallenHeroes = "",
             [CliArg("enemy-hp-override", "Override all enemy starting HP (>0 for quick victory/levelup tests)")] int enemyHpOverride = 0,
@@ -156,7 +156,7 @@ namespace RainbowEngine.Editor
             CommandContext cmd,
             [CliArg("dim", "Arena spotlight dimming 0.0..0.82 (-1 = unchanged)")] float dim = -1f,
             [CliArg("vfx", "Preview VFX key on enemy (fire|ice|lightning|holy|dark|slash|none)")] string vfx = "",
-            [CliArg("bg", "Swap active arena bgId: 1=Meadow, 2=Cavern, 3=Castle, 6=Temple, 7=DarkDemonHall (0 = unchanged)")] int bg = 0,
+            [CliArg("bg", "Swap active arena bgId: 1=Meadow, 2=Cavern, 3=Castle, 6=Temple, 7=DarkDemonHall, 8=MistyForest (0 = unchanged)")] int bg = 0,
             [CliArg("target", "Target enemy index for preview VFX (default: 0)")] int target = 0)
         {
             var (ok, payload) = HD2DBattleSandboxService.Tweak(dim, vfx, bg, target);

@@ -10,13 +10,56 @@
       "bgId": 1,
       "canRun": true,
       "loseIsGameOver": false,
-      "heroIds": [1, 2, 3, 4],
+      "heroIds": [
+        1,
+        2,
+        3,
+        4
+      ],
       "heroLevel": 10,
-      "enemyIds": [33, 34, 35],
+      "enemyIds": [
+        33,
+        34,
+        35
+      ],
       "fallenHeroIndices": [],
       "enemyHpOverride": 0,
       "giveAllBattleItems": true,
       "extraHeroSkills": {}
+    },
+    {
+      "id": "arena_misty_forest_guardian",
+      "category": "arena",
+      "label": "幽林 · 迷雾森林守护者",
+      "description": "第一章迷雾森林深处（bg=8）：检验月夜古林非对称构图、流雾与森林守护者Boss表现",
+      "bgId": 8,
+      "heroIds": [
+        1,
+        2
+      ],
+      "heroLevel": 7,
+      "enemyIds": [
+        13
+      ],
+      "canRun": false
+    },
+    {
+      "id": "arena_misty_forest_witch",
+      "category": "arena",
+      "label": "幽林 · 女巫森林Boss",
+      "description": "第一章女巫森林深处（bg=8）：检验4人小队与女巫Boss在月夜幽林中的剪影与法术对比度",
+      "bgId": 8,
+      "heroIds": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "heroLevel": 15,
+      "enemyIds": [
+        16
+      ],
+      "canRun": false
     },
     {
       "id": "arena_cavern_elite",
@@ -26,9 +69,18 @@
       "bgId": 2,
       "canRun": true,
       "loseIsGameOver": false,
-      "heroIds": [1, 2, 3, 4],
+      "heroIds": [
+        1,
+        2,
+        3,
+        4
+      ],
       "heroLevel": 16,
-      "enemyIds": [40, 41, 43],
+      "enemyIds": [
+        40,
+        41,
+        43
+      ],
       "fallenHeroIndices": [],
       "enemyHpOverride": 0,
       "giveAllBattleItems": true,
@@ -42,9 +94,14 @@
       "bgId": 3,
       "canRun": false,
       "loseIsGameOver": false,
-      "heroIds": [1, 2],
+      "heroIds": [
+        1,
+        2
+      ],
       "heroLevel": 11,
-      "enemyIds": [14],
+      "enemyIds": [
+        14
+      ],
       "fallenHeroIndices": [],
       "enemyHpOverride": 0,
       "giveAllBattleItems": true,
@@ -58,9 +115,16 @@
       "bgId": 6,
       "canRun": false,
       "loseIsGameOver": false,
-      "heroIds": [1, 2, 3, 4],
+      "heroIds": [
+        1,
+        2,
+        3,
+        4
+      ],
       "heroLevel": 24,
-      "enemyIds": [24],
+      "enemyIds": [
+        24
+      ],
       "fallenHeroIndices": [],
       "enemyHpOverride": 0,
       "giveAllBattleItems": true,
@@ -74,9 +138,17 @@
       "bgId": 7,
       "canRun": false,
       "loseIsGameOver": false,
-      "heroIds": [1, 2, 3, 4],
+      "heroIds": [
+        1,
+        2,
+        3,
+        4
+      ],
       "heroLevel": 26,
-      "enemyIds": [27, 29],
+      "enemyIds": [
+        27,
+        29
+      ],
       "fallenHeroIndices": [],
       "enemyHpOverride": 0,
       "giveAllBattleItems": true,
@@ -90,9 +162,15 @@
       "bgId": 3,
       "canRun": false,
       "loseIsGameOver": false,
-      "heroIds": [5],
+      "heroIds": [
+        5
+      ],
       "heroLevel": 18,
-      "enemyIds": [12, 11, 12],
+      "enemyIds": [
+        12,
+        11,
+        12
+      ],
       "fallenHeroIndices": [],
       "enemyHpOverride": 0,
       "giveAllBattleItems": true,
@@ -103,12 +181,17 @@
       "category": "bosses",
       "label": "第一章 · 迷雾森林守护者",
       "description": "SC1009 森林深处首个 Boss 战",
-      "bgId": 1,
+      "bgId": 8,
       "canRun": false,
       "loseIsGameOver": false,
-      "heroIds": [1, 2],
+      "heroIds": [
+        1,
+        2
+      ],
       "heroLevel": 8,
-      "enemyIds": [13],
+      "enemyIds": [
+        13
+      ],
       "fallenHeroIndices": [],
       "enemyHpOverride": 0,
       "giveAllBattleItems": true,
@@ -119,12 +202,18 @@
       "category": "bosses",
       "label": "第一章 · 黑森暗夜女巫",
       "description": "SC1023 女巫森林深处 Boss 战",
-      "bgId": 1,
+      "bgId": 8,
       "canRun": false,
       "loseIsGameOver": false,
-      "heroIds": [1, 2, 3],
+      "heroIds": [
+        1,
+        2,
+        3
+      ],
       "heroLevel": 14,
-      "enemyIds": [16],
+      "enemyIds": [
+        16
+      ],
       "fallenHeroIndices": [],
       "enemyHpOverride": 0,
       "giveAllBattleItems": true,
@@ -138,9 +227,18 @@
       "bgId": 1,
       "canRun": false,
       "loseIsGameOver": false,
-      "heroIds": [1, 2, 3, 4],
+      "heroIds": [
+        1,
+        2,
+        3,
+        4
+      ],
       "heroLevel": 16,
-      "enemyIds": [19, 20, 19],
+      "enemyIds": [
+        19,
+        20,
+        19
+      ],
       "fallenHeroIndices": [],
       "enemyHpOverride": 0,
       "giveAllBattleItems": true,
@@ -154,9 +252,16 @@
       "bgId": 3,
       "canRun": false,
       "loseIsGameOver": false,
-      "heroIds": [1, 2, 3, 4],
+      "heroIds": [
+        1,
+        2,
+        3,
+        4
+      ],
       "heroLevel": 19,
-      "enemyIds": [21],
+      "enemyIds": [
+        21
+      ],
       "fallenHeroIndices": [],
       "enemyHpOverride": 0,
       "giveAllBattleItems": true,
@@ -170,9 +275,16 @@
       "bgId": 3,
       "canRun": false,
       "loseIsGameOver": false,
-      "heroIds": [1, 2, 3, 4],
+      "heroIds": [
+        1,
+        2,
+        3,
+        4
+      ],
       "heroLevel": 22,
-      "enemyIds": [22],
+      "enemyIds": [
+        22
+      ],
       "fallenHeroIndices": [],
       "enemyHpOverride": 0,
       "giveAllBattleItems": true,
@@ -186,9 +298,16 @@
       "bgId": 6,
       "canRun": false,
       "loseIsGameOver": false,
-      "heroIds": [1, 2, 3, 4],
+      "heroIds": [
+        1,
+        2,
+        3,
+        4
+      ],
       "heroLevel": 25,
-      "enemyIds": [27],
+      "enemyIds": [
+        27
+      ],
       "fallenHeroIndices": [],
       "enemyHpOverride": 0,
       "giveAllBattleItems": true,
@@ -202,9 +321,16 @@
       "bgId": 6,
       "canRun": false,
       "loseIsGameOver": false,
-      "heroIds": [1, 2, 3, 4],
+      "heroIds": [
+        1,
+        2,
+        3,
+        4
+      ],
       "heroLevel": 26,
-      "enemyIds": [30],
+      "enemyIds": [
+        30
+      ],
       "fallenHeroIndices": [],
       "enemyHpOverride": 0,
       "giveAllBattleItems": true,
@@ -218,9 +344,16 @@
       "bgId": 6,
       "canRun": false,
       "loseIsGameOver": false,
-      "heroIds": [1, 2, 3, 4],
+      "heroIds": [
+        1,
+        2,
+        3,
+        4
+      ],
       "heroLevel": 28,
-      "enemyIds": [10],
+      "enemyIds": [
+        10
+      ],
       "fallenHeroIndices": [],
       "enemyHpOverride": 0,
       "giveAllBattleItems": true,
@@ -234,9 +367,13 @@
       "bgId": 1,
       "canRun": true,
       "loseIsGameOver": false,
-      "heroIds": [1],
+      "heroIds": [
+        1
+      ],
       "heroLevel": 8,
-      "enemyIds": [38],
+      "enemyIds": [
+        38
+      ],
       "fallenHeroIndices": [],
       "enemyHpOverride": 0,
       "giveAllBattleItems": true,
@@ -250,9 +387,17 @@
       "bgId": 2,
       "canRun": true,
       "loseIsGameOver": false,
-      "heroIds": [1, 2],
+      "heroIds": [
+        1,
+        2
+      ],
       "heroLevel": 16,
-      "enemyIds": [36, 39, 42, 44],
+      "enemyIds": [
+        36,
+        39,
+        42,
+        44
+      ],
       "fallenHeroIndices": [],
       "enemyHpOverride": 0,
       "giveAllBattleItems": true,
@@ -266,9 +411,20 @@
       "bgId": 1,
       "canRun": true,
       "loseIsGameOver": false,
-      "heroIds": [1, 2, 3, 4],
+      "heroIds": [
+        1,
+        2,
+        3,
+        4
+      ],
       "heroLevel": 20,
-      "enemyIds": [42, 49, 40, 41, 47],
+      "enemyIds": [
+        42,
+        49,
+        40,
+        41,
+        47
+      ],
       "fallenHeroIndices": [],
       "enemyHpOverride": 0,
       "giveAllBattleItems": true,
@@ -282,14 +438,23 @@
       "bgId": 3,
       "canRun": false,
       "loseIsGameOver": false,
-      "heroIds": [1, 2],
+      "heroIds": [
+        1,
+        2
+      ],
       "heroLevel": 12,
-      "enemyIds": [14],
-      "fallenHeroIndices": [0],
+      "enemyIds": [
+        14
+      ],
+      "fallenHeroIndices": [
+        0
+      ],
       "enemyHpOverride": 0,
       "giveAllBattleItems": true,
       "extraHeroSkills": {
-        "1": [72]
+        "1": [
+          72
+        ]
       }
     },
     {
@@ -300,10 +465,17 @@
       "bgId": 3,
       "canRun": false,
       "loseIsGameOver": false,
-      "heroIds": [1, 2],
+      "heroIds": [
+        1,
+        2
+      ],
       "heroLevel": 2,
-      "enemyIds": [14],
-      "fallenHeroIndices": [1],
+      "enemyIds": [
+        14
+      ],
+      "fallenHeroIndices": [
+        1
+      ],
       "enemyHpOverride": 1,
       "giveAllBattleItems": true,
       "extraHeroSkills": {}
@@ -316,9 +488,17 @@
       "bgId": 6,
       "canRun": false,
       "loseIsGameOver": false,
-      "heroIds": [1, 2, 3, 4],
+      "heroIds": [
+        1,
+        2,
+        3,
+        4
+      ],
       "heroLevel": 28,
-      "enemyIds": [27, 28],
+      "enemyIds": [
+        27,
+        28
+      ],
       "fallenHeroIndices": [],
       "enemyHpOverride": 0,
       "giveAllBattleItems": true,
