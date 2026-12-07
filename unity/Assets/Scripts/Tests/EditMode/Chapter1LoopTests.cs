@@ -713,10 +713,23 @@ namespace RainbowEngine.Core.Tests
             Assert.IsNotNull(Resources.Load<Texture2D>("BattleArt/CastleCourtyard/arena_prop_castle_banner"), "Missing Castle royal banner prop");
             Assert.IsNotNull(Resources.Load<Texture2D>("BattleArt/AncientTemple/arena_prop_temple_ruin"), "Missing Temple fallen marble ruin prop");
             Assert.IsNotNull(Resources.Load<Texture2D>("BattleArt/DarkDemonHall/arena_prop_demon_shard"), "Missing DarkDemonHall obsidian shard prop");
+            // 6th dedicated arena: MistyForest (id=8) for Chapter 1 Misty Forest & Witch Forest
+            var mistyArena = _db.BattleConfig.Arenas.Find(a => a.Id == 8);
+            Assert.IsNotNull(mistyArena, "BattleConfig must define MistyForest arena (id=8)");
+            StringAssert.Contains("MistyForest", mistyArena.SkyTex);
+            Assert.IsNotNull(Resources.Load<Texture2D>(mistyArena.FloorTex), "Missing MistyForest floor");
+            Assert.IsNotNull(Resources.Load<Texture2D>(mistyArena.SkyTex), "Missing MistyForest sky");
+            Assert.IsNotNull(Resources.Load<Texture2D>("BattleArt/MistyForest/arena_prop_misty_tree"), "Missing MistyForest gnarled willow tree prop");
+            Assert.IsNotNull(Resources.Load<Texture2D>("BattleArt/MistyForest/arena_prop_misty_shrine"), "Missing MistyForest spirit stone shrine prop");
+            Assert.IsNotNull(Resources.Load<Texture2D>("BattleArt/MistyForest/arena_prop_misty_ferns"), "Missing MistyForest fern undergrowth rim prop");
             Assert.IsNotNull(HD2DSpriteSource.LoadNormal("BattleArt/DarkDemonHall/arena_floor_demon", true));
             Assert.IsNotNull(HD2DSpriteSource.LoadNormal("BattleArt/DarkDemonHall/arena_pillar_demon", true));
             Assert.IsNotNull(HD2DSpriteSource.LoadPropNormal("BattleArt/DarkDemonHall/arena_prop_demon_brazier"));
             Assert.IsNotNull(HD2DSpriteSource.LoadPropNormal("BattleArt/DarkDemonHall/arena_prop_demon_shard"));
+            Assert.IsNotNull(HD2DSpriteSource.LoadNormal("BattleArt/MistyForest/arena_floor_misty_forest", true));
+            Assert.IsNotNull(HD2DSpriteSource.LoadPropNormal("BattleArt/MistyForest/arena_prop_misty_tree"));
+            Assert.IsNotNull(HD2DSpriteSource.LoadPropNormal("BattleArt/MistyForest/arena_prop_misty_shrine"));
+            Assert.IsNotNull(HD2DSpriteSource.LoadPropNormal("BattleArt/MistyForest/arena_prop_misty_ferns"));
             Assert.IsNotNull(HD2DSpriteSource.LoadPropNormal("BattleArt/MeadowField/arena_prop_meadow_fence"));
             Assert.IsNotNull(HD2DSpriteSource.LoadPropNormal("BattleArt/MeadowField/arena_prop_meadow_bush"));
             Assert.IsNotNull(HD2DSpriteSource.LoadPropNormal("BattleArt/MeadowField/arena_prop_meadow_signpost"));
@@ -734,6 +747,18 @@ namespace RainbowEngine.Core.Tests
             Assert.AreEqual(7, HD2DBattleStage.ResolveEffectiveArenaId(somonSess, 6), "Final Boss Somon on bg=6 must elevate to DarkDemonHall (7)");
             Assert.AreEqual(7, HD2DBattleStage.ResolveEffectiveArenaId(darkFourSess, 6), "Dark Four boss on bg=6 must elevate to DarkDemonHall (7)");
             Assert.AreEqual(6, HD2DBattleStage.ResolveEffectiveArenaId(guardianSess, 6), "Sanctuary Guardian on bg=6 must remain in sunlit AncientTemple (6)");
+
+            // Automatic Chapter 1 Misty/Witch Forest routing: Forest Guardian(#13) & Witch(#16/#25) -> 8, plus SC1008-1009 & SC1021-1023 defaultBg=8
+            var forestGuardSess = new BattleSession(_db, gs, new[] { 13 }, false, true, new SeededRandomSource(1));
+            var witchSess = new BattleSession(_db, gs, new[] { 16 }, false, true, new SeededRandomSource(1));
+            Assert.AreEqual(8, HD2DBattleStage.ResolveEffectiveArenaId(forestGuardSess, 1), "Forest Guardian on bg=1 must elevate to MistyForest (8)");
+            Assert.AreEqual(8, HD2DBattleStage.ResolveEffectiveArenaId(witchSess, 1), "Witch Boss on bg=1 must elevate to MistyForest (8)");
+            foreach (int forestSceneId in new[] { 1008, 1009, 1021, 1022, 1023 })
+            {
+                var sc = _db.GetScene(forestSceneId);
+                Assert.IsNotNull(sc, $"Missing forest scene {forestSceneId}");
+                Assert.AreEqual(8, sc.EncounterTable.DefaultBgEffectId, $"Forest scene {forestSceneId} must route encounters to MistyForest (8)");
+            }
 
             // Verify content/rc1/battle_config.json and StreamingAssets copy stay byte-identical
             string repoCfg = Path.GetFullPath(Path.Combine(Application.dataPath, "..", "..", "content", "rc1", "battle_config.json"));
