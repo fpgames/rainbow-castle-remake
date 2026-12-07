@@ -73,6 +73,11 @@ namespace RainbowEngine.Unity.UI
         private float _impactFlashTimer;
         private float _impactFlashDuration = 0.16f;
 
+        private Image _encounterCurtainOverlay;
+        private float _curtainTimer;
+        private float _curtainDuration;
+        private bool _curtainFadeOut; // true = fade clear->dark, false = encounter flash->dark->clear
+
         // World-Tracked Enemy Bars, Vertical Golden Diamond Target Cursor, & Bouncing Popups
         private RectTransform _overlayLayer;
         private readonly List<EnemyPlate> _enemyPlates = new List<EnemyPlate>();
@@ -247,6 +252,40 @@ namespace RainbowEngine.Unity.UI
             _impactFlashTimer = _impactFlashDuration;
             _impactFlashOverlay.gameObject.SetActive(true);
             _impactFlashOverlay.color = new Color(tint.r, tint.g, tint.b, 0.46f);
+        }
+
+        /// <summary>
+        /// Crisp non-blocking JRPG encounter reveal: 0.08s bright silver-gold shutter flash -> 0.30s smooth ink curtain dissolve.
+        /// </summary>
+        public void PlayEncounterReveal(float duration = 0.38f)
+        {
+            if (_encounterCurtainOverlay == null) return;
+            _curtainFadeOut = false;
+            _curtainDuration = Mathf.Max(0.18f, duration);
+            _curtainTimer = _curtainDuration;
+            _encounterCurtainOverlay.gameObject.SetActive(true);
+            _encounterCurtainOverlay.transform.SetAsLastSibling();
+            _encounterCurtainOverlay.color = new Color(1.0f, 0.96f, 0.86f, 0.82f);
+        }
+
+        /// <summary>
+        /// Quick dark ink fade-out curtain when leaving battle back to exploration.
+        /// </summary>
+        public void PlayExitFadeOut(float duration = 0.22f)
+        {
+            if (_encounterCurtainOverlay == null) return;
+            _curtainFadeOut = true;
+            _curtainDuration = Mathf.Max(0.10f, duration);
+            _curtainTimer = _curtainDuration;
+            _encounterCurtainOverlay.gameObject.SetActive(true);
+            _encounterCurtainOverlay.transform.SetAsLastSibling();
+            _encounterCurtainOverlay.color = new Color(0.03f, 0.04f, 0.09f, 0f);
+        }
+
+        public void ClearEncounterCurtain()
+        {
+            _curtainTimer = 0f;
+            if (_encounterCurtainOverlay != null) _encounterCurtainOverlay.gameObject.SetActive(false);
         }
 
         public void ShowCommandDeckForHero(int heroIndex, int selectedEnemyIndex, bool canRun)
@@ -497,6 +536,33 @@ namespace RainbowEngine.Unity.UI
                 float u = Mathf.Clamp01(_impactFlashTimer / Mathf.Max(0.04f, _impactFlashDuration));
                 _impactFlashOverlay.color = new Color(_impactFlashColor.r, _impactFlashColor.g, _impactFlashColor.b, 0.46f * u * u);
                 if (_impactFlashTimer <= 0f) _impactFlashOverlay.gameObject.SetActive(false);
+            }
+
+            if (_curtainTimer > 0f && _encounterCurtainOverlay != null)
+            {
+                _curtainTimer -= Time.deltaTime;
+                float t = 1f - Mathf.Clamp01(_curtainTimer / Mathf.Max(0.05f, _curtainDuration));
+                if (_curtainFadeOut)
+                {
+                    float a = Mathf.SmoothStep(0f, 0.92f, t);
+                    _encounterCurtainOverlay.color = new Color(0.03f, 0.04f, 0.09f, a);
+                }
+                else
+                {
+                    if (t < 0.22f)
+                    {
+                        float f = t / 0.22f;
+                        Color c = Color.Lerp(new Color(1.0f, 0.96f, 0.86f, 0.80f), new Color(0.04f, 0.05f, 0.12f, 0.78f), f);
+                        _encounterCurtainOverlay.color = c;
+                    }
+                    else
+                    {
+                        float f = (t - 0.22f) / 0.78f;
+                        float a = 0.78f * (1f - f * f);
+                        _encounterCurtainOverlay.color = new Color(0.04f, 0.05f, 0.12f, Mathf.Clamp01(a));
+                    }
+                    if (_curtainTimer <= 0f) _encounterCurtainOverlay.gameObject.SetActive(false);
+                }
             }
 
             Camera cam = _stage != null ? _stage.BattleCamera : Camera.main;
@@ -1217,6 +1283,15 @@ namespace RainbowEngine.Unity.UI
             _impactFlashOverlay.raycastTarget = false;
             StretchFull(_impactFlashOverlay.rectTransform, 0, 0, 0, 0);
             flashGo.SetActive(false);
+
+            // 3e. Crisp JRPG Encounter-In / Battle-Out Transition Curtain
+            var curtainGo = new GameObject("EncounterCurtainOverlay");
+            curtainGo.transform.SetParent(_root.transform, false);
+            _encounterCurtainOverlay = curtainGo.AddComponent<Image>();
+            _encounterCurtainOverlay.color = new Color(0.03f, 0.04f, 0.09f, 0f);
+            _encounterCurtainOverlay.raycastTarget = false;
+            StretchFull(_encounterCurtainOverlay.rectTransform, 0, 0, 0, 0);
+            curtainGo.SetActive(false);
 
             // 4. Top-Center Action Callout Banner (transient during skill/attack execution)
             _calloutBanner = MakeRefPanel("ActionCallout", _root.transform);

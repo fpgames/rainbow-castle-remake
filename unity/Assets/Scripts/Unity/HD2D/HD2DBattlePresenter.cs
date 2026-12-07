@@ -177,6 +177,7 @@ namespace RainbowEngine.Unity.HD2D
 
             _stage.OpenStage(db, _session, biomeMappicId, exploreCamRig);
             _hud.BindBattle(db, state, _session, _stage, _doubleSpeed);
+            _hud.PlayEncounterReveal(0.38f);
 
             HD2DAudioManager.Instance?.PlayBattleEncounter();
             HD2DAudioManager.Instance?.PlayBattleBgm(!canRun);
@@ -870,14 +871,23 @@ namespace RainbowEngine.Unity.HD2D
         {
             if (_session == null) return;
             var outcome = _session.Outcome;
+            var cb = _onCompleted;
             _session = null;
             _outcomeShown = false;
             _isPlayingAction = false;
+            _onCompleted = null;
+            StartCoroutine(FinishBattleTransitionRoutine(outcome, cb));
+        }
 
+        private IEnumerator FinishBattleTransitionRoutine(BattleOutcome outcome, Action<BattleOutcome> cb)
+        {
+            _hud?.PlayExitFadeOut(0.22f);
+            HD2DAudioManager.Instance?.RestoreFieldBgm(450);
+            yield return new WaitForSeconds(0.22f);
+            _hud?.ClearEncounterCurtain();
             _hud?.Hide();
             _stage?.CloseStage();
-            HD2DAudioManager.Instance?.RestoreFieldBgm(450);
-            _onCompleted?.Invoke(outcome);
+            cb?.Invoke(outcome);
         }
 
         /// <summary>
@@ -893,6 +903,7 @@ namespace RainbowEngine.Unity.HD2D
             _isPlayingAction = false;
             _selectedEnemyIdx = 0;
             _onCompleted = null;
+            _hud?.ClearEncounterCurtain();
             _hud?.Hide();
             _stage?.CloseStage();
         }

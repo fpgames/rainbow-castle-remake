@@ -191,6 +191,9 @@ namespace RainbowEngine.Unity.Battle
                 ["presetIndex"] = sb.CurrentPresetIndex,
                 ["presetCount"] = sb.Catalog?.Presets?.Count ?? 0,
                 ["arenaBgId"] = sb.CurrentArenaBgId,
+                ["resolvedArenaId"] = stage != null ? stage.ResolvedArenaId : sb.CurrentArenaBgId,
+                ["arenaDimming"] = stage != null ? Math.Round(stage.CurrentArenaDimming, 3) : 0.0,
+                ["arenaDimTarget"] = stage != null ? Math.Round(stage.TargetArenaDimming, 3) : 0.0,
                 ["drawerOpen"] = sb.IsDrawerOpen,
                 ["overlayVisible"] = sb.IsOverlayVisible,
                 ["lastOutcomeSummary"] = sb.LastOutcomeSummary ?? "",
@@ -419,6 +422,76 @@ namespace RainbowEngine.Unity.Battle
             obs["action"] = act;
             obs["message"] = msg;
             return (ok, obs);
+        }
+
+        /// <summary>
+        /// Live stage/atmosphere/VFX readability inspection hook for agents and developers:
+        /// adjust arena dimming (0..0.82), trigger a preview elemental VFX + NeoPixel pulse light on enemy #0,
+        /// or quickly swap the active arena bgId (1, 2, 3, 6, 7) without altering party/enemies.
+        /// </summary>
+        public static (bool ok, Dictionary<string, object> payload) Tweak(
+            float dim = -1f,
+            string vfxKey = "",
+            int bgId = 0,
+            int targetEnemyIndex = 0)
+        {
+            if (!Application.isPlaying)
+                return (false, new Dictionary<string, object> { ["ok"] = false, ["error"] = "Editor is not in PlayMode." });
+
+            var sb = FindSandbox();
+            if (sb == null)
+                return (false, new Dictionary<string, object> { ["ok"] = false, ["error"] = "BattleSandbox scene is not active." });
+
+            var actions = new List<string>();
+            if (bgId > 0 && sb.CurrentSpec != null)
+            {
+                sb.CurrentSpec.BgId = bgId;
+                sb.StartCustomBattle(sb.CurrentSpec, isPresetLaunch: false);
+                actions.Add($"arenaBg={bgId}");
+            }
+
+            var stage = sb.BattleStage;
+            if (dim >= 0f && stage != null)
+            {
+                stage.SetArenaDimming(dim);
+                actions.Add($"dim={Mathf.Clamp(dim, 0f, 0.82f):0.00}");
+            }
+
+            if (!string.IsNullOrWhiteSpace(vfxKey) && !string.Equals(vfxKey.Trim(), "none", StringComparison.OrdinalIgnoreCase))
+            {
+                var vfx = sb.BattleVfx;
+                if (vfx != null && stage != null && stage.EnemyViews.Count > 0)
+                {
+                    int idx = Mathf.Clamp(targetEnemyIndex, 0, stage.EnemyViews.Count - 1);
+                    var tv = stage.EnemyViews[idx];
+                    string rawKey = vfxKey.Trim().ToLowerInvariant();
+                    string key = rawKey switch
+                    {
+                        "lightning" or "bolt" => "thunder",
+                        "flame" or "inferno" => "fire_ring",
+                        "void" or "shadow" => "dark_fire",
+                        "frost" or "blizzard" => "ice",
+                        _ => rawKey,
+                    };
+                    Color pulseCol = key switch
+                    {
+                        "fire" or "fire_ring" or "meteor" or "explosion" => new Color(1.0f, 0.45f, 0.14f),
+                        "ice" => new Color(0.32f, 0.84f, 1.0f),
+                        "thunder" or "thunder_slash" => new Color(0.65f, 0.92f, 1.0f),
+                        "holy" or "heal" => new Color(1.0f, 0.94f, 0.52f),
+                        "dark" or "dark_fire" => new Color(0.76f, 0.28f, 1.0f),
+                        _ => new Color(1.0f, 0.78f, 0.36f),
+                    };
+                    vfx.PlayEffectByKey(key, tv.FootWorldPos, tv.CenterWorldPos, false, 1.45f, 0.42f, tv.BillboardHeight);
+                    stage.PulseVfxLight(tv.CenterWorldPos, pulseCol, 22f, 9.0f, 1.45f);
+                    actions.Add($"vfx={key}@enemy[{idx}]");
+                }
+            }
+
+            var obs = Observe();
+            obs["ok"] = true;
+            obs["applied"] = string.Join(", ", actions);
+            return (true, obs);
         }
 
         private static Dictionary<string, object> BuildBattleDetails(

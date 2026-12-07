@@ -24,19 +24,19 @@
       [
         1.85,
         0.02,
-        0.28
+        0.32
       ],
       [
-        2.9,
+        2.95,
         0.02,
-        -0.42
+        -0.44
       ]
     ],
     "3": [
       [
-        1.6,
+        1.55,
         0.02,
-        0.55
+        0.60
       ],
       [
         2.45,
@@ -44,31 +44,31 @@
         -0.02
       ],
       [
-        3.3,
+        3.35,
         0.02,
-        -0.58
+        -0.64
       ]
     ],
     "4": [
       [
-        1.45,
+        1.40,
         0.02,
-        0.72
+        0.78
       ],
       [
-        2.2,
+        2.20,
         0.02,
-        0.22
+        0.24
       ],
       [
-        2.95,
+        3.00,
         0.02,
-        -0.28
+        -0.30
       ],
       [
-        3.7,
+        3.80,
         0.02,
-        -0.78
+        -0.84
       ]
     ]
   },
@@ -82,230 +82,267 @@
     ],
     "2": [
       [
-        -3.45,
+        -3.55,
         0.02,
-        -0.35
+        -0.38
       ],
       [
-        -1.5,
+        -1.50,
         0.02,
-        0.55
+        0.58
       ]
     ],
     "3": [
       [
-        -3.85,
+        -4.10,
         0.02,
         -0.25
       ],
       [
-        -2.35,
+        -2.45,
         0.02,
-        0.85
-      ],
-      [
-        -1.05,
-        0.02,
-        -0.55
-      ]
-    ],
-    "4": [
-      [
-        -3.95,
-        0.02,
-        0.85
-      ],
-      [
-        -3.05,
-        0.02,
-        -0.65
-      ],
-      [
-        -1.85,
-        0.02,
-        0.9
+        0.95
       ],
       [
         -0.95,
         0.02,
-        -0.5
+        -0.58
       ]
     ],
-    "5": [
+    "4": [
       [
-        -4.05,
+        -4.25,
         0.02,
-        0.85
+        1.00
       ],
       [
         -3.25,
         0.02,
-        -0.65
+        -0.75
       ],
       [
-        -2.35,
+        -2.05,
         0.02,
-        1.0
+        1.05
       ],
       [
-        -1.6,
+        -1.00,
         0.02,
-        -0.5
+        -0.70
+      ]
+    ],
+    "5": [
+      [
+        -4.85,
+        0.02,
+        1.05
       ],
       [
-        -0.8,
+        -3.15,
         0.02,
-        0.4
+        -0.75
+      ],
+      [
+        -2.45,
+        0.02,
+        1.15
+      ],
+      [
+        -1.25,
+        0.02,
+        -0.78
+      ],
+      [
+        -0.45,
+        0.02,
+        0.95
       ]
     ]
   },
   "arenas": [
     {
       "id": 1,
-      "name": "野外林地",
+      "name": "野外草原",
+      "floorTex": "BattleArt/MeadowField/arena_floor_meadow",
+      "wallTex": "BattleArt/MeadowField/arena_prop_meadow_tree",
+      "skyTex": "BattleArt/MeadowField/arena_sky_meadow",
+      "stoneTint": [
+        0.94,
+        0.96,
+        0.90
+      ],
+      "ambientSky": [
+        0.48,
+        0.66,
+        0.88
+      ],
+      "ambientEquator": [
+        0.60,
+        0.66,
+        0.56
+      ],
+      "ambientGround": [
+        0.26,
+        0.34,
+        0.24
+      ],
+      "sunColor": [
+        1.0,
+        0.95,
+        0.82
+      ],
+      "skyTint": [
+        0.96,
+        0.97,
+        0.98
+      ]
+    },
+    {
+      "id": 2,
+      "name": "幽暗钟乳洞窟",
+      "floorTex": "BattleArt/CavernDepths/arena_floor_cavern",
+      "wallTex": "BattleArt/CavernDepths/arena_rock_cavern",
+      "skyTex": "BattleArt/CavernDepths/arena_sky_cavern",
+      "stoneTint": [
+        0.90,
+        0.92,
+        0.98
+      ],
+      "ambientSky": [
+        0.28,
+        0.42,
+        0.64
+      ],
+      "ambientEquator": [
+        0.36,
+        0.42,
+        0.56
+      ],
+      "ambientGround": [
+        0.20,
+        0.22,
+        0.30
+      ],
+      "sunColor": [
+        0.74,
+        0.88,
+        1.0
+      ],
+      "skyTint": [
+        0.96,
+        0.98,
+        1.02
+      ]
+    },
+    {
+      "id": 3,
+      "name": "古堡高塔露台",
       "floorTex": "BattleArt/CastleCourtyard/arena_floor_castle",
       "wallTex": "BattleArt/CastleCourtyard/arena_wall_castle",
       "skyTex": "BattleArt/CastleCourtyard/arena_sky_twilight",
       "stoneTint": [
         0.92,
-        0.98,
-        0.84
-      ],
-      "ambientSky": [
-        0.55,
-        0.68,
-        0.85
-      ],
-      "ambientEquator": [
-        0.85,
-        0.78,
-        0.58
-      ],
-      "ambientGround": [
-        0.4,
-        0.42,
-        0.3
-      ],
-      "sunColor": [
-        1.0,
-        0.94,
-        0.76
-      ],
-      "skyTint": [
-        1.14,
-        1.18,
-        1.06
-      ]
-    },
-    {
-      "id": 2,
-      "name": "彩虹城堡露台",
-      "floorTex": "BattleArt/CastleCourtyard/arena_floor_castle",
-      "wallTex": "BattleArt/CastleCourtyard/arena_wall_castle",
-      "skyTex": "BattleArt/CastleCourtyard/arena_sky_twilight",
-      "stoneTint": [
-        1.0,
-        0.96,
-        0.88
-      ],
-      "ambientSky": [
-        0.58,
-        0.62,
-        0.84
-      ],
-      "ambientEquator": [
         0.88,
-        0.7,
-        0.56
+        0.84
+      ],
+      "ambientSky": [
+        0.42,
+        0.46,
+        0.74
+      ],
+      "ambientEquator": [
+        0.68,
+        0.56,
+        0.52
       ],
       "ambientGround": [
-        0.48,
-        0.36,
-        0.32
+        0.32,
+        0.26,
+        0.28
       ],
       "sunColor": [
         1.0,
-        0.9,
-        0.72
+        0.88,
+        0.70
       ],
       "skyTint": [
-        1.18,
-        1.18,
-        1.04
-      ]
-    },
-    {
-      "id": 3,
-      "name": "暗黑洞窟/古堡",
-      "floorTex": "BattleArt/CastleCourtyard/arena_floor_castle",
-      "wallTex": "BattleArt/CastleCourtyard/arena_wall_castle",
-      "skyTex": "BattleArt/CastleCourtyard/arena_sky_twilight",
-      "stoneTint": [
-        0.72,
-        0.74,
-        0.86
-      ],
-      "ambientSky": [
-        0.36,
-        0.42,
-        0.68
-      ],
-      "ambientEquator": [
-        0.45,
-        0.48,
-        0.72
-      ],
-      "ambientGround": [
-        0.34,
-        0.32,
-        0.4
-      ],
-      "sunColor": [
-        0.76,
-        0.82,
-        1.0
-      ],
-      "skyTint": [
-        0.65,
-        0.58,
-        0.85
+        1.0,
+        0.98,
+        0.96
       ]
     },
     {
       "id": 6,
-      "name": "幻天塔祭坛",
-      "floorTex": "BattleArt/CastleCourtyard/arena_floor_castle",
-      "wallTex": "BattleArt/CastleCourtyard/arena_wall_castle",
-      "skyTex": "BattleArt/CastleCourtyard/arena_sky_twilight",
+      "name": "古代神殿遗迹",
+      "floorTex": "BattleArt/AncientTemple/arena_floor_temple",
+      "wallTex": "BattleArt/AncientTemple/arena_marble_temple",
+      "skyTex": "BattleArt/AncientTemple/arena_sky_temple",
       "stoneTint": [
-        0.9,
         0.86,
-        0.98
+        0.88,
+        0.94
       ],
       "ambientSky": [
-        0.48,
-        0.45,
-        0.78
+        0.46,
+        0.62,
+        0.88
       ],
       "ambientEquator": [
-        0.76,
-        0.56,
-        0.82
+        0.64,
+        0.64,
+        0.68
       ],
       "ambientGround": [
-        0.4,
         0.32,
-        0.46
+        0.36,
+        0.44
       ],
       "sunColor": [
         1.0,
-        0.86,
-        0.96
+        0.94,
+        0.82
       ],
       "skyTint": [
-        1.02,
-        0.88,
-        1.18
+        0.94,
+        0.96,
+        1.0
+      ]
+    },
+    {
+      "id": 7,
+      "name": "暗黑魔神殿",
+      "floorTex": "BattleArt/DarkDemonHall/arena_floor_demon",
+      "wallTex": "BattleArt/DarkDemonHall/arena_wall_demon",
+      "skyTex": "BattleArt/DarkDemonHall/arena_sky_demon",
+      "stoneTint": [
+        0.96,
+        0.92,
+        1.0
+      ],
+      "ambientSky": [
+        0.34,
+        0.16,
+        0.42
+      ],
+      "ambientEquator": [
+        0.44,
+        0.20,
+        0.36
+      ],
+      "ambientGround": [
+        0.18,
+        0.10,
+        0.22
+      ],
+      "sunColor": [
+        1.0,
+        0.74,
+        0.62
+      ],
+      "skyTint": [
+        0.96,
+        0.92,
+        0.98
       ]
     }
   ],

@@ -10,7 +10,21 @@
 ```text
 Redraw this 2006 retro RPG character sprite as a crisp hand-drawn Japanese tactical RPG upper-body cel-shaded character portrait on a completely transparent background (waist-up / thigh-up framing, head and hair cleanly inside top margin, lower torso cleanly anchored near bottom edge, no background, no text, no frame).
 Subject: <角色中文名与英文身份>, facing slight 3/4 view with a vivid concrete expression and natural posture, faithfully preserving the exact retro hairstyle, hair color, outfit colors, accessories, and age/build proportions: <具体发型、眼睛、服饰材质、配饰与动作>.
-Style: classic Japanese tactical RPG hand-drawn cel-shading (Sword of Convallaria / Fire Emblem character portrait aesthetic), variable-weight crisp dark ink lineart, 1-2 clean hard cel shadow layers with directional upper-left lighting and crisp rim highlights, expressive hand-drawn anime eyes, zero muddy airbrush gradients, zero 3D render look.
+Style: classic Japanese tactical RPG hand-drawn cel-shading (Sword of Convallaria / Fire Emblem character portrait aesthetic), variable-weight dark ink lineart with subtle pencil-sketch graphite texture, only 1-2 clean hard-edged cel shadow layers, slight cinematic angle with upper-left warm backlighting and crisp rim highlights, expressive hand-drawn anime eyes, zero muddy airbrush gradients, zero 3D render look.
+```
+
+---
+
+## 模板 7：HD-2D 战斗舞台天空远景 / 地面石板 / 透明舞台道具（场景与角色同源画风）
+
+> 同样使用 `openai/gpt-image-2.6-sunburst`（`provider_id: "xd"`），远景天空 `1536x1024`（`background: "opaque"`），无缝地砖/墙体 `1024x1024`（`background: "opaque"`），舞台道具 `1024x1024`（`background: "transparent"`）。
+
+```text
+# 远景天空（严格纯远景无近景柱/地板）
+Wide slight low-angle panoramic JRPG battle sky backdrop of <远景地貌与地标>. Strictly open sky and distant vista edge-to-edge with ZERO foreground pillars, ZERO railings, and ZERO floor platform. Japanese hand-painted anime cel-shading with only 1-2 crisp hard-edged shadow layers, variable-weight dark ink lineart carrying subtle pencil-sketch graphite texture, upper-left backlighting with luminous rim light on cloud/ridge edges, gentle soft-focus atmospheric depth-of-field blur on the farthest peaks so foreground 3D pillars, pixel heroes, and skill VFX pop cleanly. Zero characters, zero text.
+
+# 无缝地砖 / 墙柱（正交平铺 + VFX 可读性明度纪律）
+Top-down/flat orthographic seamless tileable JRPG surface texture of <材质与纹理>. Strictly continuous uniform surface edge-to-edge with ZERO central medallion or borders. Japanese hand-painted cel-shading with only 1-2 crisp hard-edged shadow layers, variable-weight hand-drawn dark ink lineart carrying subtle pencil-sketch tooth, subtle directional rim highlights on stone bevels, disciplined mid-dark value (25-52% luminance depending on biome) so pixel combatants and bright skill VFX read with high contrast. Flat orthographic seamless tile, zero perspective, zero text.
 ```
 
 ---

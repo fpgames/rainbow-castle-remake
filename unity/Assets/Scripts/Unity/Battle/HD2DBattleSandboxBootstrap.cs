@@ -113,6 +113,7 @@ namespace RainbowEngine.Unity.Battle
         public GameState CurrentState => _state;
         public HD2DBattlePresenter BattlePresenter => _battlePresenter;
         public HD2DBattleStage BattleStage => _battlePresenter != null ? _battlePresenter.GetComponent<HD2DBattleStage>() : null;
+        public HD2DBattleVfxSystem BattleVfx => _battlePresenter != null ? _battlePresenter.GetComponent<HD2DBattleVfxSystem>() : null;
         public BattleSandboxPresetCatalog Catalog => _catalog;
         public BattleSandboxLaunchSpec CurrentSpec => _currentSpec;
         public int CurrentPresetIndex => _currentPresetIndex;
@@ -121,8 +122,8 @@ namespace RainbowEngine.Unity.Battle
         public bool IsOverlayVisible => _overlayVisible;
         public string LastOutcomeSummary => _lastOutcomeSummary;
 
-        private static readonly int[] ArenaBgIds = { 1, 2, 3, 6 };
-        private static readonly string[] ArenaBgNames = { "1 草原", "2 洞窟", "3 古堡", "6 神殿" };
+        private static readonly int[] ArenaBgIds = { 1, 2, 3, 6, 7 };
+        private static readonly string[] ArenaBgNames = { "1 草原", "2 洞窟", "3 古堡", "6 神殿", "7 魔神殿" };
         private static readonly int[] PlayableHeroPool = { 1, 2, 3, 4, 5 };
 
         private ContentDatabase _db;
