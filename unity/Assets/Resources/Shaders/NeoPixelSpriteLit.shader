@@ -97,6 +97,14 @@ Shader "RainbowEngine/NeoPixelSpriteLit"
             half4 _SpriteIndirectLightTint;
             half  _RealTimeShadowIntensity;
 
+            // Battle-only arena lighting fusion globals (reset to 0 when leaving battle; zero effect in exploration)
+            half   _BattleStageFxEnabled;
+            float4 _BattleStageOrigin;       // xyz = HD2DBattleStage.StageOrigin (0, -120, 0)
+            half4  _BattleSpriteRimColor;    // rgb = arena rim color, a = blend weight (0 = exploration default)
+            half   _BattleSpriteRimBoost;    // extra rim sculpture lift for theatrical battle contrast
+            half4  _BattleHorizonHazeColor;  // rgb = distant air veil color, a = max strength
+            float4 _BattleHorizonHazeParams; // x = zStart (>= 2.6, never touches combatants), y = zEnd, z = yFadeMax, w = dimmingScale
+
             CBUFFER_START(UnityPerMaterial)
                 float4 _BaseMap_ST;
                 half4  _BaseColor;
@@ -255,17 +263,37 @@ Shader "RainbowEngine/NeoPixelSpriteLit"
                     ? lerp(0.88h, 1.06h, (half)IN.heightRatio)
                     : 1.0h;
 
-                // 5) Restrained directional rim catch along curved outer bevels (keeps dark-dungeon silhouettes crisp)
+                // 5) Restrained directional rim catch along curved outer bevels (keeps dark-dungeon silhouettes crisp
+                //    and fuses combatants into each battle arena's moonlight / sunset / crystal / crimson atmosphere!)
                 half3 rimGlow = half3(0.0h, 0.0h, 0.0h);
-                if (_HasNormalMap > 0.5h && _RimStrength > 0.01h)
+                half effectiveRimStrength = _RimStrength + (_BattleSpriteRimColor.a > 0.01h ? _BattleSpriteRimBoost : 0.0h);
+                if (_HasNormalMap > 0.5h && effectiveRimStrength > 0.01h)
                 {
-                    half litSide = saturate((half)mainNdotL * 0.65h + 0.35h);
+                    half litSide = (_BattleSpriteRimColor.a > 0.01h)
+                        ? saturate((half)mainNdotL * 0.55h + 0.45h)
+                        : saturate((half)mainNdotL * 0.65h + 0.35h);
                     half rimFactor = edgeCurve * litSide * lerp(0.35h, 1.0h, (half)IN.heightRatio);
-                    half3 rimLightCol = lerp(_RimColor.rgb, mainCol, 0.45h);
-                    rimGlow = rimLightCol * albedo * (rimFactor * _RimStrength * 0.24h);
+                    half3 baseRimCol = lerp(_RimColor.rgb, _BattleSpriteRimColor.rgb, saturate(_BattleSpriteRimColor.a));
+                    half3 rimLightCol = lerp(baseRimCol, mainCol, _BattleSpriteRimColor.a > 0.01h ? 0.22h : 0.45h);
+                    half3 rimSurface = (_BattleSpriteRimColor.a > 0.01h)
+                        ? lerp(albedo, half3(0.90h, 0.90h, 0.90h), 0.36h)
+                        : albedo;
+                    rimGlow = rimLightCol * rimSurface * (rimFactor * effectiveRimStrength * 0.26h);
                 }
 
                 half3 lit = (albedo * (indirectLit + directLit) + specAccum + rimGlow) * vertGrad + _EmissionColor.rgb;
+
+                // Subtle atmospheric horizon depth veil strictly for rear backdrop props (stagePos.z >= zStart, NEVER combatants!)
+                float3 stagePos = IN.positionWS - _BattleStageOrigin.xyz;
+                if (_BattleStageFxEnabled > 0.5h && _BattleHorizonHazeColor.a > 0.004h && stagePos.z > _BattleHorizonHazeParams.x)
+                {
+                    float hz = smoothstep(_BattleHorizonHazeParams.x, _BattleHorizonHazeParams.y, stagePos.z);
+                    float hy = 1.0 - smoothstep(0.0, max(_BattleHorizonHazeParams.z, 1.5), max(stagePos.y, 0.0));
+                    float dimScale = max(_BattleHorizonHazeParams.w, 0.18);
+                    half hazeAmt = saturate((half)(hz * hy) * _BattleHorizonHazeColor.a * 0.62h);
+                    lit = lerp(lit, _BattleHorizonHazeColor.rgb * (half)dimScale, hazeAmt);
+                }
+
                 lit = MixFog(lit, IN.fogFactor);
                 return half4(lit, 1.0h);
             }

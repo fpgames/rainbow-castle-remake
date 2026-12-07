@@ -797,6 +797,22 @@ namespace RainbowEngine.Core.Tests
                 Assert.IsTrue(sh.isSupported, $"NeoPixel shader must compile cleanly without errors: {sp}");
             }
 
+            var stageSh = Resources.Load<Shader>("Shaders/NeoPixelStageLit");
+            var stageMat = new Material(stageSh);
+            try
+            {
+                Assert.IsTrue(stageMat.HasProperty("_ShadowTint"), "NeoPixelStageLit must expose _ShadowTint");
+                Assert.IsTrue(stageMat.HasProperty("_Smoothness"), "NeoPixelStageLit must expose _Smoothness");
+                Assert.IsTrue(stageMat.HasProperty("_SpecStrength"), "NeoPixelStageLit must expose _SpecStrength");
+                Assert.IsTrue(stageMat.HasProperty("_SrcBlend"), "NeoPixelStageLit must support transparent stage decals");
+                Assert.IsTrue(stageMat.HasProperty("_DstBlend"), "NeoPixelStageLit must support transparent stage decals");
+                Assert.IsTrue(stageMat.HasProperty("_ZWrite"), "NeoPixelStageLit must support transparent stage decals");
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(stageMat);
+            }
+
             bool prevHd = HD2DSpriteSource.UseHDAssets;
             try
             {
