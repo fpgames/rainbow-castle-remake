@@ -155,7 +155,7 @@ Shader "RainbowEngine/NeoPixelStageLit"
 
                 if (mode == 1)
                 {
-                    // MEADOW: Lush leafy left oak-grove canopy shade + gentle drifting alpine cloud shadows
+                    // MEADOW: Lush leafy left oak-grove canopy shade + gentle drifting alpine cloud shadows + sunlit wind wave
                     float2 oakRel = (posWS.xz - float2(-4.95, 1.85)) / float2(5.15, 3.85);
                     float leafEdge = 0.22 * sin(posWS.x * 1.95 + posWS.z * 1.65 + t * 0.55)
                                    + 0.13 * cos(posWS.x * 3.40 - posWS.z * 2.55 - t * 0.38);
@@ -169,7 +169,11 @@ Shader "RainbowEngine/NeoPixelStageLit"
                     float cloudB = cos(posWS.x * 0.19 + posWS.z * 0.26 - t * 0.21 + 1.1);
                     float cloudShade = smoothstep(0.14, 0.82, cloudA * cloudB) * 0.38;
 
-                    goboDirect = 1.0 - saturate(oakAtten + cloudShade) * strength * horizWeight;
+                    // Subtle sunlit wind-ripple sheen sweeping across open grass blades
+                    float windGust = pow(saturate(sin(posWS.x * 0.72 + posWS.z * 0.28 - t * 2.1) * 0.5 + 0.5), 3.0);
+                    float gustBoost = windGust * (1.0 - oakShade) * 0.10;
+
+                    goboDirect = saturate(1.0 - saturate(oakAtten + cloudShade) * strength * horizWeight + gustBoost * upMask);
                 }
                 else if (mode == 2)
                 {
@@ -189,13 +193,19 @@ Shader "RainbowEngine/NeoPixelStageLit"
                 }
                 else if (mode == 3)
                 {
-                    // CAVERN: Dramatic overhead subterranean fissure skylight pool + irregular rock-rim shadow
+                    // CAVERN: Dramatic overhead subterranean fissure skylight pool + wet limestone shimmer
                     float2 fisRel = (posWS.xz - float2(-0.45, 0.35)) / float2(5.2, 2.95);
                     float rockJitter = 0.14 * sin(posWS.x * 1.65 - posWS.z * 1.35)
                                      + 0.08 * cos(posWS.x * 2.9 + posWS.z * 2.1);
                     float fissureBeam = smoothstep(1.18, 0.25, length(fisRel) + rockJitter);
                     float shimmer = 0.94 + 0.06 * sin(t * 0.9 + posWS.x * 0.5);
                     goboDirect = lerp(1.0, lerp(0.28, 1.18 * shimmer, fissureBeam), strength * horizWeight);
+
+                    // Subtle damp underground mineral caustic shimmer near fissure puddle center
+                    float puddle = smoothstep(2.6, 0.6, length(posWS.xz - float2(-0.8, 0.35)));
+                    float caustic = pow(saturate(sin(posWS.x * 3.4 + t * 1.4) * cos(posWS.z * 3.1 - t * 1.1) * 0.5 + 0.5), 4.0);
+                    float dimScale = max(_BattleHorizonHazeParams.w, 0.15);
+                    goboEmissive = half3(0.24h, 0.72h, 0.98h) * (half)(puddle * caustic * 0.16 * upMask * dimScale);
                 }
                 else if (mode == 4)
                 {
@@ -210,26 +220,32 @@ Shader "RainbowEngine/NeoPixelStageLit"
                 }
                 else if (mode == 5)
                 {
-                    // ANCIENT TEMPLE: Iconic monumental diagonal cathedral colonnade pillar shadow stripes!
-                    // Crisp golden sun-stripe across central star medallion framed by rich cool azure marble column shadows
+                    // ANCIENT TEMPLE: Iconic monumental diagonal cathedral colonnade pillar shadow stripes + subtle sanctuary gold shimmer!
                     float diag = posWS.x * 0.68 + posWS.z * 0.74;
                     float colWave = cos((diag - 0.15) * 1.38);
                     float sunStripe = smoothstep(-0.24, 0.30, colWave);
                     float centerStar = smoothstep(4.0, 1.1, length(posWS.xz - float2(-0.2, 0.1)));
                     float templeMask = lerp(0.32, 1.22, saturate(sunStripe + centerStar * 0.28));
                     goboDirect = lerp(1.0, templeMask, strength * horizWeight);
+
+                    // Ultra-restrained golden celestial ring pulse inside the inlaid floor medallion
+                    float ringR = length(posWS.xz - float2(0.0, 0.05));
+                    float ringBand = exp(-pow((ringR - 2.15) * 3.8, 2.0)) + exp(-pow((ringR - 1.18) * 4.5, 2.0)) * 0.6;
+                    float breathe = 0.55 + 0.45 * sin(t * 1.25 + ringR * 0.9);
+                    float dimScale = max(_BattleHorizonHazeParams.w, 0.15);
+                    goboEmissive = half3(1.00h, 0.86h, 0.44h) * (half)(ringBand * breathe * 0.16 * upMask * dimScale);
                 }
                 else if (mode == 6)
                 {
-                    // DARK DEMON HALL: Eclipse obsidian spotlight + seamless radial crimson altar glow (zero grid/dot pattern!)
+                    // DARK DEMON HALL: Eclipse obsidian spotlight + seamless radial crimson altar glow (ZERO periodic math grid!)
+                    // Organic glowing crevices come strictly from the hand-painted obsidian texture normal relief via crackMask in frag()!
                     float r = length((posWS.xz - float2(-0.25, 0.15)) / float2(5.4, 3.1));
                     float eclipsePool = smoothstep(1.30, 0.20, r);
-                    goboDirect = lerp(1.0, lerp(0.38, 1.24, eclipsePool), strength * horizWeight);
+                    goboDirect = lerp(1.0, lerp(0.42, 1.26, eclipsePool), strength * horizWeight);
 
-                    // Continuous silky eclipse-altar halo radiating from the central seal & horizon rift (no periodic blobs!)
-                    float altarGlow = smoothstep(1.18, 0.18, r) * 0.62 + exp(-pow((r - 0.72) * 2.2, 2.0)) * 0.42;
-                    float backRift = smoothstep(0.6, 4.6, posWS.z) * 0.48;
-                    float pulse = 0.86 + 0.14 * sin(t * 1.15);
+                    float altarGlow = smoothstep(1.16, 0.16, r) * 0.62 + exp(-pow((r - 0.72) * 2.2, 2.0)) * 0.46;
+                    float backRift = smoothstep(0.8, 4.5, posWS.z) * 0.52;
+                    float pulse = 0.84 + 0.16 * sin(t * 1.25);
                     float dimScale = max(_BattleHorizonHazeParams.w, 0.15);
                     goboEmissive = _BattleGoboAccentColor.rgb
                         * (half)(saturate(altarGlow + backRift) * pulse * _BattleGoboAccentColor.a * upMask * dimScale);

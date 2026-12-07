@@ -156,12 +156,33 @@ Shader "RainbowEngine/NeoPixelSpriteLit"
             }
 
             void AccumulateSpriteAdditionalLight(
-                Light addLight, float3 N, float3 V, half specMask, half4 directCtrl,
-                inout half3 directAccum, inout half3 specAccum)
+                Light addLight, float3 N, float3 baseN, float3 V, half specMask, half edgeCurve, half heightRatio, half4 directCtrl,
+                inout half3 directAccum, inout half3 specAccum, inout half3 backRimAccum)
             {
                 float atten = addLight.distanceAttenuation * addLight.shadowAttenuation;
                 half3 lCol = ApplySpriteLightControl(addLight.color, directCtrl);
-                float ndotl = saturate(dot(N, addLight.direction));
+                float rawDot = dot(N, addLight.direction);
+                float ndotl = saturate(rawDot);
+
+                if (_BattleStageFxEnabled > 0.5h)
+                {
+                    // Soft theatrical wrap lets nearby warm braziers / spirit lanterns / crystals gently kiss cloaks & faces
+                    float wrap = saturate((rawDot + 0.36) / 1.36);
+                    ndotl = max(ndotl, wrap * 0.40);
+
+                    // True Point-Light Back-Rim / Side-Rim: lights placed behind or beside combatants (braziers, lanterns,
+                    // crystals, thunder flashes, VFX bursts) carve a live flickering rim along head, hair, shoulders & armor!
+                    if (_HasNormalMap > 0.5h && edgeCurve > 0.05h)
+                    {
+                        float3 tangentPart = N - baseN * dot(N, baseN);
+                        float bevelAlign = saturate(dot(tangentPart, addLight.direction) * 1.40 + 0.42);
+                        float backWrap = saturate(-dot(baseN, addLight.direction) * 0.55 + 0.62);
+                        float rimAtten = min(atten, 1.55);
+                        half rimW = edgeCurve * (half)(rimAtten * bevelAlign * backWrap) * lerp(0.45h, 1.0h, heightRatio);
+                        backRimAccum += lCol * (rimW * 0.42h);
+                    }
+                }
+
                 directAccum += lCol * (half)(atten * ndotl);
 
                 // Metallic/armor torchlight micro-specular catch
@@ -237,6 +258,7 @@ Shader "RainbowEngine/NeoPixelSpriteLit"
 
                 // 3) Additional Lights: full Unity 6 URP Forward+ (_CLUSTER_LIGHT_LOOP) + Forward support
                 //    Covers Secondary Sky Fill directional light + Lanterns/Braziers/Crystals + Skill VFX point lights!
+                half3 pointBackRim = half3(0.0h, 0.0h, 0.0h);
                 #if defined(_ADDITIONAL_LIGHTS)
                 InputData inputData = (InputData)0;
                 inputData.positionWS = IN.positionWS;
@@ -246,14 +268,14 @@ Shader "RainbowEngine/NeoPixelSpriteLit"
                 [loop] for (uint dirIdx = 0u; dirIdx < min(URP_FP_DIRECTIONAL_LIGHTS_COUNT, MAX_VISIBLE_LIGHTS); ++dirIdx)
                 {
                     Light addLight = GetAdditionalLight(dirIdx, IN.positionWS);
-                    AccumulateSpriteAdditionalLight(addLight, N, V, specMask, directCtrl, directLit, specAccum);
+                    AccumulateSpriteAdditionalLight(addLight, N, baseN, V, specMask, edgeCurve, (half)IN.heightRatio, directCtrl, directLit, specAccum, pointBackRim);
                 }
                 #endif
 
                 uint pixelLightCount = GetAdditionalLightsCount();
                 LIGHT_LOOP_BEGIN(pixelLightCount)
                     Light addLight = GetAdditionalLight(lightIndex, IN.positionWS);
-                    AccumulateSpriteAdditionalLight(addLight, N, V, specMask, directCtrl, directLit, specAccum);
+                    AccumulateSpriteAdditionalLight(addLight, N, baseN, V, specMask, edgeCurve, (half)IN.heightRatio, directCtrl, directLit, specAccum, pointBackRim);
                 LIGHT_LOOP_END
                 #endif
 
@@ -263,8 +285,7 @@ Shader "RainbowEngine/NeoPixelSpriteLit"
                     ? lerp(0.88h, 1.06h, (half)IN.heightRatio)
                     : 1.0h;
 
-                // 5) Restrained directional rim catch along curved outer bevels (keeps dark-dungeon silhouettes crisp
-                //    and fuses combatants into each battle arena's moonlight / sunset / crystal / crimson atmosphere!)
+                // 5) Restrained directional rim catch + live local point-light back-rim (braziers/lanterns/crystals/VFX!)
                 half3 rimGlow = half3(0.0h, 0.0h, 0.0h);
                 half effectiveRimStrength = _RimStrength + (_BattleSpriteRimColor.a > 0.01h ? _BattleSpriteRimBoost : 0.0h);
                 if (_HasNormalMap > 0.5h && effectiveRimStrength > 0.01h)
@@ -280,18 +301,33 @@ Shader "RainbowEngine/NeoPixelSpriteLit"
                         : albedo;
                     rimGlow = rimLightCol * rimSurface * (rimFactor * effectiveRimStrength * 0.26h);
                 }
+                if (_BattleStageFxEnabled > 0.5h)
+                {
+                    half3 backRimSurface = lerp(albedo, half3(0.95h, 0.95h, 0.95h), 0.46h);
+                    rimGlow += min(pointBackRim, half3(1.15h, 1.15h, 1.15h)) * backRimSurface;
+                }
 
                 half3 lit = (albedo * (indirectLit + directLit) + specAccum + rimGlow) * vertGrad + _EmissionColor.rgb;
 
-                // Subtle atmospheric horizon depth veil strictly for rear backdrop props (stagePos.z >= zStart, NEVER combatants!)
+                // Battle-only spatial depth layers (NEVER touches exploration!)
                 float3 stagePos = IN.positionWS - _BattleStageOrigin.xyz;
-                if (_BattleStageFxEnabled > 0.5h && _BattleHorizonHazeColor.a > 0.004h && stagePos.z > _BattleHorizonHazeParams.x)
+                if (_BattleStageFxEnabled > 0.5h)
                 {
-                    float hz = smoothstep(_BattleHorizonHazeParams.x, _BattleHorizonHazeParams.y, stagePos.z);
-                    float hy = 1.0 - smoothstep(0.0, max(_BattleHorizonHazeParams.z, 1.5), max(stagePos.y, 0.0));
-                    float dimScale = max(_BattleHorizonHazeParams.w, 0.18);
-                    half hazeAmt = saturate((half)(hz * hy) * _BattleHorizonHazeColor.a * 0.62h);
-                    lit = lerp(lit, _BattleHorizonHazeColor.rgb * (half)dimScale, hazeAmt);
+                    // Layer 0 Foreground Silhouette Framing: deepen core tone on near-camera framing props (z < -4.2) while preserving bright rim!
+                    if (stagePos.z < -4.2)
+                    {
+                        half fgDepth = (half)saturate((-4.2 - stagePos.z) / 2.2);
+                        lit = lerp(lit, lit * half3(0.56h, 0.58h, 0.66h) + rimGlow * 0.35h, fgDepth * 0.72h);
+                    }
+                    // Subtle atmospheric horizon depth veil strictly for rear backdrop props (stagePos.z >= zStart, NEVER combatants!)
+                    else if (_BattleHorizonHazeColor.a > 0.004h && stagePos.z > _BattleHorizonHazeParams.x)
+                    {
+                        float hz = smoothstep(_BattleHorizonHazeParams.x, _BattleHorizonHazeParams.y, stagePos.z);
+                        float hy = 1.0 - smoothstep(0.0, max(_BattleHorizonHazeParams.z, 1.5), max(stagePos.y, 0.0));
+                        float dimScale = max(_BattleHorizonHazeParams.w, 0.18);
+                        half hazeAmt = saturate((half)(hz * hy) * _BattleHorizonHazeColor.a * 0.62h);
+                        lit = lerp(lit, _BattleHorizonHazeColor.rgb * (half)dimScale, hazeAmt);
+                    }
                 }
 
                 lit = MixFog(lit, IN.fogFactor);

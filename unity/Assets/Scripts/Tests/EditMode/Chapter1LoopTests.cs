@@ -788,6 +788,7 @@ namespace RainbowEngine.Core.Tests
                 "Shaders/NeoPixelSpriteLit",
                 "Shaders/NeoPixelStageLit",
                 "Shaders/NeoPixelGodRay",
+                "Shaders/NeoPixelCelFlame",
                 "Shaders/HD2DTilemapLit",
             };
             foreach (string sp in shaders)
@@ -826,6 +827,31 @@ namespace RainbowEngine.Core.Tests
                 Assert.IsNotNull(HD2DSpriteSource.LoadNormal("BattleArt/CastleCourtyard/arena_floor_castle", true));
                 Assert.IsNotNull(HD2DSpriteSource.LoadNormal("BattleArt/AncientTemple/arena_floor_temple", true));
                 Assert.IsNotNull(HD2DSpriteSource.LoadPropNormal("BattleArt/AncientTemple/arena_prop_temple_brazier"));
+
+                string[] layeredArenaProps =
+                {
+                    "BattleArt/MeadowField/arena_prop_meadow_wildflowers",
+                    "BattleArt/MeadowField/arena_prop_meadow_fg_canopy",
+                    "BattleArt/MeadowField/arena_prop_meadow_bush_var",
+                    "BattleArt/MistyForest/arena_prop_misty_mushrooms",
+                    "BattleArt/MistyForest/arena_prop_misty_fg_vines",
+                    "BattleArt/MistyForest/arena_prop_misty_undergrowth",
+                    "BattleArt/CavernDepths/arena_prop_cavern_pillar",
+                    "BattleArt/CavernDepths/arena_prop_cavern_fg_stalactites",
+                    "BattleArt/CavernDepths/arena_prop_cavern_torch",
+                    "BattleArt/CastleCourtyard/arena_prop_castle_arch_fg",
+                    "BattleArt/CastleCourtyard/arena_prop_castle_ivy_crenel",
+                    "BattleArt/AncientTemple/arena_prop_temple_broken_col",
+                    "BattleArt/AncientTemple/arena_prop_temple_fg_olive",
+                    "BattleArt/AncientTemple/arena_prop_temple_debris",
+                    "BattleArt/DarkDemonHall/arena_prop_demon_broken_spire",
+                    "BattleArt/DarkDemonHall/arena_prop_demon_fg_chains",
+                };
+                foreach (string propPath in layeredArenaProps)
+                {
+                    Assert.IsNotNull(Resources.Load<Texture2D>(propPath), $"Missing 5-layer arena prop: {propPath}");
+                    Assert.IsNotNull(HD2DSpriteSource.LoadPropNormal(propPath), $"Missing baked NeoPixel normal map: {propPath}");
+                }
             }
             finally
             {
