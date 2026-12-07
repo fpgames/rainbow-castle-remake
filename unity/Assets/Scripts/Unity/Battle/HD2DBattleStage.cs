@@ -3464,10 +3464,9 @@ namespace RainbowEngine.Unity.Battle
                 var pb = go.AddComponent<HD2DPropBillboard>();
                 pb.Initialize("BattleArt/MeadowField/arena_prop_meadow_wildflowers", w, h, 17f, false);
             }
-            SpawnMeadowWildflowers("MeadowWildflowers_RearL", new Vector3(-3.95f, -0.05f,  2.25f),  1.45f, 1.15f);
-            SpawnMeadowWildflowers("MeadowWildflowers_RearC", new Vector3( 0.85f, -0.05f,  2.42f), -1.30f, 1.02f);
-            SpawnMeadowWildflowers("MeadowWildflowers_RearR", new Vector3( 5.55f, -0.05f,  2.05f),  1.52f, 1.20f);
-            SpawnMeadowWildflowers("MeadowWildflowers_ForeC", new Vector3( 0.55f, -0.06f, -2.30f),  1.48f, 1.12f);
+            SpawnMeadowWildflowers("MeadowWildflowers_RearL", new Vector3(-3.95f, -0.05f,  2.55f),  1.45f, 1.15f);
+            SpawnMeadowWildflowers("MeadowWildflowers_RearC", new Vector3( 1.25f, -0.05f,  3.25f), -1.32f, 1.04f);
+            SpawnMeadowWildflowers("MeadowWildflowers_RearR", new Vector3( 5.45f, -0.05f,  2.25f),  1.52f, 1.20f);
 
             void SpawnMeadowTree(string name, Vector3 pos, float w, float h, float tilt = 16f, bool addShadow = true)
             {
@@ -4199,9 +4198,8 @@ namespace RainbowEngine.Unity.Battle
                 var pb = go.AddComponent<HD2DPropBillboard>();
                 pb.Initialize("BattleArt/MistyForest/arena_prop_misty_mushrooms", w, h, 16f, false);
             }
-            SpawnMistyMushrooms("MistyMushrooms_WillowFoot", new Vector3(-4.25f, -0.06f,  2.25f),  1.65f, 1.30f);
-            SpawnMistyMushrooms("MistyMushrooms_CenterRear", new Vector3( 0.65f, -0.06f,  2.72f), -1.48f, 1.16f);
-            SpawnMistyMushrooms("MistyMushrooms_ForeEdge",   new Vector3( 1.25f, -0.06f, -2.32f),  1.45f, 1.12f);
+            SpawnMistyMushrooms("MistyMushrooms_WillowFoot", new Vector3(-4.75f, -0.06f,  3.10f),  1.50f, 1.18f);
+            SpawnMistyMushrooms("MistyMushrooms_CenterRear", new Vector3( 0.85f, -0.06f,  3.95f), -1.38f, 1.08f);
 
             // 3. ASYMMETRIC FOREST LANDMARKS (Left gnarled weeping willow-oak | Right mossy druid spirit stone lantern!)
             void SpawnMistyTree(string name, Vector3 pos, float w, float h, float tilt = 14f, bool addShadow = true)
