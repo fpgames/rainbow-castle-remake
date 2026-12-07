@@ -66,20 +66,22 @@ Shader "RainbowEngine/NeoPixelGodRay"
             half4 frag(Varyings IN) : SV_Target
             {
                 // Ultra-soft Gaussian cross-section (zero sharp stripe artifacts!)
-                float xBell = pow(saturate(sin(IN.uv.x * 3.14159265)), max((float)_Softness, 2.4));
+                float xBell = pow(saturate(sin(IN.uv.x * 3.14159265)), max((float)_Softness, 2.0));
 
-                // Long silky top-to-bottom feathering so beams dissolve gently before touching the ground
-                float yFade = smoothstep(0.0, 0.42, IN.uv.y) * smoothstep(1.0, 0.28, IN.uv.y);
+                // Long silky top-to-bottom feathering: bright near upper source, dissolving gracefully toward floor
+                float yFade = smoothstep(0.0, 0.36, IN.uv.y) * smoothstep(1.0, 0.16, IN.uv.y);
 
                 float t = _Time.y * (float)_ShimmerSpeed;
 
-                // Ethereal "barely-there" (若隐若现) slow cloud breathing + gentle wide atmospheric wisps
-                float breathe = 0.56 + 0.44 * sin(t * 0.85 + IN.worldPhase);
-                float wisp = 0.84 + 0.16 * sin(IN.uv.x * 5.2 + IN.uv.y * 1.6 - t * 0.7 + IN.worldPhase * 0.5);
+                // Ethereal slow atmospheric breathing + multi-strand sunbeam filaments (reads like real air shafts!)
+                float breathe = 0.68 + 0.32 * sin(t * 0.78 + IN.worldPhase);
+                float strands = 0.74 + 0.26 * sin(IN.uv.x * 16.5 + IN.worldPhase * 2.4 + t * 0.18)
+                                            * cos(IN.uv.x * 7.2 - IN.uv.y * 1.4 - t * 0.24);
+                float wisp = 0.86 + 0.14 * sin(IN.uv.x * 4.8 + IN.uv.y * 2.2 - t * 0.65 + IN.worldPhase * 0.5);
 
-                float mask = saturate(xBell * yFade * breathe * wisp);
-                // Premultiply RGB by softly capped alpha for Screen blend (never blows out into harsh Bloom!)
-                half strength = min(_BaseColor.a * (half)mask, 0.22h);
+                float mask = saturate(xBell * yFade * breathe * strands * wisp);
+                // Premultiply RGB by softly capped alpha for Screen blend (never blows out into harsh white glare!)
+                half strength = min(_BaseColor.a * (half)mask, 0.38h);
                 half3 premulRgb = _BaseColor.rgb * strength;
                 return half4(premulRgb, strength);
             }

@@ -21,6 +21,7 @@ Shader "RainbowEngine/NeoPixelSpriteLit"
         _OcclusionSilhouette ("Enable Occlusion Silhouette (0/1)", Float) = 0.0
         _SilhouetteTint ("Occlusion Silhouette Tint & Opacity", Color) = (0.84, 0.88, 0.96, 0.92)
         _SilhouetteSat ("Occlusion Silhouette Saturation", Range(0, 1)) = 0.80
+        _CombatantColorPreserve ("Preserve Combatant Albedo Hue (0=Prop, 1=Combatant)", Range(0, 1)) = 0.0
         [HideInInspector] _CharacterStencilWrite ("Character Stencil Write Mask (0=Prop, 1=Character)", Int) = 0
     }
 
@@ -97,6 +98,14 @@ Shader "RainbowEngine/NeoPixelSpriteLit"
             half4 _SpriteIndirectLightTint;
             half  _RealTimeShadowIntensity;
 
+            // Battle-only arena lighting fusion globals (reset to 0 when leaving battle; zero effect in exploration)
+            half   _BattleStageFxEnabled;
+            float4 _BattleStageOrigin;       // xyz = HD2DBattleStage.StageOrigin (0, -120, 0)
+            half4  _BattleSpriteRimColor;    // rgb = arena rim color, a = blend weight (0 = exploration default)
+            half   _BattleSpriteRimBoost;    // extra rim sculpture lift for theatrical battle contrast
+            half4  _BattleHorizonHazeColor;  // rgb = distant air veil color, a = max strength
+            float4 _BattleHorizonHazeParams; // x = zStart (>= 2.6, never touches combatants), y = zEnd, z = yFadeMax, w = dimmingScale
+
             CBUFFER_START(UnityPerMaterial)
                 float4 _BaseMap_ST;
                 half4  _BaseColor;
@@ -116,6 +125,7 @@ Shader "RainbowEngine/NeoPixelSpriteLit"
                 half   _OcclusionSilhouette;
                 half4  _SilhouetteTint;
                 half   _SilhouetteSat;
+                half   _CombatantColorPreserve;
             CBUFFER_END
 
             Varyings vert(Attributes IN)
@@ -148,20 +158,59 @@ Shader "RainbowEngine/NeoPixelSpriteLit"
             }
 
             void AccumulateSpriteAdditionalLight(
-                Light addLight, float3 N, float3 V, half specMask, half4 directCtrl,
-                inout half3 directAccum, inout half3 specAccum)
+                Light addLight, float3 N, float3 baseN, float3 V, half specMask, half rawEdgeLen, half heightRatio, half4 directCtrl,
+                inout half3 directAccum, inout half3 specAccum, inout half3 backRimAccum)
             {
                 float atten = addLight.distanceAttenuation * addLight.shadowAttenuation;
                 half3 lCol = ApplySpriteLightControl(addLight.color, directCtrl);
-                float ndotl = saturate(dot(N, addLight.direction));
-                directAccum += lCol * (half)(atten * ndotl);
+                float rawDot = dot(N, addLight.direction);
+                float ndotl = saturate(rawDot);
+                half3 diffCol = lCol;
+                float diffAtten = atten;
+
+                if (_BattleStageFxEnabled > 0.5h)
+                {
+                    if (_CombatantColorPreserve > 0.5h)
+                    {
+                        // AAA Albedo Fidelity x Rim Decoupling:
+                        // Combatants' FRONT body diffuse stays 90% neutral-white balanced so blazing crimson demon braziers
+                        // or orange castle fires NEVER dye skin, blue dresses, white armor or emerald hair!
+                        half addLum = dot(lCol, half3(0.299h, 0.587h, 0.114h));
+                        diffCol = lerp(addLum.xxx, lCol, 0.10h);
+                        float wrap = saturate((rawDot + 0.18) / 1.18);
+                        ndotl = max(ndotl, wrap * 0.12);
+                        diffAtten = min(atten * 0.26, 0.30);
+                    }
+                    else
+                    {
+                        // Environment props absorb fuller firelight/lantern wrap naturally
+                        float wrap = saturate((rawDot + 0.36) / 1.36);
+                        ndotl = max(ndotl, wrap * 0.38);
+                    }
+
+                    // Razor-thin true silhouette back-rim: strictly isolated to the outermost steep contour bevel
+                    // (rawEdgeLen > 0.74) facing TOWARD the local light — NEVER floods the interior face/dress/armor!
+                    if (_HasNormalMap > 0.5h && rawEdgeLen > 0.72h)
+                    {
+                        half trueRimEdge = pow(smoothstep(0.72h, 0.96h, rawEdgeLen), 1.6h);
+                        float3 tangentPart = N - baseN * dot(N, baseN);
+                        float tLen = max(length(tangentPart), 1e-4);
+                        float bevelAlign = pow(saturate(dot(tangentPart / tLen, addLight.direction)), 2.0);
+                        float rimAtten = min(atten * 0.48, 0.65);
+                        half rimW = trueRimEdge * (half)(rimAtten * bevelAlign) * lerp(0.45h, 1.0h, heightRatio);
+                        half3 rimColor = (_CombatantColorPreserve > 0.5h) ? normalize(addLight.color + 1e-4h) * min(length(addLight.color), 1.35h) : lCol;
+                        backRimAccum += rimColor * (rimW * (_CombatantColorPreserve > 0.5h ? 0.34h : 0.38h));
+                    }
+                }
+
+                directAccum += diffCol * (half)(diffAtten * ndotl);
 
                 // Metallic/armor torchlight micro-specular catch
                 if (specMask > 0.12h && _SpecStrength > 0.01h)
                 {
                     float3 H = normalize(addLight.direction + V);
                     float sp = pow(saturate(dot(N, H)), 18.0);
-                    specAccum += lCol * (half)(sp * atten * specMask * _SpecStrength * 0.38);
+                    specAccum += diffCol * (half)(sp * diffAtten * specMask * _SpecStrength * 0.32);
                 }
             }
 
@@ -182,6 +231,7 @@ Shader "RainbowEngine/NeoPixelSpriteLit"
                 float3 N = baseN;
                 half specMask = 0.0h;
                 half edgeCurve = 0.0h;
+                half rawEdgeLen = 0.0h;
 
                 if (_HasNormalMap > 0.5h)
                 {
@@ -191,7 +241,8 @@ Shader "RainbowEngine/NeoPixelSpriteLit"
                     nTS.xy = (nrmSample.rg * 2.0 - 1.0) * _NormalStrength;
                     nTS.z = sqrt(saturate(1.0 - dot(nTS.xy, nTS.xy)));
                     N = normalize(T * nTS.x + B * nTS.y + baseN * nTS.z);
-                    edgeCurve = (half)saturate(length(nTS.xy) * 1.12);
+                    rawEdgeLen = (half)saturate(length(nTS.xy));
+                    edgeCurve = (half)saturate(rawEdgeLen * 1.12h);
                 }
 
                 // Resolve global sprite direct/indirect decoupling vectors (with safe sunlit defaults if unset)
@@ -215,6 +266,17 @@ Shader "RainbowEngine/NeoPixelSpriteLit"
                 Light mainLight = GetMainLight(shadowCoord);
                 half mainShadow = lerp(1.0h, (half)mainLight.shadowAttenuation, shadowInt);
                 half3 mainCol = ApplySpriteLightControl(mainLight.color, directCtrl);
+                if (_BattleStageFxEnabled > 0.5h && _CombatantColorPreserve > 0.5h)
+                {
+                    // Preserve true hero & boss albedo hues (skin, royal blue dress, emerald hair, gold hair, white armor)
+                    // even inside apocalyptic crimson Demon Hall or fiery sunset Castle — atmospheric mood stays ONLY on the thin rim!
+                    half mainLum = dot(mainCol, half3(0.299h, 0.587h, 0.114h));
+                    mainCol = lerp(mainLum.xxx, mainCol, 0.12h);
+                    half indLum = dot(indirectLit, half3(0.299h, 0.587h, 0.114h));
+                    half dimScale = (_BattleHorizonHazeParams.w > 0.001) ? (half)max(_BattleHorizonHazeParams.w, 0.18) : 1.0h;
+                    indirectLit = lerp(indLum.xxx, indirectLit, 0.16h);
+                    indirectLit = max(indirectLit, half3(0.28h, 0.29h, 0.32h) * dimScale);
+                }
                 float mainNdotL = saturate(dot(N, mainLight.direction));
                 half3 directLit = mainCol * (mainShadow * (half)mainNdotL);
 
@@ -229,6 +291,7 @@ Shader "RainbowEngine/NeoPixelSpriteLit"
 
                 // 3) Additional Lights: full Unity 6 URP Forward+ (_CLUSTER_LIGHT_LOOP) + Forward support
                 //    Covers Secondary Sky Fill directional light + Lanterns/Braziers/Crystals + Skill VFX point lights!
+                half3 pointBackRim = half3(0.0h, 0.0h, 0.0h);
                 #if defined(_ADDITIONAL_LIGHTS)
                 InputData inputData = (InputData)0;
                 inputData.positionWS = IN.positionWS;
@@ -238,14 +301,14 @@ Shader "RainbowEngine/NeoPixelSpriteLit"
                 [loop] for (uint dirIdx = 0u; dirIdx < min(URP_FP_DIRECTIONAL_LIGHTS_COUNT, MAX_VISIBLE_LIGHTS); ++dirIdx)
                 {
                     Light addLight = GetAdditionalLight(dirIdx, IN.positionWS);
-                    AccumulateSpriteAdditionalLight(addLight, N, V, specMask, directCtrl, directLit, specAccum);
+                    AccumulateSpriteAdditionalLight(addLight, N, baseN, V, specMask, rawEdgeLen, (half)IN.heightRatio, directCtrl, directLit, specAccum, pointBackRim);
                 }
                 #endif
 
                 uint pixelLightCount = GetAdditionalLightsCount();
                 LIGHT_LOOP_BEGIN(pixelLightCount)
                     Light addLight = GetAdditionalLight(lightIndex, IN.positionWS);
-                    AccumulateSpriteAdditionalLight(addLight, N, V, specMask, directCtrl, directLit, specAccum);
+                    AccumulateSpriteAdditionalLight(addLight, N, baseN, V, specMask, rawEdgeLen, (half)IN.heightRatio, directCtrl, directLit, specAccum, pointBackRim);
                 LIGHT_LOOP_END
                 #endif
 
@@ -255,17 +318,56 @@ Shader "RainbowEngine/NeoPixelSpriteLit"
                     ? lerp(0.88h, 1.06h, (half)IN.heightRatio)
                     : 1.0h;
 
-                // 5) Restrained directional rim catch along curved outer bevels (keeps dark-dungeon silhouettes crisp)
+                // 5) Crisp razor-thin directional rim catch + live local point-light back-rim (braziers/lanterns/crystals/VFX!)
                 half3 rimGlow = half3(0.0h, 0.0h, 0.0h);
-                if (_HasNormalMap > 0.5h && _RimStrength > 0.01h)
+                half effectiveRimStrength = _RimStrength + (_BattleSpriteRimColor.a > 0.01h ? _BattleSpriteRimBoost : 0.0h);
+                if (_HasNormalMap > 0.5h && effectiveRimStrength > 0.01h)
                 {
-                    half litSide = saturate((half)mainNdotL * 0.65h + 0.35h);
-                    half rimFactor = edgeCurve * litSide * lerp(0.35h, 1.0h, (half)IN.heightRatio);
-                    half3 rimLightCol = lerp(_RimColor.rgb, mainCol, 0.45h);
-                    rimGlow = rimLightCol * albedo * (rimFactor * _RimStrength * 0.24h);
+                    half rimMask = (_BattleStageFxEnabled > 0.5h && _CombatantColorPreserve > 0.5h)
+                        ? pow(smoothstep(0.70h, 0.96h, rawEdgeLen), 1.5h)
+                        : edgeCurve;
+                    half litSide = (_BattleSpriteRimColor.a > 0.01h)
+                        ? saturate((half)mainNdotL * 0.65h + 0.35h)
+                        : saturate((half)mainNdotL * 0.65h + 0.35h);
+                    half rimFactor = rimMask * litSide * lerp(0.40h, 1.0h, (half)IN.heightRatio);
+                    half3 baseRimCol = lerp(_RimColor.rgb, _BattleSpriteRimColor.rgb, saturate(_BattleSpriteRimColor.a));
+                    half3 rimLightCol = lerp(baseRimCol, mainCol, _BattleSpriteRimColor.a > 0.01h ? 0.16h : 0.45h);
+                    half3 rimSurface = (_BattleSpriteRimColor.a > 0.01h)
+                        ? lerp(albedo, half3(0.92h, 0.92h, 0.92h), 0.38h)
+                        : albedo;
+                    half rimScale = (_BattleStageFxEnabled > 0.5h && _CombatantColorPreserve > 0.5h) ? 0.24h : 0.26h;
+                    rimGlow = rimLightCol * rimSurface * (rimFactor * effectiveRimStrength * rimScale);
+                }
+                if (_BattleStageFxEnabled > 0.5h)
+                {
+                    half3 backRimSurface = lerp(albedo, half3(0.95h, 0.95h, 0.95h), 0.46h);
+                    half rimCap = (_CombatantColorPreserve > 0.5h) ? 0.36h : 0.85h;
+                    rimGlow += min(pointBackRim, half3(rimCap, rimCap, rimCap)) * backRimSurface;
                 }
 
                 half3 lit = (albedo * (indirectLit + directLit) + specAccum + rimGlow) * vertGrad + _EmissionColor.rgb;
+
+                // Battle-only spatial depth layers (NEVER touches exploration!)
+                float3 stagePos = IN.positionWS - _BattleStageOrigin.xyz;
+                if (_BattleStageFxEnabled > 0.5h)
+                {
+                    // Layer 0 Foreground Silhouette Framing: deepen core tone on near-camera framing props (z < -4.2) while preserving bright rim!
+                    if (stagePos.z < -4.2)
+                    {
+                        half fgDepth = (half)saturate((-4.2 - stagePos.z) / 2.2);
+                        lit = lerp(lit, lit * half3(0.56h, 0.58h, 0.66h) + rimGlow * 0.35h, fgDepth * 0.72h);
+                    }
+                    // Subtle atmospheric horizon depth veil strictly for rear backdrop props (stagePos.z >= zStart, NEVER combatants!)
+                    else if (_BattleHorizonHazeColor.a > 0.004h && stagePos.z > _BattleHorizonHazeParams.x)
+                    {
+                        float hz = smoothstep(_BattleHorizonHazeParams.x, _BattleHorizonHazeParams.y, stagePos.z);
+                        float hy = 1.0 - smoothstep(0.0, max(_BattleHorizonHazeParams.z, 1.5), max(stagePos.y, 0.0));
+                        float dimScale = max(_BattleHorizonHazeParams.w, 0.18);
+                        half hazeAmt = saturate((half)(hz * hy) * _BattleHorizonHazeColor.a * 0.62h);
+                        lit = lerp(lit, _BattleHorizonHazeColor.rgb * (half)dimScale, hazeAmt);
+                    }
+                }
+
                 lit = MixFog(lit, IN.fogFactor);
                 return half4(lit, 1.0h);
             }
@@ -335,6 +437,7 @@ Shader "RainbowEngine/NeoPixelSpriteLit"
                 half   _OcclusionSilhouette;
                 half4  _SilhouetteTint;
                 half   _SilhouetteSat;
+                half   _CombatantColorPreserve;
             CBUFFER_END
 
             Varyings SilVert(Attributes IN)
@@ -418,6 +521,7 @@ Shader "RainbowEngine/NeoPixelSpriteLit"
                 half   _OcclusionSilhouette;
                 half4  _SilhouetteTint;
                 half   _SilhouetteSat;
+                half   _CombatantColorPreserve;
             CBUFFER_END
 
             float3 _LightDirection;
@@ -496,6 +600,7 @@ Shader "RainbowEngine/NeoPixelSpriteLit"
                 half   _OcclusionSilhouette;
                 half4  _SilhouetteTint;
                 half   _SilhouetteSat;
+                half   _CombatantColorPreserve;
             CBUFFER_END
 
             Varyings DepthVert(Attributes IN)
