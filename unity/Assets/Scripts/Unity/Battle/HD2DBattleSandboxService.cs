@@ -411,6 +411,68 @@ namespace RainbowEngine.Unity.Battle
                     msg = "已重置控制台计数";
                     break;
 
+                case "hud_open_skill":
+                    if (bp?.Hud != null) { bp.Hud.OpenSkillDrawer(); msg = "已展开技能抽屉"; }
+                    else { ok = false; msg = "BattleHud 不可用"; }
+                    break;
+
+                case "hud_open_item":
+                    if (bp?.Hud != null) { bp.Hud.OpenItemDrawer(); msg = "已展开物品抽屉"; }
+                    else { ok = false; msg = "BattleHud 不可用"; }
+                    break;
+
+                case "hud_close_sub":
+                    if (bp?.Hud != null) { bp.Hud.CancelCurrentLayer(true); msg = "已返回上一级菜单"; }
+                    else { ok = false; msg = "BattleHud 不可用"; }
+                    break;
+
+                case "hud_nav_down":
+                    if (bp?.Hud != null) { bp.Hud.MoveCursorVertical(1); msg = "光标下移"; }
+                    else { ok = false; msg = "BattleHud 不可用"; }
+                    break;
+
+                case "hud_nav_up":
+                    if (bp?.Hud != null) { bp.Hud.MoveCursorVertical(-1); msg = "光标上移"; }
+                    else { ok = false; msg = "BattleHud 不可用"; }
+                    break;
+
+                case "hud_confirm":
+                    if (bp?.Hud != null) { bp.Hud.ConfirmFocusedSelection(); msg = "已确认当前焦点项"; }
+                    else { ok = false; msg = "BattleHud 不可用"; }
+                    break;
+
+                case "hud_input_mode":
+                    if (bp?.Hud != null)
+                    {
+                        if (id < 0)
+                        {
+                            bp.Hud.SetSimulatedInputMode(null);
+                            msg = "已恢复自动设备探测";
+                        }
+                        else
+                        {
+                            var mode = (RainbowEngine.Unity.UI.BattleInputMode)Mathf.Clamp(id, 0, 2);
+                            bp.Hud.SetSimulatedInputMode(mode);
+                            msg = $"已切换模拟输入设备为 {mode}";
+                        }
+                    }
+                    else { ok = false; msg = "BattleHud 不可用"; }
+                    break;
+
+                case "hud_safe_area":
+                    if (id > 0)
+                    {
+                        // Simulate typical 19.5:9 / notched landscape mobile SafeArea (left/right notch + bottom gesture bar)
+                        RainbowEngine.Unity.UI.HD2DSafeAreaFitter.SimulatedNormalizedSafeArea = new Rect(0.05f, 0.045f, 0.90f, 0.955f);
+                        msg = "已开启移动端刘海屏 SafeArea 模拟 (5%左右安全区 + 4.5%底部手势区)";
+                    }
+                    else
+                    {
+                        RainbowEngine.Unity.UI.HD2DSafeAreaFitter.SimulatedNormalizedSafeArea = null;
+                        msg = "已关闭 SafeArea 模拟，恢复全屏桌面视口";
+                    }
+                    break;
+
                 default:
                     ok = false;
                     msg = $"不支持的 sandbox 动作: {action}";
