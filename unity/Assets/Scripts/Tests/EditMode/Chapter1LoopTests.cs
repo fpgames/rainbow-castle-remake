@@ -1023,6 +1023,63 @@ namespace RainbowEngine.Core.Tests
         }
 
         [Test]
+        public void HD2DPortraits_All17CharactersAndPrefixedSpeakers_Valid()
+        {
+            int[] portraitIds = { 1, 2, 3, 4, 5, 11, 12, 13, 14, 15, 16, 17, 19, 20, 21, 22, 23 };
+            bool prevMode = HD2DSpriteSource.UseHDAssets;
+            try
+            {
+                HD2DSpriteSource.SetUseHDAssets(true, notify: false);
+                HD2DSpriteSource.ClearCache();
+                foreach (int id in portraitIds)
+                {
+                    var tex = HD2DSpriteSource.LoadPortrait(id);
+                    Assert.IsNotNull(tex, $"HD/portrait/{id} must exist and load in HD mode");
+                    Assert.AreEqual(512, tex.width, $"HD/portrait/{id} width must be 512");
+                    Assert.AreEqual(512, tex.height, $"HD/portrait/{id} height must be 512");
+                    Assert.AreEqual(FilterMode.Bilinear, tex.filterMode, $"HD/portrait/{id} must use Bilinear filtering");
+                }
+
+                for (int fid = 11; fid <= 24; fid++)
+                {
+                    var bPort = HD2DSpriteSource.LoadBossPortrait(fid);
+                    Assert.IsNotNull(bPort, $"HD/portrait/boss_{fid} must exist and load in HD mode");
+                    Assert.AreEqual(512, bPort.width, $"HD/portrait/boss_{fid} width must be 512");
+                    Assert.AreEqual(512, bPort.height, $"HD/portrait/boss_{fid} height must be 512");
+                    Assert.AreEqual(FilterMode.Bilinear, bPort.filterMode, $"HD/portrait/boss_{fid} must use Bilinear filtering");
+                    Assert.IsNotNull(Resources.Load<Texture2D>($"HD/fighter/{fid}"), $"HD/fighter/{fid} must exist");
+                    Assert.IsNotNull(Resources.Load<Texture2D>($"NeoPixelNormals/HD/fighter/{fid}_nrm"), $"NeoPixel normal for HD/fighter/{fid} must exist");
+                }
+
+                HD2DSpriteSource.SetUseHDAssets(false, notify: false);
+                Assert.IsNull(HD2DSpriteSource.LoadPortrait(1), "LoadPortrait must return null in Original Retro mode");
+                Assert.IsNull(HD2DSpriteSource.LoadBossPortrait(23), "LoadBossPortrait must return null in Original Retro mode");
+            }
+            finally
+            {
+                HD2DSpriteSource.SetUseHDAssets(prevMode, notify: false);
+                HD2DSpriteSource.ClearCache();
+            }
+
+            Assert.IsTrue(RainbowEngine.Unity.UI.RainbowUIManager.TryResolvePrefixedSpeaker("\\b艾亚：\\c欢迎来到精灵村！", out string aiyaName, out int aiyaId, out string aiyaBody));
+            Assert.AreEqual("艾亚", aiyaName);
+            Assert.AreEqual(4, aiyaId);
+            Assert.AreEqual("欢迎来到精灵村！", aiyaBody);
+
+            Assert.IsTrue(RainbowEngine.Unity.UI.RainbowUIManager.TryResolvePrefixedSpeaker("\\b卫兵队长：\\c立正敬礼！", out string guardName, out int guardId, out _));
+            Assert.AreEqual("卫兵队长", guardName);
+            Assert.AreEqual(13, guardId);
+
+            Assert.IsTrue(RainbowEngine.Unity.UI.RainbowUIManager.TryResolvePrefixedSpeaker("\\b索蒙：\\c七彩宝石终将属于黑暗！", out string bossName, out int bossId, out _));
+            Assert.AreEqual("索蒙", bossName);
+            Assert.AreEqual(-23, bossId);
+
+            Assert.IsTrue(RainbowEngine.Unity.UI.RainbowUIManager.TryResolvePrefixedSpeaker("\\b女巫：\\c哼，区区小鬼。", out string witchName, out int witchId, out _));
+            Assert.AreEqual("女巫", witchName);
+            Assert.AreEqual(-16, witchId);
+        }
+
+        [Test]
         public void NeoPixel_All82Scenes_ResolveValidDistinctLightingProfiles()
         {
             var moodsSeen = new HashSet<NeoPixelSceneMood>();

@@ -637,8 +637,9 @@ namespace RainbowEngine.Unity.UI
                 }
                 else
                 {
-                    var tex = LoadEnemyIcon(c.ActorId);
+                    var tex = LoadEnemyIcon(c.ActorId, out Rect enemyUv);
                     raw.texture = tex;
+                    raw.uvRect = enemyUv;
                     StretchFull(raw.rectTransform, 12, 12, 10, 12);
                 }
 
@@ -982,7 +983,18 @@ namespace RainbowEngine.Unity.UI
                 if (customPort != null) return customPort;
             }
 
-            // 2. Designer-configured BattleSprite (honors SpriteGridCols/Rows or single-frame 1x1!)
+            // 2. HD-2D watercolor bust portrait (Resources/HD/portrait/{spriteId}) when in HD mode
+            int spId = def != null && def.SpriteId > 0 ? def.SpriteId : Mathf.Clamp(actorId, 1, 5);
+            var hdPortrait = RainbowEngine.Unity.HD2D.HD2DSpriteSource.LoadPortrait(spId);
+            if (hdPortrait != null)
+            {
+                uvRect = headCrop
+                    ? new Rect(0.18f, 0.36f, 0.64f, 0.64f)
+                    : new Rect(0.16f, 0.16f, 0.68f, 0.84f);
+                return hdPortrait;
+            }
+
+            // 3. Designer-configured BattleSprite (honors SpriteGridCols/Rows or single-frame 1x1!)
             if (def != null && !string.IsNullOrEmpty(def.BattleSprite))
             {
                 var customBattle = LoadTextureCached(def.BattleSprite);
@@ -1003,8 +1015,7 @@ namespace RainbowEngine.Unity.UI
                 }
             }
 
-            // 3. Overworld walking sheet: HD remaster when published, else the original (Retro/sprite/{spriteId})
-            int spId = def != null && def.SpriteId > 0 ? def.SpriteId : Mathf.Clamp(actorId, 1, 5);
+            // 4. Overworld walking sheet fallback (Retro mode or custom actor without HD portrait)
             var walk = RainbowEngine.Unity.HD2D.HD2DSpriteSource.LoadWalkSheet(spId, def != null ? def.FieldSprite : null);
             var spTex = walk.Texture;
             if (spTex != null)
@@ -1025,13 +1036,25 @@ namespace RainbowEngine.Unity.UI
             return RainbowEngine.Unity.HD2D.HD2DSpriteSource.LoadFighterById(imgId);
         }
 
-        private Texture2D LoadEnemyIcon(int actorId)
+        private Texture2D LoadEnemyIcon(int actorId) => LoadEnemyIcon(actorId, out _);
+
+        private Texture2D LoadEnemyIcon(int actorId, out Rect uvRect)
         {
+            uvRect = new Rect(0f, 0f, 1f, 1f);
             var def = _db?.GetActor(actorId);
             if (def != null && !string.IsNullOrEmpty(def.PortraitSprite))
             {
                 var p = LoadTextureCached(def.PortraitSprite);
                 if (p != null) return p;
+            }
+            if (def != null && def.FighterImgId > 0)
+            {
+                var bossPort = RainbowEngine.Unity.HD2D.HD2DSpriteSource.LoadBossPortrait(def.FighterImgId);
+                if (bossPort != null)
+                {
+                    uvRect = new Rect(0.08f, 0.16f, 0.84f, 0.84f);
+                    return bossPort;
+                }
             }
             if (def != null)
             {

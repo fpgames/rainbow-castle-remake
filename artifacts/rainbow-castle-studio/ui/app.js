@@ -254,6 +254,9 @@
     if (state.activeTab === 'playtest' && tabId !== 'playtest' && window.RCPlaytestStudio) {
       window.RCPlaytestStudio.unmount();
     }
+    if (state.activeTab === 'roster-gallery' && tabId !== 'roster-gallery' && window.RCRosterGallery) {
+      window.RCRosterGallery.unmount();
+    }
     state.activeTab = tabId;
     $$('.rc-tab').forEach((b) => {
       const active = b.dataset.tab === tabId;
@@ -326,6 +329,10 @@
     } else if (tabId === 'playtest') {
       if (window.RCPlaytestStudio) {
         await window.RCPlaytestStudio.mount($('#panel-playtest'), { showToast, openModal });
+      }
+    } else if (tabId === 'roster-gallery') {
+      if (window.RCRosterGallery) {
+        await window.RCRosterGallery.mount($('#panel-roster-gallery'), { showToast, openModal });
       }
     }
   }
