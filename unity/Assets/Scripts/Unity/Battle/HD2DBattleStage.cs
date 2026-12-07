@@ -1685,6 +1685,139 @@ namespace RainbowEngine.Unity.Battle
         private static Texture2D _ambientBirdTex;
         private static Texture2D _ambientShardTex;
         private static Texture2D _ambientRadialGlowTex;
+        private static Texture2D _ambientLeafTex;
+
+        private static Texture2D GetPaintedLeafTexture()
+        {
+            if (_ambientLeafTex != null) return _ambientLeafTex;
+            const int sz = 64;
+            var tex = new Texture2D(sz, sz, TextureFormat.RGBA32, false)
+            {
+                filterMode = FilterMode.Bilinear,
+                wrapMode = TextureWrapMode.Clamp,
+            };
+            for (int y = 0; y < sz; y++)
+            {
+                float ny = ((float)y / (sz - 1)) * 2f - 1f; // -1 stem .. +1 tip
+                for (int x = 0; x < sz; x++)
+                {
+                    float nx = ((float)x / (sz - 1)) * 2f - 1f;
+                    // Graceful curved anime leaf silhouette (pointed tip, tapered base, slight S-curve)
+                    float curveX = nx - 0.10f * Mathf.Sin(ny * 2.2f);
+                    float width = ny > -0.78f && ny < 0.88f
+                        ? Mathf.Sin(Mathf.Clamp01((ny + 0.78f) / 1.66f) * Mathf.PI) * 0.50f
+                        : 0f;
+                    // Add tiny organic oak-leaf lobe undulation
+                    width *= 0.88f + 0.12f * Mathf.Sin((ny + 0.78f) * 9.5f);
+                    float dist = Mathf.Abs(curveX) - width;
+                    if (ny <= -0.78f || ny >= 0.88f || dist > 0.09f)
+                    {
+                        tex.SetPixel(x, y, new Color(0f, 0f, 0f, 0f));
+                        continue;
+                    }
+                    float alpha = Mathf.Clamp01(1f - Mathf.Max(0f, dist) / 0.08f);
+                    // Crisp dark hand-inked cel outline around leaf perimeter + subtle center vein
+                    bool isOutline = dist > -0.055f;
+                    bool isVein = Mathf.Abs(curveX) < 0.032f && ny > -0.70f && ny < 0.65f;
+                    Color col;
+                    if (isOutline)
+                        col = new Color(0.14f, 0.24f, 0.11f, alpha);
+                    else if (isVein)
+                        col = new Color(0.76f, 0.88f, 0.42f, alpha);
+                    else if (curveX < 0.02f)
+                        col = new Color(0.94f, 0.98f, 0.64f, alpha); // sunlit cel half (tinted by particle startColor)
+                    else
+                        col = new Color(0.68f, 0.82f, 0.50f, alpha); // shaded cel half
+                    tex.SetPixel(x, y, col);
+                }
+            }
+            tex.Apply();
+            _ambientLeafTex = tex;
+            return _ambientLeafTex;
+        }
+
+        private static void SpawnDriftingOakLeaves(
+            Transform parent, Shader unlitShader, string name,
+            Vector3 emitterCenter, Vector3 emitterBox, float rate)
+        {
+            var go = new GameObject(name);
+            go.transform.SetParent(parent, false);
+            go.transform.localPosition = emitterCenter;
+            var ps = go.AddComponent<ParticleSystem>();
+            ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+            var main = ps.main;
+            main.loop = true;
+            main.prewarm = true;
+            main.startLifetime = new ParticleSystem.MinMaxCurve(5.2f, 7.8f);
+            main.startSpeed = new ParticleSystem.MinMaxCurve(0.05f, 0.15f);
+            main.startSize = new ParticleSystem.MinMaxCurve(0.16f, 0.25f);
+            main.startRotation = new ParticleSystem.MinMaxCurve(0f, Mathf.PI * 2f);
+            main.gravityModifier = 0f;
+            main.maxParticles = 18;
+            main.startColor = new ParticleSystem.MinMaxGradient(
+                new Color(0.72f, 0.92f, 0.40f, 0.92f),
+                new Color(0.98f, 0.86f, 0.38f, 0.90f));
+
+            var em = ps.emission;
+            em.rateOverTime = rate;
+
+            var shape = ps.shape;
+            shape.shapeType = ParticleSystemShapeType.Box;
+            shape.scale = emitterBox;
+
+            // Gentle breeze carrying detached oak leaves rightward & slowly downward across the sunlit meadow
+            var vel = ps.velocityOverLifetime;
+            vel.enabled = true;
+            vel.space = ParticleSystemSimulationSpace.Local;
+            vel.x = new ParticleSystem.MinMaxCurve(0.95f, 1.55f);
+            vel.y = new ParticleSystem.MinMaxCurve(-0.42f, -0.22f);
+            vel.z = new ParticleSystem.MinMaxCurve(-0.18f, 0.12f);
+
+            // Organic air-current flutter (curving & lifting softly like real leaves in a breeze!)
+            var noise = ps.noise;
+            noise.enabled = true;
+            noise.strength = new ParticleSystem.MinMaxCurve(0.42f);
+            noise.frequency = 0.55f;
+            noise.scrollSpeed = 0.35f;
+            noise.damping = true;
+            noise.octaveCount = 2;
+
+            // Lazy leaf tumbling rotation
+            var rot = ps.rotationOverLifetime;
+            rot.enabled = true;
+            rot.z = new ParticleSystem.MinMaxCurve(-1.45f, 1.45f);
+
+            // Smooth fade-in from canopy shadow & fade-out near ground
+            var colLife = ps.colorOverLifetime;
+            colLife.enabled = true;
+            var grad = new Gradient();
+            grad.SetKeys(
+                new[] { new GradientColorKey(Color.white, 0f), new GradientColorKey(Color.white, 1f) },
+                new[]
+                {
+                    new GradientAlphaKey(0f, 0f),
+                    new GradientAlphaKey(0.92f, 0.12f),
+                    new GradientAlphaKey(0.88f, 0.78f),
+                    new GradientAlphaKey(0f, 1f),
+                });
+            colLife.color = new ParticleSystem.MinMaxGradient(grad);
+
+            var psr = go.GetComponent<ParticleSystemRenderer>();
+            var mat = new Material(Shader.Find("Universal Render Pipeline/Particles/Unlit") ?? unlitShader)
+            {
+                name = $"{name}_Mat",
+            };
+            mat.SetTexture("_BaseMap", GetPaintedLeafTexture());
+            mat.SetColor("_BaseColor", Color.white);
+            mat.SetFloat("_Surface", 1f);
+            mat.SetFloat("_SrcBlend", (float)BlendMode.SrcAlpha);
+            mat.SetFloat("_DstBlend", (float)BlendMode.OneMinusSrcAlpha);
+            mat.SetFloat("_ZWrite", 0f);
+            mat.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+            mat.renderQueue = (int)RenderQueue.Transparent - 4;
+            psr.sharedMaterial = mat;
+            ps.Play();
+        }
 
         private static Texture2D GetSoftCloudBandTexture()
         {
@@ -2270,8 +2403,8 @@ namespace RainbowEngine.Unity.Battle
                 spb.Initialize("BattleArt/MeadowField/arena_prop_meadow_signpost", 2.05f, 2.15f, 15f, false);
             }
 
-            // 4. CONTINUOUS LAYERED WOODLAND HEDGEROW BANK + 2-LAYER OAK GROVE (100% rock-solid static trunks + pinned leaf rustle!)
-            void SpawnMeadowBush(string name, Vector3 pos, float w, float h, float tilt = 13f, float swayPhase = 0f)
+            // 4. CONTINUOUS LAYERED WOODLAND HEDGEROW BANK + CRISP UNDISTORTED OAK GROVE (zero jelly warp, zero rigid rocking!)
+            void SpawnMeadowBush(string name, Vector3 pos, float w, float h, float tilt = 13f)
             {
                 SpawnPropContactShadow(parent, unlitShader, $"{name}_Shadow", pos, w * 1.05f, 1.15f, new Color(0.05f, 0.14f, 0.09f, 0.50f));
                 var go = new GameObject(name);
@@ -2279,41 +2412,33 @@ namespace RainbowEngine.Unity.Battle
                 go.transform.localPosition = pos;
                 var pb = go.AddComponent<HD2DPropBillboard>();
                 pb.Initialize("BattleArt/MeadowField/arena_prop_meadow_bush", w, h, tilt, false);
-                // Bottom 32% strictly pinned to meadow turf; ONLY upper leaf tips rustle gently!
-                AttachLayeredMeshWave(go, MeshWaveMode.BottomPinnedFoliage, 8, 6, 0.0055f, 0.0020f, 0.004f, 1.15f, swayPhase);
             }
             // Stepped bush ridge higher on the wooded left, lower and airy across the open right valley
-            SpawnMeadowBush("MeadowHedge_FarL",  new Vector3(-6.25f, -0.08f, 4.95f), 3.70f, 3.95f, 12f, 0.2f);
-            SpawnMeadowBush("MeadowHedge_MidL",  new Vector3(-3.65f, -0.08f, 4.82f), 3.45f, 3.60f, 12f, 1.1f);
-            SpawnMeadowBush("MeadowHedge_CtrL",  new Vector3(-1.35f, -0.10f, 5.05f), 3.30f, 3.25f, 12f, 2.0f);
-            SpawnMeadowBush("MeadowHedge_CtrR",  new Vector3( 1.25f, -0.12f, 5.08f), 3.25f, 2.95f, 12f, 3.1f);
-            SpawnMeadowBush("MeadowHedge_MidR",  new Vector3( 3.65f, -0.12f, 4.95f), 3.40f, 2.90f, 12f, 4.2f);
-            SpawnMeadowBush("MeadowHedge_FarR",  new Vector3( 6.25f, -0.10f, 4.95f), 3.60f, 3.25f, 12f, 5.0f);
+            SpawnMeadowBush("MeadowHedge_FarL",  new Vector3(-6.25f, -0.08f, 4.95f), 3.70f, 3.95f, 12f);
+            SpawnMeadowBush("MeadowHedge_MidL",  new Vector3(-3.65f, -0.08f, 4.82f), 3.45f, 3.60f, 12f);
+            SpawnMeadowBush("MeadowHedge_CtrL",  new Vector3(-1.35f, -0.10f, 5.05f), 3.30f, 3.25f, 12f);
+            SpawnMeadowBush("MeadowHedge_CtrR",  new Vector3( 1.25f, -0.12f, 5.08f), 3.25f, 2.95f, 12f);
+            SpawnMeadowBush("MeadowHedge_MidR",  new Vector3( 3.65f, -0.12f, 4.95f), 3.40f, 2.90f, 12f);
+            SpawnMeadowBush("MeadowHedge_FarR",  new Vector3( 6.25f, -0.10f, 4.95f), 3.60f, 3.25f, 12f);
 
-            void SpawnMeadowTree(string name, Vector3 pos, float w, float h, float tilt = 16f, bool addShadow = true, float swayPhase = 0f)
+            void SpawnMeadowTree(string name, Vector3 pos, float w, float h, float tilt = 16f, bool addShadow = true)
             {
                 if (addShadow)
                     SpawnPropContactShadow(parent, unlitShader, $"{name}_Shadow", new Vector3(pos.x, 0f, pos.z - 0.10f), w * 1.02f, w * 0.50f, meadowCanopyShadow);
-
-                // Layer 0 (100% IMMOVABLE): Solid gnarled trunk, thick boughs, roots & shaded deep inner crown!
-                var trunkGo = new GameObject($"{name}_TrunkStatic");
-                trunkGo.transform.SetParent(parent, false);
-                trunkGo.transform.localPosition = pos;
-                var tpb = trunkGo.AddComponent<HD2DPropBillboard>();
-                tpb.Initialize("BattleArt/MeadowField/arena_prop_meadow_tree_trunk", w, h, tilt, false);
-
-                // Layer 1 (INDEPENDENT SOFT LEAF CANOPY): Outer sunlit leaf clusters softly rustling in front of static branches!
-                var canopyGo = new GameObject($"{name}_CanopyLeaves");
-                canopyGo.transform.SetParent(parent, false);
-                canopyGo.transform.localPosition = new Vector3(pos.x, pos.y, pos.z - 0.032f);
-                var cpb = canopyGo.AddComponent<HD2DPropBillboard>();
-                cpb.Initialize("BattleArt/MeadowField/arena_prop_meadow_tree_canopy", w, h, tilt, false);
-                AttachLayeredMeshWave(canopyGo, MeshWaveMode.CanopyRustle, 8, 8, 0.0085f, 0.0032f, 0.006f, 1.35f, swayPhase);
+                var go = new GameObject(name);
+                go.transform.SetParent(parent, false);
+                go.transform.localPosition = pos;
+                var pb = go.AddComponent<HD2DPropBillboard>();
+                pb.Initialize("BattleArt/MeadowField/arena_prop_meadow_tree", w, h, tilt, false);
             }
-            // Sheltered woodland grove anchored on the LEFT flank + single tucked foreground-left shrub (ZERO rigid rocking!)
-            SpawnMeadowTree("MeadowOak_GrandL",  new Vector3(-5.55f, -0.08f, 3.40f), 4.10f, 4.35f, 14f, true,  0.4f);
-            SpawnMeadowTree("MeadowOak_FarL",    new Vector3(-7.45f, -0.10f, 4.55f), 4.45f, 4.65f, 12f, true,  1.8f);
-            SpawnMeadowTree("MeadowShrub_ForeL", new Vector3(-6.35f, -0.42f, -1.80f), 2.15f, 1.90f, 18f, false, 2.9f);
+            // Crisp undistorted woodland oaks on the LEFT flank + poetic falling cel-shaded leaves drifting across the breeze!
+            SpawnMeadowTree("MeadowOak_GrandL",  new Vector3(-5.55f, -0.08f, 3.40f), 4.10f, 4.35f, 14f, true);
+            SpawnMeadowTree("MeadowOak_FarL",    new Vector3(-7.45f, -0.10f, 4.55f), 4.45f, 4.65f, 12f, true);
+            SpawnMeadowTree("MeadowShrub_ForeL", new Vector3(-6.35f, -0.42f, -1.80f), 2.15f, 1.90f, 18f, false);
+
+            // Real hand-inked cel-shaded oak leaves detaching gently from the left canopy and fluttering across the meadow breeze!
+            SpawnDriftingOakLeaves(parent, unlitShader, "MeadowDriftingOakLeaves",
+                new Vector3(-5.10f, 3.05f, 3.20f), new Vector3(3.4f, 1.6f, 1.8f), 1.9f);
 
             // 5. COHESIVE PENCIL-CEL ALPINE VALLEY & CONTINUOUS PINE TREELINE HORIZON
             BuildHorizonQuad(parent, unlitShader, skyTex, 1, ToColor(theme?.SkyTint, new Color(0.96f, 0.97f, 0.98f, 1f)), 2.25f, 37.5f, 16.4f);
@@ -3049,8 +3174,8 @@ namespace RainbowEngine.Unity.Battle
                 var pb = bGo.AddComponent<HD2DPropBillboard>();
                 pb.Initialize("BattleArt/CastleCourtyard/arena_prop_castle_banner", w, h, 3f, false);
                 // Top wrought-iron crossbar & brass finials (v >= 0.84) stay 100% bolted solid to the stone column;
-                // ONLY the hanging crimson tapestry cloth below ripples downward in the breeze!
-                AttachLayeredMeshWave(bGo, MeshWaveMode.TopPinnedBanner, 8, 12, 0.018f, 0.004f, 0.045f, 2.05f, phase);
+                // ONLY the hanging crimson tapestry cloth below ripples gently in a twilight breeze!
+                AttachLayeredMeshWave(bGo, MeshWaveMode.TopPinnedBanner, 8, 12, 0.010f, 0.002f, 0.028f, 1.75f, phase);
             }
             // Mounted cleanly on the front face of solid stone columns (clear of cylinder Z + fully below top HUD!)
             SpawnRoyalBanner("CastleRoyalBanner_L", new Vector3(-2.45f, 1.58f, 3.16f), 1.26f, 1.68f, 0.3f);

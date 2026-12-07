@@ -708,8 +708,6 @@ namespace RainbowEngine.Core.Tests
             Assert.IsNotNull(Resources.Load<Texture2D>("BattleArt/AncientTemple/arena_seal_temple"), "Missing AncientTemple floor seal");
             Assert.IsNotNull(Resources.Load<Texture2D>("BattleArt/MeadowField/arena_prop_meadow_fence"), "Missing Meadow cel fence prop");
             Assert.IsNotNull(Resources.Load<Texture2D>("BattleArt/MeadowField/arena_prop_meadow_bush"), "Missing Meadow cel hedgerow bush prop");
-            Assert.IsNotNull(Resources.Load<Texture2D>("BattleArt/MeadowField/arena_prop_meadow_tree_trunk"), "Missing Meadow static oak trunk layer");
-            Assert.IsNotNull(Resources.Load<Texture2D>("BattleArt/MeadowField/arena_prop_meadow_tree_canopy"), "Missing Meadow rustling oak canopy layer");
             Assert.IsNotNull(Resources.Load<Texture2D>("BattleArt/MeadowField/arena_prop_meadow_signpost"), "Missing Meadow roadside signpost prop");
             Assert.IsNotNull(Resources.Load<Texture2D>("BattleArt/CavernDepths/arena_prop_cavern_rock"), "Missing Cavern cel rock rim prop");
             Assert.IsNotNull(Resources.Load<Texture2D>("BattleArt/CastleCourtyard/arena_prop_castle_banner"), "Missing Castle royal banner prop");
