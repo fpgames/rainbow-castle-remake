@@ -621,6 +621,96 @@ namespace RainbowEngine.Unity.Battle
         private readonly List<(Light light, float baseIntensity)> _arenaPointLights = new();
         private readonly List<(Material mat, Color baseColor)> _arenaGodRayMats = new();
 
+        private sealed class AmbientScrollLayer
+        {
+            public Material Mat;
+            public Color BaseColor;
+            public Vector2 UvSpeed;
+            public Vector2 UvOffset;
+            public float PulseAmp;
+            public float PulseFreq;
+            public float Phase;
+        }
+
+        private sealed class AmbientBirdEntry
+        {
+            public Transform Tf;
+            public Material Mat;
+            public Color BaseColor;
+            public float MinX;
+            public float MaxX;
+            public float BaseY;
+            public float Z;
+            public float Speed;
+            public float BobAmp;
+            public float BobFreq;
+            public float FlapFreq;
+            public float Phase;
+            public float BaseW;
+            public float BaseH;
+        }
+
+        private sealed class AmbientSwayEntry
+        {
+            public Transform Tf;
+            public Vector3 BasePos;
+            public float BaseTiltX;
+            public float SwayXDeg;
+            public float SwayZDeg;
+            public float BobY;
+            public float Freq;
+            public float Phase;
+            public Material OptionalMat;
+            public Color BaseColor;
+        }
+
+        private sealed class AmbientRiftPulse
+        {
+            public Material Mat;
+            public Color BaseColor;
+            public float Period;
+            public float Phase;
+            public float PeakAlpha;
+            public float BaseAlpha;
+        }
+
+        private enum MeshWaveMode
+        {
+            CanopyRustle,
+            BottomPinnedFoliage,
+            TopPinnedBanner,
+        }
+
+        private sealed class AmbientMeshWaveEntry
+        {
+            public Mesh Mesh;
+            public Vector3[] BaseVerts;
+            public Vector3[] WorkVerts;
+            public Vector2[] Uvs;
+            public float[] Weights;
+            public MeshWaveMode Mode;
+            public float AmpX;
+            public float AmpY;
+            public float AmpZ;
+            public float Freq;
+            public float Phase;
+        }
+
+        private readonly List<AmbientScrollLayer> _ambientScrollLayers = new();
+        private readonly List<AmbientBirdEntry> _ambientBirds = new();
+        private readonly List<AmbientSwayEntry> _ambientSways = new();
+        private readonly List<AmbientRiftPulse> _ambientRiftPulses = new();
+        private readonly List<AmbientMeshWaveEntry> _ambientMeshWaves = new();
+
+        private void ClearAmbientMotion()
+        {
+            _ambientScrollLayers.Clear();
+            _ambientBirds.Clear();
+            _ambientSways.Clear();
+            _ambientRiftPulses.Clear();
+            _ambientMeshWaves.Clear();
+        }
+
         private sealed class VfxPulseLightEntry
         {
             public Light Light;
@@ -636,6 +726,30 @@ namespace RainbowEngine.Unity.Battle
         private float _dimCurrent;
 
         public Camera BattleCamera => _mainCam;
+        public int ResolvedArenaId { get; private set; }
+        public float CurrentArenaDimming => _dimCurrent;
+        public float TargetArenaDimming => _dimTarget;
+
+        /// <summary>
+        /// Resolves the visual battle arena ID while preserving 100% original bgId mappings in scenes.json:
+        /// Chapter 4 Four Dark Altars (#27-#30), Shadow General Somon (#23), and Final Boss Demon God Somon (#10)
+        /// on bg=6 automatically elevate into the dedicated 5th arena DarkDemonHall (arenaId=7),
+        /// while Sanctuary Guardian (#24) and other temple fights stay in sunlit AncientTemple (6).
+        /// </summary>
+        public static int ResolveEffectiveArenaId(BattleSession session, int requestedBgId)
+        {
+            if (requestedBgId == 7) return 7;
+            if (requestedBgId == 6 && session != null && session.Enemies != null)
+            {
+                for (int i = 0; i < session.Enemies.Count; i++)
+                {
+                    int id = session.Enemies[i].ActorId;
+                    if (id == 10 || id == 23 || (id >= 27 && id <= 30))
+                        return 7;
+                }
+            }
+            return requestedBgId;
+        }
 
         public void OpenStage(ContentDatabase db, BattleSession session, int biomeMappicId, HD2DCameraRig exploreRig)
         {
@@ -658,8 +772,10 @@ namespace RainbowEngine.Unity.Battle
             _savedAmbientEquator = RenderSettings.ambientEquatorColor;
             _savedAmbientGround = RenderSettings.ambientGroundColor;
 
+            int effectiveArenaId = ResolveEffectiveArenaId(session, biomeMappicId);
             var cfg = db != null ? db.BattleConfig : null;
-            var arenaTheme = ResolveArenaTheme(cfg, biomeMappicId);
+            var arenaTheme = ResolveArenaTheme(cfg, effectiveArenaId);
+            ResolvedArenaId = arenaTheme != null && arenaTheme.Id > 0 ? arenaTheme.Id : effectiveArenaId;
 
             RenderSettings.fog = false;
             RenderSettings.ambientMode = AmbientMode.Trilight;
@@ -674,13 +790,14 @@ namespace RainbowEngine.Unity.Battle
             _arenaSkyMat = null;
             _arenaPointLights.Clear();
             _arenaGodRayMats.Clear();
+            ClearAmbientMotion();
             _vfxPulseLights.Clear();
 
             _stageRoot = new GameObject("HD2D_BattleArena_Stage");
             _stageRoot.transform.position = StageOrigin;
 
             PauseExplorationDirectionalLights();
-            BuildArenaDiorama(_stageRoot.transform, arenaTheme, biomeMappicId);
+            BuildArenaDiorama(_stageRoot.transform, arenaTheme, ResolvedArenaId);
             SpawnCombatants(db, session);
             BuildMagicFloorRings(_stageRoot.transform);
 
@@ -700,9 +817,10 @@ namespace RainbowEngine.Unity.Battle
 
             if (_mainCam != null)
             {
-                _mainCam.transform.position = _defaultCamPos;
+                // Subtle establishing push-in from +1.6 deg wider FOV during the 0.38s encounter reveal
+                _mainCam.transform.position = _defaultCamPos + new Vector3(0f, 0.24f, -0.55f);
                 _mainCam.transform.LookAt(_defaultCamLook);
-                _mainCam.fieldOfView = _camDesiredFov;
+                _mainCam.fieldOfView = _camDesiredFov + 1.6f;
             }
 
             _savedSpriteDirectTint = Shader.GetGlobalVector(NeoPixelSpriteLightScope.DirectTintId);
@@ -710,9 +828,8 @@ namespace RainbowEngine.Unity.Battle
             _savedRealTimeShadowInt = Shader.GetGlobalFloat(NeoPixelSpriteLightScope.RealTimeShadowId);
             _hasSavedSpriteGlobals = true;
 
-            int resolvedArenaId = arenaTheme != null && arenaTheme.Id > 0 ? arenaTheme.Id : biomeMappicId;
             AcquireAndConfigureBattleDof();
-            ApplyHD2DArenaAtmosphere(resolvedArenaId);
+            ApplyHD2DArenaAtmosphere(ResolvedArenaId);
             _active = true;
         }
 
@@ -742,6 +859,7 @@ namespace RainbowEngine.Unity.Battle
             _arenaSkyMat = null;
             _arenaPointLights.Clear();
             _arenaGodRayMats.Clear();
+            ClearAmbientMotion();
             _vfxPulseLights.Clear();
             HeroViews.Clear();
             EnemyViews.Clear();
@@ -838,49 +956,60 @@ namespace RainbowEngine.Unity.Battle
 
             switch (arenaId)
             {
-                case 1: // MeadowField — sunlit daylight key + crisp sculpted characters!
+                case 1: // MeadowField — crisp cel-shaded daylight key + vibrant alpine sky + sculpted heroes!
                     sky = new Color(0.28f, 0.44f, 0.74f);
-                    eq = new Color(0.38f, 0.40f, 0.48f);
-                    gnd = new Color(0.14f, 0.10f, 0.18f);
+                    eq = new Color(0.38f, 0.42f, 0.48f);
+                    gnd = new Color(0.14f, 0.12f, 0.18f);
                     directTint = new Vector4(1.52f, 1.48f, 1.42f, 0.92f);
-                    indirectTint = new Vector4(0.62f, 0.65f, 0.72f, 0.90f);
-                    splitSh = new Color(0.22f, 0.48f, 1.00f, 1f);
-                    splitHi = new Color(1.00f, 0.76f, 0.60f, 1f);
-                    splitBal = 17f;
-                    exp = 0.06f; con = 2f; sat = -10f; shadowInt = 0.88f;
-                    break;
-                case 2: // CavernDepths — subterranean cave: legible sapphire rock + warm glowing pools!
-                    sky = new Color(0.16f, 0.24f, 0.42f);
-                    eq = new Color(0.24f, 0.32f, 0.46f);
-                    gnd = new Color(0.08f, 0.08f, 0.18f);
-                    directTint = new Vector4(1.74f, 1.54f, 1.30f, 0.88f);
-                    indirectTint = new Vector4(0.66f, 0.78f, 1.04f, 0.88f);
-                    splitSh = new Color(0.42f, 0.58f, 0.84f, 1f);
-                    splitHi = new Color(0.96f, 0.64f, 0.36f, 1f);
-                    splitBal = 10f;
-                    exp = 0.14f; con = 10f; sat = -16f; shadowInt = 0.88f;
-                    break;
-                case 6: // AncientTemple — High-contrast sunlit sky cathedral (cool azure shadows + crisp golden marble!)
-                    sky = new Color(0.26f, 0.42f, 0.74f);
-                    eq = new Color(0.38f, 0.40f, 0.50f);
-                    gnd = new Color(0.14f, 0.12f, 0.20f);
-                    directTint = new Vector4(1.50f, 1.46f, 1.40f, 0.92f);
-                    indirectTint = new Vector4(0.62f, 0.66f, 0.74f, 0.90f);
-                    splitSh = new Color(0.22f, 0.46f, 0.98f, 1f);
+                    indirectTint = new Vector4(0.64f, 0.68f, 0.74f, 0.90f);
+                    splitSh = new Color(0.24f, 0.48f, 0.98f, 1f);
                     splitHi = new Color(1.00f, 0.78f, 0.58f, 1f);
                     splitBal = 14f;
-                    exp = 0.04f; con = 3f; sat = -10f; shadowInt = 0.88f;
+                    exp = 0.04f; con = 4f; sat = -4f; shadowInt = 0.88f;
                     break;
-                default: // CastleCourtyard — twilight hall: cool sapphire stone + roaring amber braziers!
-                    sky = new Color(0.16f, 0.20f, 0.38f);
-                    eq = new Color(0.26f, 0.30f, 0.44f);
-                    gnd = new Color(0.08f, 0.07f, 0.18f);
-                    directTint = new Vector4(1.88f, 1.62f, 1.36f, 0.90f);
-                    indirectTint = new Vector4(0.68f, 0.72f, 0.88f, 0.88f);
-                    splitSh = new Color(0.30f, 0.46f, 0.80f, 1f);
-                    splitHi = new Color(0.98f, 0.60f, 0.30f, 1f);
-                    splitBal = -6f;
-                    exp = 0.10f; con = 8f; sat = -14f; shadowInt = 0.88f;
+                case 2: // CavernDepths — deep indigo cel cavern: legible sapphire stone + bright crystal rim contrast!
+                    sky = new Color(0.15f, 0.24f, 0.46f);
+                    eq = new Color(0.22f, 0.30f, 0.48f);
+                    gnd = new Color(0.08f, 0.08f, 0.18f);
+                    directTint = new Vector4(1.72f, 1.56f, 1.36f, 0.88f);
+                    indirectTint = new Vector4(0.68f, 0.80f, 1.06f, 0.88f);
+                    splitSh = new Color(0.34f, 0.52f, 0.88f, 1f);
+                    splitHi = new Color(0.98f, 0.72f, 0.44f, 1f);
+                    splitBal = 8f;
+                    exp = 0.10f; con = 10f; sat = -6f; shadowInt = 0.88f;
+                    break;
+                case 6: // AncientTemple — backlit cloud-sea cathedral: cool slate marble shadows + warm golden highlights!
+                    sky = new Color(0.26f, 0.42f, 0.76f);
+                    eq = new Color(0.38f, 0.40f, 0.52f);
+                    gnd = new Color(0.14f, 0.12f, 0.22f);
+                    directTint = new Vector4(1.50f, 1.46f, 1.40f, 0.92f);
+                    indirectTint = new Vector4(0.64f, 0.68f, 0.76f, 0.90f);
+                    splitSh = new Color(0.24f, 0.46f, 0.98f, 1f);
+                    splitHi = new Color(1.00f, 0.80f, 0.58f, 1f);
+                    splitBal = 12f;
+                    exp = 0.02f; con = 5f; sat = -4f; shadowInt = 0.88f;
+                    break;
+                case 7: // DarkDemonHall — apocalyptic eclipse obsidian sanctuary: deep plum shadows + fiery crimson rim light!
+                    sky = new Color(0.20f, 0.10f, 0.32f);
+                    eq = new Color(0.28f, 0.14f, 0.28f);
+                    gnd = new Color(0.09f, 0.05f, 0.14f);
+                    directTint = new Vector4(1.94f, 1.58f, 1.46f, 0.90f);
+                    indirectTint = new Vector4(0.76f, 0.60f, 0.92f, 0.88f);
+                    splitSh = new Color(0.34f, 0.18f, 0.58f, 1f);
+                    splitHi = new Color(1.00f, 0.56f, 0.36f, 1f);
+                    splitBal = -4f;
+                    exp = 0.12f; con = 11f; sat = -4f; shadowInt = 0.86f;
+                    break;
+                default: // CastleCourtyard — royal twilight terrace: crisp sandstone gold + violet dusk shadows!
+                    sky = new Color(0.18f, 0.20f, 0.42f);
+                    eq = new Color(0.28f, 0.28f, 0.46f);
+                    gnd = new Color(0.10f, 0.08f, 0.20f);
+                    directTint = new Vector4(1.86f, 1.62f, 1.38f, 0.90f);
+                    indirectTint = new Vector4(0.68f, 0.72f, 0.90f, 0.88f);
+                    splitSh = new Color(0.32f, 0.44f, 0.84f, 1f);
+                    splitHi = new Color(1.00f, 0.64f, 0.34f, 1f);
+                    splitBal = -2f;
+                    exp = 0.08f; con = 8f; sat = -4f; shadowInt = 0.88f;
                     break;
             }
 
@@ -1087,6 +1216,8 @@ namespace RainbowEngine.Unity.Battle
                         gr.mat.SetColor("_BaseColor", new Color(gr.baseColor.r, gr.baseColor.g, gr.baseColor.b, gr.baseColor.a * rayScale));
                 }
             }
+
+            UpdateAmbientMotion(dt);
 
             // Update NeoPixel transient dynamic skill VFX point lights (fast punchy flash -> smooth decay!)
             for (int i = _vfxPulseLights.Count - 1; i >= 0; i--)
@@ -1295,6 +1426,9 @@ namespace RainbowEngine.Unity.Battle
                 case 6:
                     BuildAncientTempleDiorama(parent, theme);
                     return;
+                case 7:
+                    BuildDarkDemonHallDiorama(parent, theme);
+                    return;
                 default:
                     BuildCastleBalconyDiorama(parent, theme, biomeMappicId);
                     return;
@@ -1366,6 +1500,58 @@ namespace RainbowEngine.Unity.Battle
             fill.shadows = LightShadows.None;
             _arenaFillLight = fill;
             _arenaFillBaseIntensity = fill.intensity;
+        }
+
+        private static Texture2D _propShadowTex;
+
+        private static Texture2D GetSoftPropShadowTexture()
+        {
+            if (_propShadowTex != null) return _propShadowTex;
+            const int sz = 64;
+            var tex = new Texture2D(sz, sz, TextureFormat.RGBA32, false) { filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp };
+            float half = (sz - 1) * 0.5f;
+            for (int y = 0; y < sz; y++)
+            {
+                for (int x = 0; x < sz; x++)
+                {
+                    float dx = (x - half) / half;
+                    float dy = (y - half) / half;
+                    float r = Mathf.Sqrt(dx * dx + dy * dy);
+                    float a = Mathf.Clamp01(1f - Mathf.SmoothStep(0.18f, 1.0f, r));
+                    tex.SetPixel(x, y, new Color(1f, 1f, 1f, a * a));
+                }
+            }
+            tex.Apply();
+            _propShadowTex = tex;
+            return _propShadowTex;
+        }
+
+        /// <summary>
+        /// Anchors upright HD-2D billboard props (trees, fences, bushes, crystals, braziers) firmly onto the 3D floor
+        /// with a soft shaded contact shadow pool so props never look pasted on or floating.
+        /// </summary>
+        private static void SpawnPropContactShadow(Transform parent, Shader unlitShader, string name, Vector3 localPos, float width, float depth, Color shadowColor)
+        {
+            var go = GameObject.CreatePrimitive(PrimitiveType.Quad);
+            go.name = name;
+            go.transform.SetParent(parent, false);
+            go.transform.localPosition = new Vector3(localPos.x, 0.017f, localPos.z);
+            go.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
+            go.transform.localScale = new Vector3(width, depth, 1f);
+            Destroy(go.GetComponent<Collider>());
+            var mat = new Material(unlitShader) { name = $"{name}_Mat" };
+            mat.SetTexture("_BaseMap", GetSoftPropShadowTexture());
+            mat.SetColor("_BaseColor", shadowColor);
+            mat.SetFloat("_Surface", 1f);
+            mat.SetFloat("_SrcBlend", (float)BlendMode.SrcAlpha);
+            mat.SetFloat("_DstBlend", (float)BlendMode.OneMinusSrcAlpha);
+            mat.SetFloat("_ZWrite", 0f);
+            mat.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+            mat.renderQueue = (int)RenderQueue.Transparent - 9;
+            var mr = go.GetComponent<MeshRenderer>();
+            mr.sharedMaterial = mat;
+            mr.shadowCastingMode = ShadowCastingMode.Off;
+            mr.receiveShadows = false;
         }
 
         private void BuildHorizonQuad(Transform parent, Shader unlitShader, Texture2D skyTex, int fallbackBiomeId, Color skyTint, float yCenter, float width, float height)
@@ -1494,6 +1680,655 @@ namespace RainbowEngine.Unity.Battle
             }
         }
 
+        private static Texture2D _ambientCloudBandTex;
+        private static Texture2D _ambientWaterfallTex;
+        private static Texture2D _ambientBirdTex;
+        private static Texture2D _ambientShardTex;
+        private static Texture2D _ambientRadialGlowTex;
+        private static Texture2D _ambientLeafTex;
+
+        private static Texture2D GetPaintedLeafTexture()
+        {
+            if (_ambientLeafTex != null) return _ambientLeafTex;
+            const int sz = 64;
+            var tex = new Texture2D(sz, sz, TextureFormat.RGBA32, false)
+            {
+                filterMode = FilterMode.Bilinear,
+                wrapMode = TextureWrapMode.Clamp,
+            };
+            for (int y = 0; y < sz; y++)
+            {
+                float ny = ((float)y / (sz - 1)) * 2f - 1f; // -1 stem .. +1 tip
+                for (int x = 0; x < sz; x++)
+                {
+                    float nx = ((float)x / (sz - 1)) * 2f - 1f;
+                    // Graceful curved anime leaf silhouette (pointed tip, tapered base, slight S-curve)
+                    float curveX = nx - 0.10f * Mathf.Sin(ny * 2.2f);
+                    float width = ny > -0.78f && ny < 0.88f
+                        ? Mathf.Sin(Mathf.Clamp01((ny + 0.78f) / 1.66f) * Mathf.PI) * 0.50f
+                        : 0f;
+                    // Add tiny organic oak-leaf lobe undulation
+                    width *= 0.88f + 0.12f * Mathf.Sin((ny + 0.78f) * 9.5f);
+                    float dist = Mathf.Abs(curveX) - width;
+                    if (ny <= -0.78f || ny >= 0.88f || dist > 0.09f)
+                    {
+                        tex.SetPixel(x, y, new Color(0f, 0f, 0f, 0f));
+                        continue;
+                    }
+                    float alpha = Mathf.Clamp01(1f - Mathf.Max(0f, dist) / 0.08f);
+                    // Crisp dark hand-inked cel outline around leaf perimeter + subtle center vein
+                    bool isOutline = dist > -0.055f;
+                    bool isVein = Mathf.Abs(curveX) < 0.032f && ny > -0.70f && ny < 0.65f;
+                    Color col;
+                    if (isOutline)
+                        col = new Color(0.14f, 0.24f, 0.11f, alpha);
+                    else if (isVein)
+                        col = new Color(0.76f, 0.88f, 0.42f, alpha);
+                    else if (curveX < 0.02f)
+                        col = new Color(0.94f, 0.98f, 0.64f, alpha); // sunlit cel half (tinted by particle startColor)
+                    else
+                        col = new Color(0.68f, 0.82f, 0.50f, alpha); // shaded cel half
+                    tex.SetPixel(x, y, col);
+                }
+            }
+            tex.Apply();
+            _ambientLeafTex = tex;
+            return _ambientLeafTex;
+        }
+
+        private static void SpawnDriftingOakLeaves(
+            Transform parent, Shader unlitShader, string name,
+            Vector3 emitterCenter, Vector3 emitterBox, float rate)
+        {
+            var go = new GameObject(name);
+            go.transform.SetParent(parent, false);
+            go.transform.localPosition = emitterCenter;
+            var ps = go.AddComponent<ParticleSystem>();
+            ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+            var main = ps.main;
+            main.loop = true;
+            main.prewarm = true;
+            main.startLifetime = new ParticleSystem.MinMaxCurve(5.2f, 7.8f);
+            main.startSpeed = new ParticleSystem.MinMaxCurve(0.05f, 0.15f);
+            main.startSize = new ParticleSystem.MinMaxCurve(0.16f, 0.25f);
+            main.startRotation = new ParticleSystem.MinMaxCurve(0f, Mathf.PI * 2f);
+            main.gravityModifier = 0f;
+            main.maxParticles = 18;
+            main.startColor = new ParticleSystem.MinMaxGradient(
+                new Color(0.72f, 0.92f, 0.40f, 0.92f),
+                new Color(0.98f, 0.86f, 0.38f, 0.90f));
+
+            var em = ps.emission;
+            em.rateOverTime = rate;
+
+            var shape = ps.shape;
+            shape.shapeType = ParticleSystemShapeType.Box;
+            shape.scale = emitterBox;
+
+            // Gentle breeze carrying detached oak leaves rightward & slowly downward across the sunlit meadow
+            var vel = ps.velocityOverLifetime;
+            vel.enabled = true;
+            vel.space = ParticleSystemSimulationSpace.Local;
+            vel.x = new ParticleSystem.MinMaxCurve(0.95f, 1.55f);
+            vel.y = new ParticleSystem.MinMaxCurve(-0.42f, -0.22f);
+            vel.z = new ParticleSystem.MinMaxCurve(-0.18f, 0.12f);
+
+            // Organic air-current flutter (curving & lifting softly like real leaves in a breeze!)
+            var noise = ps.noise;
+            noise.enabled = true;
+            noise.strength = new ParticleSystem.MinMaxCurve(0.42f);
+            noise.frequency = 0.55f;
+            noise.scrollSpeed = 0.35f;
+            noise.damping = true;
+            noise.octaveCount = 2;
+
+            // Lazy leaf tumbling rotation
+            var rot = ps.rotationOverLifetime;
+            rot.enabled = true;
+            rot.z = new ParticleSystem.MinMaxCurve(-1.45f, 1.45f);
+
+            // Smooth fade-in from canopy shadow & fade-out near ground
+            var colLife = ps.colorOverLifetime;
+            colLife.enabled = true;
+            var grad = new Gradient();
+            grad.SetKeys(
+                new[] { new GradientColorKey(Color.white, 0f), new GradientColorKey(Color.white, 1f) },
+                new[]
+                {
+                    new GradientAlphaKey(0f, 0f),
+                    new GradientAlphaKey(0.92f, 0.12f),
+                    new GradientAlphaKey(0.88f, 0.78f),
+                    new GradientAlphaKey(0f, 1f),
+                });
+            colLife.color = new ParticleSystem.MinMaxGradient(grad);
+
+            var psr = go.GetComponent<ParticleSystemRenderer>();
+            var mat = new Material(Shader.Find("Universal Render Pipeline/Particles/Unlit") ?? unlitShader)
+            {
+                name = $"{name}_Mat",
+            };
+            mat.SetTexture("_BaseMap", GetPaintedLeafTexture());
+            mat.SetColor("_BaseColor", Color.white);
+            mat.SetFloat("_Surface", 1f);
+            mat.SetFloat("_SrcBlend", (float)BlendMode.SrcAlpha);
+            mat.SetFloat("_DstBlend", (float)BlendMode.OneMinusSrcAlpha);
+            mat.SetFloat("_ZWrite", 0f);
+            mat.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+            mat.renderQueue = (int)RenderQueue.Transparent - 4;
+            psr.sharedMaterial = mat;
+            ps.Play();
+        }
+
+        private static Texture2D GetSoftCloudBandTexture()
+        {
+            if (_ambientCloudBandTex != null) return _ambientCloudBandTex;
+            const int w = 256;
+            const int h = 64;
+            var tex = new Texture2D(w, h, TextureFormat.RGBA32, false)
+            {
+                filterMode = FilterMode.Bilinear,
+                wrapModeU = TextureWrapMode.Repeat,
+                wrapModeV = TextureWrapMode.Clamp,
+            };
+            for (int y = 0; y < h; y++)
+            {
+                float v = (float)y / (h - 1);
+                // Smooth top & bottom envelope fading cleanly to 0 so cloud ribbons never show quad seams
+                float envV = Mathf.Sin(v * Mathf.PI);
+                envV = envV * envV;
+                for (int x = 0; x < w; x++)
+                {
+                    float ang = (float)x / w * Mathf.PI * 2f;
+                    // Seamless periodic painterly cloud billows (zero horizontal seam!)
+                    float n1 = 0.5f + 0.5f * Mathf.Sin(ang * 2f + v * 3.1f);
+                    float n2 = 0.5f + 0.5f * Mathf.Sin(ang * 3f - v * 4.7f + 1.4f);
+                    float n3 = 0.5f + 0.5f * Mathf.Sin(ang * 5f + v * 6.3f + 2.7f);
+                    float puff = n1 * 0.50f + n2 * 0.32f + n3 * 0.18f;
+                    float a = Mathf.Clamp01((puff - 0.24f) / 0.62f) * envV;
+                    // Subtle sunlit top vs soft shaded belly
+                    float shade = Mathf.Lerp(0.84f, 1.0f, v);
+                    tex.SetPixel(x, y, new Color(shade, shade, shade, a));
+                }
+            }
+            tex.Apply();
+            _ambientCloudBandTex = tex;
+            return _ambientCloudBandTex;
+        }
+
+        private static Texture2D GetWaterfallShimmerTexture()
+        {
+            if (_ambientWaterfallTex != null) return _ambientWaterfallTex;
+            const int w = 64;
+            const int h = 256;
+            var tex = new Texture2D(w, h, TextureFormat.RGBA32, false)
+            {
+                filterMode = FilterMode.Bilinear,
+                wrapModeU = TextureWrapMode.Clamp,
+                wrapModeV = TextureWrapMode.Repeat,
+            };
+            for (int y = 0; y < h; y++)
+            {
+                float angY = (float)y / h * Mathf.PI * 2f;
+                for (int x = 0; x < w; x++)
+                {
+                    float u = (float)x / (w - 1);
+                    float envU = Mathf.Sin(u * Mathf.PI);
+                    envU = envU * envU;
+                    float streak1 = 0.5f + 0.5f * Mathf.Sin(u * 19f + Mathf.Sin(angY * 2f) * 0.7f);
+                    float streak2 = 0.5f + 0.5f * Mathf.Sin(angY * 4f + u * 29f + 1.1f);
+                    float mist = 0.42f + 0.36f * streak1 + 0.22f * streak2;
+                    float a = Mathf.Clamp01(mist) * envU;
+                    tex.SetPixel(x, y, new Color(0.86f, 0.97f, 1f, a));
+                }
+            }
+            tex.Apply();
+            _ambientWaterfallTex = tex;
+            return _ambientWaterfallTex;
+        }
+
+        private static Texture2D GetDistantBirdSilTexture()
+        {
+            if (_ambientBirdTex != null) return _ambientBirdTex;
+            const int w = 64;
+            const int h = 32;
+            var tex = new Texture2D(w, h, TextureFormat.RGBA32, false)
+            {
+                filterMode = FilterMode.Bilinear,
+                wrapMode = TextureWrapMode.Clamp,
+            };
+            for (int y = 0; y < h; y++)
+            {
+                float ny = ((float)y / (h - 1)) * 2f - 1f;
+                for (int x = 0; x < w; x++)
+                {
+                    float nx = ((float)x / (w - 1)) * 2f - 1f;
+                    float ax = Mathf.Abs(nx);
+                    // Graceful curved gull/swallow V-wing silhouette
+                    float arch = -0.18f + 0.56f * Mathf.Sin(Mathf.Clamp01(ax / 0.92f) * Mathf.PI * 0.82f);
+                    float thickness = Mathf.Lerp(0.18f, 0.055f, ax);
+                    float dist = Mathf.Abs(ny - arch);
+                    float a = ax > 0.95f ? 0f : Mathf.Clamp01(1f - (dist - thickness * 0.45f) / (thickness * 0.85f));
+                    tex.SetPixel(x, y, new Color(1f, 1f, 1f, a));
+                }
+            }
+            tex.Apply();
+            _ambientBirdTex = tex;
+            return _ambientBirdTex;
+        }
+
+        private static Texture2D GetFloatingShardRockTexture()
+        {
+            if (_ambientShardTex != null) return _ambientShardTex;
+            const int sz = 64;
+            var tex = new Texture2D(sz, sz, TextureFormat.RGBA32, false)
+            {
+                filterMode = FilterMode.Bilinear,
+                wrapMode = TextureWrapMode.Clamp,
+            };
+            for (int y = 0; y < sz; y++)
+            {
+                float ny = ((float)y / (sz - 1)) * 2f - 1f; // -1 bottom, +1 top
+                for (int x = 0; x < sz; x++)
+                {
+                    float nx = ((float)x / (sz - 1)) * 2f - 1f;
+                    // Faceted angular floating stone fragment (wide flat top, tapered craggy underside)
+                    float halfW = ny > 0.1f
+                        ? Mathf.Lerp(0.76f, 0.46f, (ny - 0.1f) / 0.9f)
+                        : Mathf.Lerp(0.76f, 0.12f, (0.1f - ny) / 1.1f);
+                    float crag = 0.08f * Mathf.Sin(ny * 9.5f + 0.6f);
+                    float dx = Mathf.Abs(nx) - (halfW + crag);
+                    float dy = Mathf.Max(ny - 0.62f, -0.84f - ny);
+                    float d = Mathf.Max(dx, dy);
+                    float a = Mathf.Clamp01(1f - d / 0.09f);
+                    float shade = ny > 0.25f ? 1.0f : (nx < 0.05f ? 0.78f : 0.62f);
+                    tex.SetPixel(x, y, new Color(shade, shade, shade, a));
+                }
+            }
+            tex.Apply();
+            _ambientShardTex = tex;
+            return _ambientShardTex;
+        }
+
+        private static Texture2D GetSoftRadialGlowTexture()
+        {
+            if (_ambientRadialGlowTex != null) return _ambientRadialGlowTex;
+            const int sz = 128;
+            var tex = new Texture2D(sz, sz, TextureFormat.RGBA32, false)
+            {
+                filterMode = FilterMode.Bilinear,
+                wrapMode = TextureWrapMode.Clamp,
+            };
+            float half = (sz - 1) * 0.5f;
+            for (int y = 0; y < sz; y++)
+            {
+                for (int x = 0; x < sz; x++)
+                {
+                    float dx = (x - half) / half;
+                    float dy = (y - half) / half;
+                    float r = Mathf.Sqrt(dx * dx + dy * dy);
+                    float a = Mathf.Clamp01(1f - r);
+                    tex.SetPixel(x, y, new Color(1f, 1f, 1f, a * a * a));
+                }
+            }
+            tex.Apply();
+            _ambientRadialGlowTex = tex;
+            return _ambientRadialGlowTex;
+        }
+
+        private static Material CreateAmbientTransparentMat(Shader unlitShader, string name, Texture2D tex, Color color, Vector2 tiling, bool additive = false, int queueOffset = -15)
+        {
+            var mat = new Material(unlitShader) { name = name };
+            mat.SetTexture("_BaseMap", tex);
+            mat.SetTextureScale("_BaseMap", tiling);
+            mat.SetColor("_BaseColor", color);
+            mat.SetFloat("_Surface", 1f);
+            mat.SetFloat("_SrcBlend", (float)BlendMode.SrcAlpha);
+            mat.SetFloat("_DstBlend", (float)(additive ? BlendMode.One : BlendMode.OneMinusSrcAlpha));
+            mat.SetFloat("_ZWrite", 0f);
+            mat.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+            mat.renderQueue = (int)RenderQueue.Transparent + queueOffset;
+            return mat;
+        }
+
+        private void SpawnDistantScrollLayer(
+            Transform parent, Shader unlitShader, string name, Texture2D tex,
+            Vector3 localPos, Vector2 size, Color color, Vector2 tiling, Vector2 uvSpeed,
+            bool additive = false, float pulseAmp = 0f, float pulseFreq = 0.4f, float phase = 0f)
+        {
+            var go = new GameObject(name);
+            go.transform.SetParent(parent, false);
+            go.transform.localPosition = localPos;
+            go.transform.localScale = new Vector3(size.x, size.y, 1f);
+            go.AddComponent<MeshFilter>().sharedMesh = HD2DBattleActorView.BuildCenteredUnitQuad();
+            var mr = go.AddComponent<MeshRenderer>();
+            var mat = CreateAmbientTransparentMat(unlitShader, $"{name}_Mat", tex, color, tiling, additive, -15);
+            mr.sharedMaterial = mat;
+            mr.shadowCastingMode = ShadowCastingMode.Off;
+            mr.receiveShadows = false;
+            _ambientScrollLayers.Add(new AmbientScrollLayer
+            {
+                Mat = mat,
+                BaseColor = color,
+                UvSpeed = uvSpeed,
+                UvOffset = new Vector2(phase * 0.37f, 0f),
+                PulseAmp = pulseAmp,
+                PulseFreq = pulseFreq,
+                Phase = phase,
+            });
+        }
+
+        private void SpawnDistantBirdFlock(
+            Transform parent, Shader unlitShader, string prefix, Color tint,
+            int count, float minX, float maxX, float baseY, float z, float baseSpeed, float scale = 0.52f)
+        {
+            var tex = GetDistantBirdSilTexture();
+            for (int i = 0; i < count; i++)
+            {
+                var go = new GameObject($"{prefix}_{i}");
+                go.transform.SetParent(parent, false);
+                float startX = Mathf.Lerp(minX, maxX, (i + 0.35f) / Mathf.Max(1, count));
+                float yOff = (i % 3 - 1) * 0.48f;
+                float s = scale * Mathf.Lerp(0.76f, 1.16f, (i * 0.37f) % 1f);
+                go.transform.localPosition = new Vector3(startX, baseY + yOff, z + (i % 2) * 0.4f);
+                go.transform.localScale = new Vector3(s, s * 0.48f, 1f);
+                go.AddComponent<MeshFilter>().sharedMesh = HD2DBattleActorView.BuildCenteredUnitQuad();
+                var mr = go.AddComponent<MeshRenderer>();
+                var mat = CreateAmbientTransparentMat(unlitShader, $"{prefix}_Mat_{i}", tex, tint, Vector2.one, false, -14);
+                mr.sharedMaterial = mat;
+                mr.shadowCastingMode = ShadowCastingMode.Off;
+                mr.receiveShadows = false;
+                _ambientBirds.Add(new AmbientBirdEntry
+                {
+                    Tf = go.transform,
+                    Mat = mat,
+                    BaseColor = tint,
+                    MinX = minX,
+                    MaxX = maxX,
+                    BaseY = baseY + yOff,
+                    Z = z + (i % 2) * 0.4f,
+                    Speed = baseSpeed * Mathf.Lerp(0.84f, 1.18f, (i * 0.53f) % 1f),
+                    BobAmp = 0.14f + (i % 2) * 0.06f,
+                    BobFreq = 0.55f + i * 0.11f,
+                    FlapFreq = 3.2f + i * 0.45f,
+                    Phase = i * 1.9f,
+                    BaseW = s,
+                    BaseH = s * 0.48f,
+                });
+            }
+        }
+
+        private void SpawnFloatingDistantShard(
+            Transform parent, Shader unlitShader, string name,
+            Vector3 localPos, Vector2 size, Color tint, float bobY, float freq, float phase)
+        {
+            var go = new GameObject(name);
+            go.transform.SetParent(parent, false);
+            go.transform.localPosition = localPos;
+            go.transform.localScale = new Vector3(size.x, size.y, 1f);
+            go.AddComponent<MeshFilter>().sharedMesh = HD2DBattleActorView.BuildCenteredUnitQuad();
+            var mr = go.AddComponent<MeshRenderer>();
+            var mat = CreateAmbientTransparentMat(unlitShader, $"{name}_Mat", GetFloatingShardRockTexture(), tint, Vector2.one, false, -14);
+            mr.sharedMaterial = mat;
+            mr.shadowCastingMode = ShadowCastingMode.Off;
+            mr.receiveShadows = false;
+            _ambientSways.Add(new AmbientSwayEntry
+            {
+                Tf = go.transform,
+                BasePos = localPos,
+                BaseTiltX = 0f,
+                SwayXDeg = 0f,
+                SwayZDeg = 0f,
+                BobY = bobY,
+                Freq = freq,
+                Phase = phase,
+                OptionalMat = mat,
+                BaseColor = tint,
+            });
+        }
+
+        /// <summary>
+        /// Replaces a billboard's 4-vertex quad with a subdivided vertex-pinned mesh so ONLY leaves or hanging cloth ripple,
+        /// while solid tree trunks, ground roots, and banner iron crossbars remain 100% immovable (zero rigid cardboard rocking!).
+        /// </summary>
+        private void AttachLayeredMeshWave(
+            GameObject propGo, MeshWaveMode mode, int cols, int rows,
+            float ampX, float ampY, float ampZ, float freq, float phase)
+        {
+            if (propGo == null) return;
+            var mf = propGo.GetComponent<MeshFilter>();
+            if (mf == null) return;
+
+            int vx = Mathf.Max(2, cols) + 1;
+            int vy = Mathf.Max(2, rows) + 1;
+            int count = vx * vy;
+            var baseVerts = new Vector3[count];
+            var workVerts = new Vector3[count];
+            var normals = new Vector3[count];
+            var uvs = new Vector2[count];
+            var weights = new float[count];
+            var tris = new int[cols * rows * 6];
+            Vector3 propNormal = new Vector3(0f, 0.42f, -0.907f);
+
+            int idx = 0;
+            for (int iy = 0; iy < vy; iy++)
+            {
+                float fy = (float)iy / rows; // 0 bottom .. 1 top
+                float uvY = Mathf.Lerp(0.005f, 0.995f, fy);
+                for (int ix = 0; ix < vx; ix++)
+                {
+                    float fx = (float)ix / cols; // 0 left .. 1 right
+                    float uvX = Mathf.Lerp(0.005f, 0.995f, fx);
+                    var v = new Vector3(fx - 0.5f, fy, 0f);
+                    baseVerts[idx] = v;
+                    workVerts[idx] = v;
+                    normals[idx] = propNormal;
+                    uvs[idx] = new Vector2(uvX, uvY);
+
+                    float w;
+                    switch (mode)
+                    {
+                        case MeshWaveMode.CanopyRustle:
+                        {
+                            // Tree canopy overlay: gentle outer-crown rustle, zero pull near branch crotch
+                            float topW = Mathf.SmoothStep(0.32f, 0.88f, fy);
+                            float edgeW = 0.55f + 0.45f * Mathf.Abs(fx - 0.5f) * 2f;
+                            w = topW * edgeW;
+                            break;
+                        }
+                        case MeshWaveMode.BottomPinnedFoliage:
+                        {
+                            // Grounded bushes: bottom 32% strictly 0.000 pinned to turf (zero seesaw or lift!)
+                            float u = Mathf.SmoothStep(0.32f, 0.94f, fy);
+                            w = u * u;
+                            break;
+                        }
+                        case MeshWaveMode.TopPinnedBanner:
+                        default:
+                        {
+                            // Hanging banner: top iron crossbar & mounting loops (v >= 0.84) strictly 0.000 bolted to stone!
+                            float u = Mathf.SmoothStep(0.84f, 0.04f, fy);
+                            w = u * u;
+                            break;
+                        }
+                    }
+                    weights[idx] = w;
+                    idx++;
+                }
+            }
+
+            int ti = 0;
+            for (int iy = 0; iy < rows; iy++)
+            {
+                for (int ix = 0; ix < cols; ix++)
+                {
+                    int bl = iy * vx + ix;
+                    int br = bl + 1;
+                    int tl = bl + vx;
+                    int tr = tl + 1;
+                    tris[ti++] = bl; tris[ti++] = tr; tris[ti++] = br;
+                    tris[ti++] = bl; tris[ti++] = tl; tris[ti++] = tr;
+                }
+            }
+
+            var mesh = new Mesh { name = $"HD2D_LayeredWaveMesh_{propGo.name}" };
+            mesh.MarkDynamic();
+            mesh.vertices = workVerts;
+            mesh.normals = normals;
+            mesh.uv = uvs;
+            mesh.triangles = tris;
+            mesh.RecalculateBounds();
+            mf.sharedMesh = mesh;
+
+            _ambientMeshWaves.Add(new AmbientMeshWaveEntry
+            {
+                Mesh = mesh,
+                BaseVerts = baseVerts,
+                WorkVerts = workVerts,
+                Uvs = uvs,
+                Weights = weights,
+                Mode = mode,
+                AmpX = ampX,
+                AmpY = ampY,
+                AmpZ = ampZ,
+                Freq = freq,
+                Phase = phase,
+            });
+        }
+
+        private void SpawnDistantRiftPulse(
+            Transform parent, Shader unlitShader, string name,
+            Vector3 localPos, Vector2 size, Color color, float baseAlpha, float peakAlpha, float period, float phase)
+        {
+            var go = new GameObject(name);
+            go.transform.SetParent(parent, false);
+            go.transform.localPosition = localPos;
+            go.transform.localScale = new Vector3(size.x, size.y, 1f);
+            go.AddComponent<MeshFilter>().sharedMesh = HD2DBattleActorView.BuildCenteredUnitQuad();
+            var mr = go.AddComponent<MeshRenderer>();
+            Color initCol = new Color(color.r, color.g, color.b, baseAlpha);
+            var mat = CreateAmbientTransparentMat(unlitShader, $"{name}_Mat", GetSoftRadialGlowTexture(), initCol, Vector2.one, true, -14);
+            mr.sharedMaterial = mat;
+            mr.shadowCastingMode = ShadowCastingMode.Off;
+            mr.receiveShadows = false;
+            _ambientRiftPulses.Add(new AmbientRiftPulse
+            {
+                Mat = mat,
+                BaseColor = color,
+                BaseAlpha = baseAlpha,
+                PeakAlpha = peakAlpha,
+                Period = Mathf.Max(2f, period),
+                Phase = phase,
+            });
+        }
+
+        private void UpdateAmbientMotion(float dt)
+        {
+            float t = Time.time;
+            float dimFade = Mathf.Lerp(1f, 0.28f, _dimCurrent);
+
+            for (int i = 0; i < _ambientScrollLayers.Count; i++)
+            {
+                var l = _ambientScrollLayers[i];
+                if (l.Mat == null) continue;
+                l.UvOffset += l.UvSpeed * dt;
+                l.UvOffset.x -= Mathf.Floor(l.UvOffset.x);
+                l.UvOffset.y -= Mathf.Floor(l.UvOffset.y);
+                l.Mat.SetTextureOffset("_BaseMap", l.UvOffset);
+                float pulse = l.PulseAmp > 0f ? (1f + Mathf.Sin(t * l.PulseFreq + l.Phase) * l.PulseAmp) : 1f;
+                l.Mat.SetColor("_BaseColor", new Color(l.BaseColor.r, l.BaseColor.g, l.BaseColor.b, l.BaseColor.a * pulse * dimFade));
+            }
+
+            for (int i = 0; i < _ambientBirds.Count; i++)
+            {
+                var b = _ambientBirds[i];
+                if (b.Tf == null) continue;
+                Vector3 pos = b.Tf.localPosition;
+                pos.x += b.Speed * dt;
+                if (b.Speed > 0f && pos.x > b.MaxX) pos.x = b.MinX;
+                else if (b.Speed < 0f && pos.x < b.MinX) pos.x = b.MaxX;
+                pos.y = b.BaseY + Mathf.Sin(t * b.BobFreq + b.Phase) * b.BobAmp;
+                pos.z = b.Z;
+                b.Tf.localPosition = pos;
+                float flap = 0.70f + 0.34f * Mathf.Sin(t * b.FlapFreq + b.Phase);
+                b.Tf.localScale = new Vector3(b.BaseW, b.BaseH * flap, 1f);
+                if (b.Mat != null)
+                    b.Mat.SetColor("_BaseColor", new Color(b.BaseColor.r, b.BaseColor.g, b.BaseColor.b, b.BaseColor.a * dimFade));
+            }
+
+            for (int i = 0; i < _ambientSways.Count; i++)
+            {
+                var s = _ambientSways[i];
+                if (s.Tf == null) continue;
+                float wave = Mathf.Sin(t * s.Freq + s.Phase);
+                float wave2 = Mathf.Sin(t * s.Freq * 1.63f + s.Phase * 1.3f);
+                if (s.BobY > 0.0001f)
+                    s.Tf.localPosition = new Vector3(s.BasePos.x, s.BasePos.y + wave * s.BobY, s.BasePos.z);
+                if (s.SwayXDeg > 0.001f || s.SwayZDeg > 0.001f)
+                    s.Tf.localRotation = Quaternion.Euler(s.BaseTiltX + wave2 * s.SwayXDeg, 0f, wave * s.SwayZDeg);
+                if (s.OptionalMat != null)
+                    s.OptionalMat.SetColor("_BaseColor", new Color(s.BaseColor.r, s.BaseColor.g, s.BaseColor.b, s.BaseColor.a * dimFade));
+            }
+
+            for (int i = 0; i < _ambientRiftPulses.Count; i++)
+            {
+                var r = _ambientRiftPulses[i];
+                if (r.Mat == null) continue;
+                float cyc = ((t + r.Phase) % r.Period) / r.Period;
+                // Calm smooth swell peaking briefly once per period (atmospheric, never harsh strobe!)
+                float env = cyc < 0.24f ? Mathf.Sin((cyc / 0.24f) * Mathf.PI) : 0f;
+                env *= env;
+                float a = Mathf.Lerp(r.BaseAlpha, r.PeakAlpha, env) * dimFade;
+                r.Mat.SetColor("_BaseColor", new Color(r.BaseColor.r, r.BaseColor.g, r.BaseColor.b, a));
+            }
+
+            for (int i = 0; i < _ambientMeshWaves.Count; i++)
+            {
+                var mw = _ambientMeshWaves[i];
+                if (mw.Mesh == null) continue;
+                var bv = mw.BaseVerts;
+                var wv = mw.WorkVerts;
+                var uvs = mw.Uvs;
+                var ws = mw.Weights;
+                int n = bv.Length;
+                float tf = t * mw.Freq + mw.Phase;
+
+                if (mw.Mode == MeshWaveMode.TopPinnedBanner)
+                {
+                    for (int k = 0; k < n; k++)
+                    {
+                        float w = ws[k];
+                        if (w <= 0.0001f) { wv[k] = bv[k]; continue; }
+                        float u = uvs[k].x;
+                        float v = uvs[k].y;
+                        // Downward-traveling silk cloth wave along the hanging tapestry
+                        float travel = tf - v * 6.4f + u * 2.2f;
+                        float dx = Mathf.Sin(travel * 0.72f + 0.8f) * mw.AmpX * w;
+                        float dy = Mathf.Cos(travel) * mw.AmpY * w;
+                        float dz = Mathf.Sin(travel) * mw.AmpZ * w;
+                        wv[k] = new Vector3(bv[k].x + dx, bv[k].y + dy, bv[k].z + dz);
+                    }
+                }
+                else
+                {
+                    for (int k = 0; k < n; k++)
+                    {
+                        float w = ws[k];
+                        if (w <= 0.0001f) { wv[k] = bv[k]; continue; }
+                        float u = uvs[k].x;
+                        float v = uvs[k].y;
+                        // Soft multi-cluster organic leaf rustle (never rocks trunk or grounded base!)
+                        float gust = Mathf.Sin(tf + u * 3.8f + v * 2.6f);
+                        float flutter = Mathf.Sin(tf * 1.85f - u * 6.2f + v * 4.1f);
+                        float dx = (gust * 0.72f + flutter * 0.28f) * mw.AmpX * w;
+                        float dy = flutter * mw.AmpY * w;
+                        float dz = gust * mw.AmpZ * w;
+                        wv[k] = new Vector3(bv[k].x + dx, bv[k].y + dy, bv[k].z + dz);
+                    }
+                }
+                mw.Mesh.vertices = wv;
+            }
+        }
+
         /// <summary>
         /// bgId = 1 · Original effect/1.png 1:1 HD-2D Upgrade: Sunlit Emerald Meadow, Dirt Trail, Flanking Oaks & Distant Alpine Horizon.
         /// </summary>
@@ -1542,38 +2377,81 @@ namespace RainbowEngine.Unity.Battle
             pmr.shadowCastingMode = ShadowCastingMode.Off;
             pmr.receiveShadows = true;
 
-            // 3. RUSTIC WOODEN PASTURE FENCE NESTLED INTO THE FLANKING TREES (zero floating edge boxes!)
-            float[] fenceSections = { -4.65f, -3.20f, 3.20f, 4.65f };
-            for (int i = 0; i < fenceSections.Length; i++)
+            // 3. ASYMMETRIC WOODLAND TRAIL COMPOSITION (Sheltered Left Oak Grove + Rustic Pasture Fence <-> Open Right Alpine Valley + Roadside Signpost!)
+            Color meadowCanopyShadow = new Color(0.05f, 0.14f, 0.09f, 0.56f);
+            // Weathered pasture fence curves ONLY along the left-rear woodland edge (breaks left/right symmetry!)
+            float[] fenceXs = { -4.25f, -2.55f, -0.95f };
+            for (int i = 0; i < fenceXs.Length; i++)
             {
-                float fx = fenceSections[i];
-                CreateStageBox(parent, $"FencePost_{i}a", new Vector3(fx - 0.65f, 0.30f, 4.15f), new Vector3(0.13f, 0.66f, 0.13f), woodMat, true);
-                CreateStageBox(parent, $"FencePost_{i}b", new Vector3(fx + 0.65f, 0.30f, 4.15f), new Vector3(0.13f, 0.66f, 0.13f), woodMat, true);
-                CreateStageBox(parent, $"FenceRailTop_{i}", new Vector3(fx, 0.48f, 4.15f), new Vector3(1.50f, 0.075f, 0.075f), woodMat, true);
-                CreateStageBox(parent, $"FenceRailLow_{i}", new Vector3(fx, 0.24f, 4.15f), new Vector3(1.50f, 0.075f, 0.075f), woodMat, true);
+                Vector3 fPos = new Vector3(fenceXs[i], -0.04f, 3.92f + i * 0.14f);
+                SpawnPropContactShadow(parent, unlitShader, $"MeadowFenceShadow_{i}", fPos, 1.85f, 0.72f, new Color(0.05f, 0.14f, 0.09f, 0.48f));
+                var fGo = new GameObject($"MeadowCelFence_{i}");
+                fGo.transform.SetParent(parent, false);
+                fGo.transform.localPosition = fPos;
+                var fpb = fGo.AddComponent<HD2DPropBillboard>();
+                fpb.Initialize("BattleArt/MeadowField/arena_prop_meadow_fence", 1.65f, 1.45f, 14f, false);
             }
 
-            // 4. LAYERED HAND-PAINTED STORYBOOK OAK TREES & LOW HORIZON SHRUBS (dissolving floor-to-sky seam!)
-            void SpawnMeadowTree(string name, Vector3 pos, float w, float h, float tilt = 16f)
+            // Right-rear asymmetric landmark: Hand-painted rustic wooden crossroad signpost & mossy milestone boulder
             {
+                Vector3 spPos = new Vector3(4.95f, -0.06f, 3.05f);
+                SpawnPropContactShadow(parent, unlitShader, "MeadowSignpost_Shadow", new Vector3(spPos.x, 0f, spPos.z - 0.06f), 2.15f, 0.95f, new Color(0.05f, 0.14f, 0.09f, 0.56f));
+                var spGo = new GameObject("MeadowRoadSignpost");
+                spGo.transform.SetParent(parent, false);
+                spGo.transform.localPosition = spPos;
+                var spb = spGo.AddComponent<HD2DPropBillboard>();
+                spb.Initialize("BattleArt/MeadowField/arena_prop_meadow_signpost", 2.05f, 2.15f, 15f, false);
+            }
+
+            // 4. CONTINUOUS LAYERED WOODLAND HEDGEROW BANK + CRISP UNDISTORTED OAK GROVE (zero jelly warp, zero rigid rocking!)
+            void SpawnMeadowBush(string name, Vector3 pos, float w, float h, float tilt = 13f)
+            {
+                SpawnPropContactShadow(parent, unlitShader, $"{name}_Shadow", pos, w * 1.05f, 1.15f, new Color(0.05f, 0.14f, 0.09f, 0.50f));
+                var go = new GameObject(name);
+                go.transform.SetParent(parent, false);
+                go.transform.localPosition = pos;
+                var pb = go.AddComponent<HD2DPropBillboard>();
+                pb.Initialize("BattleArt/MeadowField/arena_prop_meadow_bush", w, h, tilt, false);
+            }
+            // Stepped bush ridge higher on the wooded left, lower and airy across the open right valley
+            SpawnMeadowBush("MeadowHedge_FarL",  new Vector3(-6.25f, -0.08f, 4.95f), 3.70f, 3.95f, 12f);
+            SpawnMeadowBush("MeadowHedge_MidL",  new Vector3(-3.65f, -0.08f, 4.82f), 3.45f, 3.60f, 12f);
+            SpawnMeadowBush("MeadowHedge_CtrL",  new Vector3(-1.35f, -0.10f, 5.05f), 3.30f, 3.25f, 12f);
+            SpawnMeadowBush("MeadowHedge_CtrR",  new Vector3( 1.25f, -0.12f, 5.08f), 3.25f, 2.95f, 12f);
+            SpawnMeadowBush("MeadowHedge_MidR",  new Vector3( 3.65f, -0.12f, 4.95f), 3.40f, 2.90f, 12f);
+            SpawnMeadowBush("MeadowHedge_FarR",  new Vector3( 6.25f, -0.10f, 4.95f), 3.60f, 3.25f, 12f);
+
+            void SpawnMeadowTree(string name, Vector3 pos, float w, float h, float tilt = 16f, bool addShadow = true)
+            {
+                if (addShadow)
+                    SpawnPropContactShadow(parent, unlitShader, $"{name}_Shadow", new Vector3(pos.x, 0f, pos.z - 0.10f), w * 1.02f, w * 0.50f, meadowCanopyShadow);
                 var go = new GameObject(name);
                 go.transform.SetParent(parent, false);
                 go.transform.localPosition = pos;
                 var pb = go.AddComponent<HD2DPropBillboard>();
                 pb.Initialize("BattleArt/MeadowField/arena_prop_meadow_tree", w, h, tilt, false);
             }
-            SpawnMeadowTree("MeadowOak_RearL", new Vector3(-5.25f, 0.01f, 3.35f), 3.35f, 3.55f, 14f);
-            SpawnMeadowTree("MeadowOak_RearR", new Vector3( 5.35f, 0.01f, 3.40f), 3.25f, 3.45f, 14f);
-            SpawnMeadowTree("MeadowOak_FarL",  new Vector3(-7.35f, 0.12f, 4.60f), 4.20f, 4.40f, 12f);
-            SpawnMeadowTree("MeadowOak_FarR",  new Vector3( 7.45f, 0.12f, 4.60f), 4.20f, 4.40f, 12f);
-            // Low recessed treeline crowns softening the rear meadow border into the rolling forest hills
-            SpawnMeadowTree("MeadowHorizonShrub_L", new Vector3(-2.35f, -1.55f, 4.70f), 2.55f, 2.35f, 12f);
-            SpawnMeadowTree("MeadowHorizonShrub_R", new Vector3( 2.35f, -1.55f, 4.70f), 2.45f, 2.25f, 12f);
-            SpawnMeadowTree("MeadowShrub_ForeL", new Vector3(-6.20f, -0.40f, -1.75f), 2.05f, 1.85f, 18f);
-            SpawnMeadowTree("MeadowShrub_ForeR", new Vector3( 6.30f, -0.40f, -1.85f), 1.95f, 1.80f, 18f);
+            // Crisp undistorted woodland oaks on the LEFT flank + poetic falling cel-shaded leaves drifting across the breeze!
+            SpawnMeadowTree("MeadowOak_GrandL",  new Vector3(-5.55f, -0.08f, 3.40f), 4.10f, 4.35f, 14f, true);
+            SpawnMeadowTree("MeadowOak_FarL",    new Vector3(-7.45f, -0.10f, 4.55f), 4.45f, 4.65f, 12f, true);
+            SpawnMeadowTree("MeadowShrub_ForeL", new Vector3(-6.35f, -0.42f, -1.80f), 2.15f, 1.90f, 18f, false);
 
-            // 5. COHESIVE HD-2D STORYBOOK BLUE-SKY, WOODLAND HILLS & ALPINE HORIZON (1:1 faithful to effect/1.png)
-            BuildHorizonQuad(parent, unlitShader, skyTex, 1, ToColor(theme?.SkyTint, new Color(0.96f, 0.97f, 0.98f, 1f)), 2.55f, 37.5f, 16.8f);
+            // Real hand-inked cel-shaded oak leaves detaching gently from the left canopy and fluttering across the meadow breeze!
+            SpawnDriftingOakLeaves(parent, unlitShader, "MeadowDriftingOakLeaves",
+                new Vector3(-5.10f, 3.05f, 3.20f), new Vector3(3.4f, 1.6f, 1.8f), 1.9f);
+
+            // 5. COHESIVE PENCIL-CEL ALPINE VALLEY & CONTINUOUS PINE TREELINE HORIZON
+            BuildHorizonQuad(parent, unlitShader, skyTex, 1, ToColor(theme?.SkyTint, new Color(0.96f, 0.97f, 0.98f, 1f)), 2.25f, 37.5f, 16.4f);
+
+            // 5b. SUBTLE DISTANT LIVING AMBIENT LAYERS (drifting alpine clouds + high gliding swallows, low contrast & non-distracting)
+            SpawnDistantScrollLayer(parent, unlitShader, "MeadowDistantClouds_High", GetSoftCloudBandTexture(),
+                new Vector3(0f, 5.15f, 12.6f), new Vector2(36.0f, 4.2f), new Color(1.0f, 0.98f, 0.92f, 0.24f),
+                new Vector2(2.2f, 1.0f), new Vector2(0.011f, 0f), false, 0f, 0f, 0.2f);
+            SpawnDistantScrollLayer(parent, unlitShader, "MeadowDistantClouds_Mid", GetSoftCloudBandTexture(),
+                new Vector3(0f, 3.55f, 11.6f), new Vector2(34.0f, 3.1f), new Color(0.95f, 0.98f, 1.0f, 0.16f),
+                new Vector2(2.8f, 1.0f), new Vector2(0.018f, 0f), false, 0f, 0f, 1.7f);
+            SpawnDistantBirdFlock(parent, unlitShader, "MeadowSwallow", new Color(0.24f, 0.34f, 0.44f, 0.34f),
+                4, -7.5f, 13.5f, 4.85f, 11.2f, 0.62f, 0.44f);
 
             // 6. WARM SUNLIT POLLEN MOTES + NEOPIXEL SLANTED WOODLAND SUNBEAMS
             SpawnAtmosphericParticles(parent, unlitShader, "MeadowPollenMotes",
@@ -1605,18 +2483,18 @@ namespace RainbowEngine.Unity.Battle
             Color caveShadow = new Color(0.32f, 0.42f, 0.64f, 1f);
 
             var floorMat = CreateNeoPixelStageMat(
-                "CavernFloorMat", floorTex, floorPath, new Vector2(4.6f, 2.5f),
-                ToColor(theme?.StoneTint, new Color(0.88f, 0.90f, 0.96f)),
+                "CavernFloorMat", floorTex, floorPath, new Vector2(3.8f, 2.1f),
+                ToColor(theme?.StoneTint, new Color(0.90f, 0.92f, 0.98f)),
                 0.26f, 0.90f, 0.44f, caveShadow);
 
             var rockMat = CreateNeoPixelStageMat(
                 "CavernRockWallMat", rockTex != null ? rockTex : floorTex, rockTex != null ? rockPath : floorPath, new Vector2(1.4f, 1.2f),
-                new Color(0.74f, 0.72f, 0.76f),
-                0.18f, 0.85f, 0.32f, caveShadow);
+                new Color(0.84f, 0.86f, 0.94f),
+                0.18f, 0.85f, 0.34f, caveShadow);
 
             var darkCeilingMat = CreateNeoPixelStageMat(
                 "CavernCeilingMat", rockTex, rockPath, new Vector2(2.2f, 1.0f),
-                new Color(0.32f, 0.34f, 0.40f),
+                new Color(0.36f, 0.40f, 0.50f),
                 0.10f, 0.70f, 0.16f, caveShadow);
 
             // 1. RUGGED SUBTERRANEAN LIMESTONE CAVERN FLOOR
@@ -1627,15 +2505,33 @@ namespace RainbowEngine.Unity.Battle
             CreateStageBox(parent, "CavernForeRock_L", new Vector3(-4.6f, 0.18f, -3.15f), new Vector3(3.4f, 0.48f, 0.85f), rockMat, false, new Vector3(6f, 12f, -4f));
             CreateStageBox(parent, "CavernForeRock_R", new Vector3( 4.6f, 0.18f, -3.15f), new Vector3(3.4f, 0.48f, 0.85f), rockMat, false, new Vector3(-5f, -14f, 5f));
 
-            // 3. REAR UNEVEN CAVERN ROCK RIM + FLANKING LIMESTONE PILLARS + OVERHEAD HANGING STALACTITES
-            CreateStageBox(parent, "CavernRearLedge_L", new Vector3(-4.8f, 0.25f, 4.45f), new Vector3(6.4f, 0.85f, 1.35f), rockMat, true, new Vector3(0f, 8f, 0f));
-            CreateStageBox(parent, "CavernRearLedge_R", new Vector3( 4.8f, 0.25f, 4.45f), new Vector3(6.4f, 0.85f, 1.35f), rockMat, true, new Vector3(0f, -8f, 0f));
+            // 3. ORGANIC JAGGED LIMESTONE CAVERN RIM & BOULDER FOOTING (replaces sharp rectangular blocks & dissolves straight floor edge!)
+            void SpawnCavernRock(string name, Vector3 pos, float w, float h, float tilt = 12f, bool addShadow = true)
+            {
+                if (addShadow)
+                {
+                    float sw = Mathf.Abs(w) * 0.96f;
+                    SpawnPropContactShadow(parent, unlitShader, $"{name}_Shadow", new Vector3(pos.x, 0f, pos.z - 0.14f), sw, Mathf.Min(sw * 0.30f, 1.35f), new Color(0.02f, 0.04f, 0.12f, 0.64f));
+                }
+                var go = new GameObject(name);
+                go.transform.SetParent(parent, false);
+                go.transform.localPosition = pos;
+                var pb = go.AddComponent<HD2DPropBillboard>();
+                pb.Initialize("BattleArt/CavernDepths/arena_prop_cavern_rock", w, h, tilt, false);
+            }
+            // Stepped organic cavern rock-rim ridge framing the glowing stalactite chasm (high on flanks, continuous jagged lip across center!)
+            SpawnCavernRock("CavernRim_Left",    new Vector3(-4.65f, -0.14f, 4.78f),  6.30f, 3.75f, 12f);
+            SpawnCavernRock("CavernRim_CenterL", new Vector3(-0.75f, -0.14f, 4.86f),  4.65f, 2.40f, 12f);
+            SpawnCavernRock("CavernRim_CenterR", new Vector3( 1.25f, -0.16f, 4.88f), -4.35f, 2.25f, 12f);
+            SpawnCavernRock("CavernRim_Right",   new Vector3( 4.65f, -0.14f, 4.78f), -6.30f, 3.75f, 12f);
 
-            // Natural flanking cavern rock walls framing the grotto (relying on organic painted stalactites in skyTex — zero blocky top cylinders!)
+            // Natural flanking cavern rock walls + boulder base collars so outer pillars emerge organically out of the cave floor!
             CreateStageCylinder(parent, "CavernPillar_OuterL", new Vector3(-6.75f, 2.85f, 2.95f), new Vector3(1.45f, 3.25f, 1.45f), rockMat, false, new Vector3(2f, 0f, -4f));
             CreateStageCylinder(parent, "CavernPillar_OuterR", new Vector3( 6.75f, 2.85f, 2.95f), new Vector3(1.45f, 3.25f, 1.45f), rockMat, false, new Vector3(-2f, 0f, 4f));
+            SpawnCavernRock("CavernPillarBase_L", new Vector3(-6.15f, -0.10f, 3.35f),  3.45f, 2.55f, 14f);
+            SpawnCavernRock("CavernPillarBase_R", new Vector3( 6.15f, -0.10f, 3.35f), -3.45f, 2.55f, 14f);
 
-            // 4. FOUR LUMINOUS CYAN-BLUE CAVE CRYSTAL CLUSTERS (balanced glow framing without competing with combatants or UI!)
+            // 4. ASYMMETRIC LEFT CRYSTAL MINERAL VEIN + SINGLE DIAGONAL FORE-RIGHT CRYSTAL (breaks 4-corner template!)
             void SpawnCrystalCluster(string name, Vector3 pos, float scale, float lightIntensity)
             {
                 var root = new GameObject(name);
@@ -1644,9 +2540,10 @@ namespace RainbowEngine.Unity.Battle
 
                 var pGo = new GameObject("CrystalProp");
                 pGo.transform.SetParent(root.transform, false);
-                pGo.transform.localPosition = new Vector3(0f, 0.02f, 0f);
+                pGo.transform.localPosition = new Vector3(0f, -0.06f, 0f);
                 var pb = pGo.AddComponent<HD2DPropBillboard>();
                 pb.Initialize("BattleArt/CavernDepths/arena_prop_crystal", 1.95f * scale, 1.85f * scale, 16f, false);
+                SpawnPropContactShadow(parent, unlitShader, $"{name}_Shadow", pos, 2.05f * scale, 1.10f * scale, new Color(0.02f, 0.05f, 0.14f, 0.66f));
 
                 var ltGo = new GameObject("CrystalPointLight");
                 ltGo.transform.SetParent(root.transform, false);
@@ -1654,17 +2551,29 @@ namespace RainbowEngine.Unity.Battle
                 var pt = ltGo.AddComponent<Light>();
                 pt.type = LightType.Point;
                 pt.color = new Color(0.28f, 0.80f, 0.96f);
-                pt.range = 6.2f;
+                pt.range = 6.4f;
                 pt.intensity = lightIntensity;
                 _arenaPointLights.Add((pt, lightIntensity));
             }
-            SpawnCrystalCluster("CaveCrystal_RearL", new Vector3(-5.05f, 0.0f,  2.90f), 1.12f, 4.0f);
-            SpawnCrystalCluster("CaveCrystal_RearR", new Vector3( 5.15f, 0.0f,  2.90f), 1.10f, 4.0f);
-            SpawnCrystalCluster("CaveCrystal_ForeL", new Vector3(-5.65f, 0.0f, -1.55f), 0.86f, 2.6f);
-            SpawnCrystalCluster("CaveCrystal_ForeR", new Vector3( 5.70f, 0.0f, -1.55f), 0.86f, 2.6f);
+            // Dramatic nested crystal vein on LEFT flank + single small diagonal counter-crystal bottom-right!
+            SpawnCrystalCluster("CaveCrystal_VeinMain", new Vector3(-5.15f, 0.0f,  2.95f), 1.28f, 4.4f);
+            SpawnCrystalCluster("CaveCrystal_VeinSub",  new Vector3(-6.15f, 0.0f,  1.25f), 0.74f, 2.2f);
+            SpawnCrystalCluster("CaveCrystal_ForeR",    new Vector3( 5.75f, 0.0f, -1.60f), 0.86f, 2.8f);
 
-            // 5. DEEP SUBTERRANEAN STALACTITE CAVERN BACKDROP (1:1 faithful to effect/2.png)
+            // 5. DEEP SUBTERRANEAN STALACTITE CAVERN BACKDROP
             BuildHorizonQuad(parent, unlitShader, skyTex, 2, ToColor(theme?.SkyTint, new Color(1.04f, 1.06f, 1.08f, 1f)), 2.05f, 36.5f, 16.5f);
+
+            // 5b. SUBTLE DISTANT LIVING CAVERN MOTION (drifting cyan chasm mist + distant soft subterranean waterfall shimmer)
+            SpawnDistantScrollLayer(parent, unlitShader, "CavernChasmMist_Near", GetSoftCloudBandTexture(),
+                new Vector3(0f, 1.35f, 8.6f), new Vector2(30.0f, 3.6f), new Color(0.36f, 0.84f, 0.96f, 0.18f),
+                new Vector2(2.4f, 1.0f), new Vector2(-0.014f, 0f), false, 0.12f, 0.45f, 0.5f);
+            SpawnDistantScrollLayer(parent, unlitShader, "CavernChasmMist_Deep", GetSoftCloudBandTexture(),
+                new Vector3(0f, 2.85f, 11.4f), new Vector2(34.0f, 4.4f), new Color(0.28f, 0.72f, 0.94f, 0.13f),
+                new Vector2(2.0f, 1.0f), new Vector2(0.011f, 0f), false, 0.10f, 0.32f, 2.1f);
+            // Quiet distant cascading underground mist waterfall tucked cleanly beneath the right-center cave arch
+            SpawnDistantScrollLayer(parent, unlitShader, "CavernDistantWaterfall", GetWaterfallShimmerTexture(),
+                new Vector3(1.85f, 1.95f, 12.2f), new Vector2(1.55f, 4.3f), new Color(0.58f, 0.92f, 1.0f, 0.13f),
+                new Vector2(1.0f, 1.8f), new Vector2(0f, 0.14f), true, 0.08f, 0.65f, 1.0f);
 
             // 6. DRIFTING BIOLUMINESCENT CYAN CAVERN SPORES + COOL SUBTERRANEAN LIGHT SHAFTS
             SpawnAtmosphericParticles(parent, unlitShader, "CavernBiolumSpores",
@@ -1696,79 +2605,101 @@ namespace RainbowEngine.Unity.Battle
             Color templeShadow = new Color(0.40f, 0.46f, 0.72f, 1f);
 
             var floorMat = CreateNeoPixelStageMat(
-                "TempleMarbleFloorMat", floorTex, floorPath, new Vector2(4.0f, 2.2f),
+                "TempleMarbleFloorMat", floorTex, floorPath, new Vector2(3.6f, 2.0f),
                 ToColor(theme?.StoneTint, new Color(0.86f, 0.88f, 0.94f)),
-                0.28f, 0.90f, 0.48f, templeShadow);
+                0.28f, 0.90f, 0.46f, templeShadow);
 
             var marbleMat = CreateNeoPixelStageMat(
-                "TempleMarbleBlockMat", marbleTex != null ? marbleTex : floorTex, marbleTex != null ? marblePath : floorPath, new Vector2(1.2f, 1.0f),
-                new Color(0.88f, 0.88f, 0.92f),
+                "TempleMarbleBlockMat", floorTex != null ? floorTex : marbleTex, floorTex != null ? floorPath : marblePath, new Vector2(0.75f, 0.85f),
+                new Color(0.90f, 0.91f, 0.95f),
                 0.22f, 0.82f, 0.36f, templeShadow);
 
+            var templeStylobateMat = CreateNeoPixelStageMat(
+                "TempleStylobateMat", floorTex != null ? floorTex : marbleTex, floorTex != null ? floorPath : marblePath, new Vector2(4.8f, 0.22f),
+                new Color(0.92f, 0.93f, 0.96f),
+                0.22f, 0.82f, 0.36f, templeShadow);
+
+            var templePlinthMat = CreateNeoPixelStageMat(
+                "TemplePlinthMat", floorTex != null ? floorTex : marbleTex, floorTex != null ? floorPath : marblePath, new Vector2(0.45f, 0.22f),
+                new Color(0.94f, 0.94f, 0.98f),
+                0.24f, 0.84f, 0.38f, templeShadow);
+
             var columnMat = CreateNeoPixelStageMat(
-                "TempleFlutedColumnMat", marbleTex, marblePath, new Vector2(1.4f, 2.2f),
-                new Color(0.90f, 0.90f, 0.94f),
+                "TempleFlutedColumnMat", marbleTex, marblePath, new Vector2(1.1f, 1.0f),
+                new Color(0.94f, 0.94f, 0.98f),
                 0.26f, 0.86f, 0.42f, templeShadow);
 
-            // 1. SHADED MOONLIT-IVORY & SLATE SANCTUARY PLAZA DECK (keeps value 45-56% so Holy/Ice VFX & HP text pop!)
+            // 1. SHADED MOONLIT-IVORY & SLATE SANCTUARY PLAZA DECK (keeps value 45-52% so Holy/Ice VFX & HP text pop!)
             CreateStageBox(parent, "TempleMainDeck", new Vector3(0f, -0.40f, 0.65f), new Vector3(19.5f, 0.80f, 7.60f), floorMat, false);
 
-            // Inlaid Royal-Lapis & Antique-Gold Seven-Gem Sacred Celestial Seal centered on the sanctuary plaza
+            // Hand-painted Cel-Shaded Star-Crescent Sanctuary Medallion inlaid cleanly on plaza floor (shadow-receiving!)
+            var sealTex = Resources.Load<Texture2D>("BattleArt/AncientTemple/arena_seal_temple");
             var sealGo = GameObject.CreatePrimitive(PrimitiveType.Quad);
             sealGo.name = "TempleSacredAltarSeal";
             sealGo.transform.SetParent(parent, false);
-            sealGo.transform.localPosition = new Vector3(0f, 0.016f, 0.02f);
+            sealGo.transform.localPosition = new Vector3(0f, 0.016f, 0.05f);
             sealGo.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
-            sealGo.transform.localScale = new Vector3(5.8f, 5.8f, 1f);
+            sealGo.transform.localScale = new Vector3(5.6f, 5.6f, 1f);
             Destroy(sealGo.GetComponent<Collider>());
-            var sealMat = new Material(unlitShader) { name = "TempleSacredSealMat" };
-            sealMat.SetTexture("_BaseMap", CreateSacredAltarRuneTexture());
-            sealMat.SetColor("_BaseColor", new Color(1.0f, 0.96f, 0.88f, 0.82f));
+            var sealMat = new Material(litShader) { name = "TempleSacredSealMat" };
+            sealMat.SetTexture("_BaseMap", sealTex != null ? sealTex : CreateSacredAltarRuneTexture());
+            sealMat.SetColor("_BaseColor", new Color(0.92f, 0.93f, 0.96f, 0.94f));
             sealMat.SetFloat("_Surface", 1f);
             sealMat.SetFloat("_SrcBlend", (float)BlendMode.SrcAlpha);
             sealMat.SetFloat("_DstBlend", (float)BlendMode.OneMinusSrcAlpha);
             sealMat.SetFloat("_ZWrite", 0f);
             sealMat.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
             sealMat.renderQueue = (int)RenderQueue.Transparent - 10;
+            sealMat.SetFloat("_Smoothness", 0.22f);
             var smr = sealGo.GetComponent<MeshRenderer>();
             smr.sharedMaterial = sealMat;
             smr.shadowCastingMode = ShadowCastingMode.Off;
+            smr.receiveShadows = true;
 
             // 2. FOREGROUND CLASSICAL MARBLE STYLOBATE STEPS (tucked cleanly along bottom edge)
             for (int s = 0; s < 3; s++)
             {
-                CreateStageBox(parent, $"TempleForeStep_{s}", new Vector3(0f, -0.14f - s * 0.22f, -3.25f - s * 0.45f), new Vector3(19.5f, 0.22f, 0.48f), marbleMat, false);
+                CreateStageBox(parent, $"TempleForeStep_{s}", new Vector3(0f, -0.14f - s * 0.22f, -3.25f - s * 0.45f), new Vector3(19.5f, 0.22f, 0.48f), templeStylobateMat, false);
             }
 
             // 3. CLASSICAL FANTASY SANCTUARY COLONNADE & RUINED PILLARS (1:1 echoing effect/6.png!)
-            CreateStageBox(parent, "TempleRearStylobate", new Vector3(0f, 0.14f, 4.25f), new Vector3(18.5f, 0.34f, 0.92f), marbleMat, true);
+            CreateStageBox(parent, "TempleRearStylobate", new Vector3(0f, 0.14f, 4.25f), new Vector3(18.5f, 0.34f, 0.92f), templeStylobateMat, true);
 
             void BuildMarbleDoricColumn(string name, float cx, float cz, float radius, float shaftHalfHeight, bool intactCap, bool castShadow = true)
             {
-                CreateStageBox(parent, $"{name}_Base", new Vector3(cx, 0.22f, cz), new Vector3(radius * 2.5f, 0.38f, radius * 2.5f), marbleMat, castShadow);
-                CreateStageCylinder(parent, $"{name}_Shaft", new Vector3(cx, 0.40f + shaftHalfHeight, cz), new Vector3(radius * 2f, shaftHalfHeight, radius * 2f), columnMat, castShadow);
+                // Base embedded cleanly into TempleMainDeck (bottom = -0.03f, zero floating gap!) with crisp 2-course stone UV
+                CreateStageBox(parent, $"{name}_Base", new Vector3(cx, 0.17f, cz), new Vector3(radius * 2.5f, 0.40f, radius * 2.5f), templePlinthMat, castShadow);
+                CreateStageCylinder(parent, $"{name}_Shaft", new Vector3(cx, 0.36f + shaftHalfHeight, cz), new Vector3(radius * 2f, shaftHalfHeight, radius * 2f), columnMat, castShadow);
                 if (intactCap)
                 {
-                    float topY = 0.40f + shaftHalfHeight * 2f;
-                    CreateStageBox(parent, $"{name}_Echinus", new Vector3(cx, topY + 0.10f, cz), new Vector3(radius * 2.4f, 0.20f, radius * 2.4f), marbleMat, false);
-                    CreateStageBox(parent, $"{name}_Abacus", new Vector3(cx, topY + 0.28f, cz), new Vector3(radius * 2.85f, 0.18f, radius * 2.85f), columnMat, false);
+                    float topY = 0.36f + shaftHalfHeight * 2f;
+                    CreateStageBox(parent, $"{name}_Echinus", new Vector3(cx, topY + 0.10f, cz), new Vector3(radius * 2.4f, 0.20f, radius * 2.4f), templePlinthMat, false);
+                    CreateStageBox(parent, $"{name}_Abacus", new Vector3(cx, topY + 0.28f, cz), new Vector3(radius * 2.85f, 0.18f, radius * 2.85f), templePlinthMat, false);
                 }
             }
 
             // Left grand sanctuary colonnade with carved horizontal entablature lintel (casts dramatic diagonal shadow across combat plaza!)
             BuildMarbleDoricColumn("TempleCol_LeftOuter", -6.25f, 3.65f, 0.44f, 2.65f, true, false);
             BuildMarbleDoricColumn("TempleCol_LeftInner", -4.45f, 3.65f, 0.44f, 2.65f, true, true);
-            CreateStageBox(parent, "TempleLeftEntablature", new Vector3(-5.45f, 6.22f, 3.65f), new Vector3(3.40f, 0.56f, 1.35f), marbleMat, false);
+            CreateStageBox(parent, "TempleLeftEntablature", new Vector3(-5.45f, 6.22f, 3.65f), new Vector3(3.40f, 0.56f, 1.35f), templePlinthMat, false);
 
-            // Center iconic tall standing sanctuary pillar + broken shorter ruined pillar (no barrel-like fallen drum!)
-            BuildMarbleDoricColumn("TempleCol_CenterTall",   -1.85f, 4.05f, 0.38f, 2.55f, true, true);
+            // Center iconic tall standing sanctuary pillar + broken shorter ruined pillar
+            BuildMarbleDoricColumn("TempleCol_CenterTall",   -2.05f, 4.05f, 0.38f, 2.55f, true,  true);
             BuildMarbleDoricColumn("TempleCol_CenterBroken",  2.65f, 4.05f, 0.38f, 1.15f, false, true);
 
-            // Right sanctuary pier
-            BuildMarbleDoricColumn("TempleCol_RightOuter", 6.15f, 3.55f, 0.46f, 2.55f, true, false);
-            CreateStageBox(parent, "TempleRightRuinWall", new Vector3(7.45f, 1.35f, 3.25f), new Vector3(2.15f, 2.85f, 1.45f), marbleMat, false);
+            // Open weathered RIGHT sky-terrace: Fallen ivy-draped fluted marble column & Ionic capital ruin (ZERO boxy wall, ZERO 4-corner urns!)
+            {
+                Vector3 rPos = new Vector3(5.35f, -0.06f, 2.65f);
+                SpawnPropContactShadow(parent, unlitShader, "TempleFallenRuin_ShadowSoft", new Vector3(rPos.x, 0f, rPos.z - 0.12f), 3.45f, 1.45f, new Color(0.06f, 0.09f, 0.22f, 0.52f));
+                SpawnPropContactShadow(parent, unlitShader, "TempleFallenRuin_ShadowCore", new Vector3(rPos.x, 0f, rPos.z - 0.06f), 2.50f, 0.85f, new Color(0.03f, 0.05f, 0.14f, 0.62f));
+                var rGo = new GameObject("TempleFallenMarbleRuin");
+                rGo.transform.SetParent(parent, false);
+                rGo.transform.localPosition = rPos;
+                var rpb = rGo.AddComponent<HD2DPropBillboard>();
+                rpb.Initialize("BattleArt/AncientTemple/arena_prop_temple_ruin", 3.15f, 3.15f, 15f, false);
+            }
 
-            // 4. FOUR ORNATE MARBLE & GOLD CEREMONIAL TEMPLE FIRE URNS (hand-painted prop + calibrated warm point light)
+            // 4. LONE SACRED PORTICO FIRE URN (anchoring the intact left colonnade — NO 4-corner symmetric urns!)
             void SpawnTempleUrn(string name, Vector3 pos, float scale)
             {
                 var root = new GameObject(name);
@@ -1777,9 +2708,11 @@ namespace RainbowEngine.Unity.Battle
 
                 var pGo = new GameObject("TempleUrnProp");
                 pGo.transform.SetParent(root.transform, false);
-                pGo.transform.localPosition = new Vector3(0f, 0.02f, 0f);
+                pGo.transform.localPosition = new Vector3(0f, -0.05f, 0f);
                 var pb = pGo.AddComponent<HD2DPropBillboard>();
                 pb.Initialize("BattleArt/AncientTemple/arena_prop_temple_brazier", 1.15f * scale, 1.44f * scale, 16f, false);
+                SpawnPropContactShadow(parent, unlitShader, $"{name}_ShadowSoft", new Vector3(pos.x, 0f, pos.z - 0.04f), 1.32f * scale, 0.72f * scale, new Color(0.06f, 0.09f, 0.22f, 0.54f));
+                SpawnPropContactShadow(parent, unlitShader, $"{name}_ShadowCore", new Vector3(pos.x, 0f, pos.z - 0.02f), 0.78f * scale, 0.38f * scale, new Color(0.03f, 0.05f, 0.14f, 0.68f));
 
                 var ltGo = new GameObject("TempleUrnLight");
                 ltGo.transform.SetParent(root.transform, false);
@@ -1787,17 +2720,25 @@ namespace RainbowEngine.Unity.Battle
                 var pt = ltGo.AddComponent<Light>();
                 pt.type = LightType.Point;
                 pt.color = new Color(1.0f, 0.84f, 0.52f);
-                pt.range = 5.0f;
-                pt.intensity = 3.2f;
+                pt.range = 5.6f;
+                pt.intensity = 3.6f;
                 _arenaPointLights.Add((pt, pt.intensity));
             }
-            SpawnTempleUrn("TempleUrn_RearL", new Vector3(-4.95f, 0.0f,  2.55f), 1.10f);
-            SpawnTempleUrn("TempleUrn_RearR", new Vector3( 4.95f, 0.0f,  2.55f), 1.10f);
-            SpawnTempleUrn("TempleUrn_ForeL", new Vector3(-5.25f, 0.0f, -1.50f), 0.96f);
-            SpawnTempleUrn("TempleUrn_ForeR", new Vector3( 5.25f, 0.0f, -1.50f), 0.96f);
+            SpawnTempleUrn("TempleUrn_PorticoL", new Vector3(-4.95f, 0.0f, 2.55f), 1.16f);
 
-            // 5. STORYBOOK AZURE SKY & FLOATING SANCTUARY CLOUD-SEA HORIZON (1:1 faithful to effect/6.png)
-            BuildHorizonQuad(parent, unlitShader, skyTex, 6, ToColor(theme?.SkyTint, new Color(0.94f, 0.96f, 1.0f, 1f)), 2.35f, 37.0f, 16.6f);
+            // 5. STORYBOOK AZURE SKY & FLOATING SANCTUARY CLOUD-SEA HORIZON
+            BuildHorizonQuad(parent, unlitShader, skyTex, 6, ToColor(theme?.SkyTint, new Color(0.94f, 0.96f, 1.0f, 1f)), 2.25f, 37.0f, 16.6f);
+
+            // 5b. SUBTLE DISTANT LIVING CLOUD SEA & FLOATING SKY-RUIN SHARDS (calm, low contrast, never competes with UI/VFX)
+            SpawnDistantScrollLayer(parent, unlitShader, "TempleCloudSea_Near", GetSoftCloudBandTexture(),
+                new Vector3(0f, 1.25f, 9.4f), new Vector2(34.0f, 3.8f), new Color(0.97f, 0.98f, 1.0f, 0.28f),
+                new Vector2(2.3f, 1.0f), new Vector2(0.012f, 0f), false, 0f, 0f, 0.4f);
+            SpawnDistantScrollLayer(parent, unlitShader, "TempleCloudSea_Far", GetSoftCloudBandTexture(),
+                new Vector3(0f, 2.85f, 12.0f), new Vector2(36.0f, 4.2f), new Color(1.0f, 0.96f, 0.88f, 0.20f),
+                new Vector2(2.0f, 1.0f), new Vector2(0.019f, 0f), false, 0f, 0f, 2.3f);
+            SpawnFloatingDistantShard(parent, unlitShader, "TempleFloatingRuin_0", new Vector3( 0.65f, 3.75f, 11.4f), new Vector2(0.85f, 0.62f), new Color(0.76f, 0.82f, 0.92f, 0.44f), 0.16f, 0.56f, 0.2f);
+            SpawnFloatingDistantShard(parent, unlitShader, "TempleFloatingRuin_1", new Vector3( 4.95f, 4.35f, 12.2f), new Vector2(1.10f, 0.78f), new Color(0.80f, 0.85f, 0.94f, 0.40f), 0.19f, 0.48f, 2.1f);
+            SpawnFloatingDistantShard(parent, unlitShader, "TempleFloatingRuin_2", new Vector3(-0.95f, 5.10f, 12.6f), new Vector2(0.68f, 0.48f), new Color(0.82f, 0.86f, 0.95f, 0.36f), 0.14f, 0.64f, 4.0f);
 
             // 6. ASCENDING GOLDEN-WHITE SACRED LIGHT MOTES + CELESTIAL COLONNADE GOD RAYS
             SpawnAtmosphericParticles(parent, unlitShader, "TempleSacredLightMotes",
@@ -1811,6 +2752,209 @@ namespace RainbowEngine.Unity.Battle
             SetupArenaLights(parent,
                 new Vector3(34f, -42f, 0f), ToColor(theme?.SunColor, new Color(1.0f, 0.94f, 0.82f)), 1.30f, 0.80f,
                 new Vector3(28f, 136f, 0f), new Color(0.48f, 0.68f, 0.96f), 0.58f);
+        }
+
+        /// <summary>
+        /// arenaId = 7 · 5th Dedicated Battle Stage: Dark Demon Sanctuary & Eclipse Altar
+        /// Auto-activated for Chapter 4 Four Dark Altars (#27-#30), Shadow Somon (#23), and Final Boss Demon God Somon (#10),
+        /// or selectable directly via bgId=7 in BattleSandbox.unity.
+        /// </summary>
+        private void BuildDarkDemonHallDiorama(Transform parent, RainbowEngine.Core.Models.BattleArenaThemeDef theme)
+        {
+            var litShader = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
+            var unlitShader = Shader.Find("Universal Render Pipeline/Unlit") ?? Shader.Find("Standard");
+
+            string floorPath = !string.IsNullOrEmpty(theme?.FloorTex) ? theme.FloorTex : "BattleArt/DarkDemonHall/arena_floor_demon";
+            string wallPath = !string.IsNullOrEmpty(theme?.WallTex) ? theme.WallTex : "BattleArt/DarkDemonHall/arena_wall_demon";
+            string pillarPath = "BattleArt/DarkDemonHall/arena_pillar_demon";
+            string skyPath = !string.IsNullOrEmpty(theme?.SkyTex) ? theme.SkyTex : "BattleArt/DarkDemonHall/arena_sky_demon";
+
+            var floorTex = Resources.Load<Texture2D>(floorPath);
+            var wallTex = Resources.Load<Texture2D>(wallPath);
+            var pillarTex = Resources.Load<Texture2D>(pillarPath) ?? wallTex;
+            var skyTex = Resources.Load<Texture2D>(skyPath);
+            var sealTex = Resources.Load<Texture2D>("BattleArt/DarkDemonHall/arena_seal_demon");
+            Color demonShadow = new Color(0.24f, 0.12f, 0.36f, 1f);
+
+            var floorMat = CreateNeoPixelStageMat(
+                "DemonObsidianFloorMat", floorTex, floorPath, new Vector2(3.6f, 2.0f),
+                ToColor(theme?.StoneTint, new Color(0.96f, 0.92f, 1.0f)),
+                0.30f, 0.94f, 0.54f, demonShadow);
+
+            var wallMat = CreateNeoPixelStageMat(
+                "DemonGothicWallMat", wallTex != null ? wallTex : floorTex, wallTex != null ? wallPath : floorPath, new Vector2(1.4f, 1.4f),
+                new Color(0.88f, 0.82f, 0.94f),
+                0.24f, 0.88f, 0.44f, demonShadow);
+
+            var demonStylobateMat = CreateNeoPixelStageMat(
+                "DemonStylobateMat", wallTex != null ? wallTex : floorTex, wallTex != null ? wallPath : floorPath, new Vector2(5.8f, 0.24f),
+                new Color(0.88f, 0.82f, 0.94f),
+                0.24f, 0.88f, 0.44f, demonShadow);
+
+            var demonPlinthMat = CreateNeoPixelStageMat(
+                "DemonPlinthMat", wallTex != null ? wallTex : floorTex, wallTex != null ? wallPath : floorPath, new Vector2(0.55f, 0.25f),
+                new Color(0.90f, 0.84f, 0.96f),
+                0.26f, 0.88f, 0.46f, demonShadow);
+
+            var pillarMat = CreateNeoPixelStageMat(
+                "DemonFlutedPillarMat", pillarTex, pillarTex != null ? pillarPath : wallPath, new Vector2(1.1f, 1.0f),
+                new Color(0.92f, 0.86f, 0.98f),
+                0.28f, 0.90f, 0.50f, demonShadow);
+
+            // 1. FRACTURED VOLCANIC OBSIDIAN ALTAR PLAZA (disciplined dark obsidian value so heroes & VFX blaze!)
+            CreateStageBox(parent, "DemonMainDeck", new Vector3(0f, -0.40f, 0.65f), new Vector3(19.5f, 0.80f, 7.60f), floorMat, false);
+
+            // Hand-painted Cel-Shaded Bronze & Crimson Demon Ritual Seal inlaid in center plaza (shadow-receiving!)
+            if (sealTex != null)
+            {
+                var sealGo = GameObject.CreatePrimitive(PrimitiveType.Quad);
+                sealGo.name = "DemonRitualAltarSeal";
+                sealGo.transform.SetParent(parent, false);
+                sealGo.transform.localPosition = new Vector3(0f, 0.016f, 0.04f);
+                sealGo.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
+                sealGo.transform.localScale = new Vector3(6.2f, 6.2f, 1f);
+                Destroy(sealGo.GetComponent<Collider>());
+                var sealMat = new Material(litShader) { name = "DemonRitualSealMat" };
+                sealMat.SetTexture("_BaseMap", sealTex);
+                sealMat.SetColor("_BaseColor", new Color(0.74f, 0.68f, 0.80f, 0.92f));
+                sealMat.SetFloat("_Surface", 1f);
+                sealMat.SetFloat("_SrcBlend", (float)BlendMode.SrcAlpha);
+                sealMat.SetFloat("_DstBlend", (float)BlendMode.OneMinusSrcAlpha);
+                sealMat.SetFloat("_ZWrite", 0f);
+                sealMat.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+                sealMat.renderQueue = (int)RenderQueue.Transparent - 10;
+                sealMat.SetFloat("_Smoothness", 0.26f);
+                var smr = sealGo.GetComponent<MeshRenderer>();
+                smr.sharedMaterial = sealMat;
+                smr.shadowCastingMode = ShadowCastingMode.Off;
+                smr.receiveShadows = true;
+            }
+
+            // 2. FOREGROUND OBSIDIAN ALTAR STEPS
+            for (int s = 0; s < 3; s++)
+            {
+                CreateStageBox(parent, $"DemonForeStep_{s}", new Vector3(0f, -0.14f - s * 0.22f, -3.25f - s * 0.45f), new Vector3(19.5f, 0.22f, 0.48f), floorMat, false);
+            }
+
+            // 3. SHATTERED ASYMMETRIC OBSIDIAN PARAPET + LEANING CHAINED MONOLITH SHARDS (breaks symmetric 4-pillar/4-brazier box!)
+            // Split rear obsidian parapet leaves a dramatic fractured central abyss gap facing the Black-Gold Eclipse!
+            CreateStageBox(parent, "DemonRearStylobate_L", new Vector3(-5.75f, 0.16f, 4.30f), new Vector3(7.2f, 0.38f, 0.92f), demonStylobateMat, true);
+            CreateStageBox(parent, "DemonRearStylobate_R", new Vector3( 6.10f, 0.16f, 4.30f), new Vector3(6.6f, 0.38f, 0.92f), demonStylobateMat, true);
+
+            void BuildDemonMonolith(string name, float cx, float cz, float radius, float shaftHalfHeight, bool broken, bool castShadow = true)
+            {
+                // Embedded cleanly into DemonMainDeck (bottom = -0.03f, zero floating gap!)
+                CreateStageBox(parent, $"{name}_Base", new Vector3(cx, 0.19f, cz), new Vector3(radius * 2.5f, 0.44f, radius * 2.5f), demonPlinthMat, castShadow);
+                CreateStageCylinder(parent, $"{name}_Shaft", new Vector3(cx, 0.40f + shaftHalfHeight, cz), new Vector3(radius * 2f, shaftHalfHeight, radius * 2f), pillarMat, castShadow);
+                if (!broken)
+                {
+                    float topY = 0.40f + shaftHalfHeight * 2f;
+                    CreateStageBox(parent, $"{name}_Crown", new Vector3(cx, topY + 0.16f, cz), new Vector3(radius * 2.75f, 0.30f, radius * 2.75f), demonPlinthMat, false);
+                }
+            }
+
+            // Asymmetric framing: tall gothic spire on far-left + broken mid-pillar on right-center + 2 leaning chained obsidian shards!
+            BuildDemonMonolith("DemonPillar_OuterL", -6.75f, 3.60f, 0.46f, 2.85f, false, false);
+            BuildDemonMonolith("DemonPillar_InnerR",  4.85f, 4.00f, 0.38f, 1.45f, true,  true);
+            CreateStageBox(parent, "DemonOuterPier_L", new Vector3(-7.95f, 2.40f, 2.85f), new Vector3(2.0f, 5.4f, 1.8f), wallMat, false);
+
+            void SpawnDemonObsidianShard(string name, Vector3 pos, float w, float h, float tilt = 14f)
+            {
+                SpawnPropContactShadow(parent, unlitShader, $"{name}_Shadow", new Vector3(pos.x, 0f, pos.z - 0.08f), Mathf.Abs(w) * 1.10f, 1.15f, new Color(0.02f, 0.01f, 0.06f, 0.74f));
+                var go = new GameObject(name);
+                go.transform.SetParent(parent, false);
+                go.transform.localPosition = pos;
+                var pb = go.AddComponent<HD2DPropBillboard>();
+                pb.Initialize("BattleArt/DarkDemonHall/arena_prop_demon_shard", w, h, tilt, false);
+            }
+            SpawnDemonObsidianShard("DemonChainedShard_L", new Vector3(-5.30f, -0.06f, 3.55f),  2.75f, 3.80f, 13f);
+            SpawnDemonObsidianShard("DemonChainedShard_R", new Vector3( 6.15f, -0.06f, 2.85f), -2.45f, 3.30f, 14f);
+
+            // 4. TWO ASYMMETRIC INNER CURSED SOUL-FIRE BEACONS (flanking the Demon Ritual Seal — ZERO foreground corner braziers!)
+            void SpawnDemonBrazier(string name, Vector3 pos, float scale)
+            {
+                var root = new GameObject(name);
+                root.transform.SetParent(parent, false);
+                root.transform.localPosition = pos;
+
+                var pGo = new GameObject("DemonBrazierProp");
+                pGo.transform.SetParent(root.transform, false);
+                pGo.transform.localPosition = new Vector3(0f, -0.05f, 0f);
+                var pb = pGo.AddComponent<HD2DPropBillboard>();
+                pb.Initialize("BattleArt/DarkDemonHall/arena_prop_demon_brazier", 1.18f * scale, 1.48f * scale, 16f, false);
+                SpawnPropContactShadow(parent, unlitShader, $"{name}_Shadow", new Vector3(pos.x, 0f, pos.z - 0.03f), 1.32f * scale, 0.74f * scale, new Color(0.03f, 0.01f, 0.07f, 0.72f));
+
+                // Crisp rising cursed magenta-crimson sparks
+                var emberGo = new GameObject("DemonBrazierSparks");
+                emberGo.transform.SetParent(root.transform, false);
+                emberGo.transform.localPosition = new Vector3(0f, 1.04f * scale, -0.06f);
+                var ps = emberGo.AddComponent<ParticleSystem>();
+                ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+                var main = ps.main;
+                main.loop = true;
+                main.prewarm = true;
+                main.startLifetime = new ParticleSystem.MinMaxCurve(0.65f, 1.25f);
+                main.startSpeed = new ParticleSystem.MinMaxCurve(0.55f, 1.35f);
+                main.startSize = new ParticleSystem.MinMaxCurve(0.05f, 0.13f);
+                main.gravityModifier = -0.35f;
+                main.startColor = new Color(1.85f, 0.34f, 0.86f, 0.85f);
+                var em = ps.emission;
+                em.rateOverTime = 11f;
+                var shape = ps.shape;
+                shape.shapeType = ParticleSystemShapeType.Circle;
+                shape.radius = 0.20f;
+                var psr = emberGo.GetComponent<ParticleSystemRenderer>();
+                var fMat = new Material(Shader.Find("Universal Render Pipeline/Particles/Unlit") ?? unlitShader);
+                fMat.SetTexture("_BaseMap", JRPGUiArt.BokehOrbTexture);
+                fMat.SetColor("_BaseColor", Color.white);
+                fMat.SetFloat("_Surface", 1f);
+                fMat.SetFloat("_SrcBlend", (float)BlendMode.SrcAlpha);
+                fMat.SetFloat("_DstBlend", (float)BlendMode.One);
+                fMat.SetFloat("_ZWrite", 0f);
+                psr.sharedMaterial = fMat;
+                ps.Play();
+
+                var ltGo = new GameObject("DemonBrazierLight");
+                ltGo.transform.SetParent(root.transform, false);
+                ltGo.transform.localPosition = new Vector3(0f, 1.30f * scale, -0.38f);
+                var pt = ltGo.AddComponent<Light>();
+                pt.type = LightType.Point;
+                pt.color = new Color(1.0f, 0.34f, 0.62f);
+                pt.range = 6.2f;
+                pt.intensity = 4.6f;
+                _arenaPointLights.Add((pt, pt.intensity));
+            }
+            SpawnDemonBrazier("DemonBrazier_InnerL", new Vector3(-5.45f, 0.0f, 2.10f), 1.04f);
+            SpawnDemonBrazier("DemonBrazier_Right",  new Vector3( 4.95f, 0.0f, 2.35f), 1.02f);
+
+            // 5. APOCALYPTIC BLACK-GOLD SOLAR ECLIPSE & FLOATING DEMON CITADEL HORIZON (pure open 4-rule sky!)
+            BuildHorizonQuad(parent, unlitShader, skyTex, 7, ToColor(theme?.SkyTint, new Color(0.96f, 0.92f, 0.98f, 1f)), 1.60f, 35.5f, 15.6f);
+
+            // 5b. SUBTLE DISTANT ABYSSAL LIVING MOTION (drifting void mist + levitating obsidian fragments + calm eclipse/rift shimmer)
+            SpawnDistantScrollLayer(parent, unlitShader, "DemonVoidMist_Near", GetSoftCloudBandTexture(),
+                new Vector3(0f, 1.05f, 8.8f), new Vector2(32.0f, 3.6f), new Color(0.42f, 0.14f, 0.56f, 0.24f),
+                new Vector2(2.2f, 1.0f), new Vector2(-0.012f, 0f), false, 0.14f, 0.42f, 0.6f);
+            SpawnDistantScrollLayer(parent, unlitShader, "DemonVoidMist_Deep", GetSoftCloudBandTexture(),
+                new Vector3(0f, 2.55f, 11.4f), new Vector2(36.0f, 4.2f), new Color(0.68f, 0.16f, 0.44f, 0.16f),
+                new Vector2(1.9f, 1.0f), new Vector2(0.010f, 0f), false, 0.10f, 0.30f, 2.4f);
+            SpawnFloatingDistantShard(parent, unlitShader, "DemonFloatingRock_0", new Vector3(-1.35f, 3.40f, 11.2f), new Vector2(0.95f, 0.72f), new Color(0.18f, 0.08f, 0.26f, 0.72f), 0.20f, 0.46f, 0.3f);
+            SpawnFloatingDistantShard(parent, unlitShader, "DemonFloatingRock_1", new Vector3( 1.95f, 4.10f, 12.0f), new Vector2(1.15f, 0.85f), new Color(0.22f, 0.09f, 0.30f, 0.66f), 0.22f, 0.40f, 2.2f);
+            SpawnFloatingDistantShard(parent, unlitShader, "DemonFloatingRock_2", new Vector3(-3.10f, 4.85f, 12.4f), new Vector2(0.72f, 0.56f), new Color(0.26f, 0.10f, 0.34f, 0.60f), 0.16f, 0.54f, 4.1f);
+            SpawnDistantRiftPulse(parent, unlitShader, "DemonEclipseHaloPulse", new Vector3(-3.4f, 5.15f, 13.0f), new Vector2(9.0f, 9.0f), new Color(1.0f, 0.48f, 0.76f, 1f), 0.04f, 0.16f, 7.6f, 0.0f);
+            SpawnDistantRiftPulse(parent, unlitShader, "DemonSkyRiftShimmer",   new Vector3( 2.8f, 4.65f, 13.1f), new Vector2(8.0f, 5.2f), new Color(0.78f, 0.36f, 1.0f, 1f), 0.02f, 0.14f, 9.4f, 3.8f);
+
+            // 6. DRIFTING CRIMSON-GOLD ASH EMBERS + OMINOUS ECLIPSE LIGHT SHAFTS
+            SpawnAtmosphericParticles(parent, unlitShader, "DemonEclipseEmbers",
+                new Color(1.95f, 0.56f, 0.36f, 0.56f),
+                new Vector3(0f, 2.0f, 3.6f), new Vector3(14.5f, 4.4f, 5.6f), 6.2f, 0.06f, 0.16f, -0.05f);
+            SpawnArenaGodRays(parent, new Color(0.95f, 0.38f, 0.64f, 0.22f), -24f,
+                new[] { new Vector3(-2.6f, 2.8f, 4.2f), new Vector3(1.8f, 2.9f, 4.5f) },
+                new[] { new Vector2(3.4f, 9.4f), new Vector2(3.0f, 9.0f) });
+
+            // 7. DRAMATIC ECLIPSE RIM KEYLIGHT + DEEP VIOLET BOUNCE FILL (sculpts heroes & Somon crisply!)
+            SetupArenaLights(parent,
+                new Vector3(34f, -38f, 0f), ToColor(theme?.SunColor, new Color(1.0f, 0.74f, 0.62f)), 1.26f, 0.82f,
+                new Vector3(26f, 138f, 0f), new Color(0.54f, 0.32f, 0.88f), 0.66f);
         }
 
         private static Texture2D CreateMeadowDirtPathTexture()
@@ -1905,16 +3049,28 @@ namespace RainbowEngine.Unity.Battle
             Color castleShadow = new Color(0.42f, 0.42f, 0.68f, 1f);
 
             var floorMat = CreateNeoPixelStageMat(
-                "BalconyFloorMat", hiFloor, floorPath, new Vector2(4.5f, 2.4f),
+                "BalconyFloorMat", hiFloor, floorPath, new Vector2(4.0f, 2.2f),
                 stoneTint, 0.24f, 0.88f, 0.38f, castleShadow);
 
             var stoneBlockMat = CreateNeoPixelStageMat(
                 "BalconyStoneBlockMat", hiWall != null ? hiWall : hiFloor, hiWall != null ? wallPath : floorPath, new Vector2(1.0f, 1.0f),
-                new Color(0.90f, 0.84f, 0.78f), 0.18f, 0.82f, 0.30f, castleShadow);
+                new Color(0.92f, 0.86f, 0.80f), 0.18f, 0.82f, 0.30f, castleShadow);
+
+            var parapetMat = CreateNeoPixelStageMat(
+                "BalconyParapetMat", hiWall != null ? hiWall : hiFloor, hiWall != null ? wallPath : floorPath, new Vector2(5.8f, 0.32f),
+                new Color(0.92f, 0.86f, 0.80f), 0.18f, 0.82f, 0.30f, castleShadow);
+
+            var foreBalustradeMat = CreateNeoPixelStageMat(
+                "BalconyForeBalustradeMat", hiWall != null ? hiWall : hiFloor, hiWall != null ? wallPath : floorPath, new Vector2(2.4f, 0.20f),
+                new Color(0.92f, 0.86f, 0.80f), 0.18f, 0.82f, 0.30f, castleShadow);
+
+            var plinthBlockMat = CreateNeoPixelStageMat(
+                "BalconyPlinthBlockMat", hiWall != null ? hiWall : hiFloor, hiWall != null ? wallPath : floorPath, new Vector2(0.50f, 0.28f),
+                new Color(0.93f, 0.87f, 0.80f), 0.18f, 0.82f, 0.30f, castleShadow);
 
             var columnMat = CreateNeoPixelStageMat(
-                "BalconyColumnMat", hiFloor, floorPath, new Vector2(1.4f, 2.6f),
-                new Color(0.92f, 0.86f, 0.78f), 0.22f, 0.84f, 0.34f, castleShadow);
+                "BalconyColumnMat", hiWall != null ? hiWall : hiFloor, hiWall != null ? wallPath : floorPath, new Vector2(1.2f, 2.2f),
+                new Color(0.94f, 0.88f, 0.80f), 0.22f, 0.84f, 0.34f, castleShadow);
 
             var carpetTex = CreateRoyalCarpetTexture();
             var carpetMat = CreateNeoPixelStageMat(
@@ -1953,12 +3109,12 @@ namespace RainbowEngine.Unity.Battle
             mcMr.receiveShadows = true;
 
             // 2. FOREGROUND BALUSTRADE + LOW CORNER PIERS + DESCENDING RED-CARPET STAIRS (tucked cleanly along bottom edge!)
-            MakeBox("ForeBalustrade_L", new Vector3(-4.85f, 0.11f, -3.15f), new Vector3(6.8f, 0.30f, 0.56f), stoneBlockMat, false);
-            MakeBox("ForeBalustrade_R", new Vector3( 4.85f, 0.11f, -3.15f), new Vector3(6.8f, 0.30f, 0.56f), stoneBlockMat, false);
+            MakeBox("ForeBalustrade_L", new Vector3(-4.85f, 0.11f, -3.15f), new Vector3(6.8f, 0.30f, 0.56f), foreBalustradeMat, false);
+            MakeBox("ForeBalustrade_R", new Vector3( 4.85f, 0.11f, -3.15f), new Vector3(6.8f, 0.30f, 0.56f), foreBalustradeMat, false);
             // Two flanking square balcony piers opening onto center descending red-carpet staircase
-            MakeBox("StairPier_L", new Vector3(-1.50f, 0.15f, -3.18f), new Vector3(0.68f, 0.38f, 0.68f), stoneBlockMat, false);
+            MakeBox("StairPier_L", new Vector3(-1.50f, 0.15f, -3.18f), new Vector3(0.68f, 0.38f, 0.68f), plinthBlockMat, false);
             MakeBox("StairPierCap_L", new Vector3(-1.50f, 0.38f, -3.18f), new Vector3(0.84f, 0.10f, 0.84f), columnMat, false);
-            MakeBox("StairPier_R", new Vector3( 1.50f, 0.15f, -3.18f), new Vector3(0.68f, 0.38f, 0.68f), stoneBlockMat, false);
+            MakeBox("StairPier_R", new Vector3( 1.50f, 0.15f, -3.18f), new Vector3(0.68f, 0.38f, 0.68f), plinthBlockMat, false);
             MakeBox("StairPierCap_R", new Vector3( 1.50f, 0.38f, -3.18f), new Vector3(0.84f, 0.10f, 0.84f), columnMat, false);
 
             // 4 Descending Stone Steps + Descending Red Carpet Runner right in bottom center!
@@ -1973,21 +3129,21 @@ namespace RainbowEngine.Unity.Battle
             // Lower stone landing visible beside stairs
             MakeBox("LowerLanding", new Vector3(0f, -1.15f, -5.0f), new Vector3(18.5f, 0.50f, 4.2f), floorMat, false);
 
-            // 3. BACKGROUND TRUE 3D CRENELLATED BATTLEMENTS (projects to exact y=31..41%, open golden sky gaps!)
-            MakeBox("RearParapetBase", new Vector3(0f, 0.28f, 4.20f), new Vector3(17.5f, 0.58f, 0.58f), stoneBlockMat, true);
+            // 3. BACKGROUND TRUE 3D CRENELLATED BATTLEMENTS (world-proportioned sandstone ashlar blocks — zero horizontal UV stretch!)
+            MakeBox("RearParapetBase", new Vector3(0f, 0.28f, 4.20f), new Vector3(17.5f, 0.58f, 0.58f), parapetMat, true);
             for (int m = -7; m <= 7; m++)
             {
                 float mx = m * 1.06f;
                 if (Mathf.Abs(mx + 2.25f) < 0.48f || Mathf.Abs(mx - 2.25f) < 0.48f) continue;
-                MakeBox($"Merlon_{m}", new Vector3(mx, 0.72f, 4.20f), new Vector3(0.52f, 0.36f, 0.54f), stoneBlockMat, true);
+                MakeBox($"Merlon_{m}", new Vector3(mx, 0.72f, 4.20f), new Vector3(0.52f, 0.36f, 0.54f), plinthBlockMat, true);
                 MakeBox($"MerlonCap_{m}", new Vector3(mx, 0.93f, 4.20f), new Vector3(0.60f, 0.07f, 0.62f), columnMat, true);
             }
 
             // 4. TALL 3D CARVED CYLINDRICAL STONE COLUMNS (Framing distant Castle Spires & casting crisp diagonal shadows!)
             void BuildTallStoneColumn(string name, float cx, float cz, float radius, bool castShadow = true)
             {
-                MakeBox($"{name}_Base", new Vector3(cx, 0.24f, cz), new Vector3(radius * 2.4f, 0.48f, radius * 2.4f), stoneBlockMat, castShadow);
-                MakeBox($"{name}_Plinth", new Vector3(cx, 0.54f, cz), new Vector3(radius * 2.1f, 0.14f, radius * 2.1f), columnMat, castShadow);
+                MakeBox($"{name}_Base", new Vector3(cx, 0.22f, cz), new Vector3(radius * 2.4f, 0.50f, radius * 2.4f), plinthBlockMat, castShadow);
+                MakeBox($"{name}_Plinth", new Vector3(cx, 0.53f, cz), new Vector3(radius * 2.1f, 0.14f, radius * 2.1f), columnMat, castShadow);
                 var cyl = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
                 cyl.name = $"{name}_Shaft";
                 cyl.transform.SetParent(parent, false);
@@ -2002,24 +3158,42 @@ namespace RainbowEngine.Unity.Battle
                 MakeBox($"{name}_Cap2", new Vector3(cx, 5.50f, cz), new Vector3(radius * 2.7f, 0.26f, radius * 2.7f), columnMat, false);
             }
 
-            // 2 Iconic Center-Framing Columns (sx=34.6% & 65.4% — casting long diagonal sunset shadows across the carpet!)
-            BuildTallStoneColumn("ColCenter_L", -2.25f, 3.85f, 0.42f, true);
-            BuildTallStoneColumn("ColCenter_R",  2.25f, 3.85f, 0.42f, true);
-            // 2 Outer Massive Brick Castle Archway Framing Walls (castShadow=false so they NEVER darken the sunlit arena!)
-            BuildTallStoneColumn("ColOuter_L", -6.10f, 3.55f, 0.48f, false);
-            BuildTallStoneColumn("ColOuter_R",  6.10f, 3.55f, 0.48f, false);
+            // ASYMMETRIC ROYAL CASTLE RAMPART: Left Bastion Archway + Open Sunset Vista to Rainbow Castle Spires on the right!
+            BuildTallStoneColumn("ColCenter_L", -2.45f, 3.85f, 0.42f, true);
+            BuildTallStoneColumn("ColOuter_L",  -6.10f, 3.55f, 0.48f, false);
+            BuildTallStoneColumn("ColOuter_R",   6.15f, 3.55f, 0.48f, false);
             MakeBox("OuterCastlePier_L", new Vector3(-7.45f, 3.00f, 2.55f), new Vector3(2.2f, 6.4f, 2.4f), stoneBlockMat, false);
-            MakeBox("OuterCastlePier_R", new Vector3( 7.45f, 3.00f, 2.55f), new Vector3(2.2f, 6.4f, 2.4f), stoneBlockMat, false);
+            MakeBox("OuterCastlePier_R", new Vector3( 7.50f, 3.00f, 2.55f), new Vector3(2.2f, 6.4f, 2.4f), stoneBlockMat, false);
 
-            // 5. FOUR ROARING STONE FIRE BRAZIERS (Rear sx=13%/87%, Fore sx=4%/96% — framed cleanly outside UI/combatants)
+            // 5. HANGING FLUTTERING ROYAL HERALDIC BANNERS + TWO ASYMMETRIC REAR FIRE BRAZIERS (ZERO foreground 4-corner braziers!)
+            void SpawnRoyalBanner(string name, Vector3 pos, float w, float h, float phase)
+            {
+                var bGo = new GameObject(name);
+                bGo.transform.SetParent(parent, false);
+                bGo.transform.localPosition = pos;
+                var pb = bGo.AddComponent<HD2DPropBillboard>();
+                pb.Initialize("BattleArt/CastleCourtyard/arena_prop_castle_banner", w, h, 3f, false);
+                // Top wrought-iron crossbar & brass finials (v >= 0.84) stay 100% bolted solid to the stone column;
+                // ONLY the hanging crimson tapestry cloth below ripples gently in a twilight breeze!
+                AttachLayeredMeshWave(bGo, MeshWaveMode.TopPinnedBanner, 8, 12, 0.010f, 0.002f, 0.028f, 1.75f, phase);
+            }
+            // Mounted cleanly on the front face of solid stone columns (clear of cylinder Z + fully below top HUD!)
+            SpawnRoyalBanner("CastleRoyalBanner_L", new Vector3(-2.45f, 1.58f, 3.16f), 1.26f, 1.68f, 0.3f);
+            SpawnRoyalBanner("CastleRoyalBanner_R", new Vector3( 6.12f, 1.42f, 2.78f), 1.44f, 1.92f, 2.4f);
+
             Color flameCol = new Color(1.0f, 0.66f, 0.26f);
-            BuildStoneBrazier(parent, new Vector3(-5.05f, 0.0f, 2.85f), flameCol, 1.10f, litShader, unlitShader);
-            BuildStoneBrazier(parent, new Vector3( 5.05f, 0.0f, 2.85f), flameCol, 1.10f, litShader, unlitShader);
-            BuildStoneBrazier(parent, new Vector3(-4.95f, 0.0f, -1.45f), flameCol, 1.05f, litShader, unlitShader);
-            BuildStoneBrazier(parent, new Vector3( 4.95f, 0.0f, -1.45f), flameCol, 1.05f, litShader, unlitShader);
+            BuildStoneBrazier(parent, new Vector3(-4.25f, 0.0f, 3.00f), flameCol, 1.06f, litShader, unlitShader);
+            BuildStoneBrazier(parent, new Vector3( 4.35f, 0.0f, 3.40f), flameCol, 0.98f, litShader, unlitShader);
 
-            // 6. BACKLIT GOLDEN-PEACH TWILIGHT SKY & DISTANT RAINBOW CASTLE SPIRES (also dims during skills!)
-            BuildHorizonQuad(parent, unlitShader, hiSky, biomeMappicId, ToColor(theme?.SkyTint, new Color(1.02f, 1.00f, 0.96f, 1f)), 0.85f, 36f, 15.8f);
+            // 6. BACKLIT GOLDEN-PEACH TWILIGHT SKY & DISTANT RAINBOW CASTLE SPIRES
+            BuildHorizonQuad(parent, unlitShader, hiSky, biomeMappicId, ToColor(theme?.SkyTint, new Color(1.0f, 0.98f, 0.96f, 1f)), 2.35f, 36.5f, 16.0f);
+
+            // 6b. SUBTLE DISTANT TWILIGHT LIVING MOTION (drifting rose-gold cloud wisps + distant soaring birds near spires)
+            SpawnDistantScrollLayer(parent, unlitShader, "CastleTwilightClouds", GetSoftCloudBandTexture(),
+                new Vector3(0f, 4.45f, 12.5f), new Vector2(36.0f, 3.8f), new Color(1.0f, 0.84f, 0.72f, 0.19f),
+                new Vector2(2.3f, 1.0f), new Vector2(0.010f, 0f), false, 0f, 0f, 0.8f);
+            SpawnDistantBirdFlock(parent, unlitShader, "CastleTwilightBird", new Color(0.32f, 0.24f, 0.38f, 0.30f),
+                3, -4.5f, 12.5f, 4.95f, 11.6f, 0.50f, 0.42f);
 
             // 7. WARM CIRCULAR GOLDEN BOKEH ORBS + TWILIGHT ARCHWAY GOD RAYS
             SpawnFloatingBokehOrbs(parent, unlitShader);
@@ -2044,27 +3218,29 @@ namespace RainbowEngine.Unity.Battle
             {
                 var pGo = new GameObject("BrazierArtBillboard");
                 pGo.transform.SetParent(root.transform, false);
-                pGo.transform.localPosition = new Vector3(0f, 0.02f, 0f);
+                pGo.transform.localPosition = new Vector3(0f, -0.05f, 0f);
                 var pb = pGo.AddComponent<HD2DPropBillboard>();
                 pb.Initialize("BattleArt/CastleCourtyard/arena_prop_brazier", 1.15f * scale, 1.38f * scale, 18f, false);
+                SpawnPropContactShadow(parent, unlitShader, "BrazierContactShadowSoft", new Vector3(localPos.x, 0f, localPos.z - 0.03f), 1.32f * scale, 0.72f * scale, new Color(0.06f, 0.03f, 0.10f, 0.56f));
+                SpawnPropContactShadow(parent, unlitShader, "BrazierContactShadowCore", new Vector3(localPos.x, 0f, localPos.z - 0.01f), 0.78f * scale, 0.36f * scale, new Color(0.03f, 0.01f, 0.06f, 0.68f));
             }
 
-            // Lively HDR roaring flame + rising golden sparks
+            // Crisp rising amber sparks complementing the hand-painted cel flame (zero muddy giant glow blobs!)
             var fireGo = new GameObject("BrazierFlame");
             fireGo.transform.SetParent(root.transform, false);
-            fireGo.transform.localPosition = new Vector3(0f, 0.96f * scale, -0.06f);
+            fireGo.transform.localPosition = new Vector3(0f, 1.02f * scale, -0.06f);
             var ps = fireGo.AddComponent<ParticleSystem>();
             ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
             var main = ps.main;
             main.loop = true;
             main.prewarm = true;
-            main.startLifetime = new ParticleSystem.MinMaxCurve(0.42f, 0.88f);
-            main.startSpeed = new ParticleSystem.MinMaxCurve(0.8f, 1.8f);
-            main.startSize = new ParticleSystem.MinMaxCurve(0.14f, 0.28f);
-            main.gravityModifier = -0.45f;
-            main.startColor = new Color(1.55f, 0.82f, 0.24f, 0.85f);
+            main.startLifetime = new ParticleSystem.MinMaxCurve(0.50f, 1.05f);
+            main.startSpeed = new ParticleSystem.MinMaxCurve(0.55f, 1.35f);
+            main.startSize = new ParticleSystem.MinMaxCurve(0.05f, 0.13f);
+            main.gravityModifier = -0.35f;
+            main.startColor = new Color(1.75f, 0.96f, 0.30f, 0.86f);
             var em = ps.emission;
-            em.rateOverTime = 16f;
+            em.rateOverTime = 11f;
             var shape = ps.shape;
             shape.shapeType = ParticleSystemShapeType.Circle;
             shape.radius = 0.22f;

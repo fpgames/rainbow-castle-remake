@@ -67,6 +67,22 @@
       "extraHeroSkills": {}
     },
     {
+      "id": "arena_demon_altar",
+      "category": "arenas",
+      "label": "魔神殿 · 暗黑四天王祭坛",
+      "description": "bg=7 暗黑魔神殿：日蚀黑曜石祭坛与诅咒紫焰，第四章终局专属舞台",
+      "bgId": 7,
+      "canRun": false,
+      "loseIsGameOver": false,
+      "heroIds": [1, 2, 3, 4],
+      "heroLevel": 26,
+      "enemyIds": [27, 29],
+      "fallenHeroIndices": [],
+      "enemyHpOverride": 0,
+      "giveAllBattleItems": true,
+      "extraHeroSkills": {}
+    },
+    {
       "id": "boss_prologue_guard",
       "category": "bosses",
       "label": "序章 · 萨班帝都卫兵队",

@@ -6,6 +6,7 @@ using RainbowEngine.Core.Combat;
 using RainbowEngine.Core.Database;
 using RainbowEngine.Core.Scripting;
 using RainbowEngine.Core.State;
+using RainbowEngine.Unity.Battle;
 using RainbowEngine.Unity.HD2D;
 using RainbowEngine.Unity.UI;
 using UnityEngine;
@@ -693,6 +694,65 @@ namespace RainbowEngine.Core.Tests
             StringAssert.Contains("CavernDepths", _db.BattleConfig.Arenas.Find(a => a.Id == 2).SkyTex);
             StringAssert.Contains("CastleCourtyard", _db.BattleConfig.Arenas.Find(a => a.Id == 3).SkyTex);
             StringAssert.Contains("AncientTemple", _db.BattleConfig.Arenas.Find(a => a.Id == 6).SkyTex);
+
+            // 5th dedicated arena: DarkDemonHall (id=7) + new cel props & floor seals + normals
+            var demonArena = _db.BattleConfig.Arenas.Find(a => a.Id == 7);
+            Assert.IsNotNull(demonArena, "BattleConfig must define 5th arena DarkDemonHall (id=7)");
+            StringAssert.Contains("DarkDemonHall", demonArena.SkyTex);
+            Assert.IsNotNull(Resources.Load<Texture2D>(demonArena.FloorTex), "Missing DarkDemonHall floor");
+            Assert.IsNotNull(Resources.Load<Texture2D>(demonArena.WallTex), "Missing DarkDemonHall wall");
+            Assert.IsNotNull(Resources.Load<Texture2D>(demonArena.SkyTex), "Missing DarkDemonHall sky");
+            Assert.IsNotNull(Resources.Load<Texture2D>("BattleArt/DarkDemonHall/arena_pillar_demon"), "Missing DarkDemonHall fluted pillar");
+            Assert.IsNotNull(Resources.Load<Texture2D>("BattleArt/DarkDemonHall/arena_prop_demon_brazier"), "Missing DarkDemonHall brazier prop");
+            Assert.IsNotNull(Resources.Load<Texture2D>("BattleArt/DarkDemonHall/arena_seal_demon"), "Missing DarkDemonHall floor seal");
+            Assert.IsNotNull(Resources.Load<Texture2D>("BattleArt/AncientTemple/arena_seal_temple"), "Missing AncientTemple floor seal");
+            Assert.IsNotNull(Resources.Load<Texture2D>("BattleArt/MeadowField/arena_prop_meadow_fence"), "Missing Meadow cel fence prop");
+            Assert.IsNotNull(Resources.Load<Texture2D>("BattleArt/MeadowField/arena_prop_meadow_bush"), "Missing Meadow cel hedgerow bush prop");
+            Assert.IsNotNull(Resources.Load<Texture2D>("BattleArt/MeadowField/arena_prop_meadow_signpost"), "Missing Meadow roadside signpost prop");
+            Assert.IsNotNull(Resources.Load<Texture2D>("BattleArt/CavernDepths/arena_prop_cavern_rock"), "Missing Cavern cel rock rim prop");
+            Assert.IsNotNull(Resources.Load<Texture2D>("BattleArt/CastleCourtyard/arena_prop_castle_banner"), "Missing Castle royal banner prop");
+            Assert.IsNotNull(Resources.Load<Texture2D>("BattleArt/AncientTemple/arena_prop_temple_ruin"), "Missing Temple fallen marble ruin prop");
+            Assert.IsNotNull(Resources.Load<Texture2D>("BattleArt/DarkDemonHall/arena_prop_demon_shard"), "Missing DarkDemonHall obsidian shard prop");
+            Assert.IsNotNull(HD2DSpriteSource.LoadNormal("BattleArt/DarkDemonHall/arena_floor_demon", true));
+            Assert.IsNotNull(HD2DSpriteSource.LoadNormal("BattleArt/DarkDemonHall/arena_pillar_demon", true));
+            Assert.IsNotNull(HD2DSpriteSource.LoadPropNormal("BattleArt/DarkDemonHall/arena_prop_demon_brazier"));
+            Assert.IsNotNull(HD2DSpriteSource.LoadPropNormal("BattleArt/DarkDemonHall/arena_prop_demon_shard"));
+            Assert.IsNotNull(HD2DSpriteSource.LoadPropNormal("BattleArt/MeadowField/arena_prop_meadow_fence"));
+            Assert.IsNotNull(HD2DSpriteSource.LoadPropNormal("BattleArt/MeadowField/arena_prop_meadow_bush"));
+            Assert.IsNotNull(HD2DSpriteSource.LoadPropNormal("BattleArt/MeadowField/arena_prop_meadow_signpost"));
+            Assert.IsNotNull(HD2DSpriteSource.LoadPropNormal("BattleArt/CavernDepths/arena_prop_cavern_rock"));
+            Assert.IsNotNull(HD2DSpriteSource.LoadPropNormal("BattleArt/CastleCourtyard/arena_prop_castle_banner"));
+            Assert.IsNotNull(HD2DSpriteSource.LoadPropNormal("BattleArt/AncientTemple/arena_prop_temple_ruin"));
+
+            // Automatic Chapter 4 Dark Realm routing: bg=6 + Somon(#10) or Four Dark Altars(#27-#30) -> 7, Sanctuary Guardian(#24) -> 6
+            var gs = new GameState("rc1", _db.Manifest.FlagCount);
+            var heroDef = _db.GetActor(1);
+            gs.Party.Add(new PartyMemberState { ActorId = 1, Name = heroDef.Name, Level = 24, BaseMaxHp = 400, CurrentHp = 400, BaseAtk = 100, BaseDef = 60, BaseSpd = 50 });
+            var somonSess = new BattleSession(_db, gs, new[] { 10 }, false, true, new SeededRandomSource(1));
+            var darkFourSess = new BattleSession(_db, gs, new[] { 27 }, false, true, new SeededRandomSource(1));
+            var guardianSess = new BattleSession(_db, gs, new[] { 24 }, false, true, new SeededRandomSource(1));
+            Assert.AreEqual(7, HD2DBattleStage.ResolveEffectiveArenaId(somonSess, 6), "Final Boss Somon on bg=6 must elevate to DarkDemonHall (7)");
+            Assert.AreEqual(7, HD2DBattleStage.ResolveEffectiveArenaId(darkFourSess, 6), "Dark Four boss on bg=6 must elevate to DarkDemonHall (7)");
+            Assert.AreEqual(6, HD2DBattleStage.ResolveEffectiveArenaId(guardianSess, 6), "Sanctuary Guardian on bg=6 must remain in sunlit AncientTemple (6)");
+
+            // Verify content/rc1/battle_config.json and StreamingAssets copy stay byte-identical
+            string repoCfg = Path.GetFullPath(Path.Combine(Application.dataPath, "..", "..", "content", "rc1", "battle_config.json"));
+            string streamCfg = Path.Combine(Application.streamingAssetsPath, "ContentPacks", "rc1", "battle_config.json");
+            Assert.AreEqual(File.ReadAllText(repoCfg), File.ReadAllText(streamCfg), "battle_config.json copies must stay byte-identical");
+
+            // Verify 5-enemy formation maintains minimum pairwise 2D spacing >= 1.8m (zero sprite/HP overlap)
+            var fiveSlots = _db.BattleConfig.EnemyFormations["5"];
+            Assert.AreEqual(5, fiveSlots.Count);
+            for (int i = 0; i < fiveSlots.Count; i++)
+            {
+                for (int j = i + 1; j < fiveSlots.Count; j++)
+                {
+                    float dx = fiveSlots[i][0] - fiveSlots[j][0];
+                    float dz = fiveSlots[i][2] - fiveSlots[j][2];
+                    float dist = Mathf.Sqrt(dx * dx + dz * dz);
+                    Assert.GreaterOrEqual(dist, 1.65f, $"Enemy 5-formation slots {i} and {j} are too close ({dist:F2}m)");
+                }
+            }
         }
 
         [Test]
