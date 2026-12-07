@@ -15,6 +15,9 @@ namespace RainbowEngine.Core.Tests
         {
             Assert.IsNotNull(JRPGUiArt.EditorialFont);
             Assert.AreEqual("LXGWNeoZhiSong", JRPGUiArt.EditorialFont.name);
+            Assert.IsNotNull(JRPGUiArt.GameFont);
+            Assert.AreEqual("LXGWNeoZhiSong", JRPGUiArt.GameFont.name,
+                "All global UIs sharing JRPGUiArt.GameFont must unify on LXGWNeoZhiSong.ttf!");
 
             var kv = JRPGUiArt.TitleDarkCastleKvTex;
             Assert.IsNotNull(kv, "Missing UI/Title/title_dark_castle_kv.png in Resources!");

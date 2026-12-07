@@ -135,15 +135,17 @@ namespace RainbowEngine.Unity.UI
         private static Sprite _softGoldDustSprite;
 
         /// <summary>
-        /// Embedded SIL OFL 1.1 Source Han Serif SC SemiBold (思源宋体 SemiBold):
-        /// authentic HD-2D console JRPG literary serif with 100% cross-platform CJK coverage.
+        /// Unified game-wide default UI font: Classical Book Songti (霞鹜新致宋 LXGWNeoZhiSong.ttf, IPA Font License 1.0),
+        /// guaranteeing 100% typographic consistency across Battle HUD, Title, Field HUD, Dialogue, Menu, Shop, and NPC bubbles.
         /// </summary>
         public static Font GameFont
         {
             get
             {
                 if (_gameFont != null) return _gameFont;
-                _gameFont = Resources.Load<Font>("Fonts/SourceHanSerifSC-SemiBold");
+                _gameFont = Resources.Load<Font>("Fonts/LXGWNeoZhiSong");
+                if (_gameFont == null)
+                    _gameFont = Resources.Load<Font>("Fonts/SourceHanSerifSC-SemiBold");
                 if (_gameFont == null)
                 {
                     _gameFont = Font.CreateDynamicFontFromOSFont(
