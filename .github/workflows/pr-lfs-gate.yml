@@ -1,0 +1,352 @@
+name: PR LFS Staging Gate
+
+on:
+  pull_request_target:
+    branches:
+      - main
+    types:
+      - opened
+      - synchronize
+      - reopened
+      - labeled
+      - unlabeled
+
+permissions:
+  contents: read
+  issues: write
+  pull-requests: write
+  statuses: write
+
+concurrency:
+  group: pr-lfs-gate-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  lfs-staging-gate:
+    name: lfs-staging-gate
+    if: >-
+      !(github.event.action == 'labeled' && github.event.label.name == 'lfs-approved')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check PR Git LFS pointer status (no fork checkout)
+        uses: actions/github-script@v7
+        env:
+          LFS_STAGING_TOKEN: ${{ secrets.LFS_STAGING_TOKEN }}
+        with:
+          script: |
+            const LFS_BASE_URL = 'https://lfs-fpre.magiclizi.com/fpgames/rainbow-castle-remake';
+            const COMMENT_MARKER = '<!-- fp-super-lfs-staging-status -->';
+            const STATUS_CONTEXT = 'lfs-staging-gate';
+
+            const token = (process.env.LFS_STAGING_TOKEN || '').trim();
+            if (!token) {
+              core.setFailed('Repository secret LFS_STAGING_TOKEN is not configured.');
+              return;
+            }
+
+            const { owner, repo } = context.repo;
+            const pr = context.payload.pull_request;
+            const headSha = pr.head.sha;
+
+            async function setStatus(state, description) {
+              await github.rest.repos.createCommitStatus({
+                owner,
+                repo,
+                sha: headSha,
+                state,
+                context: STATUS_CONTEXT,
+                description: description.slice(0, 140),
+                target_url: `${context.serverUrl}/${owner}/${repo}/actions/runs/${context.runId}`,
+              });
+            }
+
+            async function findStickyComment() {
+              const comments = await github.paginate(github.rest.issues.listComments, {
+                owner,
+                repo,
+                issue_number: pr.number,
+                per_page: 100,
+              });
+              return comments.find((c) => (c.body || '').includes(COMMENT_MARKER)) || null;
+            }
+
+            async function upsertStickyComment(body) {
+              const fullBody = `${COMMENT_MARKER}\n${body}`;
+              const existing = await findStickyComment();
+              if (existing) {
+                await github.rest.issues.updateComment({
+                  owner,
+                  repo,
+                  comment_id: existing.id,
+                  body: fullBody,
+                });
+              } else {
+                await github.rest.issues.createComment({
+                  owner,
+                  repo,
+                  issue_number: pr.number,
+                  body: fullBody,
+                });
+              }
+            }
+
+            function parseLfsPointer(text) {
+              const lines = text.replace(/\r\n/g, '\n').trim().split('\n');
+              if (lines.length < 3 || lines.length > 10) return null;
+              if (lines[0].trim() !== 'version https://git-lfs.github.com/spec/v1') return null;
+              let oid = null;
+              let size = null;
+              for (const line of lines.slice(1)) {
+                const trimmed = line.trim();
+                const mOid = /^oid sha256:([0-9a-f]{64})$/.exec(trimmed);
+                if (mOid) oid = mOid[1];
+                const mSize = /^size (\d+)$/.exec(trimmed);
+                if (mSize) size = Number(mSize[1]);
+              }
+              if (!oid || !Number.isSafeInteger(size) || size < 0) return null;
+              return { oid, size };
+            }
+
+            function formatBytes(n) {
+              if (n >= 1024 * 1024) return `${(n / (1024 * 1024)).toFixed(2)} MiB`;
+              if (n >= 1024) return `${(n / 1024).toFixed(1)} KiB`;
+              return `${n} B`;
+            }
+
+            async function fetchBlobText(fileSha) {
+              try {
+                const { data } = await github.rest.git.getBlob({
+                  owner,
+                  repo,
+                  file_sha: fileSha,
+                });
+                if (data.size > 1024) return null;
+                return Buffer.from(data.content || '', 'base64').toString('utf8');
+              } catch (err) {
+                if (err.status === 404 && pr.head.repo) {
+                  const { data } = await github.rest.git.getBlob({
+                    owner: pr.head.repo.owner.login,
+                    repo: pr.head.repo.name,
+                    file_sha: fileSha,
+                  });
+                  if (data.size > 1024) return null;
+                  return Buffer.from(data.content || '', 'base64').toString('utf8');
+                }
+                throw err;
+              }
+            }
+
+            async function queryStagingStatus(objects, contributorId) {
+              const out = [];
+              const CHUNK = 50;
+              for (let i = 0; i < objects.length; i += CHUNK) {
+                const batch = objects.slice(i, i + CHUNK);
+                const payload = { objects: batch };
+                if (contributorId != null) payload.contributor_id = contributorId;
+                const resp = await fetch(`${LFS_BASE_URL}/staging/status`, {
+                  method: 'POST',
+                  headers: {
+                    'Authorization': `Bearer ${token}`,
+                    'Content-Type': 'application/json',
+                  },
+                  body: JSON.stringify(payload),
+                });
+                if (!resp.ok) {
+                  const text = await resp.text();
+                  throw new Error(`LFS /staging/status HTTP ${resp.status}: ${text}`);
+                }
+                const json = await resp.json();
+                out.push(...(json.objects || []));
+              }
+              return out;
+            }
+
+            // 1. Inspect changed files via GitHub REST API (never checkout fork code)
+            const files = await github.paginate(github.rest.pulls.listFiles, {
+              owner,
+              repo,
+              pull_number: pr.number,
+              per_page: 100,
+            });
+
+            const byOid = new Map();
+            for (const file of files) {
+              if (file.status === 'removed' || !file.sha) continue;
+              const patch = typeof file.patch === 'string' ? file.patch : '';
+              const maybePointer =
+                patch.includes('git-lfs.github.com/spec/v1') ||
+                patch.includes('oid sha256:') ||
+                (!patch && file.additions > 0 && file.additions <= 10);
+              if (!maybePointer) continue;
+
+              const text = await fetchBlobText(file.sha);
+              if (!text) continue;
+              const ptr = parseLfsPointer(text);
+              if (!ptr) continue;
+
+              const existing = byOid.get(ptr.oid);
+              if (existing) {
+                existing.paths.push(file.filename);
+              } else {
+                byOid.set(ptr.oid, { oid: ptr.oid, size: ptr.size, paths: [file.filename] });
+              }
+            }
+
+            if (byOid.size === 0) {
+              await setStatus('success', 'No Git LFS pointer changes in this PR');
+              const existing = await findStickyComment();
+              if (existing) {
+                await upsertStickyComment('### ✅ Git LFS 状态\n\n当前 PR 未变更任何 Git LFS 指针文件。');
+              }
+              core.info('No LFS pointer changes detected.');
+              return;
+            }
+
+            // 2. Collect allowed contributor IDs (PR author + commit authors)
+            const allowedIds = new Set();
+            if (pr.user && Number.isInteger(pr.user.id)) allowedIds.add(pr.user.id);
+            const commits = await github.paginate(github.rest.pulls.listCommits, {
+              owner,
+              repo,
+              pull_number: pr.number,
+              per_page: 100,
+            });
+            for (const c of commits) {
+              if (c.author && Number.isInteger(c.author.id)) allowedIds.add(c.author.id);
+              if (c.committer && Number.isInteger(c.committer.id)) allowedIds.add(c.committer.id);
+            }
+
+            const allObjects = Array.from(byOid.values()).map(({ oid, size }) => ({ oid, size }));
+            const primaryId = pr.user && Number.isInteger(pr.user.id) ? pr.user.id : null;
+            const statusList = await queryStagingStatus(allObjects, primaryId);
+            const statusByOid = new Map(statusList.map((s) => [s.oid, s]));
+
+            // Fallback check for multi-author PRs (only accept staged objects owned by PR commit authors)
+            const missingAfterPrimary = statusList
+              .filter((s) => s.state === 'missing')
+              .map(({ oid, size }) => ({ oid, size }));
+            if (missingAfterPrimary.length > 0 && allowedIds.size > 1) {
+              const fallbackList = await queryStagingStatus(missingAfterPrimary, null);
+              for (const item of fallbackList) {
+                if (
+                  (item.state === 'staged' || item.state === 'size_mismatch') &&
+                  item.staged_contributor_id &&
+                  allowedIds.has(item.staged_contributor_id)
+                ) {
+                  statusByOid.set(item.oid, item);
+                }
+              }
+            }
+
+            const prod = [];
+            const staged = [];
+            const missing = [];
+            for (const item of byOid.values()) {
+              const st = statusByOid.get(item.oid) || { state: 'missing' };
+              const entry = { ...item, ...st };
+              if (st.state === 'production') prod.push(entry);
+              else if (st.state === 'staged') staged.push(entry);
+              else missing.push(entry);
+            }
+
+            // 3. Remove stale `lfs-approved` label if new push introduced unpromoted/missing files
+            const hasApprovedLabel = (pr.labels || []).some(
+              (l) => (l.name || '').toLowerCase() === 'lfs-approved'
+            );
+            if (
+              context.payload.action === 'synchronize' &&
+              hasApprovedLabel &&
+              (staged.length > 0 || missing.length > 0)
+            ) {
+              try {
+                await github.rest.issues.removeLabel({
+                  owner,
+                  repo,
+                  issue_number: pr.number,
+                  name: 'lfs-approved',
+                });
+                core.info('Removed stale lfs-approved label after new synchronize push.');
+              } catch (err) {
+                core.warning(`Could not remove stale lfs-approved label: ${err.message}`);
+              }
+            }
+
+            // 4. All objects already in production
+            if (staged.length === 0 && missing.length === 0) {
+              await setStatus(
+                'success',
+                `All ${prod.length} Git LFS object(s) verified in production`
+              );
+              const existing = await findStickyComment();
+              if (existing) {
+                await upsertStickyComment(
+                  `### ✅ Git LFS 资源已全部入库\n\n本次 PR 涉及的 **${prod.length}** 个 Git LFS 对象均已在正式 OSS 存储中就绪。`
+                );
+              }
+              core.info(`All ${prod.length} LFS objects are already in production.`);
+              return;
+            }
+
+            // 5. Render clear sticky comment for staged / missing objects
+            const renderRows = (list, limit = 25) => {
+              const rows = list.slice(0, limit).map((e) => {
+                const name = e.paths.join(', ');
+                return `| \`${name}\` | ${formatBytes(e.size)} | \`${e.state}\` | \`${e.oid.slice(0, 12)}\` |`;
+              });
+              if (list.length > limit) {
+                rows.push(`| *... 其余 ${list.length - limit} 个对象省略* | | | |`);
+              }
+              return rows.join('\n');
+            };
+
+            const lines = [];
+            if (missing.length > 0) {
+              lines.push('### ❌ Git LFS 资源缺失或大小不匹配');
+              lines.push('');
+              lines.push(
+                `检测到 **${missing.length}** 个 LFS 对象未上传到正式库或暂存区（另有 ${staged.length} 个在暂存区、${prod.length} 个已在正式库）。`
+              );
+              lines.push('');
+              lines.push('| 文件 | 声明大小 | 状态 | OID |');
+              lines.push('| :--- | ---: | :---: | :--- |');
+              lines.push(renderRows(missing));
+              lines.push('');
+              lines.push('**贡献者修复方式**：请在本地分支确认保留根目录 `.lfsconfig`，然后推送缺失的 LFS 对象：');
+              lines.push('```bash');
+              lines.push(`git lfs push origin ${pr.head.ref}`);
+              lines.push('```');
+              lines.push('> 首次推送时按提示输入你的 GitHub 用户名和任意有效的 GitHub Personal Access Token（用于校验 Fork 归属），资源会安全上传至个人隔离暂存区。');
+            } else {
+              lines.push('### ⏳ Git LFS 暂存资源待维护者审核转正');
+              lines.push('');
+              lines.push(
+                `本 PR 包含 **${staged.length}** 个已上传至隔离暂存区的 Git LFS 对象（另有 ${prod.length} 个已在正式库）。匿名用户下载不会看到暂存文件；维护者可在本地预览后通过 **Approve PR**、添加 **\`lfs-approved\`** 标签或 **合并 PR** 触发自动校验 SHA-256 并转正入库。`
+              );
+              lines.push('');
+              lines.push('| 文件 | 大小 | 状态 | OID |');
+              lines.push('| :--- | ---: | :---: | :--- |');
+              lines.push(renderRows(staged));
+              lines.push('');
+              lines.push('**维护者本地预览命令**：');
+              lines.push('```bash');
+              lines.push(`git fetch origin pull/${pr.number}/head:pr-${pr.number}`);
+              lines.push(`git checkout pr-${pr.number}`);
+              lines.push(`git -c lfs.${LFS_BASE_URL}.access=basic lfs pull`);
+              lines.push('```');
+            }
+
+            await upsertStickyComment(lines.join('\n'));
+
+            if (missing.length > 0) {
+              await setStatus(
+                'failure',
+                `${missing.length} missing/mismatched Git LFS object(s); run git lfs push`
+              );
+              core.setFailed(`${missing.length} Git LFS object(s) missing or size-mismatched.`);
+            } else {
+              await setStatus(
+                'pending',
+                `${staged.length} staged Git LFS object(s) awaiting maintainer Approve / lfs-approved`
+              );
+              core.info(`${staged.length} staged LFS object(s) awaiting maintainer approval.`);
+            }

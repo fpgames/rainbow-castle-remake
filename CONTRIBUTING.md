@@ -41,7 +41,18 @@ fix(battle): 修复东塔战斗粒子坐标偏移
 Refs #12
 ```
 
-### Git LFS 提醒
-- 克隆与开发前请确保已安装并启用 Git LFS（`git lfs install`），不要手动覆盖 `.gitattributes` 中的二进制追踪规则，也不要提交 `unity/Library/`、日志或临时缓存文件。
-- 本仓库已通过根目录 `.lfsconfig` 接入 [`fp-super-lfs`](https://github.com/fpgames/fp-super-lfs) 加速下载：**`git clone` / `git lfs pull` 全程免登录零配置**；外部贡献者仅提交代码/配置/场景文本时不受影响；维护者推送新增 LFS 二进制资源时，首次会提示输入 GitHub 用户名与具有写入权限的 Personal Access Token（由本机 Credential Manager 缓存）。
+### Git LFS 与外部 Fork 资源提交流程
+- 克隆与开发前请确保已安装并启用 Git LFS（`git lfs install`），不要手动覆盖 `.gitattributes` 或 `.lfsconfig`，也不要提交 `unity/Library/`、日志或临时缓存文件。
+- **拉取免登录**：本仓库已通过根目录 `.lfsconfig` 接入 [`fp-super-lfs`](https://github.com/fpgames/fp-super-lfs) 阿里云 OSS 加速，**`git clone` / `git lfs pull` 全程免登录零配置**。
+- **外部 Fork 贡献者提交 LFS 资源（图片 / 音频 / 特效等）**：
+  1. 在 GitHub 上 Fork 本仓库并在本地保留根目录 `.lfsconfig`，正常修改/新增资产后执行 `git push` 推送到你的 Fork 分支。
+  2. 首次推送包含新增 LFS 二进制对象时，终端或 Git Credential Manager 会提示登录 LFS 服务：输入你的 **GitHub 用户名** 与一个有效的 **GitHub Personal Access Token**（只读公开仓库权限即可，用于核验你的 Fork 归属，不会请求你的仓库写权限）。
+  3. 服务端会自动将文件安全上传至你个人的隔离暂存区（单文件上限 **50 MiB**，单人 24 小时配额 **200 MiB / 200 个对象**；匿名用户无法下载暂存区内容，不会污染正式库）。
+  4. 向 `main` 提交 PR 后，自动化检查 `PR LFS Staging Gate` 会列出所有暂存资源状态并提供维护者本地预览命令；当维护者 **Approve PR**、打上 **`lfs-approved`** 标签或 **合并 PR** 时，`PR LFS Auto-Promote` 会自动流式校验完整 SHA-256 并将暂存对象转正入正式 OSS。
+- **维护者本地预览外部 Fork PR 中的暂存 LFS 资源**：
+  ```bash
+  git fetch origin pull/<PR编号>/head:pr-<PR编号>
+  git checkout pr-<PR编号>
+  git -c lfs.https://lfs-fpre.magiclizi.com/fpgames/rainbow-castle-remake.access=basic lfs pull
+  ```
 - 若需在 `README.md` 中新增或替换 GitHub 网页展示图，请放入 `docs/assets/`（已在 `.gitattributes` 排除出 LFS），避免网页端裂图。
