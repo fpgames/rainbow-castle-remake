@@ -36,6 +36,9 @@ namespace RainbowEngine.Unity.UI
         public static readonly Color CinemaHealText    = new Color(0.46f, 0.96f, 0.78f, 1.00f);
 
         private static Font _gameFont;
+        private static Font _editorialFont;
+        private static Material _featheredBustMat;
+        private static Material _featheredBustDownMat;
         private static Sprite _panelFrame;
         private static Sprite _activeHeroFrame;
         private static Sprite _idleHeroFrame;
@@ -91,6 +94,35 @@ namespace RainbowEngine.Unity.UI
         private static Sprite _iconBossCrown;
         private static Sprite _iconSparkleStar;
 
+        // Borderless Editorial Battle UI Kit (v2 Approved: Ink Veils + Tapering Hairlines + 4-Point Star Cursor)
+        private static Sprite _veilCornerTL;
+        private static Sprite _veilCornerTR;
+        private static Sprite _veilCornerBL;
+        private static Sprite _veilBottomStrip;
+        private static Sprite _veilLocalMist;
+        private static Sprite _veilVictoryBand;
+        private static Sprite _hairlineFadeRight;
+        private static Sprite _hairlineFadeLeft;
+        private static Sprite _hairlineCenter;
+        private static Sprite _hairlineVertical;
+        private static Sprite _cursorStar4;
+        private static Sprite _hairlineDiamond;
+        private static Sprite _astrolabeNeedle;
+        private static Sprite _speedDiamondClock;
+        private static Sprite _buffDiamondAtk;
+        private static Sprite _buffDiamondDef;
+        private static Sprite _buffDiamondSpd;
+        private static Sprite _victoryOrnament;
+        private static Sprite _heroAuraGold;
+        private static Sprite _heroAuraDanger;
+        private static Sprite _heroAuraTarget;
+        private static Sprite _keyMicroOutline;
+        private static Sprite _wireDiamondGold;
+        private static Sprite _wireDiamondTarget;
+        private static Sprite _wireDiamondAlly;
+        private static Sprite _wireDiamondEnemy;
+        private static Sprite _wireDiamondNext;
+
         /// <summary>
         /// Embedded SIL OFL 1.1 Source Han Serif SC SemiBold (思源宋体 SemiBold):
         /// authentic HD-2D console JRPG literary serif with 100% cross-platform CJK coverage.
@@ -109,6 +141,55 @@ namespace RainbowEngine.Unity.UI
                 if (_gameFont == null)
                     _gameFont = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
                 return _gameFont;
+            }
+        }
+
+        /// <summary>
+        /// Classical Book Songti Editorial Font (霞鹜新致宋 LXGWNeoZhiSong.ttf, IPA Font License 1.0,
+        /// 100% RC1 glyph coverage): razor-crisp high-contrast thin horizontals & literary Mingchao serifs.
+        /// </summary>
+        public static Font EditorialFont
+        {
+            get
+            {
+                if (_editorialFont != null) return _editorialFont;
+                _editorialFont = Resources.Load<Font>("Fonts/LXGWNeoZhiSong");
+                if (_editorialFont == null) _editorialFont = GameFont;
+                return _editorialFont;
+            }
+        }
+
+        public static Material FeatheredBustMaterial
+        {
+            get
+            {
+                if (_featheredBustMat != null) return _featheredBustMat;
+                var sh = Resources.Load<Shader>("Shaders/RainbowUiFeatheredBust");
+                if (sh == null) sh = Shader.Find("UI/RainbowFeatheredBust");
+                if (sh == null) return null;
+                _featheredBustMat = new Material(sh);
+                _featheredBustMat.SetFloat("_UvMinY", 0.14f);
+                _featheredBustMat.SetFloat("_UvMaxY", 0.98f);
+                _featheredBustMat.SetFloat("_FadeFraction", 0.30f);
+                _featheredBustMat.SetFloat("_Desaturate", 0f);
+                return _featheredBustMat;
+            }
+        }
+
+        public static Material FeatheredBustDownMaterial
+        {
+            get
+            {
+                if (_featheredBustDownMat != null) return _featheredBustDownMat;
+                var sh = Resources.Load<Shader>("Shaders/RainbowUiFeatheredBust");
+                if (sh == null) sh = Shader.Find("UI/RainbowFeatheredBust");
+                if (sh == null) return null;
+                _featheredBustDownMat = new Material(sh);
+                _featheredBustDownMat.SetFloat("_UvMinY", 0.14f);
+                _featheredBustDownMat.SetFloat("_UvMaxY", 0.98f);
+                _featheredBustDownMat.SetFloat("_FadeFraction", 0.30f);
+                _featheredBustDownMat.SetFloat("_Desaturate", 0.92f);
+                return _featheredBustDownMat;
             }
         }
 
@@ -172,6 +253,35 @@ namespace RainbowEngine.Unity.UI
         public static Sprite IconBuffSpd => _iconBuffSpd != null ? _iconBuffSpd : (_iconBuffSpd = CreatePixelIconBuffSpd());
         public static Sprite IconBossCrown => _iconBossCrown != null ? _iconBossCrown : (_iconBossCrown = CreatePixelIconBossCrown());
         public static Sprite IconSparkleStar => _iconSparkleStar != null ? _iconSparkleStar : (_iconSparkleStar = CreatePixelIconSparkleStar());
+
+        // Borderless Editorial Battle UI Accessors
+        public static Sprite BattleVeilCornerTL => _veilCornerTL != null ? _veilCornerTL : (_veilCornerTL = CreateRadialVeilSprite(256, 128, 0.14f, 1.00f, 0.92f, 0.92f, 0.84f));
+        public static Sprite BattleVeilCornerTR => _veilCornerTR != null ? _veilCornerTR : (_veilCornerTR = CreateRadialVeilSprite(224, 112, 0.90f, 0.96f, 0.90f, 0.92f, 0.88f));
+        public static Sprite BattleVeilCornerBL => _veilCornerBL != null ? _veilCornerBL : (_veilCornerBL = CreateRadialVeilSprite(256, 192, 0.16f, 0.08f, 0.90f, 0.86f, 0.88f));
+        public static Sprite BattleVeilBottomStrip => _veilBottomStrip != null ? _veilBottomStrip : (_veilBottomStrip = CreateBottomInkStripSprite());
+        public static Sprite BattleVeilLocalMist => _veilLocalMist != null ? _veilLocalMist : (_veilLocalMist = CreateRadialVeilSprite(160, 72, 0.50f, 0.48f, 0.49f, 0.48f, 0.88f));
+        public static Sprite BattleVeilVictoryBand => _veilVictoryBand != null ? _veilVictoryBand : (_veilVictoryBand = CreateVictoryLetterboxVeilSprite());
+        public static Sprite BattleHairlineFadeRight => _hairlineFadeRight != null ? _hairlineFadeRight : (_hairlineFadeRight = CreateHorizontalHairlineSprite(0));
+        public static Sprite BattleHairlineFadeLeft => _hairlineFadeLeft != null ? _hairlineFadeLeft : (_hairlineFadeLeft = CreateHorizontalHairlineSprite(1));
+        public static Sprite BattleHairlineCenter => _hairlineCenter != null ? _hairlineCenter : (_hairlineCenter = CreateHorizontalHairlineSprite(2));
+        public static Sprite BattleHairlineVertical => _hairlineVertical != null ? _hairlineVertical : (_hairlineVertical = CreateVerticalHairlineSprite());
+        public static Sprite BattleCursorStar4 => _cursorStar4 != null ? _cursorStar4 : (_cursorStar4 = CreateCrispStar4Sprite());
+        public static Sprite BattleHairlineDiamond => _hairlineDiamond != null ? _hairlineDiamond : (_hairlineDiamond = CreateSmallSolidDiamondSprite());
+        public static Sprite BattleAstrolabeNeedle => _astrolabeNeedle != null ? _astrolabeNeedle : (_astrolabeNeedle = CreateAstrolabeNeedleSprite());
+        public static Sprite BattleSpeedDiamondClock => _speedDiamondClock != null ? _speedDiamondClock : (_speedDiamondClock = CreateSpeedDiamondClockSprite());
+        public static Sprite BattleBuffDiamondAtk => _buffDiamondAtk != null ? _buffDiamondAtk : (_buffDiamondAtk = CreateEtchedBuffDiamondSprite(new Color(0.95f, 0.46f, 0.40f, 0.92f)));
+        public static Sprite BattleBuffDiamondDef => _buffDiamondDef != null ? _buffDiamondDef : (_buffDiamondDef = CreateEtchedBuffDiamondSprite(new Color(0.50f, 0.74f, 0.94f, 0.92f)));
+        public static Sprite BattleBuffDiamondSpd => _buffDiamondSpd != null ? _buffDiamondSpd : (_buffDiamondSpd = CreateEtchedBuffDiamondSprite(new Color(0.46f, 0.88f, 0.72f, 0.92f)));
+        public static Sprite BattleVictoryOrnament => _victoryOrnament != null ? _victoryOrnament : (_victoryOrnament = CreateVictoryOrnamentSprite());
+        public static Sprite BattleHeroAuraGold => _heroAuraGold != null ? _heroAuraGold : (_heroAuraGold = CreateColoredRadialAuraSprite(new Color(0.95f, 0.81f, 0.48f, 0.19f)));
+        public static Sprite BattleHeroAuraDanger => _heroAuraDanger != null ? _heroAuraDanger : (_heroAuraDanger = CreateColoredRadialAuraSprite(new Color(0.92f, 0.28f, 0.27f, 0.24f)));
+        public static Sprite BattleHeroAuraTarget => _heroAuraTarget != null ? _heroAuraTarget : (_heroAuraTarget = CreateColoredRadialAuraSprite(new Color(0.32f, 0.92f, 0.76f, 0.26f)));
+        public static Sprite BattleKeyMicroOutline => _keyMicroOutline != null ? _keyMicroOutline : (_keyMicroOutline = CreateHairlineMicroBoxSprite());
+        public static Sprite BattleWireDiamondGold => _wireDiamondGold != null ? _wireDiamondGold : (_wireDiamondGold = CreateWireDiamondFrame(new Color(0.96f, 0.85f, 0.58f, 1f), new Color(0.96f, 0.82f, 0.50f, 0.45f), 2.4f, true));
+        public static Sprite BattleWireDiamondTarget => _wireDiamondTarget != null ? _wireDiamondTarget : (_wireDiamondTarget = CreateWireDiamondFrame(new Color(0.95f, 0.44f, 0.39f, 1f), new Color(0.94f, 0.36f, 0.32f, 0.52f), 2.4f, false));
+        public static Sprite BattleWireDiamondAlly => _wireDiamondAlly != null ? _wireDiamondAlly : (_wireDiamondAlly = CreateWireDiamondFrame(new Color(0.88f, 0.79f, 0.59f, 0.72f), new Color(0.03f, 0.05f, 0.09f, 0.65f), 1.6f, false));
+        public static Sprite BattleWireDiamondEnemy => _wireDiamondEnemy != null ? _wireDiamondEnemy : (_wireDiamondEnemy = CreateWireDiamondFrame(new Color(0.84f, 0.50f, 0.46f, 0.74f), new Color(0.06f, 0.03f, 0.04f, 0.65f), 1.6f, false));
+        public static Sprite BattleWireDiamondNext => _wireDiamondNext != null ? _wireDiamondNext : (_wireDiamondNext = CreateWireDiamondFrame(new Color(0.74f, 0.76f, 0.82f, 0.48f), new Color(0.03f, 0.04f, 0.08f, 0.52f), 1.4f, false));
 
         private static Sprite LoadSprite(string resourcePath)
         {
@@ -1314,6 +1424,426 @@ namespace RainbowEngine.Unity.UI
                 'W' => new Color(1.00f, 0.98f, 0.86f, 1f),
                 _ => Color.clear
             }, "JRPG_Icon_SparkleStar");
+        }
+
+        // =========================================================================
+        // BORDERLESS EDITORIAL BATTLE UI KIT (Ink Veils, Tapering Hairlines, Star4)
+        // =========================================================================
+
+        private static Sprite CreateRadialVeilSprite(int w, int h, float cxNorm, float cyNorm, float rxNorm, float ryNorm, float peakAlpha)
+        {
+            var tex = new Texture2D(w, h, TextureFormat.RGBA32, false) { filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp };
+            for (int y = 0; y < h; y++)
+            {
+                float ny = (float)y / (h - 1);
+                for (int x = 0; x < w; x++)
+                {
+                    float nx = (float)x / (w - 1);
+                    float dx = (nx - cxNorm) / Mathf.Max(0.01f, rxNorm);
+                    float dy = (ny - cyNorm) / Mathf.Max(0.01f, ryNorm);
+                    float r = Mathf.Sqrt(dx * dx + dy * dy);
+                    float a = r >= 1f ? 0f : Mathf.Pow(1f - r, 1.55f) * peakAlpha;
+                    tex.SetPixel(x, y, new Color(0.024f, 0.036f, 0.058f, a));
+                }
+            }
+            tex.Apply();
+            return Sprite.Create(tex, new Rect(0, 0, w, h), new Vector2(0.5f, 0.5f), 100f);
+        }
+
+        private static Sprite CreateBottomInkStripSprite()
+        {
+            const int w = 8;
+            const int h = 160;
+            var tex = new Texture2D(w, h, TextureFormat.RGBA32, false) { filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp };
+            for (int y = 0; y < h; y++)
+            {
+                float ny = (float)y / (h - 1); // 0=bottom, 1=top
+                float a;
+                if (ny < 0.36f) a = Mathf.Lerp(0.91f, 0.72f, ny / 0.36f);
+                else if (ny < 0.68f) a = Mathf.Lerp(0.72f, 0.30f, (ny - 0.36f) / 0.32f);
+                else a = Mathf.Lerp(0.30f, 0f, Mathf.Pow((ny - 0.68f) / 0.32f, 1.2f));
+                Color c = new Color(0.024f, 0.036f, 0.056f, a);
+                for (int x = 0; x < w; x++) tex.SetPixel(x, y, c);
+            }
+            tex.Apply();
+            return Sprite.Create(tex, new Rect(0, 0, w, h), new Vector2(0.5f, 0.5f), 100f);
+        }
+
+        private static Sprite CreateVictoryLetterboxVeilSprite()
+        {
+            const int w = 8;
+            const int h = 256;
+            var tex = new Texture2D(w, h, TextureFormat.RGBA32, false) { filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp };
+            for (int y = 0; y < h; y++)
+            {
+                float ny = (float)y / (h - 1); // 0=bottom, 1=top
+                float a;
+                if (ny < 0.20f) a = Mathf.Lerp(0.36f, 0.93f, Mathf.SmoothStep(0f, 1f, ny / 0.20f));
+                else if (ny > 0.80f) a = Mathf.Lerp(0.90f, 0.28f, Mathf.SmoothStep(0f, 1f, (ny - 0.80f) / 0.20f));
+                else a = Mathf.Lerp(0.93f, 0.90f, (ny - 0.20f) / 0.60f);
+                Color c = new Color(0.022f, 0.032f, 0.052f, a);
+                for (int x = 0; x < w; x++) tex.SetPixel(x, y, c);
+            }
+            tex.Apply();
+            return Sprite.Create(tex, new Rect(0, 0, w, h), new Vector2(0.5f, 0.5f), 100f);
+        }
+
+        // mode: 0=fadeRight, 1=fadeLeft, 2=centerSymmetric
+        private static Sprite CreateHorizontalHairlineSprite(int mode)
+        {
+            const int w = 256;
+            const int h = 4;
+            var tex = new Texture2D(w, h, TextureFormat.RGBA32, false) { filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp };
+            for (int x = 0; x < w; x++)
+            {
+                float nx = (float)x / (w - 1);
+                float a;
+                if (mode == 0)
+                {
+                    a = nx < 0.65f ? Mathf.Lerp(0.94f, 0.44f, nx / 0.65f) : Mathf.Lerp(0.44f, 0f, (nx - 0.65f) / 0.35f);
+                }
+                else if (mode == 1)
+                {
+                    float rx = 1f - nx;
+                    a = rx < 0.65f ? Mathf.Lerp(0.82f, 0.36f, rx / 0.65f) : Mathf.Lerp(0.36f, 0f, (rx - 0.65f) / 0.35f);
+                }
+                else
+                {
+                    float d = Mathf.Abs(nx - 0.5f) * 2f;
+                    a = Mathf.Pow(1f - d, 1.15f) * 0.96f;
+                }
+                Color col = Color.Lerp(new Color(0.85f, 0.73f, 0.48f, a), new Color(0.99f, 0.92f, 0.71f, a), a);
+                for (int y = 0; y < h; y++)
+                {
+                    float vy = (y == 1 || y == 2) ? 1f : 0.26f;
+                    tex.SetPixel(x, y, new Color(col.r, col.g, col.b, col.a * vy));
+                }
+            }
+            tex.Apply();
+            return Sprite.Create(tex, new Rect(0, 0, w, h), new Vector2(0.5f, 0.5f), 100f);
+        }
+
+        private static Sprite CreateVerticalHairlineSprite()
+        {
+            const int w = 4;
+            const int h = 256;
+            var tex = new Texture2D(w, h, TextureFormat.RGBA32, false) { filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp };
+            for (int y = 0; y < h; y++)
+            {
+                float ny = (float)y / (h - 1);
+                float d = Mathf.Abs(ny - 0.5f) * 2f;
+                float a = Mathf.Pow(1f - d, 1.35f) * 0.56f;
+                for (int x = 0; x < w; x++)
+                {
+                    float vx = (x == 1 || x == 2) ? 1f : 0.25f;
+                    tex.SetPixel(x, y, new Color(0.89f, 0.78f, 0.55f, a * vx));
+                }
+            }
+            tex.Apply();
+            return Sprite.Create(tex, new Rect(0, 0, w, h), new Vector2(0.5f, 0.5f), 100f);
+        }
+
+        /// <summary>
+        /// Option 4 Approved Crisp 4-Point Astrolabe Star Cursor (锐利四芒星徽):
+        /// sharp concave celestial star in warm champagne gold with luminous white core.
+        /// </summary>
+        private static Sprite CreateCrispStar4Sprite()
+        {
+            const int s = 64;
+            var tex = new Texture2D(s, s, TextureFormat.RGBA32, false) { filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp };
+            float half = (s - 1) * 0.5f;
+            float outerR = half * 0.90f;
+            float waist = 0.24f; // crisp sharp 4-point star waist ratio
+            for (int y = 0; y < s; y++)
+            {
+                for (int x = 0; x < s; x++)
+                {
+                    float ax = Mathf.Abs(x - half) / outerR;
+                    float ay = Mathf.Abs(y - half) / outerR;
+                    // Exact 4-point astroid / concave star field: (ax^0.55 + ay^0.55) <= 1 with sharp needle tips
+                    float starField = Mathf.Pow(ax + 1e-4f, 0.54f) + Mathf.Pow(ay + 1e-4f, 0.54f);
+                    float diag = (ax + ay);
+                    float core = Mathf.Sqrt(ax * ax + ay * ay);
+                    float inside = Mathf.Clamp01((1.02f - starField) * 9.5f);
+                    float glow = Mathf.Exp(-core * 3.0f) * 0.28f;
+                    if (inside > 0.01f)
+                    {
+                        float whiteCore = Mathf.Clamp01(1f - core / (waist * 1.15f));
+                        Color c = Color.Lerp(new Color(0.98f, 0.89f, 0.64f, 1f), Color.white, whiteCore * 0.92f);
+                        c.a = Mathf.Clamp01(inside);
+                        tex.SetPixel(x, y, c);
+                    }
+                    else if (glow > 0.01f && diag < 1.15f)
+                    {
+                        tex.SetPixel(x, y, new Color(0.98f, 0.86f, 0.52f, glow));
+                    }
+                    else
+                    {
+                        tex.SetPixel(x, y, Color.clear);
+                    }
+                }
+            }
+            tex.Apply();
+            return Sprite.Create(tex, new Rect(0, 0, s, s), new Vector2(0.5f, 0.5f), 100f);
+        }
+
+        private static Sprite CreateSmallSolidDiamondSprite()
+        {
+            const int s = 24;
+            var tex = new Texture2D(s, s, TextureFormat.RGBA32, false) { filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp };
+            float half = (s - 1) * 0.5f;
+            float r = half - 2.5f;
+            for (int y = 0; y < s; y++)
+            {
+                for (int x = 0; x < s; x++)
+                {
+                    float d = Mathf.Abs(x - half) + Mathf.Abs(y - half);
+                    float a = Mathf.Clamp01((r - d) * 1.3f);
+                    tex.SetPixel(x, y, a > 0.01f ? new Color(0.96f, 0.85f, 0.58f, a) : Color.clear);
+                }
+            }
+            tex.Apply();
+            return Sprite.Create(tex, new Rect(0, 0, s, s), new Vector2(0.5f, 0.5f), 100f);
+        }
+
+        private static Sprite CreateAstrolabeNeedleSprite()
+        {
+            const int w = 52;
+            const int h = 88;
+            var tex = new Texture2D(w, h, TextureFormat.RGBA32, false) { filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp };
+            float cx = (w - 1) * 0.5f;
+            float dCy = 66f; // top hollow diamond center
+            for (int y = 0; y < h; y++)
+            {
+                for (int x = 0; x < w; x++)
+                {
+                    float dx = Mathf.Abs(x - cx);
+                    Color outC = Color.clear;
+
+                    // 1. Hollow antique-gold diamond at top (r=13) + bright core dot
+                    float dDia = dx / 11f + Mathf.Abs(y - dCy) / 14f;
+                    float diaRim = Mathf.Clamp01(1f - Mathf.Abs(dDia - 1.0f) * 6.5f);
+                    float diaFill = dDia < 0.92f ? 0.22f : 0f;
+                    float coreDot = Mathf.Clamp01(1f - Vector2.Distance(new Vector2(x, y), new Vector2(cx, dCy)) / 4.2f);
+                    if (diaRim > 0f || diaFill > 0f || coreDot > 0f)
+                    {
+                        float a = Mathf.Clamp01(Mathf.Max(diaRim, Mathf.Max(diaFill, coreDot)));
+                        outC = Color.Lerp(new Color(0.96f, 0.86f, 0.58f, a), new Color(1f, 0.97f, 0.88f, a), coreDot);
+                    }
+
+                    // 2. Slender tapering vertical stem (y = 16..50)
+                    if (y >= 15 && y <= 50 && dx < 2.2f)
+                    {
+                        float stemA = Mathf.Clamp01(1f - dx / 1.4f) * Mathf.Lerp(0.25f, 0.92f, (y - 15f) / 35f);
+                        if (stemA > outC.a) outC = new Color(0.96f, 0.86f, 0.58f, stemA);
+                    }
+
+                    // 3. Sharp downward chevron V tip (y = 12..26)
+                    if (y >= 11 && y <= 27)
+                    {
+                        float lineDist = Mathf.Abs(dx - (y - 12f) * 0.78f);
+                        if (lineDist < 2.2f && y >= 12)
+                        {
+                            float chevA = Mathf.Clamp01(1f - lineDist / 1.8f);
+                            if (chevA > outC.a) outC = new Color(0.98f, 0.89f, 0.62f, chevA);
+                        }
+                    }
+
+                    tex.SetPixel(x, y, outC);
+                }
+            }
+            tex.Apply();
+            return Sprite.Create(tex, new Rect(0, 0, w, h), new Vector2(0.5f, 0.5f), 100f);
+        }
+
+        private static Sprite CreateSpeedDiamondClockSprite()
+        {
+            const int s = 48;
+            var tex = new Texture2D(s, s, TextureFormat.RGBA32, false) { filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp };
+            float c = (s - 1) * 0.5f;
+            float r = c - 4f;
+            for (int y = 0; y < s; y++)
+            {
+                for (int x = 0; x < s; x++)
+                {
+                    float dx = x - c;
+                    float dy = y - c;
+                    float manh = Mathf.Abs(dx) + Mathf.Abs(dy);
+                    float rimA = Mathf.Clamp01(1f - Mathf.Abs(manh - r) * 0.65f);
+                    // Clock hands: 12 o'clock vertical (dx~0, dy in 0..9) + 4 o'clock diagonal
+                    float hand1 = (dy >= -1f && dy <= 9.5f) ? Mathf.Clamp01(1f - Mathf.Abs(dx) * 0.72f) : 0f;
+                    float t2 = Mathf.Clamp01((dx * 0.85f - dy * 0.52f) / 8.5f);
+                    float dist2 = Vector2.Distance(new Vector2(dx, dy), new Vector2(0.85f, -0.52f) * (t2 * 8.5f));
+                    float hand2 = Mathf.Clamp01(1f - dist2 * 0.68f);
+                    float a = Mathf.Clamp01(Mathf.Max(rimA * 0.90f, Mathf.Max(hand1, hand2)));
+                    Color col = (hand1 > 0.3f || hand2 > 0.3f)
+                        ? new Color(0.98f, 0.92f, 0.74f, a)
+                        : new Color(0.90f, 0.79f, 0.53f, a);
+                    tex.SetPixel(x, y, a > 0.01f ? col : Color.clear);
+                }
+            }
+            tex.Apply();
+            return Sprite.Create(tex, new Rect(0, 0, s, s), new Vector2(0.5f, 0.5f), 100f);
+        }
+
+        private static Sprite CreateEtchedBuffDiamondSprite(Color rimColor)
+        {
+            const int s = 48;
+            var tex = new Texture2D(s, s, TextureFormat.RGBA32, false) { filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp };
+            float c = (s - 1) * 0.5f;
+            float r = c - 3.2f;
+            for (int y = 0; y < s; y++)
+            {
+                for (int x = 0; x < s; x++)
+                {
+                    float manh = Mathf.Abs(x - c) + Mathf.Abs(y - c);
+                    if (manh > r + 2.0f) tex.SetPixel(x, y, Color.clear);
+                    else if (Mathf.Abs(manh - r) <= 2.0f)
+                    {
+                        float a = Mathf.Clamp01(1f - Mathf.Abs(manh - r) / 2.2f);
+                        tex.SetPixel(x, y, new Color(rimColor.r, rimColor.g, rimColor.b, rimColor.a * a));
+                    }
+                    else
+                    {
+                        tex.SetPixel(x, y, new Color(0.035f, 0.048f, 0.082f, 0.88f));
+                    }
+                }
+            }
+            tex.Apply();
+            return Sprite.Create(tex, new Rect(0, 0, s, s), new Vector2(0.5f, 0.5f), 100f);
+        }
+
+        private static Sprite CreateVictoryOrnamentSprite()
+        {
+            const int w = 512;
+            const int h = 32;
+            var tex = new Texture2D(w, h, TextureFormat.RGBA32, false) { filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp };
+            float cx = (w - 1) * 0.5f;
+            float cy = (h - 1) * 0.5f;
+            for (int y = 0; y < h; y++)
+            {
+                for (int x = 0; x < w; x++)
+                {
+                    float dx = Mathf.Abs(x - cx);
+                    float dy = Mathf.Abs(y - cy);
+                    Color c = Color.clear;
+
+                    // Symmetrical tapering outer gold lines (dx in 22..252)
+                    if (dx >= 22f && dy < 1.8f)
+                    {
+                        float lineFade = Mathf.Clamp01(1f - (dx - 22f) / (cx - 22f));
+                        float lineY = Mathf.Clamp01(1f - dy / 1.4f);
+                        c = new Color(0.95f, 0.84f, 0.58f, lineFade * lineY * 0.90f);
+                    }
+
+                    // Flanking subtle dots at dx = 15
+                    float dotDist = Vector2.Distance(new Vector2(dx, dy), new Vector2(15f, 0f));
+                    if (dotDist < 2.6f)
+                    {
+                        float da = Mathf.Clamp01(1f - dotDist / 2.4f) * 0.78f;
+                        if (da > c.a) c = new Color(0.92f, 0.80f, 0.52f, da);
+                    }
+
+                    // Central hollow diamond (r = 9.5) + luminous center dot
+                    float manh = dx + dy;
+                    float rim = Mathf.Clamp01(1f - Mathf.Abs(manh - 9.5f) / 1.8f);
+                    float fill = manh < 8.5f ? 0.24f : 0f;
+                    float core = Mathf.Clamp01(1f - Vector2.Distance(new Vector2(dx, dy), Vector2.zero) / 3.2f);
+                    float dA = Mathf.Clamp01(Mathf.Max(rim, Mathf.Max(fill, core)));
+                    if (dA > c.a)
+                        c = Color.Lerp(new Color(0.95f, 0.84f, 0.56f, dA), new Color(1f, 0.97f, 0.88f, dA), core);
+
+                    tex.SetPixel(x, y, c);
+                }
+            }
+            tex.Apply();
+            return Sprite.Create(tex, new Rect(0, 0, w, h), new Vector2(0.5f, 0.5f), 100f);
+        }
+
+        private static Sprite CreateColoredRadialAuraSprite(Color tint)
+        {
+            const int w = 128;
+            const int h = 96;
+            var tex = new Texture2D(w, h, TextureFormat.RGBA32, false) { filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp };
+            for (int y = 0; y < h; y++)
+            {
+                float ny = (float)y / (h - 1);
+                float ey = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(ny / 0.18f))
+                         * Mathf.SmoothStep(0f, 1f, Mathf.Clamp01((1f - ny) / 0.18f));
+                for (int x = 0; x < w; x++)
+                {
+                    float nx = (float)x / (w - 1);
+                    float ex = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(nx / 0.14f))
+                             * Mathf.SmoothStep(0f, 1f, Mathf.Clamp01((1f - nx) / 0.14f));
+                    float dx = (nx - 0.44f) / 0.46f;
+                    float dy = (ny - 0.46f) / 0.46f;
+                    float r = Mathf.Sqrt(dx * dx + dy * dy);
+                    float a = r >= 1f ? 0f : Mathf.Pow(1f - r, 1.55f) * tint.a * ex * ey;
+                    tex.SetPixel(x, y, new Color(tint.r, tint.g, tint.b, a));
+                }
+            }
+            tex.Apply();
+            return Sprite.Create(tex, new Rect(0, 0, w, h), new Vector2(0.5f, 0.5f), 100f);
+        }
+
+        private static Sprite CreateHairlineMicroBoxSprite()
+        {
+            const int s = 32;
+            const int b = 6;
+            var tex = new Texture2D(s, s, TextureFormat.RGBA32, false) { filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp };
+            for (int y = 0; y < s; y++)
+            {
+                for (int x = 0; x < s; x++)
+                {
+                    bool rim = x == 0 || y == 0 || x == s - 1 || y == s - 1;
+                    tex.SetPixel(x, y, rim ? new Color(0.89f, 0.78f, 0.57f, 0.52f) : new Color(0.04f, 0.06f, 0.09f, 0.44f));
+                }
+            }
+            tex.Apply();
+            return Sprite.Create(tex, new Rect(0, 0, s, s), new Vector2(0.5f, 0.5f), 100f, 0, SpriteMeshType.FullRect, new Vector4(b, b, b, b));
+        }
+
+        private static Sprite CreateWireDiamondFrame(Color rimCol, Color outerCol, float rimThickness, bool doubleOuterRing)
+        {
+            const int s = 96;
+            var tex = new Texture2D(s, s, TextureFormat.RGBA32, false) { filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp };
+            float half = (s - 1) * 0.5f;
+            float rRim = doubleOuterRing ? (half - 10f) : (half - 6f);
+            float rOuterRing = half - 3.5f;
+            for (int y = 0; y < s; y++)
+            {
+                for (int x = 0; x < s; x++)
+                {
+                    float manh = Mathf.Abs(x - half) + Mathf.Abs(y - half);
+                    Color c = Color.clear;
+
+                    float dMain = Mathf.Abs(manh - rRim);
+                    if (dMain <= rimThickness + 1.2f)
+                    {
+                        float a = Mathf.Clamp01(1f - Mathf.Max(0f, dMain - rimThickness * 0.5f) / 1.4f);
+                        c = new Color(rimCol.r, rimCol.g, rimCol.b, rimCol.a * a);
+                    }
+                    else if (manh > rRim && manh < rRim + 4.5f)
+                    {
+                        float g = 1f - (manh - rRim) / 4.5f;
+                        c = new Color(outerCol.r, outerCol.g, outerCol.b, outerCol.a * g);
+                    }
+
+                    if (doubleOuterRing)
+                    {
+                        float dOut = Mathf.Abs(manh - rOuterRing);
+                        if (dOut <= 1.6f)
+                        {
+                            float oa = Mathf.Clamp01(1f - dOut / 1.6f) * 0.42f;
+                            if (oa > c.a) c = new Color(rimCol.r, rimCol.g, rimCol.b, oa);
+                        }
+                    }
+
+                    tex.SetPixel(x, y, c);
+                }
+            }
+            tex.Apply();
+            return Sprite.Create(tex, new Rect(0, 0, s, s), new Vector2(0.5f, 0.5f), 100f);
         }
     }
 }

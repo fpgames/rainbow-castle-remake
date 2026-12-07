@@ -20,29 +20,32 @@ namespace RainbowEngine.Unity.UI
     }
 
     /// <summary>
-    /// Cinema-Grade HD-2D JRPG Battle HUD (Issue #48):
-    /// - Obsidian Velvet & Brushed Champagne-Gold translucent glass language over the 5-layer battle stage
-    /// - Zero debug clutter on formal HUD (no VFX pack toggle button)
-    /// - Full 512x512 HD cel-shaded portraits on bottom party dock, CTB timeline (heroes + enemies), and Victory modal
-    /// - Extended CTB timeline with explicit "本回合 / 下回合" round boundary divider & live target highlight link
-    /// - Anti-overlap world-tracked enemy nameplates (name + Boss crown + HP + delayed drain trail + Buff turn badges)
-    ///   plus full-body clickable/tappable enemy hitboxes
-    /// - Full-hierarchy Keyboard + Mouse + Gamepad + Touch navigation with per-hero multi-level cursor memory,
-    ///   auto-scrolling drawers, live Skill/Item detail strip, disabled-reason feedback, SafeArea adaptation,
-    ///   and adaptive input-device prompt footer
-    /// - Full JRPG Victory & Level-Up Celebration Modal driven by HeroLevelUpDelta (animated EXP, stat deltas, learned skills)
+    /// Borderless Editorial Cinema HD-2D Battle HUD (Issue #48 — Approved v2):
+    /// - Zero closed boxes: feathered dark-ink atmospheric veils let the 5-layer battle diorama breathe
+    /// - Whisper-thin tapering antique champagne-gold hairlines & crisp 4-point star cursor (✦)
+    /// - Classical Book Songti font (霞鹜新致宋 LXGWNeoZhiSong.ttf) with pure single-language typography
+    /// - Laser-straight vertical alignment axis (left: 76px) + top-aligned dual-column skill/item drawer
+    /// - Floating bottom-feathered 512x512 HD cel bust portraits + razor-thin 3.5px bars + etched diamond Buffs
+    /// - Full KB+M / Gamepad / Mobile Touch & SafeArea navigation + 1:1 original cursor memory + Letterbox Victory
     /// </summary>
     public sealed class HD2DBattleHud : MonoBehaviour
     {
-        private static readonly Color GoldLight = JRPGUiArt.CinemaGoldLight;
-        private static readonly Color GoldMid = JRPGUiArt.CinemaGoldMid;
-        private static readonly Color CyanLabel = JRPGUiArt.CyanLabel;
-        private static readonly Color TextWarm = JRPGUiArt.CinemaTextWarm;
-        private static readonly Color TextMuted = JRPGUiArt.CinemaTextMuted;
-        private static readonly Color DangerText = JRPGUiArt.CinemaDangerText;
-        private static readonly Color HealText = JRPGUiArt.CinemaHealText;
-        private static readonly Color HpEnemyRed = new Color(0.92f, 0.25f, 0.28f, 1f);
-        private static readonly Color DividerGold = new Color(0.86f, 0.74f, 0.44f, 0.42f);
+        private static readonly Color IvoryMain = new Color(0.96f, 0.94f, 0.89f, 1.00f);
+        private static readonly Color IvoryIdle = new Color(0.93f, 0.91f, 0.85f, 0.74f);
+        private static readonly Color IvoryMuted = new Color(0.84f, 0.81f, 0.75f, 0.62f);
+        private static readonly Color GoldFocus = new Color(0.99f, 0.90f, 0.68f, 1.00f);
+        private static readonly Color GoldSub = new Color(0.87f, 0.78f, 0.58f, 0.80f);
+        private static readonly Color HpGold = new Color(0.93f, 0.82f, 0.48f, 1.00f);
+        private static readonly Color HpDanger = new Color(0.94f, 0.42f, 0.38f, 1.00f);
+        private static readonly Color HpEnemyRed = new Color(0.91f, 0.38f, 0.35f, 1.00f);
+        private static readonly Color MpCerulean = new Color(0.54f, 0.80f, 0.93f, 1.00f);
+        private static readonly Color ExpJade = new Color(0.56f, 0.88f, 0.74f, 1.00f);
+        private static readonly Color CoralDisabled = new Color(0.88f, 0.46f, 0.42f, 0.84f);
+        private static readonly Color SlateDown = new Color(0.68f, 0.70f, 0.74f, 0.56f);
+
+        private const float LeftAxisX = 76f;
+        private const float RightMarginX = 64f;
+        private const float BottomAxisY = 54f;
 
         public event Action OnAttackClicked;
         public event Action<int> OnSkillClicked;
@@ -66,26 +69,33 @@ namespace RainbowEngine.Unity.UI
         private GameObject _root;
         private RectTransform _rootRect;
         private RectTransform _overlayLayer;
-        private Image _bottomVignette;
 
-        // Top-Left Round Ribbon + Extended CTB Action Timeline
+        // Atmospheric Ink Veils (Zero closed boxes!)
+        private GameObject _veilsRoot;
+        private RectTransform _veilBLRect;
+
+        // Top-Left Editorial Turn + Continuous Gold-Wire CTB Diamond Timeline
+        private GameObject _turnHeaderGo;
+        private GameObject _timelineHostGo;
         private Text _turnBadgeText;
         private Transform _turnOrderContainer;
         private RectTransform _turnOrderRect;
+        private Image _timelineWire;
         private readonly List<TurnSlotEntry> _turnSlots = new List<TurnSlotEntry>();
 
-        // Top-Right Clean Speed Pill (ZERO debug VFX pack button!)
+        // Top-Right Borderless Typographic Speed Control (Zero Debug VFX Button!)
+        private RectTransform _speedHitRect;
         private Text _speedBtnText;
-        private Image _speedBtnBg;
+        private Image _speedUnderline;
         private GameObject _speedKeyBadge;
         private Text _speedKeyBadgeText;
 
-        // Top-Center Action Callout Banner
+        // Top-Center Floating Mist Callout Banner
         private GameObject _calloutBanner;
         private Text _calloutText;
         private float _calloutTimer;
 
-        // Octopath-Style Ultimate Cut-In Banner & Impact Screen Flash
+        // Ultimate Cut-In & Screen Effects
         private GameObject _ultimateCutIn;
         private CanvasGroup _ultimateCutInCg;
         private Text _ultimateSubText;
@@ -105,48 +115,50 @@ namespace RainbowEngine.Unity.UI
         private float _curtainDuration;
         private bool _curtainFadeOut;
 
-        // World-Tracked Enemy Nameplates, Direct Sprite Hitboxes & Bouncing Damage Popups
+        // World-Tracked Borderless Enemy Nameplates + Full-Body Hitboxes + Damage Popups
         private readonly List<EnemyPlate> _enemyPlates = new List<EnemyPlate>();
         private readonly List<FloatingPopup> _popups = new List<FloatingPopup>();
 
-        // Bottom-Left Cinema Command Deck + Floating Detail Strip
+        // Bottom-Left Laser-Aligned Borderless Command Deck + Dual-Column Drawer
         private GameObject _commandPanel;
         private RectTransform _commandPanelRect;
+        private GameObject _mainDeckContainer;
         private Text _commandTitle;
-        private Text _commandBreadcrumb;
-        private GameObject _mainCmdList;
+        private Text _commandSubtitle;
         private readonly List<CommandRowEntry> _mainCmdRows = new List<CommandRowEntry>();
         private Button _runBtn;
 
-        private GameObject _skillDrawer;
+        // Dual-Column Borderless Drawer Shell (Left Scrollable List + Right Top-Aligned Detail Note)
+        private GameObject _drawerShell;
+        private Text _drawerHeaderTitle;
+        private Text _drawerHeaderSub;
+        private GameObject _skillScrollHost;
         private ScrollRect _skillScrollRect;
         private Transform _skillListContainer;
         private readonly List<DrawerRowEntry> _skillRows = new List<DrawerRowEntry>();
-        private Text _skillBackKeyText;
-
-        private GameObject _itemDrawer;
+        private GameObject _itemScrollHost;
         private ScrollRect _itemScrollRect;
         private Transform _itemListContainer;
         private readonly List<DrawerRowEntry> _itemRows = new List<DrawerRowEntry>();
-        private Text _itemBackKeyText;
+        private Text _drawerBackText;
 
-        // Floating Skill/Item/Command Detail Strip
-        private GameObject _detailStrip;
-        private RectTransform _detailStripRect;
+        private GameObject _detailCol;
         private Text _detailTitleText;
-        private GameObject _detailScopeBadge;
         private Text _detailScopeText;
-        private GameObject _detailCostBadge;
-        private Text _detailCostText;
+        private Text _detailEffectKeyText;
+        private Text _detailEffectValText;
+        private Text _detailCostKeyText;
+        private Text _detailCostValText;
         private Text _detailDescText;
 
-        // Bottom-Right Cinema Party Dock
+        // Bottom-Right Borderless Architectural Party Ribbon
         private RectTransform _partyDockRect;
         private Transform _partyContainer;
+        private Image _partyBaseline;
         private readonly List<HeroCard> _heroCards = new List<HeroCard>();
         private readonly Dictionary<string, Texture2D> _texCache = new Dictionary<string, Texture2D>(StringComparer.Ordinal);
 
-        // Adaptive Bottom-Center Input Hint Bar
+        // Quiet Bottom-Left Adaptive Control Legend (Aligned to LeftAxisX, hidden on Touch)
         private GameObject _inputHintBar;
         private Text _inputHintText;
         private BattleInputMode _inputMode = BattleInputMode.KeyboardMouse;
@@ -165,25 +177,26 @@ namespace RainbowEngine.Unity.UI
         private bool _returnToItemAfterAllyCancel;
         private BattleCursorMemory _cursorMemory;
 
-        // Manual Ally / Dead-Ally Target Picker state
         private bool _pickingAlly;
         private bool _allyDeadOnly;
         private Action<int> _onAllyPicked;
         private Action _onAllyCancelled;
 
-        // Outcome Celebration Modal (Classic simple body OR rich Victory HeroLevelUpDelta showcase)
+        // Cinema Letterbox Outcome & Victory Celebration
         private GameObject _outcomeBackdrop;
-        private GameObject _outcomePanel;
-        private RectTransform _outcomePanelRect;
-        private Text _outcomeTitle;
-        private Text _outcomeBody;
+        private GameObject _outcomeSimpleRoot;
+        private Text _outcomeSimpleTitle;
+        private Text _outcomeSimpleBody;
+        private Text _outcomeSimpleCta;
         private GameObject _victoryRichRoot;
+        private Text _victoryTitleText;
         private Text _victoryExpValText;
         private Text _victoryGoldValText;
-        private GameObject _victoryDropsRow;
-        private Transform _victoryDropsContainer;
+        private GameObject _victoryLootSep;
+        private GameObject _victoryLootGroup;
+        private Text _victoryLootValText;
         private Transform _victoryHeroesContainer;
-        private Text _outcomeContinueText;
+        private Text _victoryCtaSubText;
         private bool _victoryAnimActive;
         private float _victoryAnimElapsed;
         private const float VictoryAnimDuration = 1.05f;
@@ -193,8 +206,8 @@ namespace RainbowEngine.Unity.UI
 
         public BattleInputMode ActiveInputMode => _simulatedInputMode ?? _inputMode;
         public bool IsPickingAlly => _pickingAlly;
-        public bool IsSkillDrawerOpen => _skillDrawer != null && _skillDrawer.activeSelf;
-        public bool IsItemDrawerOpen => _itemDrawer != null && _itemDrawer.activeSelf;
+        public bool IsSkillDrawerOpen => _drawerShell != null && _drawerShell.activeSelf && _skillScrollHost != null && _skillScrollHost.activeSelf;
+        public bool IsItemDrawerOpen => _drawerShell != null && _drawerShell.activeSelf && _itemScrollHost != null && _itemScrollHost.activeSelf;
         public bool IsSubMenuOpen => IsSkillDrawerOpen || IsItemDrawerOpen || _pickingAlly;
         public bool IsCommandDeckVisible => _commandPanel != null && _commandPanel.activeSelf;
         public bool IsOutcomeVisible => _outcomeBackdrop != null && _outcomeBackdrop.activeSelf;
@@ -219,8 +232,6 @@ namespace RainbowEngine.Unity.UI
         private sealed class BuffSlotUi
         {
             public GameObject Root;
-            public Image Bg;
-            public Image Icon;
             public Text TurnsText;
         }
 
@@ -228,15 +239,17 @@ namespace RainbowEngine.Unity.UI
         {
             public int Index;
             public RectTransform FootRect;
-            public Image PlateBg;
+            public Image MistBg;
             public RectTransform BodyHitRect;
             public RectTransform HeadCursorRect;
-            public GameObject BossCrown;
+            public GameObject BossStar;
             public Text NameLabel;
             public Text HpLabel;
             public RectTransform HpTrackRect;
             public Image HpTrailFill;
             public Image HpFill;
+            public GameObject CapLeft;
+            public GameObject CapRight;
             public GameObject BuffRow;
             public BuffSlotUi AtkBuff;
             public BuffSlotUi DefBuff;
@@ -250,11 +263,12 @@ namespace RainbowEngine.Unity.UI
         {
             public int Index;
             public RectTransform RootRect;
-            public RectTransform CardShiftRect;
-            public Image SlotFrame;
+            public RectTransform ShiftRect;
+            public CanvasGroup CardCg;
+            public Image TopBeam;
+            public Image RadialAura;
             public RawImage PortraitRaw;
-            public Image PortraitWell;
-            public GameObject ActiveTag;
+            public GameObject ActiveStar;
             public GameObject DownBadge;
             public GameObject TouchConfirmBadge;
             public GameObject AllyCursorArrow;
@@ -262,6 +276,7 @@ namespace RainbowEngine.Unity.UI
             public Text LevelText;
             public Image HpTrailFill;
             public Image HpFill;
+            public RectTransform HpEndCap;
             public Text HpValueText;
             public Image MpFill;
             public Text MpValueText;
@@ -285,12 +300,10 @@ namespace RainbowEngine.Unity.UI
         {
             public int Index;
             public Button Button;
-            public Image Bg;
-            public GameObject Cursor;
+            public Image Underline;
+            public GameObject CursorStar;
             public Text Label;
-            public GameObject KeyBadge;
-            public Text KeyBadgeText;
-            public GameObject DisabledTag;
+            public Text DisabledTag;
             public bool Enabled = true;
             public string DisabledReason = "";
         }
@@ -303,16 +316,16 @@ namespace RainbowEngine.Unity.UI
             public bool Enabled;
             public string Name;
             public string ScopeLabel;
-            public string CostLabel;
+            public string CostKey;
+            public string CostVal;
             public string EffectSummary;
+            public string FlavorDesc;
             public string DisabledReason;
-            public string RawScope;
             public Button Button;
-            public Image Bg;
-            public GameObject Cursor;
+            public Image Underline;
+            public GameObject CursorStar;
             public Text Label;
-            public Text RightPillText;
-            public Image RightPillBg;
+            public Text RightMetaText;
             public RectTransform Rect;
         }
 
@@ -331,35 +344,30 @@ namespace RainbowEngine.Unity.UI
         {
             public Image ExpFill;
             public Text ExpText;
-            public GameObject LevelUpGroup;
+            public GameObject DeltaGroup;
             public float StartRatio;
             public float EndRatio;
             public bool LeveledUp;
-            public int ExpBefore;
             public int ExpAfter;
             public int ExpNeedAfter;
         }
 
         public void Initialize(Font uiFont)
         {
-            _font = uiFont != null ? uiFont : JRPGUiArt.GameFont;
+            // Always prioritize the approved classical book Songti font (霞鹜新致宋 LXGWNeoZhiSong.ttf)
+            var editorial = JRPGUiArt.EditorialFont;
+            _font = editorial != null ? editorial : (uiFont != null ? uiFont : JRPGUiArt.GameFont);
             BuildCanvasShell();
             Hide();
         }
 
-        public void BindCursorMemory(BattleCursorMemory memory)
-        {
-            _cursorMemory = memory;
-        }
+        public void BindCursorMemory(BattleCursorMemory memory) => _cursorMemory = memory;
 
         public void NotifyInputMode(BattleInputMode mode)
         {
             if (_inputMode == mode) return;
             _inputMode = mode;
-            if (!_simulatedInputMode.HasValue)
-            {
-                RefreshDeviceHintVisuals();
-            }
+            if (!_simulatedInputMode.HasValue) RefreshDeviceHintVisuals();
         }
 
         public void SetSimulatedInputMode(BattleInputMode? mode)
@@ -395,8 +403,8 @@ namespace RainbowEngine.Unity.UI
             SetOutcomeVisible(false, "", "");
             RefreshDeviceHintVisuals();
 
+            if (_veilsRoot != null) _veilsRoot.SetActive(true);
             if (_overlayLayer != null) _overlayLayer.gameObject.SetActive(true);
-            if (_bottomVignette != null) _bottomVignette.gameObject.SetActive(true);
             if (_root != null) _root.SetActive(true);
         }
 
@@ -409,9 +417,8 @@ namespace RainbowEngine.Unity.UI
             _onAllyCancelled = null;
             _victoryAnimActive = false;
             ClearDynamicElements();
-            if (_detailStrip != null) _detailStrip.SetActive(false);
+            if (_veilsRoot != null) _veilsRoot.SetActive(false);
             if (_overlayLayer != null) _overlayLayer.gameObject.SetActive(false);
-            if (_bottomVignette != null) _bottomVignette.gameObject.SetActive(false);
             if (_root != null) _root.SetActive(false);
             _state = null;
             _session = null;
@@ -423,22 +430,13 @@ namespace RainbowEngine.Unity.UI
             if (_speedBtnText != null)
             {
                 _speedBtnText.text = isDouble ? "2× 倍速" : "1× 原速";
-                _speedBtnText.color = isDouble ? GoldLight : TextWarm;
+                _speedBtnText.color = isDouble ? GoldFocus : IvoryMain;
             }
-            if (_speedBtnBg != null)
-            {
-                _speedBtnBg.sprite = isDouble ? JRPGUiArt.BattleSpeedPillActive : JRPGUiArt.BattleSpeedPill;
-                _speedBtnBg.color = Color.white;
-            }
+            if (_speedUnderline != null)
+                _speedUnderline.color = isDouble ? GoldFocus : new Color(0.90f, 0.80f, 0.56f, 0.78f);
         }
 
-        /// <summary>
-        /// Kept strictly as a backwards-compatible no-op; formal battle HUD no longer exposes
-        /// development VFX pack switchers (moved to BattleSandbox debug console per Issue #48).
-        /// </summary>
-        public void RefreshVfxPackButtonVisual()
-        {
-        }
+        public void RefreshVfxPackButtonVisual() { }
 
         public void ShowUltimateCutIn(string casterName, string skillName, Color accentColor, float duration = 1.25f)
         {
@@ -449,7 +447,7 @@ namespace RainbowEngine.Unity.UI
             if (_ultimateTitleText != null)
             {
                 _ultimateTitleText.text = $"✦  {skillName}  ✦";
-                _ultimateTitleText.color = Color.Lerp(Color.white, accentColor, 0.25f);
+                _ultimateTitleText.color = Color.Lerp(IvoryMain, accentColor, 0.25f);
             }
             if (_ultimateAccentLineTop != null) _ultimateAccentLineTop.color = accentColor;
             if (_ultimateAccentLineBot != null) _ultimateAccentLineBot.color = accentColor;
@@ -512,32 +510,30 @@ namespace RainbowEngine.Unity.UI
             if (_session == null || heroIndex < 0 || heroIndex >= _session.Heroes.Count)
             {
                 if (_commandPanel != null) _commandPanel.SetActive(false);
-                if (_detailStrip != null) _detailStrip.SetActive(false);
+                SetLeftVeilExpanded(false);
                 RefreshDeviceHintVisuals();
                 return;
             }
 
             var hero = _session.Heroes[heroIndex];
             if (_commandPanel != null) _commandPanel.SetActive(true);
-            SetCommandPanelExpanded(false);
-            if (_mainCmdList != null) _mainCmdList.SetActive(true);
-            if (_skillDrawer != null) _skillDrawer.SetActive(false);
-            if (_itemDrawer != null) _itemDrawer.SetActive(false);
-            if (_commandTitle != null) _commandTitle.text = hero.Name;
-            if (_commandBreadcrumb != null) _commandBreadcrumb.text = "指令";
+            if (_mainDeckContainer != null) _mainDeckContainer.SetActive(true);
+            if (_drawerShell != null) _drawerShell.SetActive(false);
+            SetLeftVeilExpanded(false);
+
+            if (_commandTitle != null) _commandTitle.text = SpaceChars(hero.Name);
+            if (_commandSubtitle != null) _commandSubtitle.text = "行动指令";
 
             if (_mainCmdRows.Count >= 4)
             {
                 _mainCmdRows[3].Enabled = canRun;
-                _mainCmdRows[3].DisabledReason = canRun ? "" : "本场战斗无法逃跑（Boss / 剧情战）";
-                if (_mainCmdRows[3].DisabledTag != null) _mainCmdRows[3].DisabledTag.SetActive(!canRun);
+                _mainCmdRows[3].DisabledReason = canRun ? "" : "本场战斗无法逃跑";
+                if (_mainCmdRows[3].DisabledTag != null) _mainCmdRows[3].DisabledTag.gameObject.SetActive(!canRun);
             }
-            if (_runBtn != null) _runBtn.interactable = true; // Keep focusable so disabled reason explains clearly
 
             PopulateSkillDrawer(hero);
             PopulateItemDrawer();
 
-            // Restore 1:1 original per-hero cursor memory (j.java:452-476)
             _mainCursorIdx = _cursorMemory != null
                 ? _cursorMemory.GetMainCommandIndex(hero.ActorId, canRun)
                 : 0;
@@ -559,17 +555,13 @@ namespace RainbowEngine.Unity.UI
             _touchPendingAllyIdx = -1;
 
             if (_commandPanel != null) _commandPanel.SetActive(false);
-            if (_detailStrip != null) _detailStrip.SetActive(false);
-
-            // Pick initial focused eligible ally using per-hero memory or smart lowest-HP / first-dead default
+            SetLeftVeilExpanded(false);
             _focusedAllyIdx = ResolveInitialAllyFocus(deadOnly);
-            if (_touchPendingAllyIdx < 0 && ActiveInputMode == BattleInputMode.Touch)
-                _touchPendingAllyIdx = -1;
 
             if (_calloutBanner != null && _calloutText != null)
             {
                 _calloutText.text = string.IsNullOrEmpty(promptText)
-                    ? BuildAllyPickPrompt(deadOnly)
+                    ? (deadOnly ? "✦ 请选择复活目标" : "✦ 请选择队友目标")
                     : promptText;
                 _calloutBanner.SetActive(true);
                 _calloutTimer = 999f;
@@ -577,17 +569,6 @@ namespace RainbowEngine.Unity.UI
             UpdateHeroCardHighlights();
             UpdateTurnOrderTargetHighlight();
             RefreshDeviceHintVisuals();
-        }
-
-        private string BuildAllyPickPrompt(bool deadOnly)
-        {
-            string basePrompt = deadOnly ? "选择复活目标" : "选择队友目标";
-            return ActiveInputMode switch
-            {
-                BattleInputMode.Gamepad => $"{basePrompt}（✚ 切换 · [A] 确认 · [B] 返回）",
-                BattleInputMode.Touch => $"{basePrompt}（点击队友卡片预览，再次点击确认）",
-                _ => $"{basePrompt}（←→/点击选择 · Enter 确认 · Esc/右键返回）",
-            };
         }
 
         private int ResolveInitialAllyFocus(bool deadOnly)
@@ -612,19 +593,12 @@ namespace RainbowEngine.Unity.UI
                     if (r < lowestHpRatio) { lowestHpRatio = r; smartFallback = i; }
                 }
             }
-
             if (_cursorMemory != null && _activeHeroIdx >= 0 && _activeHeroIdx < _session.Heroes.Count)
-            {
-                int actorId = _session.Heroes[_activeHeroIdx].ActorId;
-                return _cursorMemory.ResolveAllyTarget(actorId, eligible, smartFallback);
-            }
+                return _cursorMemory.ResolveAllyTarget(_session.Heroes[_activeHeroIdx].ActorId, eligible, smartFallback);
             return smartFallback;
         }
 
-        public void CloseSubMenus()
-        {
-            CancelCurrentLayer(returnToParentDrawer: false);
-        }
+        public void CloseSubMenus() => CancelCurrentLayer(returnToParentDrawer: false);
 
         public bool CancelCurrentLayer(bool returnToParentDrawer = true)
         {
@@ -640,32 +614,23 @@ namespace RainbowEngine.Unity.UI
                 _onAllyCancelled = null;
                 if (_calloutBanner != null) _calloutBanner.SetActive(false);
                 _calloutTimer = 0f;
+
                 if (_commandPanel != null) _commandPanel.SetActive(true);
                 if (backSkill)
                 {
-                    SetCommandPanelExpanded(true);
-                    if (_mainCmdList != null) _mainCmdList.SetActive(false);
-                    if (_itemDrawer != null) _itemDrawer.SetActive(false);
-                    if (_skillDrawer != null) _skillDrawer.SetActive(true);
-                    if (_commandBreadcrumb != null) _commandBreadcrumb.text = "魔法";
+                    ShowDrawerMode(isSkill: true);
                     RefreshDrawerFocusVisuals(_skillRows, _skillScrollRect);
                 }
                 else if (backItem)
                 {
-                    SetCommandPanelExpanded(true);
-                    if (_mainCmdList != null) _mainCmdList.SetActive(false);
-                    if (_skillDrawer != null) _skillDrawer.SetActive(false);
-                    if (_itemDrawer != null) _itemDrawer.SetActive(true);
-                    if (_commandBreadcrumb != null) _commandBreadcrumb.text = "物品";
+                    ShowDrawerMode(isSkill: false);
                     RefreshDrawerFocusVisuals(_itemRows, _itemScrollRect);
                 }
                 else
                 {
-                    SetCommandPanelExpanded(false);
-                    if (_skillDrawer != null) _skillDrawer.SetActive(false);
-                    if (_itemDrawer != null) _itemDrawer.SetActive(false);
-                    if (_mainCmdList != null) _mainCmdList.SetActive(true);
-                    if (_commandBreadcrumb != null) _commandBreadcrumb.text = "指令";
+                    if (_drawerShell != null) _drawerShell.SetActive(false);
+                    if (_mainDeckContainer != null) _mainDeckContainer.SetActive(true);
+                    SetLeftVeilExpanded(false);
                     RefreshMainCommandVisuals();
                 }
                 UpdateHeroCardHighlights();
@@ -677,11 +642,9 @@ namespace RainbowEngine.Unity.UI
 
             if (IsSkillDrawerOpen || IsItemDrawerOpen)
             {
-                if (_skillDrawer != null) _skillDrawer.SetActive(false);
-                if (_itemDrawer != null) _itemDrawer.SetActive(false);
-                if (_mainCmdList != null) _mainCmdList.SetActive(true);
-                SetCommandPanelExpanded(false);
-                if (_commandBreadcrumb != null) _commandBreadcrumb.text = "指令";
+                if (_drawerShell != null) _drawerShell.SetActive(false);
+                if (_mainDeckContainer != null) _mainDeckContainer.SetActive(true);
+                SetLeftVeilExpanded(false);
                 RefreshMainCommandVisuals();
                 RefreshDeviceHintVisuals();
                 return true;
@@ -697,20 +660,13 @@ namespace RainbowEngine.Unity.UI
             _mainCursorIdx = 1;
             PopulateSkillDrawer(hero);
 
-            if (_mainCmdList != null) _mainCmdList.SetActive(false);
-            if (_itemDrawer != null) _itemDrawer.SetActive(false);
-            SetCommandPanelExpanded(true);
-            if (_commandBreadcrumb != null) _commandBreadcrumb.text = "魔法";
-            if (_skillDrawer != null)
-            {
-                _skillDrawer.SetActive(true);
-                var ids = _skillRows.Select(r => r.EntityId).ToList();
-                _drawerCursorIdx = _cursorMemory != null && ids.Count > 0
-                    ? _cursorMemory.ResolveSkillIndex(hero.ActorId, ids)
-                    : 0;
-                if (_skillListContainer is RectTransform crt) LayoutRebuilder.ForceRebuildLayoutImmediate(crt);
-                RefreshDrawerFocusVisuals(_skillRows, _skillScrollRect);
-            }
+            ShowDrawerMode(isSkill: true);
+            var ids = _skillRows.Select(r => r.EntityId).ToList();
+            _drawerCursorIdx = _cursorMemory != null && ids.Count > 0
+                ? _cursorMemory.ResolveSkillIndex(hero.ActorId, ids)
+                : 0;
+            if (_skillListContainer is RectTransform crt) LayoutRebuilder.ForceRebuildLayoutImmediate(crt);
+            RefreshDrawerFocusVisuals(_skillRows, _skillScrollRect);
             RefreshDeviceHintVisuals();
         }
 
@@ -722,32 +678,32 @@ namespace RainbowEngine.Unity.UI
             _mainCursorIdx = 2;
             PopulateItemDrawer();
 
-            if (_mainCmdList != null) _mainCmdList.SetActive(false);
-            if (_skillDrawer != null) _skillDrawer.SetActive(false);
-            SetCommandPanelExpanded(true);
-            if (_commandBreadcrumb != null) _commandBreadcrumb.text = "物品";
-            if (_itemDrawer != null)
-            {
-                _itemDrawer.SetActive(true);
-                var ids = _itemRows.Select(r => r.EntityId).ToList();
-                _drawerCursorIdx = _cursorMemory != null && ids.Count > 0
-                    ? _cursorMemory.ResolveItemIndex(hero.ActorId, ids)
-                    : 0;
-                if (_itemListContainer is RectTransform crt) LayoutRebuilder.ForceRebuildLayoutImmediate(crt);
-                RefreshDrawerFocusVisuals(_itemRows, _itemScrollRect);
-            }
+            ShowDrawerMode(isSkill: false);
+            var ids = _itemRows.Select(r => r.EntityId).ToList();
+            _drawerCursorIdx = _cursorMemory != null && ids.Count > 0
+                ? _cursorMemory.ResolveItemIndex(hero.ActorId, ids)
+                : 0;
+            if (_itemListContainer is RectTransform crt) LayoutRebuilder.ForceRebuildLayoutImmediate(crt);
+            RefreshDrawerFocusVisuals(_itemRows, _itemScrollRect);
             RefreshDeviceHintVisuals();
+        }
+
+        private void ShowDrawerMode(bool isSkill)
+        {
+            if (_mainDeckContainer != null) _mainDeckContainer.SetActive(false);
+            if (_drawerShell != null) _drawerShell.SetActive(true);
+            if (_skillScrollHost != null) _skillScrollHost.SetActive(isSkill);
+            if (_itemScrollHost != null) _itemScrollHost.SetActive(!isSkill);
+            if (_drawerHeaderTitle != null) _drawerHeaderTitle.text = isSkill ? "魔 法" : "物 品";
+            if (_drawerHeaderSub != null && _session != null && _activeHeroIdx >= 0 && _activeHeroIdx < _session.Heroes.Count)
+                _drawerHeaderSub.text = _session.Heroes[_activeHeroIdx].Name;
+            SetLeftVeilExpanded(true);
         }
 
         public void MoveCursorVertical(int delta)
         {
             if (delta == 0) return;
-
-            if (_pickingAlly)
-            {
-                CycleFocusedAlly(delta);
-                return;
-            }
+            if (_pickingAlly) { CycleFocusedAlly(delta); return; }
 
             if (IsSkillDrawerOpen)
             {
@@ -791,12 +747,7 @@ namespace RainbowEngine.Unity.UI
         public bool MoveCursorHorizontal(int delta)
         {
             if (delta == 0) return false;
-            if (_pickingAlly)
-            {
-                CycleFocusedAlly(delta);
-                return true;
-            }
-            // In Main Command or Skill Drawer (when targeting an enemy skill), let presenter cycle Enemy Target
+            if (_pickingAlly) { CycleFocusedAlly(delta); return true; }
             return false;
         }
 
@@ -817,25 +768,18 @@ namespace RainbowEngine.Unity.UI
                 if (_focusedAllyIdx >= 0) ConfirmAllySelection(_focusedAllyIdx);
                 return;
             }
-
             if (IsSkillDrawerOpen)
             {
-                if (_drawerCursorIdx >= 0 && _drawerCursorIdx < _skillRows.Count)
-                    ActivateDrawerRow(_skillRows[_drawerCursorIdx]);
+                if (_drawerCursorIdx >= 0 && _drawerCursorIdx < _skillRows.Count) ActivateDrawerRow(_skillRows[_drawerCursorIdx]);
                 return;
             }
-
             if (IsItemDrawerOpen)
             {
-                if (_drawerCursorIdx >= 0 && _drawerCursorIdx < _itemRows.Count)
-                    ActivateDrawerRow(_itemRows[_drawerCursorIdx]);
+                if (_drawerCursorIdx >= 0 && _drawerCursorIdx < _itemRows.Count) ActivateDrawerRow(_itemRows[_drawerCursorIdx]);
                 return;
             }
-
             if (_commandPanel != null && _commandPanel.activeSelf)
-            {
                 ActivateMainCommand(_mainCursorIdx);
-            }
         }
 
         private void ActivateMainCommand(int idx)
@@ -870,14 +814,12 @@ namespace RainbowEngine.Unity.UI
                 ShowActionCallout(string.IsNullOrEmpty(row.DisabledReason) ? "当前无法使用" : row.DisabledReason, 1.3f);
                 return;
             }
-
             if (_session != null && _activeHeroIdx >= 0 && _activeHeroIdx < _session.Heroes.Count)
             {
                 int actorId = _session.Heroes[_activeHeroIdx].ActorId;
                 if (row.IsSkill) _cursorMemory?.RecordSkillSelection(actorId, row.Index, row.EntityId);
                 else _cursorMemory?.RecordItemSelection(actorId, row.Index, row.EntityId);
             }
-
             if (row.IsSkill) OnSkillClicked?.Invoke(row.EntityId);
             else OnItemClicked?.Invoke(row.EntityId);
         }
@@ -916,7 +858,7 @@ namespace RainbowEngine.Unity.UI
             _onAllyPicked = null;
             _onAllyCancelled = null;
             if (_commandPanel != null) _commandPanel.SetActive(false);
-            if (_detailStrip != null) _detailStrip.SetActive(false);
+            SetLeftVeilExpanded(false);
             UpdateHeroCardHighlights();
             UpdateTurnOrderTargetHighlight();
             RefreshDeviceHintVisuals();
@@ -976,10 +918,7 @@ namespace RainbowEngine.Unity.UI
             RefreshTurnOrder();
         }
 
-        public void SetLogLines(IEnumerable<string> lines)
-        {
-            // Minimal cinema HUD: action callouts live in the sleek top banner so center stage stays 100% open.
-        }
+        public void SetLogLines(IEnumerable<string> lines) { }
 
         public void SpawnDamagePopup(Vector3 worldPos, string text, Color color, bool isBig)
         {
@@ -999,8 +938,8 @@ namespace RainbowEngine.Unity.UI
             lbl.raycastTarget = false;
 
             var outline = go.AddComponent<Outline>();
-            outline.effectColor = new Color(0.02f, 0.02f, 0.06f, 0.98f);
-            outline.effectDistance = new Vector2(2.6f, -2.6f);
+            outline.effectColor = new Color(0.02f, 0.02f, 0.05f, 0.96f);
+            outline.effectDistance = new Vector2(2.4f, -2.4f);
 
             _popups.Add(new FloatingPopup
             {
@@ -1014,31 +953,40 @@ namespace RainbowEngine.Unity.UI
             });
         }
 
+        private void SetTopBattleChromeVisible(bool visible)
+        {
+            if (_turnHeaderGo != null) _turnHeaderGo.SetActive(visible);
+            if (_timelineHostGo != null) _timelineHostGo.SetActive(visible);
+            if (_speedHitRect != null) _speedHitRect.gameObject.SetActive(visible);
+        }
+
         public void SetOutcomeVisible(bool visible, string title, string body)
         {
-            if (_outcomeBackdrop == null || _outcomePanel == null) return;
+            if (_outcomeBackdrop == null) return;
             _outcomeBackdrop.SetActive(visible);
-            _outcomePanel.SetActive(visible);
             _victoryAnimActive = false;
             if (visible)
             {
                 if (_commandPanel != null) _commandPanel.SetActive(false);
-                if (_detailStrip != null) _detailStrip.SetActive(false);
+                if (_partyDockRect != null) _partyDockRect.gameObject.SetActive(false);
+                if (_inputHintBar != null) _inputHintBar.SetActive(false);
+                SetTopBattleChromeVisible(false);
                 if (_victoryRichRoot != null) _victoryRichRoot.SetActive(false);
-                if (_outcomeBody != null)
-                {
-                    _outcomeBody.gameObject.SetActive(true);
-                    _outcomeBody.text = body;
-                }
-                if (_outcomeTitle != null) _outcomeTitle.text = title;
-                SetRect(_outcomePanelRect, 0.5f, 0.5f, 0.5f, 0.5f, 0, 0, 700, 320, 0, 0);
+                if (_outcomeSimpleRoot != null) _outcomeSimpleRoot.SetActive(true);
+                if (_outcomeSimpleTitle != null) _outcomeSimpleTitle.text = title;
+                if (_outcomeSimpleBody != null) _outcomeSimpleBody.text = body;
                 RefreshDeviceHintVisuals();
+            }
+            else
+            {
+                if (_partyDockRect != null) _partyDockRect.gameObject.SetActive(true);
+                SetTopBattleChromeVisible(true);
             }
         }
 
         /// <summary>
-        /// Cinema JRPG Victory & Level-Up Celebration Panel driven directly by #46 HeroLevelUpDelta:
-        /// animated EXP bar growth, Gold & loot drop cards, per-stat level-up deltas, and learned-skill badges.
+        /// Cinema Letterbox Victory & Level-Up Celebration (Zero closed box, pure single-language):
+        /// horizontal feathered dark-ink veil + gold diamond ornament + 1..4 vertical hero columns!
         /// </summary>
         public void SetVictoryOutcome(
             BattleReward reward,
@@ -1047,46 +995,30 @@ namespace RainbowEngine.Unity.UI
             IReadOnlyDictionary<int, int> preBattleExp,
             IReadOnlyDictionary<int, int> preBattleLevel)
         {
-            if (_outcomeBackdrop == null || _outcomePanel == null || _victoryRichRoot == null)
+            if (_outcomeBackdrop == null || _victoryRichRoot == null)
             {
-                SetOutcomeVisible(true, "✦ 战斗胜利 ✦", $"获得经验值 +{reward?.TotalExp ?? 0} EXP\n获得银币 +{reward?.TotalGold ?? 0} G");
+                SetOutcomeVisible(true, "战斗胜利", $"获得经验 +{reward?.TotalExp ?? 0}\n获得银币 +{reward?.TotalGold ?? 0}");
                 return;
             }
 
             if (_commandPanel != null) _commandPanel.SetActive(false);
-            if (_detailStrip != null) _detailStrip.SetActive(false);
-            _outcomeBackdrop.SetActive(true);
-            _outcomePanel.SetActive(true);
-            if (_outcomeTitle != null) _outcomeTitle.text = "✦   战 斗 胜 利   ✦";
-            if (_outcomeBody != null) _outcomeBody.gameObject.SetActive(false);
-            _victoryRichRoot.SetActive(true);
-
-            int heroCount = session != null ? session.Heroes.Count : 0;
-            bool hasDrops = reward != null && reward.DroppedItemIds != null && reward.DroppedItemIds.Count > 0;
-            float panelH = Mathf.Clamp(236f + Mathf.Max(1, heroCount) * 90f + (hasDrops ? 46f : 0f), 400f, 670f);
-            float panelW = 940f;
-            SetRect(_outcomePanelRect, 0.5f, 0.5f, 0.5f, 0.5f, 0, 0, panelW, panelH, 0, 0);
-
-            if (_victoryHeroesContainer is RectTransform vhRt)
-                StretchFull(vhRt, 0, 0, hasDrops ? 96f : 56f, 0);
-
-            // Clear active turn crown on background party cards while celebrating victory
+            if (_partyDockRect != null) _partyDockRect.gameObject.SetActive(false);
+            if (_inputHintBar != null) _inputHintBar.SetActive(false);
+            SetTopBattleChromeVisible(false);
             _activeHeroIdx = -1;
-            UpdateHeroCardHighlights();
+            _outcomeBackdrop.SetActive(true);
+            if (_outcomeSimpleRoot != null) _outcomeSimpleRoot.SetActive(false);
+            _victoryRichRoot.SetActive(true);
 
             _victoryTargetExp = reward?.TotalExp ?? 0;
             _victoryTargetGold = reward?.TotalGold ?? 0;
-            if (_victoryExpValText != null) _victoryExpValText.text = "+0 EXP";
-            if (_victoryGoldValText != null) _victoryGoldValText.text = "+0 G";
+            if (_victoryExpValText != null) _victoryExpValText.text = "+0";
+            if (_victoryGoldValText != null) _victoryGoldValText.text = "+0";
 
-            // Loot drop chips
-            if (_victoryDropsContainer != null)
-            {
-                for (int i = _victoryDropsContainer.childCount - 1; i >= 0; i--)
-                    Destroy(_victoryDropsContainer.GetChild(i).gameObject);
-            }
-            if (_victoryDropsRow != null) _victoryDropsRow.SetActive(hasDrops);
-            if (hasDrops && _victoryDropsContainer != null)
+            bool hasDrops = reward != null && reward.DroppedItemIds != null && reward.DroppedItemIds.Count > 0;
+            if (_victoryLootSep != null) _victoryLootSep.SetActive(hasDrops);
+            if (_victoryLootGroup != null) _victoryLootGroup.SetActive(hasDrops);
+            if (hasDrops && _victoryLootValText != null)
             {
                 var grouped = new Dictionary<int, int>();
                 foreach (int itemId in reward.DroppedItemIds)
@@ -1094,18 +1026,13 @@ namespace RainbowEngine.Unity.UI
                     grouped.TryGetValue(itemId, out int c);
                     grouped[itemId] = c + 1;
                 }
-                foreach (var kv in grouped)
+                _victoryLootValText.text = string.Join("、", grouped.Select(kv =>
                 {
-                    string itemName = db?.GetItem(kv.Key)?.Name ?? $"物品#{kv.Key}";
-                    string chipTxt = kv.Value > 1 ? $"◆ {itemName} ×{kv.Value}" : $"◆ {itemName}";
-                    var chip = MakePillBadge($"Loot_{kv.Key}", _victoryDropsContainer, chipTxt, 16, GoldLight, new Color(0.24f, 0.19f, 0.08f, 0.92f));
-                    var le = chip.gameObject.AddComponent<LayoutElement>();
-                    le.preferredHeight = 32f;
-                    le.minWidth = Mathf.Clamp(chipTxt.Length * 18f + 22f, 112f, 240f);
-                }
+                    string nm = db?.GetItem(kv.Key)?.Name ?? $"物品#{kv.Key}";
+                    return $"{nm} ×{kv.Value}";
+                }));
             }
 
-            // Party EXP + HeroLevelUpDelta cards
             _victoryAnimRows.Clear();
             if (_victoryHeroesContainer != null)
             {
@@ -1115,16 +1042,29 @@ namespace RainbowEngine.Unity.UI
 
             var deltaByHeroIdx = new Dictionary<int, HeroLevelUpDelta>();
             if (reward?.LevelUpDeltas != null)
-            {
-                foreach (var d in reward.LevelUpDeltas)
-                    deltaByHeroIdx[d.HeroIndex] = d;
-            }
+                foreach (var d in reward.LevelUpDeltas) deltaByHeroIdx[d.HeroIndex] = d;
 
             int maxLv = db?.Rules != null ? db.Rules.MaxLevel : 28;
+            int hCount = session != null ? session.Heroes.Count : 0;
             if (session != null && _victoryHeroesContainer != null)
             {
-                for (int i = 0; i < session.Heroes.Count; i++)
+                for (int i = 0; i < hCount; i++)
                 {
+                    if (i > 0)
+                    {
+                        var vDiv = new GameObject($"VColDiv_{i}");
+                        vDiv.transform.SetParent(_victoryHeroesContainer, false);
+                        var vdImg = vDiv.AddComponent<Image>();
+                        vdImg.sprite = JRPGUiArt.BattleHairlineVertical;
+                        vdImg.color = new Color(1f, 1f, 1f, 0.56f);
+                        vdImg.raycastTarget = false;
+                        var vdLe = vDiv.AddComponent<LayoutElement>();
+                        vdLe.minWidth = 1.5f;
+                        vdLe.preferredWidth = 1.5f;
+                        vdLe.flexibleWidth = 0f;
+                        vdLe.flexibleHeight = 1f;
+                    }
+
                     var h = session.Heroes[i];
                     var pm = h.SourceHero;
                     deltaByHeroIdx.TryGetValue(i, out var delta);
@@ -1139,86 +1079,101 @@ namespace RainbowEngine.Unity.UI
                     float startRatio = lvBefore >= maxLv ? 1f : Mathf.Clamp01((float)expBefore / needBefore);
                     float endRatio = lvAfter >= maxLv ? 1f : Mathf.Clamp01((float)expAfter / needAfter);
 
-                    var rowGo = new GameObject($"VictoryHero_{i}");
-                    rowGo.transform.SetParent(_victoryHeroesContainer, false);
-                    var rowBg = rowGo.AddComponent<Image>();
-                    rowBg.sprite = delta != null ? JRPGUiArt.BattleHeroCardActive : JRPGUiArt.BattleHeroCardIdle;
-                    rowBg.type = Image.Type.Sliced;
-                    var le = rowGo.AddComponent<LayoutElement>();
-                    le.preferredHeight = delta != null ? 88f : 74f;
-                    le.flexibleWidth = 1f;
+                    var colGo = new GameObject($"VictoryHeroCol_{i}");
+                    colGo.transform.SetParent(_victoryHeroesContainer, false);
+                    var colLe = colGo.AddComponent<LayoutElement>();
+                    colLe.flexibleWidth = 1f;
+                    colLe.minWidth = 240f;
+                    colLe.preferredHeight = 250f;
 
-                    // 512x512 HD Cel Portrait
-                    var portWell = new GameObject("PortWell").AddComponent<Image>();
-                    portWell.transform.SetParent(rowGo.transform, false);
-                    portWell.sprite = JRPGUiArt.BattlePortraitBacking;
-                    portWell.type = Image.Type.Sliced;
-                    SetRect(portWell.rectTransform, 0, 0.5f, 0, 0.5f, 12, 0, 58, 62, 0, 0);
-                    portWell.gameObject.AddComponent<RectMask2D>();
-                    var raw = new GameObject("Portrait").AddComponent<RawImage>();
-                    raw.transform.SetParent(portWell.transform, false);
-                    StretchFull(raw.rectTransform, 2, 2, 2, 2);
-                    raw.texture = LoadHeroAvatar(h.ActorId, out Rect uv, headCrop: true);
-                    raw.uvRect = uv;
+                    // Top row: Floating Feathered Cel Bust + Name & Level
+                    var bustRaw = new GameObject("Bust").AddComponent<RawImage>();
+                    bustRaw.transform.SetParent(colGo.transform, false);
+                    bustRaw.raycastTarget = false;
+                    bustRaw.texture = LoadHeroAvatar(h.ActorId, out Rect uv, headCrop: false);
+                    bustRaw.uvRect = uv;
+                    if (JRPGUiArt.FeatheredBustMaterial != null) bustRaw.material = JRPGUiArt.FeatheredBustMaterial;
+                    SetRect(bustRaw.rectTransform, 0, 1, 0, 1, 18, 0, 92, 106, 0, -4);
 
-                    // Name & Level (or Level-Up transition)
-                    string lvStr = delta != null
-                        ? $"Lv.{delta.LevelBefore} → Lv.{delta.LevelAfter}  ▲ LEVEL UP!"
-                        : $"Lv.{lvAfter}";
-                    var nameTxt = MakeText("Name", rowGo.transform, h.Name, 20, TextAnchor.MiddleLeft, TextWarm, false);
+                    var nameTxt = MakeText("Name", colGo.transform, h.Name, 21, TextAnchor.MiddleLeft, IvoryMain, false);
                     AddShadow(nameTxt.gameObject);
-                    SetRect(nameTxt.rectTransform, 0, 1, 0, 1, 82, 0, 110, 28, 0, -8);
+                    SetRect(nameTxt.rectTransform, 0, 1, 1, 1, 118, -14, 0, 28, 0, -44);
 
-                    var lvTxt = MakeText("Level", rowGo.transform, lvStr, 17, TextAnchor.MiddleLeft, delta != null ? GoldLight : TextMuted, delta != null);
+                    string lvStr = delta != null ? $"Lv.{delta.LevelBefore} → Lv.{delta.LevelAfter}  ✦ 升级" : $"Lv.{lvAfter}";
+                    var lvTxt = MakeText("Lv", colGo.transform, lvStr, 15, TextAnchor.MiddleLeft, delta != null ? GoldFocus : IvoryMuted, false, bestFit: true, minBestFit: 12);
                     AddShadow(lvTxt.gameObject);
-                    SetRect(lvTxt.rectTransform, 0, 1, 0, 1, 186, 0, 290, 28, 0, -8);
+                    SetRect(lvTxt.rectTransform, 0, 1, 1, 1, 118, -14, 0, 24, 0, -76);
 
-                    // EXP Progress Bar (Right top)
-                    var expLbl = MakeText("ExpTxt", rowGo.transform, lvAfter >= maxLv ? "MAX" : $"EXP {expBefore}/{needBefore}", 14, TextAnchor.MiddleRight, TextMuted, false);
-                    SetRect(expLbl.rectTransform, 1, 1, 1, 1, -16, 0, 190, 22, 0, -10);
+                    // EXP Meta + Razor-Thin 3.5px Bar
+                    var expKey = MakeText("ExpK", colGo.transform, "经验值", 13, TextAnchor.MiddleLeft, IvoryMuted, false);
+                    SetRect(expKey.rectTransform, 0, 1, 0, 1, 22, 0, 66, 20, 0, -118);
 
-                    var expTrack = MakeSlicedImage("ExpTrack", rowGo.transform, JRPGUiArt.BarTrack, new Color(0.08f, 0.14f, 0.22f, 0.94f));
-                    SetRect(expTrack.rectTransform, 0, 1, 1, 1, 82, -16, 0, 10, 0, -40);
-                    var expFill = MakeSlicedImage("ExpFill", expTrack.transform, JRPGUiArt.BarFill, delta != null ? GoldLight : JRPGUiArt.CinemaExpFill);
-                    StretchFull(expFill.rectTransform, 1, 1, 1, 1);
+                    var expVal = MakeText("ExpV", colGo.transform, lvAfter >= maxLv ? "满级" : $"{expBefore} / {needBefore}", 13, TextAnchor.MiddleRight, IvoryMuted, false);
+                    SetRect(expVal.rectTransform, 0, 1, 1, 1, 90, -22, 0, 20, 0, -118);
+
+                    var expTrack = new GameObject("ExpTrack").AddComponent<Image>();
+                    expTrack.transform.SetParent(colGo.transform, false);
+                    expTrack.color = new Color(1f, 1f, 1f, 0.14f);
+                    expTrack.raycastTarget = false;
+                    SetRect(expTrack.rectTransform, 0, 1, 1, 1, 22, -22, 0, 3.5f, 0, -142);
+
+                    var expFill = new GameObject("ExpFill").AddComponent<Image>();
+                    expFill.transform.SetParent(expTrack.transform, false);
+                    expFill.color = delta != null ? GoldFocus : ExpJade;
+                    expFill.raycastTarget = false;
+                    StretchFull(expFill.rectTransform, 0, 0, 0, 0);
                     expFill.rectTransform.anchorMax = new Vector2(startRatio, 1f);
 
-                    GameObject lvUpGroup = null;
+                    GameObject deltaGroup = new GameObject("DeltaGroup");
+                    deltaGroup.transform.SetParent(colGo.transform, false);
+                    SetRect(deltaGroup.AddComponent<RectTransform>(), 0, 0, 1, 1, 22, -22, 0, 0, 6, -156);
+
                     if (delta != null)
                     {
-                        lvUpGroup = new GameObject("DeltaStrip");
-                        lvUpGroup.transform.SetParent(rowGo.transform, false);
-                        SetRect(lvUpGroup.AddComponent<RectTransform>(), 0, 0, 1, 0, 82, -16, 0, 28, 6, 0);
-
                         var parts = new List<string>();
-                        if (delta.MaxHpAfter > delta.MaxHpBefore) parts.Add($"HP +{delta.MaxHpAfter - delta.MaxHpBefore}");
-                        if (delta.MaxMpAfter > delta.MaxMpBefore) parts.Add($"MP +{delta.MaxMpAfter - delta.MaxMpBefore}");
-                        if (delta.AtkAfter > delta.AtkBefore) parts.Add($"攻 +{delta.AtkAfter - delta.AtkBefore}");
-                        if (delta.DefAfter > delta.DefBefore) parts.Add($"防 +{delta.DefAfter - delta.DefBefore}");
-                        if (delta.SpdAfter > delta.SpdBefore) parts.Add($"速 +{delta.SpdAfter - delta.SpdBefore}");
+                        if (delta.MaxHpAfter > delta.MaxHpBefore) parts.Add($"生命 +{delta.MaxHpAfter - delta.MaxHpBefore}");
+                        if (delta.MaxMpAfter > delta.MaxMpBefore) parts.Add($"魔力 +{delta.MaxMpAfter - delta.MaxMpBefore}");
+                        if (delta.AtkAfter > delta.AtkBefore) parts.Add($"攻击 +{delta.AtkAfter - delta.AtkBefore}");
+                        if (delta.DefAfter > delta.DefBefore) parts.Add($"防御 +{delta.DefAfter - delta.DefBefore}");
+                        if (delta.SpdAfter > delta.SpdBefore) parts.Add($"速度 +{delta.SpdAfter - delta.SpdBefore}");
                         if (delta.WasRevivedByLevelUp) parts.Add("✦ 复苏");
 
-                        var deltaTxt = MakeText("StatsDelta", lvUpGroup.transform, string.Join("  ·  ", parts), 15, TextAnchor.MiddleLeft, HealText, false, bestFit: true, minBestFit: 12);
-                        AddShadow(deltaTxt.gameObject);
-                        SetRect(deltaTxt.rectTransform, 0, 0, 1, 1, 0, delta.LearnedSkillNames.Count > 0 ? -248 : 0, 0, 0, 0, 0);
+                        var dTxt = MakeText("Stats", deltaGroup.transform, string.Join("  ", parts), 14, TextAnchor.UpperLeft, ExpJade, false, bestFit: false);
+                        dTxt.horizontalOverflow = HorizontalWrapMode.Wrap;
+                        dTxt.lineSpacing = 1.32f;
+                        AddShadow(dTxt.gameObject);
+                        SetRect(dTxt.rectTransform, 0, 1, 1, 1, 0, 0, 0, 48, 0, 0);
 
                         if (delta.LearnedSkillNames.Count > 0)
                         {
-                            string skLabel = $"✦ 新习得：{string.Join(" / ", delta.LearnedSkillNames)}";
-                            var skBadge = MakePillBadge("LearnedSkillBadge", lvUpGroup.transform, skLabel, 14, GoldLight, new Color(0.32f, 0.22f, 0.06f, 0.96f));
-                            SetRect(skBadge.rectTransform, 1, 0.5f, 1, 0.5f, 0, 0, 240, 24, 0, 0);
+                            var sRule = new GameObject("SkillRule").AddComponent<Image>();
+                            sRule.transform.SetParent(deltaGroup.transform, false);
+                            sRule.sprite = JRPGUiArt.BattleHairlineFadeRight;
+                            sRule.color = new Color(1f, 1f, 1f, 0.55f);
+                            sRule.raycastTarget = false;
+                            SetRect(sRule.rectTransform, 0, 1, 1, 1, 0, 0, 0, 1.5f, 0, -54);
+
+                            var skTxt = MakeText("LearnedSkill", deltaGroup.transform, $"✦ 习得新魔法 · {string.Join(" / ", delta.LearnedSkillNames)}", 15, TextAnchor.MiddleLeft, GoldFocus, false, bestFit: true, minBestFit: 12);
+                            AddShadow(skTxt.gameObject);
+                            SetRect(skTxt.rectTransform, 0, 1, 1, 1, 0, 0, 0, 26, 0, -62);
                         }
+                    }
+                    else
+                    {
+                        int rem = Mathf.Max(0, needAfter - expAfter);
+                        string remStr = lvAfter >= maxLv ? "已达最高等级" : $"距下一级还需 {rem} 经验";
+                        var rTxt = MakeText("Remain", deltaGroup.transform, remStr, 14, TextAnchor.UpperLeft, new Color(0.82f, 0.80f, 0.74f, 0.54f), false);
+                        SetRect(rTxt.rectTransform, 0, 1, 1, 1, 0, 0, 0, 28, 0, 0);
                     }
 
                     _victoryAnimRows.Add(new VictoryHeroAnimRow
                     {
                         ExpFill = expFill,
-                        ExpText = expLbl,
-                        LevelUpGroup = lvUpGroup,
+                        ExpText = expVal,
+                        DeltaGroup = deltaGroup,
                         StartRatio = startRatio,
                         EndRatio = endRatio,
                         LeveledUp = delta != null,
-                        ExpBefore = expBefore,
                         ExpAfter = expAfter,
                         ExpNeedAfter = lvAfter >= maxLv ? 0 : needAfter,
                     });
@@ -1241,34 +1196,21 @@ namespace RainbowEngine.Unity.UI
         private void UpdateVictoryAnimation(float t)
         {
             float ease = 1f - Mathf.Pow(1f - Mathf.Clamp01(t), 3f);
-            if (_victoryExpValText != null)
-                _victoryExpValText.text = $"+{Mathf.RoundToInt(_victoryTargetExp * ease)} EXP";
-            if (_victoryGoldValText != null)
-                _victoryGoldValText.text = $"+{Mathf.RoundToInt(_victoryTargetGold * ease)} G";
+            if (_victoryExpValText != null) _victoryExpValText.text = $"+{Mathf.RoundToInt(_victoryTargetExp * ease)}";
+            if (_victoryGoldValText != null) _victoryGoldValText.text = $"+{Mathf.RoundToInt(_victoryTargetGold * ease)}";
 
             for (int i = 0; i < _victoryAnimRows.Count; i++)
             {
                 var r = _victoryAnimRows[i];
-                float ratio;
-                if (r.LeveledUp)
-                {
-                    // Fill smoothly to 100% in first 60%, then wrap to post-level-up remainder
-                    if (ease < 0.60f)
-                        ratio = Mathf.Lerp(r.StartRatio, 1f, ease / 0.60f);
-                    else
-                        ratio = Mathf.Lerp(0f, r.EndRatio, (ease - 0.60f) / 0.40f);
-                }
-                else
-                {
-                    ratio = Mathf.Lerp(r.StartRatio, r.EndRatio, ease);
-                }
+                float ratio = r.LeveledUp
+                    ? (ease < 0.60f ? Mathf.Lerp(r.StartRatio, 1f, ease / 0.60f) : Mathf.Lerp(0f, r.EndRatio, (ease - 0.60f) / 0.40f))
+                    : Mathf.Lerp(r.StartRatio, r.EndRatio, ease);
 
-                if (r.ExpFill != null)
-                    r.ExpFill.rectTransform.anchorMax = new Vector2(Mathf.Clamp01(ratio), 1f);
+                if (r.ExpFill != null) r.ExpFill.rectTransform.anchorMax = new Vector2(Mathf.Clamp01(ratio), 1f);
                 if (r.ExpText != null && r.ExpNeedAfter > 0 && ease >= 0.99f)
-                    r.ExpText.text = $"EXP {r.ExpAfter}/{r.ExpNeedAfter}";
-                if (r.LevelUpGroup != null)
-                    r.LevelUpGroup.SetActive(!r.LeveledUp || ease >= 0.55f);
+                    r.ExpText.text = $"{r.ExpAfter} / {r.ExpNeedAfter}";
+                if (r.DeltaGroup != null)
+                    r.DeltaGroup.SetActive(!r.LeveledUp || ease >= 0.55f);
             }
         }
 
@@ -1319,16 +1261,12 @@ namespace RainbowEngine.Unity.UI
                 float t = 1f - Mathf.Clamp01(_curtainTimer / Mathf.Max(0.05f, _curtainDuration));
                 if (_curtainFadeOut)
                 {
-                    float a = Mathf.SmoothStep(0f, 0.92f, t);
-                    _encounterCurtainOverlay.color = new Color(0.03f, 0.04f, 0.09f, a);
+                    _encounterCurtainOverlay.color = new Color(0.03f, 0.04f, 0.09f, Mathf.SmoothStep(0f, 0.92f, t));
                 }
                 else
                 {
                     if (t < 0.22f)
-                    {
-                        float f = t / 0.22f;
-                        _encounterCurtainOverlay.color = Color.Lerp(new Color(1.0f, 0.96f, 0.86f, 0.80f), new Color(0.04f, 0.05f, 0.12f, 0.78f), f);
-                    }
+                        _encounterCurtainOverlay.color = Color.Lerp(new Color(1.0f, 0.96f, 0.86f, 0.80f), new Color(0.04f, 0.05f, 0.12f, 0.78f), t / 0.22f);
                     else
                     {
                         float f = (t - 0.22f) / 0.78f;
@@ -1338,15 +1276,14 @@ namespace RainbowEngine.Unity.UI
                 }
             }
 
-            // Smooth hero card lift, HP damage trail, low-HP crimson pulse & ally cursor bob
-            float pulse = 0.5f + 0.5f * Mathf.Sin(Time.unscaledTime * 5.2f);
-            float cursorBob = Mathf.Sin(Time.unscaledTime * 6.0f) * 5f;
+            // Smooth hero elevation, HP drain trail, danger radial pulse & ally cursor float
+            float pulse = 0.5f + 0.5f * Mathf.Sin(Time.unscaledTime * 4.8f);
+            float cursorBob = Mathf.Sin(Time.unscaledTime * 5.6f) * 4.5f;
             for (int i = 0; i < _heroCards.Count; i++)
             {
                 var hc = _heroCards[i];
                 hc.CurrentLiftY = Mathf.Lerp(hc.CurrentLiftY, hc.TargetLiftY, Mathf.Clamp01(unscaledDt * 14f));
-                if (hc.CardShiftRect != null)
-                    hc.CardShiftRect.anchoredPosition = new Vector2(0f, hc.CurrentLiftY);
+                if (hc.ShiftRect != null) hc.ShiftRect.anchoredPosition = new Vector2(0f, hc.CurrentLiftY);
 
                 if (hc.TrailHpRatio > hc.VisualHpRatio)
                 {
@@ -1354,23 +1291,18 @@ namespace RainbowEngine.Unity.UI
                     if (hc.HpTrailFill != null) hc.HpTrailFill.rectTransform.anchorMax = new Vector2(hc.TrailHpRatio, 1f);
                 }
 
-                if (hc.IsDanger && !hc.IsDown && !hc.IsAllyFocused && hc.SlotFrame != null)
+                if (hc.IsDanger && !hc.IsDown && !hc.IsAllyFocused && hc.RadialAura != null && hc.RadialAura.gameObject.activeSelf)
                 {
-                    hc.SlotFrame.color = Color.Lerp(new Color(0.92f, 0.74f, 0.76f, 1f), new Color(1.12f, 0.96f, 0.96f, 1f), pulse);
-                }
-                else if (hc.SlotFrame != null && hc.SlotFrame.color != Color.white)
-                {
-                    hc.SlotFrame.color = Color.white;
+                    hc.RadialAura.color = new Color(1f, 1f, 1f, Mathf.Lerp(0.60f, 1.0f, pulse));
                 }
 
                 if (hc.AllyCursorArrow != null && hc.AllyCursorArrow.activeSelf)
                 {
                     var rt = hc.AllyCursorArrow.GetComponent<RectTransform>();
-                    if (rt != null) rt.anchoredPosition = new Vector2(0f, 18f + cursorBob);
+                    if (rt != null) rt.anchoredPosition = new Vector2(0f, 14f + cursorBob);
                 }
             }
 
-            // Responsive party dock width clamping so narrow / notched screens never overlap expanded drawers
             UpdateResponsivePartyDockWidth();
 
             Camera cam = _stage != null ? _stage.BattleCamera : Camera.main;
@@ -1387,51 +1319,44 @@ namespace RainbowEngine.Unity.UI
             if (availW <= 100f) return;
 
             int hCount = Mathf.Max(1, _session.Heroes.Count);
-            float desiredW = hCount <= 1 ? 306f : (hCount == 2 ? 598f : (hCount == 3 ? 866f : 1120f));
-            float leftReserve = (IsSkillDrawerOpen || IsItemDrawerOpen) ? 498f : 386f;
-            float maxW = Mathf.Max(280f, availW - leftReserve - 32f);
+            float desiredW = hCount <= 1 ? 286f : (hCount == 2 ? 556f : (hCount == 3 ? 818f : 1076f));
+            float leftReserve = (IsSkillDrawerOpen || IsItemDrawerOpen) ? 724f : 368f;
+            float maxW = Mathf.Max(260f, availW - leftReserve - RightMarginX);
             float finalW = Mathf.Min(desiredW, maxW);
             if (Mathf.Abs(_partyDockRect.sizeDelta.x - finalW) > 1f)
-            {
                 _partyDockRect.sizeDelta = new Vector2(finalW, _partyDockRect.sizeDelta.y);
-            }
         }
 
         private void UpdateEnemyPlatesAndAntiOverlap(Camera cam, float dt, float bob)
         {
             if (_enemyPlates.Count == 0 || _stage == null) return;
 
-            // Compute safe screen-space rect inside canvas (respecting SafeArea + bottom docks + top timeline)
             Rect normSafe = HD2DSafeAreaFitter.GetEffectiveNormalizedSafeArea();
             float cw = _canvasRect.rect.width;
             float ch = _canvasRect.rect.height;
-            float safeMinX = (normSafe.xMin - 0.5f) * cw + 20f;
-            float safeMaxX = (normSafe.xMax - 0.5f) * cw - 20f;
-            float safeMaxY = (normSafe.yMax - 0.5f) * ch - 110f;
-            float safeMinY = (normSafe.yMin - 0.5f) * ch + 216f;
+            float safeMinX = (normSafe.xMin - 0.5f) * cw + 24f;
+            float safeMaxX = (normSafe.xMax - 0.5f) * cw - 24f;
+            float safeMaxY = (normSafe.yMax - 0.5f) * ch - 116f;
+            float safeMinY = (normSafe.yMin - 0.5f) * ch + 210f;
 
-            // Also keep enemy plates cleanly above the active left Command Panel (+ floating Detail Strip when open)
+            // Keep enemy plates cleanly clear of active Command Deck / Dual-Column Drawer
             bool avoidCmd = false;
             float cmdMinX = 0f, cmdMaxX = 0f, cmdTopY = safeMinY;
             if (_commandPanel != null && _commandPanel.activeInHierarchy && _commandPanelRect != null)
             {
-                var corners = new Vector3[4];
-                _commandPanelRect.GetWorldCorners(corners);
-                Vector2 bl = _canvasRect.InverseTransformPoint(corners[0]);
-                Vector2 tr = _canvasRect.InverseTransformPoint(corners[2]);
-                cmdMinX = Mathf.Min(bl.x, tr.x);
-                cmdMaxX = Mathf.Max(bl.x, tr.x);
-                cmdTopY = Mathf.Max(bl.y, tr.y) + 12f;
-                avoidCmd = true;
-
-                if (_detailStrip != null && _detailStrip.activeInHierarchy && _detailStripRect != null)
+                RectTransform activeRect = (_drawerShell != null && _drawerShell.activeInHierarchy)
+                    ? _drawerShell.GetComponent<RectTransform>()
+                    : _mainDeckContainer.GetComponent<RectTransform>();
+                if (activeRect != null)
                 {
-                    _detailStripRect.GetWorldCorners(corners);
-                    Vector2 dbl = _canvasRect.InverseTransformPoint(corners[0]);
-                    Vector2 dtr = _canvasRect.InverseTransformPoint(corners[2]);
-                    cmdMinX = Mathf.Min(cmdMinX, Mathf.Min(dbl.x, dtr.x));
-                    cmdMaxX = Mathf.Max(cmdMaxX, Mathf.Max(dbl.x, dtr.x));
-                    cmdTopY = Mathf.Max(cmdTopY, Mathf.Max(dbl.y, dtr.y) + 12f);
+                    var corners = new Vector3[4];
+                    activeRect.GetWorldCorners(corners);
+                    Vector2 bl = _canvasRect.InverseTransformPoint(corners[0]);
+                    Vector2 tr = _canvasRect.InverseTransformPoint(corners[2]);
+                    cmdMinX = Mathf.Min(bl.x, tr.x);
+                    cmdMaxX = Mathf.Max(bl.x, tr.x);
+                    cmdTopY = Mathf.Max(bl.y, tr.y) + 14f;
+                    avoidCmd = true;
                 }
             }
 
@@ -1446,23 +1371,21 @@ namespace RainbowEngine.Unity.UI
                 bool alive = ep.DisplayedHp > 0 && view.gameObject.activeSelf;
                 ep.FootRect.gameObject.SetActive(alive);
                 if (ep.BodyHitRect != null) ep.BodyHitRect.gameObject.SetActive(alive);
-                ep.HeadCursorRect.gameObject.SetActive(alive && i == _selectedEnemyIdx && !_pickingAlly);
+                ep.HeadCursorRect.gameObject.SetActive(alive && i == _selectedEnemyIdx && !_pickingAlly && !IsOutcomeVisible);
                 if (!alive) continue;
 
-                // Smooth enemy damage drain trail
                 if (ep.TrailHpRatio > ep.VisualHpRatio)
                 {
                     ep.TrailHpRatio = Mathf.MoveTowards(ep.TrailHpRatio, ep.VisualHpRatio, dt * 0.55f);
                     if (ep.HpTrailFill != null) ep.HpTrailFill.rectTransform.anchorMax = new Vector2(ep.TrailHpRatio, 1f);
                 }
 
-                bool hasFoot = WorldToCanvasPoint(cam, view.FootWorldPos + new Vector3(0f, -0.22f, 0f), out Vector2 footPt);
+                bool hasFoot = WorldToCanvasPoint(cam, view.FootWorldPos + new Vector3(0f, -0.44f, 0f), out Vector2 footPt);
                 bool hasHead = WorldToCanvasPoint(cam, view.TopWorldPos + new Vector3(0f, 0.34f, 0f), out Vector2 headPt);
 
-                // Direct sprite click/tap hitbox over enemy body
                 if (ep.BodyHitRect != null && hasFoot && hasHead)
                 {
-                    float bodyH = Mathf.Clamp(Mathf.Abs(headPt.y - footPt.y) + 26f, 110f, 340f);
+                    float bodyH = Mathf.Clamp(Mathf.Abs(headPt.y - footPt.y) + 28f, 110f, 340f);
                     float bodyW = Mathf.Clamp(bodyH * 0.78f, 96f, 240f);
                     ep.BodyHitRect.anchoredPosition = new Vector2(footPt.x, (footPt.y + headPt.y) * 0.5f);
                     ep.BodyHitRect.sizeDelta = new Vector2(bodyW, bodyH);
@@ -1490,9 +1413,7 @@ namespace RainbowEngine.Unity.UI
                 }
 
                 if (i == _selectedEnemyIdx && !_pickingAlly && hasHead)
-                {
                     ep.HeadCursorRect.anchoredPosition = headPt + new Vector2(0f, bob);
-                }
             }
 
             if (boxes.Count > 0)
@@ -1500,10 +1421,7 @@ namespace RainbowEngine.Unity.UI
                 var arr = boxes.ToArray();
                 BattlePlateLayoutSolver.ResolveOverlaps(arr, safeMinX, safeMaxX, safeMinY, safeMaxY, padding: 8f, iterations: 12);
                 for (int k = 0; k < aliveIndices.Count; k++)
-                {
-                    var ep = _enemyPlates[aliveIndices[k]];
-                    ep.FootRect.anchoredPosition = new Vector2(arr[k].X, arr[k].Y);
-                }
+                    _enemyPlates[aliveIndices[k]].FootRect.anchoredPosition = new Vector2(arr[k].X, arr[k].Y);
             }
         }
 
@@ -1519,14 +1437,10 @@ namespace RainbowEngine.Unity.UI
                     _popups.RemoveAt(i);
                     continue;
                 }
-
                 float u = p.Age / p.Lifetime;
                 float bounceY = Mathf.Sin(Mathf.Clamp01(u * 2.2f) * Mathf.PI) * 0.45f + u * 0.85f;
                 if (WorldToCanvasPoint(cam, p.WorldAnchor + new Vector3(0f, bounceY, 0f), out Vector2 pt))
-                {
                     p.Rect.anchoredPosition = pt;
-                }
-
                 float scale = u < 0.16f ? Mathf.Lerp(0.45f, p.BaseScale * 1.18f, u / 0.16f) : Mathf.Lerp(p.BaseScale * 1.18f, p.BaseScale, (u - 0.16f) * 2.2f);
                 p.Rect.localScale = Vector3.one * scale;
                 Color c = p.BaseColor;
@@ -1538,18 +1452,14 @@ namespace RainbowEngine.Unity.UI
         private bool WorldToCanvasPoint(Camera cam, Vector3 worldPos, out Vector2 canvasPoint)
         {
             Vector3 sp = cam.WorldToScreenPoint(worldPos);
-            if (sp.z <= 0f)
-            {
-                canvasPoint = Vector2.zero;
-                return false;
-            }
+            if (sp.z <= 0f) { canvasPoint = Vector2.zero; return false; }
             return RectTransformUtility.ScreenPointToLocalPointInRectangle(_canvasRect, sp, null, out canvasPoint);
         }
 
         public void RefreshTurnOrder()
         {
             if (_session == null || _turnOrderContainer == null) return;
-            if (_turnBadgeText != null) _turnBadgeText.text = $"第 {Mathf.Max(1, _session.TurnNumber)} 回合";
+            if (_turnBadgeText != null) _turnBadgeText.text = $"第 {Mathf.Max(1, _session.TurnNumber):00} 回合";
 
             for (int i = _turnOrderContainer.childCount - 1; i >= 0; i--)
                 Destroy(_turnOrderContainer.GetChild(i).gameObject);
@@ -1560,16 +1470,12 @@ namespace RainbowEngine.Unity.UI
 
             for (int i = 0; i < order.Count; i++)
             {
-                // Explicit "下回合 ▸" visual round-boundary divider between current round & next round!
-                if (hasRoundSplit && i == currentRoundCount)
-                {
-                    BuildTurnRoundDivider();
-                }
+                if (hasRoundSplit && i == currentRoundCount) BuildTurnRoundDivider();
 
                 var c = order[i];
                 bool isCurrentRound = i < currentRoundCount || currentRoundCount == 0;
                 bool isActive = isCurrentRound && c.IsPlayer && c.Index == _activeHeroIdx && i == 0;
-                float slotSize = isActive ? 74f : (isCurrentRound ? 62f : 54f);
+                float slotSize = isActive ? 58f : (isCurrentRound ? 48f : 40f);
 
                 var slot = new GameObject($"DiamondTurn_{i}");
                 slot.transform.SetParent(_turnOrderContainer, false);
@@ -1581,7 +1487,6 @@ namespace RainbowEngine.Unity.UI
                 le.preferredWidth = slotSize;
                 le.preferredHeight = slotSize;
 
-                // Click enemy diamond to directly target that enemy!
                 if (!c.IsPlayer)
                 {
                     int enemyIdx = c.Index;
@@ -1592,12 +1497,12 @@ namespace RainbowEngine.Unity.UI
 
                 var maskGo = new GameObject("DiamondMask");
                 maskGo.transform.SetParent(slot.transform, false);
-                StretchFull(maskGo.AddComponent<RectTransform>(), 3, 3, 3, 3);
+                StretchFull(maskGo.AddComponent<RectTransform>(), 4, 4, 4, 4);
                 var maskImg = maskGo.AddComponent<Image>();
                 maskImg.sprite = JRPGUiArt.DiamondMask;
                 maskImg.color = c.IsPlayer
-                    ? (isCurrentRound ? new Color(0.11f, 0.17f, 0.34f, 0.96f) : new Color(0.08f, 0.12f, 0.24f, 0.84f))
-                    : (isCurrentRound ? new Color(0.28f, 0.10f, 0.16f, 0.96f) : new Color(0.18f, 0.08f, 0.12f, 0.84f));
+                    ? (isCurrentRound ? new Color(0.06f, 0.09f, 0.16f, 0.96f) : new Color(0.05f, 0.07f, 0.12f, 0.80f))
+                    : (isCurrentRound ? new Color(0.14f, 0.06f, 0.08f, 0.96f) : new Color(0.10f, 0.05f, 0.07f, 0.80f));
                 var mask = maskGo.AddComponent<Mask>();
                 mask.showMaskGraphic = true;
 
@@ -1613,23 +1518,21 @@ namespace RainbowEngine.Unity.UI
                     raw.texture = LoadEnemyIcon(c.ActorId, out Rect enemyUv);
                     raw.uvRect = enemyUv;
                 }
-                raw.color = isCurrentRound ? Color.white : new Color(0.84f, 0.88f, 0.96f, 0.84f);
-                StretchFull(raw.rectTransform, 8, 8, 7, 9);
+                raw.color = isCurrentRound ? Color.white : new Color(0.84f, 0.86f, 0.92f, 0.80f);
+                StretchFull(raw.rectTransform, 6, 6, 5, 7);
 
-                var rimGo = new GameObject("DiamondRim");
-                rimGo.transform.SetParent(slot.transform, false);
-                StretchFull(rimGo.AddComponent<RectTransform>(), 0, 0, 0, 0);
-                var rimImg = rimGo.AddComponent<Image>();
+                var rimImg = new GameObject("DiamondRim").AddComponent<Image>();
+                rimImg.transform.SetParent(slot.transform, false);
+                StretchFull(rimImg.rectTransform, 0, 0, 0, 0);
                 rimImg.raycastTarget = false;
 
-                // Small target-link indicator badge at bottom vertex of diamond
                 var tgtMarker = new GameObject("TargetLinkMarker");
                 tgtMarker.transform.SetParent(slot.transform, false);
                 var tmImg = tgtMarker.AddComponent<Image>();
-                tmImg.sprite = JRPGUiArt.GoldCursorDiamond;
-                tmImg.color = new Color(1.0f, 0.42f, 0.34f, 1f);
+                tmImg.sprite = JRPGUiArt.BattleHairlineDiamond;
+                tmImg.color = HpEnemyRed;
                 tmImg.raycastTarget = false;
-                SetRect(tmImg.rectTransform, 0.5f, 0f, 0.5f, 0f, 0, 0, 14, 14, -5, 0);
+                SetRect(tmImg.rectTransform, 0.5f, 0f, 0.5f, 0f, 0, 0, 9, 9, -7, 0);
                 tgtMarker.SetActive(false);
 
                 _turnSlots.Add(new TurnSlotEntry
@@ -1643,6 +1546,12 @@ namespace RainbowEngine.Unity.UI
                 });
             }
 
+            if (_timelineWire != null)
+            {
+                float approxW = Mathf.Clamp(order.Count * 62f + (hasRoundSplit ? 70f : 16f), 140f, 590f);
+                SetRect(_timelineWire.rectTransform, 0, 0.5f, 0, 0.5f, -14, 0, approxW, 1.5f, 0, 0);
+            }
+
             UpdateTurnOrderTargetHighlight();
         }
 
@@ -1653,16 +1562,23 @@ namespace RainbowEngine.Unity.UI
             var le = divGo.AddComponent<LayoutElement>();
             le.minWidth = 54f;
             le.preferredWidth = 54f;
-            le.preferredHeight = 52f;
+            le.preferredHeight = 48f;
 
-            var line = new GameObject("GoldBar").AddComponent<Image>();
-            line.transform.SetParent(divGo.transform, false);
-            line.color = new Color(0.95f, 0.82f, 0.45f, 0.72f);
-            line.raycastTarget = false;
-            SetRect(line.rectTransform, 0f, 0.5f, 0f, 0.5f, 4, 0, 2, 42, 0, 0);
+            var topBar = new GameObject("TopLine").AddComponent<Image>();
+            topBar.transform.SetParent(divGo.transform, false);
+            topBar.sprite = JRPGUiArt.BattleHairlineVertical;
+            topBar.raycastTarget = false;
+            SetRect(topBar.rectTransform, 0.5f, 1, 0.5f, 1, 0, 0, 1.5f, 12, 0, -2);
 
-            var pill = MakePillBadge("NextRoundTag", divGo.transform, "下回合", 12, GoldLight, new Color(0.08f, 0.11f, 0.22f, 0.88f));
-            SetRect(pill.rectTransform, 0.5f, 0.5f, 0.5f, 0.5f, 4, 0, 46, 24, 0, 0);
+            var lbl = MakeText("NextLbl", divGo.transform, "下回合", 13, TextAnchor.MiddleCenter, GoldFocus, false);
+            AddOutline(lbl.gameObject);
+            SetRect(lbl.rectTransform, 0, 0.5f, 1, 0.5f, 0, 0, 0, 20, -10, 0);
+
+            var botBar = new GameObject("BotLine").AddComponent<Image>();
+            botBar.transform.SetParent(divGo.transform, false);
+            botBar.sprite = JRPGUiArt.BattleHairlineVertical;
+            botBar.raycastTarget = false;
+            SetRect(botBar.rectTransform, 0.5f, 0, 0.5f, 0, 0, 0, 1.5f, 12, 2, 0);
         }
 
         private void UpdateTurnOrderTargetHighlight()
@@ -1679,20 +1595,20 @@ namespace RainbowEngine.Unity.UI
 
                 if (linkedTarget)
                 {
-                    s.RimImage.sprite = _pickingAlly ? JRPGUiArt.BattleDiamondGold : JRPGUiArt.BattleDiamondTarget;
+                    s.RimImage.sprite = _pickingAlly ? JRPGUiArt.BattleWireDiamondGold : JRPGUiArt.BattleWireDiamondTarget;
                     if (s.TargetMarker != null)
                     {
                         s.TargetMarker.SetActive(true);
                         var tmImg = s.TargetMarker.GetComponent<Image>();
-                        if (tmImg != null) tmImg.color = _pickingAlly ? HealText : new Color(1f, 0.42f, 0.34f, 1f);
+                        if (tmImg != null) tmImg.color = _pickingAlly ? ExpJade : HpEnemyRed;
                     }
                 }
                 else
                 {
                     if (s.TargetMarker != null) s.TargetMarker.SetActive(false);
-                    if (s.IsActive) s.RimImage.sprite = JRPGUiArt.BattleDiamondGold;
-                    else if (!s.IsCurrentRound) s.RimImage.sprite = JRPGUiArt.BattleDiamondNextRound;
-                    else s.RimImage.sprite = s.IsPlayer ? JRPGUiArt.BattleDiamondAlly : JRPGUiArt.BattleDiamondEnemy;
+                    if (s.IsActive) s.RimImage.sprite = JRPGUiArt.BattleWireDiamondGold;
+                    else if (!s.IsCurrentRound) s.RimImage.sprite = JRPGUiArt.BattleWireDiamondNext;
+                    else s.RimImage.sprite = s.IsPlayer ? JRPGUiArt.BattleWireDiamondAlly : JRPGUiArt.BattleWireDiamondEnemy;
                 }
             }
         }
@@ -1705,7 +1621,7 @@ namespace RainbowEngine.Unity.UI
                 int idx = i;
                 var e = _session.Enemies[i];
 
-                // 1. Direct clickable & hoverable screen-space body hitbox over enemy sprite
+                // Direct sprite click/hover hitbox
                 var bodyHitGo = new GameObject($"EnemyBodyHit_{i}");
                 bodyHitGo.transform.SetParent(_overlayLayer, false);
                 var bodyRt = bodyHitGo.AddComponent<RectTransform>();
@@ -1717,70 +1633,88 @@ namespace RainbowEngine.Unity.UI
                 bodyBtn.onClick.AddListener(() => OnEnemyClicked(idx));
                 AttachPointerHover(bodyHitGo, () => OnEnemyHoverChanged(idx, true), () => OnEnemyHoverChanged(idx, false));
 
-                // 2. Sleek Obsidian-Gold Enemy Nameplate & HP Bar
+                // Borderless Floating Enemy Nameplate over subtle elliptical ink mist
                 var footGo = new GameObject($"EnemyFootPlate_{i}");
                 footGo.transform.SetParent(_overlayLayer, false);
                 var footRt = footGo.AddComponent<RectTransform>();
-                footRt.sizeDelta = new Vector2(146, 36);
+                footRt.sizeDelta = new Vector2(138, 30);
 
-                var plateBg = footGo.AddComponent<Image>();
-                plateBg.sprite = JRPGUiArt.BattleEnemyPlateBg;
-                plateBg.type = Image.Type.Sliced;
+                var mistBg = footGo.AddComponent<Image>();
+                mistBg.sprite = JRPGUiArt.BattleVeilLocalMist;
+                mistBg.color = Color.white;
                 var btn = footGo.AddComponent<Button>();
                 btn.transition = Selectable.Transition.None;
                 btn.onClick.AddListener(() => OnEnemyClicked(idx));
                 AttachPointerHover(footGo, () => OnEnemyHoverChanged(idx, true), () => OnEnemyHoverChanged(idx, false));
 
-                // Boss Crown icon (shown when e.IsBoss)
-                var crownGo = new GameObject("BossCrown");
-                crownGo.transform.SetParent(footGo.transform, false);
-                var crownImg = crownGo.AddComponent<Image>();
-                crownImg.sprite = JRPGUiArt.IconBossCrown;
-                crownImg.preserveAspect = true;
-                crownImg.raycastTarget = false;
-                SetRect(crownImg.rectTransform, 0, 1, 0, 1, 8, 0, 16, 16, 0, -5);
-                crownGo.SetActive(e.IsBoss);
+                var bossStar = new GameObject("BossStar");
+                bossStar.transform.SetParent(footGo.transform, false);
+                var bsImg = bossStar.AddComponent<Image>();
+                bsImg.sprite = JRPGUiArt.BattleCursorStar4;
+                bsImg.raycastTarget = false;
+                SetRect(bsImg.rectTransform, 0, 1, 0, 1, 8, 0, 13, 13, 0, -5);
+                bossStar.SetActive(e.IsBoss);
 
-                float nameLeft = e.IsBoss ? 27f : 9f;
-                var nameLbl = MakeText("NameLbl", footGo.transform, e.Name, 14, TextAnchor.MiddleLeft, e.IsBoss ? GoldLight : TextWarm, false, bestFit: true, minBestFit: 11);
-                AddShadow(nameLbl.gameObject);
-                SetRect(nameLbl.rectTransform, 0, 1, 1, 1, nameLeft, -8, 0, 20, 0, -3);
+                float nameLeft = e.IsBoss ? 25f : 10f;
+                var nameLbl = MakeText("NameLbl", footGo.transform, e.Name, 15, TextAnchor.MiddleLeft, e.IsBoss ? GoldFocus : IvoryMain, false, bestFit: true, minBestFit: 11);
+                AddOutline(nameLbl.gameObject);
+                SetRect(nameLbl.rectTransform, 0, 1, 1, 1, nameLeft, -8, 0, 22, 0, -2);
 
-                var hpLbl = MakeText("HpLbl", footGo.transform, $"{e.Hp}/{e.MaxHp}", 14, TextAnchor.MiddleRight, Color.white, false, bestFit: true, minBestFit: 11);
-                AddShadow(hpLbl.gameObject);
-                SetRect(hpLbl.rectTransform, 1, 1, 1, 1, -9, 0, 96, 20, 0, -3);
+                var hpLbl = MakeText("HpLbl", footGo.transform, $"{e.Hp} / {e.MaxHp}", 13, TextAnchor.MiddleRight, IvoryMain, false, bestFit: true, minBestFit: 11);
+                AddOutline(hpLbl.gameObject);
+                SetRect(hpLbl.rectTransform, 1, 1, 1, 1, -10, 0, 102, 22, 0, -2);
 
-                var track = MakeSlicedImage("HpTrack", footGo.transform, JRPGUiArt.BarTrack, new Color(0.14f, 0.05f, 0.08f, 0.94f));
-                SetRect(track.rectTransform, 0, 0, 1, 0, 8, -8, 0, 8, 6, 0);
+                var track = new GameObject("HpTrack").AddComponent<Image>();
+                track.transform.SetParent(footGo.transform, false);
+                track.color = new Color(1f, 1f, 1f, 0.16f);
+                track.raycastTarget = false;
+                SetRect(track.rectTransform, 0, 0, 1, 0, 10, -10, 0, 3.5f, 5, 0);
 
-                var hpTrail = MakeSlicedImage("HpTrail", track.transform, JRPGUiArt.BarFill, JRPGUiArt.CinemaHpTrail);
-                StretchFull(hpTrail.rectTransform, 1, 1, 1, 1);
+                var hpTrail = new GameObject("HpTrail").AddComponent<Image>();
+                hpTrail.transform.SetParent(track.transform, false);
+                hpTrail.color = JRPGUiArt.CinemaHpTrail;
+                hpTrail.raycastTarget = false;
+                StretchFull(hpTrail.rectTransform, 0, 0, 0, 0);
 
-                var hpFill = MakeSlicedImage("HpFill", track.transform, JRPGUiArt.BarFill, HpEnemyRed);
-                StretchFull(hpFill.rectTransform, 1, 1, 1, 1);
+                var hpFill = new GameObject("HpFill").AddComponent<Image>();
+                hpFill.transform.SetParent(track.transform, false);
+                hpFill.color = HpEnemyRed;
+                hpFill.raycastTarget = false;
+                StretchFull(hpFill.rectTransform, 0, 0, 0, 0);
 
-                // Buff Icon Row cleanly anchored above plate (only visible when enemy has active buffs)
+                var capL = new GameObject("CapL").AddComponent<Image>();
+                capL.transform.SetParent(track.transform, false);
+                capL.sprite = JRPGUiArt.BattleHairlineDiamond;
+                capL.raycastTarget = false;
+                SetRect(capL.rectTransform, 0, 0.5f, 0, 0.5f, -3, 0, 7, 7, 0, 0);
+
+                var capR = new GameObject("CapR").AddComponent<Image>();
+                capR.transform.SetParent(track.transform, false);
+                capR.sprite = JRPGUiArt.BattleHairlineDiamond;
+                capR.raycastTarget = false;
+                SetRect(capR.rectTransform, 1, 0.5f, 1, 0.5f, 3, 0, 7, 7, 0, 0);
+
+                // Etched Diamond Buff Row above enemy plate
                 var buffRow = new GameObject("EnemyBuffRow");
                 buffRow.transform.SetParent(footGo.transform, false);
-                var brRt = buffRow.AddComponent<RectTransform>();
-                SetRect(brRt, 0.5f, 1, 0.5f, 1, 0, 0, 150, 22, 0, 24);
-                var brLayout = buffRow.AddComponent<HorizontalLayoutGroup>();
-                brLayout.spacing = 4;
-                brLayout.childAlignment = TextAnchor.MiddleCenter;
-                brLayout.childControlWidth = false;
-                brLayout.childControlHeight = false;
+                SetRect(buffRow.AddComponent<RectTransform>(), 0.5f, 1, 0.5f, 1, 0, 0, 140, 20, 0, 22);
+                var brL = buffRow.AddComponent<HorizontalLayoutGroup>();
+                brL.spacing = 8;
+                brL.childAlignment = TextAnchor.MiddleCenter;
+                brL.childControlWidth = false;
+                brL.childControlHeight = false;
 
-                var atkB = CreateBuffSlot(buffRow.transform, JRPGUiArt.IconBuffAtk, new Color(0.36f, 0.10f, 0.12f, 0.92f));
-                var defB = CreateBuffSlot(buffRow.transform, JRPGUiArt.IconBuffDef, new Color(0.10f, 0.22f, 0.42f, 0.92f));
-                var spdB = CreateBuffSlot(buffRow.transform, JRPGUiArt.IconBuffSpd, new Color(0.08f, 0.30f, 0.24f, 0.92f));
+                var atkB = CreateEtchedBuffSlot(buffRow.transform, JRPGUiArt.BattleBuffDiamondAtk, "攻");
+                var defB = CreateEtchedBuffSlot(buffRow.transform, JRPGUiArt.BattleBuffDiamondDef, "防");
+                var spdB = CreateEtchedBuffSlot(buffRow.transform, JRPGUiArt.BattleBuffDiamondSpd, "速");
 
-                // Overhead Golden Diamond Target Pointer
+                // Overhead Whisper-Fine Astrolabe Target Needle
                 var headGo = new GameObject($"EnemyHeadCursor_{i}");
                 headGo.transform.SetParent(_overlayLayer, false);
                 var headRt = headGo.AddComponent<RectTransform>();
-                headRt.sizeDelta = new Vector2(34, 50);
+                headRt.sizeDelta = new Vector2(28, 48);
                 var curImg = headGo.AddComponent<Image>();
-                curImg.sprite = JRPGUiArt.TargetArrowSprite;
+                curImg.sprite = JRPGUiArt.BattleAstrolabeNeedle;
                 curImg.preserveAspect = true;
                 curImg.raycastTarget = false;
 
@@ -1789,15 +1723,17 @@ namespace RainbowEngine.Unity.UI
                 {
                     Index = i,
                     FootRect = footRt,
-                    PlateBg = plateBg,
+                    MistBg = mistBg,
                     BodyHitRect = bodyRt,
                     HeadCursorRect = headRt,
-                    BossCrown = crownGo,
+                    BossStar = bossStar,
                     NameLabel = nameLbl,
                     HpLabel = hpLbl,
                     HpTrackRect = track.rectTransform,
                     HpTrailFill = hpTrail,
                     HpFill = hpFill,
+                    CapLeft = capL.gameObject,
+                    CapRight = capR.gameObject,
                     BuffRow = buffRow,
                     AtkBuff = atkB,
                     DefBuff = defB,
@@ -1831,15 +1767,30 @@ namespace RainbowEngine.Unity.UI
             int hCount = _session.Heroes.Count;
             if (_partyDockRect != null)
             {
-                float panelW = hCount <= 1 ? 306f : (hCount == 2 ? 598f : (hCount == 3 ? 866f : 1120f));
-                SetRect(_partyDockRect, 1, 0, 1, 0, -32, 0, panelW, 166, 44, 0);
+                float panelW = hCount <= 1 ? 286f : (hCount == 2 ? 556f : (hCount == 3 ? 818f : 1076f));
+                SetRect(_partyDockRect, 1, 0, 1, 0, -RightMarginX, 0, panelW, 154, BottomAxisY, 0);
             }
 
-            float portW = hCount >= 4 ? 86f : 96f;
-            float statsLeft = portW + 18f;
+            float bustW = hCount >= 4 ? 104f : 112f;
+            float statsLeft = hCount >= 4 ? 110f : 118f;
 
             for (int i = 0; i < hCount; i++)
             {
+                if (i > 0)
+                {
+                    var vDiv = new GameObject($"HeroDivider_{i}");
+                    vDiv.transform.SetParent(_partyContainer, false);
+                    var vdImg = vDiv.AddComponent<Image>();
+                    vdImg.sprite = JRPGUiArt.BattleHairlineVertical;
+                    vdImg.color = new Color(1f, 1f, 1f, 0.56f);
+                    vdImg.raycastTarget = false;
+                    var vdLe = vDiv.AddComponent<LayoutElement>();
+                    vdLe.minWidth = 1.5f;
+                    vdLe.preferredWidth = 1.5f;
+                    vdLe.flexibleWidth = 0f;
+                    vdLe.preferredHeight = 112f;
+                }
+
                 int heroIdx = i;
                 var h = _session.Heroes[i];
 
@@ -1849,133 +1800,194 @@ namespace RainbowEngine.Unity.UI
                 var le = slotOuter.AddComponent<LayoutElement>();
                 le.flexibleWidth = 1f;
                 le.minWidth = hCount >= 4 ? 228f : 254f;
-                le.preferredHeight = 152f;
+                le.preferredHeight = 148f;
 
-                // Inner shift container enables crisp upward lift animation on active hero / ally focus
-                var cardGo = new GameObject("CardBody");
-                cardGo.transform.SetParent(slotOuter.transform, false);
-                var cardRt = cardGo.AddComponent<RectTransform>();
-                StretchFull(cardRt, 0, 0, 0, 0);
+                var shiftGo = new GameObject("CardBody");
+                shiftGo.transform.SetParent(slotOuter.transform, false);
+                var shiftRt = shiftGo.AddComponent<RectTransform>();
+                StretchFull(shiftRt, 0, 0, 0, 0);
+                var cardCg = shiftGo.AddComponent<CanvasGroup>();
 
-                var slotFrame = cardGo.AddComponent<Image>();
-                slotFrame.sprite = JRPGUiArt.BattleHeroCardIdle;
-                slotFrame.type = Image.Type.Sliced;
-                slotFrame.color = Color.white;
-
-                var cardBtn = cardGo.AddComponent<Button>();
+                // Transparent full-column touch/click hit surface (ZERO opaque card box!)
+                var hitImg = shiftGo.AddComponent<Image>();
+                hitImg.color = new Color(0f, 0f, 0f, 0.004f);
+                var cardBtn = shiftGo.AddComponent<Button>();
                 cardBtn.transition = Selectable.Transition.None;
                 cardBtn.onClick.AddListener(() => OnHeroCardClicked(heroIdx));
-                AttachPointerHover(cardGo, () => OnHeroCardHovered(heroIdx), null);
+                AttachPointerHover(shiftGo, () => OnHeroCardHovered(heroIdx), null);
 
-                // Overhead Ally Selection Cursor Arrow (visible when focused during Ally Picker)
+                // Soft atmospheric radial aura behind active / low-HP / ally-targeted hero (zero border!)
+                var auraImg = new GameObject("RadialAura").AddComponent<Image>();
+                auraImg.transform.SetParent(shiftGo.transform, false);
+                auraImg.sprite = JRPGUiArt.BattleHeroAuraGold;
+                auraImg.raycastTarget = false;
+                StretchFull(auraImg.rectTransform, 4, 4, 12, 2);
+                auraImg.gameObject.SetActive(false);
+
+                // Whisper-thin top champagne-gold hairline beam on active / ally-focused hero
+                var topBeam = new GameObject("TopGoldBeam").AddComponent<Image>();
+                topBeam.transform.SetParent(shiftGo.transform, false);
+                topBeam.sprite = JRPGUiArt.BattleHairlineCenter;
+                topBeam.raycastTarget = false;
+                SetRect(topBeam.rectTransform, 0, 1, 1, 1, 12, -12, 0, 2f, 0, -10);
+                topBeam.gameObject.SetActive(false);
+
+                // Overhead Astrolabe Needle for Ally Target Picker
                 var allyCur = new GameObject("AllyCursorArrow");
-                allyCur.transform.SetParent(cardGo.transform, false);
+                allyCur.transform.SetParent(shiftGo.transform, false);
                 var acImg = allyCur.AddComponent<Image>();
-                acImg.sprite = JRPGUiArt.TargetArrowSprite;
-                acImg.color = HealText;
+                acImg.sprite = JRPGUiArt.BattleAstrolabeNeedle;
+                acImg.color = ExpJade;
                 acImg.preserveAspect = true;
                 acImg.raycastTarget = false;
-                SetRect(acImg.rectTransform, 0.5f, 1f, 0.5f, 1f, 0, 0, 28, 40, 0, 22);
+                SetRect(acImg.rectTransform, 0.5f, 1f, 0.5f, 1f, 0, 0, 26, 44, 0, 16);
                 allyCur.SetActive(false);
 
-                // Big 512x512 HD Cel Portrait inside sculpted dark well
-                var portWell = new GameObject("PortraitWell").AddComponent<Image>();
-                portWell.transform.SetParent(cardGo.transform, false);
-                portWell.sprite = JRPGUiArt.BattlePortraitBacking;
-                portWell.type = Image.Type.Sliced;
-                portWell.raycastTarget = false;
-                SetRect(portWell.rectTransform, 0, 0.5f, 0, 0.5f, 10, 0, portW, 130, 0, 0);
-                portWell.gameObject.AddComponent<RectMask2D>();
-
+                // Floating 512x512 HD Cel Bust Portrait with GPU bottom alpha-feather (ZERO frame box!)
                 var raw = new GameObject("Portrait").AddComponent<RawImage>();
-                raw.transform.SetParent(portWell.transform, false);
+                raw.transform.SetParent(shiftGo.transform, false);
                 raw.raycastTarget = false;
-                StretchFull(raw.rectTransform, 2, 2, 2, 2);
                 raw.texture = LoadHeroAvatar(h.ActorId, out Rect uvRect, headCrop: false);
                 raw.uvRect = uvRect;
+                if (JRPGUiArt.FeatheredBustMaterial != null) raw.material = JRPGUiArt.FeatheredBustMaterial;
+                SetRect(raw.rectTransform, 0, 0, 0, 0, 4, 0, bustW, 134, 4, 0);
 
-                // Sleek "行动中" crown pill docked on top gold rim of card (100% clear of the 512x512 cel portrait!)
-                var activeTag = MakePillBadge("ActiveTag", cardGo.transform, "行动中", 12, new Color(0.10f, 0.07f, 0.02f, 1f), GoldLight);
-                SetRect(activeTag.rectTransform, 0.5f, 1, 0.5f, 1, 0, 0, 58, 19, 0, 9);
-                activeTag.gameObject.SetActive(false);
+                // Understated double-hairline crimson "阵 亡" editorial badge over downed bust
+                var downGo = new GameObject("DownBadge");
+                downGo.transform.SetParent(shiftGo.transform, false);
+                var dBg = downGo.AddComponent<Image>();
+                dBg.color = new Color(0.06f, 0.03f, 0.04f, 0.74f);
+                dBg.raycastTarget = false;
+                SetRect(dBg.rectTransform, 0, 0, 0, 0, 16, 0, 72, 24, 12, 0);
+                var dTop = new GameObject("TopRule").AddComponent<Image>();
+                dTop.transform.SetParent(downGo.transform, false);
+                dTop.color = new Color(0.88f, 0.42f, 0.38f, 0.78f);
+                dTop.raycastTarget = false;
+                SetRect(dTop.rectTransform, 0, 1, 1, 1, 0, 0, 0, 1, 0, 0);
+                var dBot = new GameObject("BotRule").AddComponent<Image>();
+                dBot.transform.SetParent(downGo.transform, false);
+                dBot.color = new Color(0.88f, 0.42f, 0.38f, 0.78f);
+                dBot.raycastTarget = false;
+                SetRect(dBot.rectTransform, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0);
+                var dTxt = MakeText("Lbl", downGo.transform, "阵 亡", 13, TextAnchor.MiddleCenter, new Color(0.97f, 0.64f, 0.60f, 0.98f), false);
+                StretchFull(dTxt.rectTransform, 2, 2, 0, 0);
+                downGo.SetActive(false);
 
-                // Downed crimson-slate badge across bottom of portrait
-                var downBadge = MakePillBadge("DownBadge", portWell.transform, "阵亡", 13, Color.white, new Color(0.56f, 0.14f, 0.18f, 0.94f));
-                SetRect(downBadge.rectTransform, 0.5f, 0, 0.5f, 0, 0, 0, 56, 22, 6, 0);
-                downBadge.gameObject.SetActive(false);
+                // Touch Anti-Misclick micro-confirm tag
+                var touchConfirm = new GameObject("TouchConfirmBadge");
+                touchConfirm.transform.SetParent(shiftGo.transform, false);
+                var tcBg = touchConfirm.AddComponent<Image>();
+                tcBg.color = new Color(0.05f, 0.14f, 0.12f, 0.88f);
+                tcBg.raycastTarget = false;
+                SetRect(tcBg.rectTransform, 0.5f, 1, 0.5f, 1, 0, 0, 82, 22, 0, 10);
+                var tcTxt = MakeText("Lbl", touchConfirm.transform, "再点确认", 12, TextAnchor.MiddleCenter, ExpJade, false);
+                StretchFull(tcTxt.rectTransform, 4, 4, 0, 0);
+                touchConfirm.SetActive(false);
 
-                // Touch Anti-Misclick confirmation pill (shown on first tap in Touch Ally Picker)
-                var touchConfirm = MakePillBadge("TouchConfirmBadge", cardGo.transform, "再点确认", 13, new Color(0.06f, 0.12f, 0.10f, 1f), HealText);
-                SetRect(touchConfirm.rectTransform, 0.5f, 1, 0.5f, 1, 0, 0, 84, 24, 0, 12);
-                touchConfirm.gameObject.SetActive(false);
+                // Right Stats Column — strict uniform architectural baseline!
+                var actStar = new GameObject("ActiveStar");
+                actStar.transform.SetParent(shiftGo.transform, false);
+                var asImg = actStar.AddComponent<Image>();
+                asImg.sprite = JRPGUiArt.BattleCursorStar4;
+                asImg.raycastTarget = false;
+                SetRect(asImg.rectTransform, 0, 1, 0, 1, statsLeft - 1f, 0, 13, 13, 0, -29);
+                actStar.SetActive(false);
 
-                // Right Stats Column: Name + Lv / HP / MP / Buff Icons!
-                int lv = h.SourceHero != null ? h.SourceHero.Level : 1;
-                var nameTxt = MakeText("Name", cardGo.transform, h.Name, hCount >= 4 ? 19 : 21, TextAnchor.MiddleLeft, TextWarm, false, bestFit: true, minBestFit: 14);
+                var nameTxt = MakeText("Name", shiftGo.transform, h.Name, 19, TextAnchor.MiddleLeft, IvoryMain, false, bestFit: true, minBestFit: 14);
                 AddShadow(nameTxt.gameObject);
-                SetRect(nameTxt.rectTransform, 0, 1, 1, 1, statsLeft, -62, 0, 26, 0, -10);
+                SetRect(nameTxt.rectTransform, 0, 1, 1, 1, statsLeft, -56, 0, 26, 0, -22);
 
-                var lvTxt = MakeText("Lv", cardGo.transform, $"Lv.{lv}", 14, TextAnchor.MiddleRight, GoldMid, false);
+                int lv = h.SourceHero != null ? h.SourceHero.Level : 1;
+                var lvTxt = MakeText("Lv", shiftGo.transform, $"Lv.{lv}", 13, TextAnchor.MiddleRight, GoldSub, false);
                 AddShadow(lvTxt.gameObject);
-                SetRect(lvTxt.rectTransform, 1, 1, 1, 1, -12, 0, 56, 24, 0, -11);
+                SetRect(lvTxt.rectTransform, 1, 1, 1, 1, -14, 0, 52, 22, 0, -24);
 
-                // HP Row
-                var hpKey = MakeText("HpKey", cardGo.transform, "HP", 13, TextAnchor.MiddleLeft, GoldLight, false);
-                SetRect(hpKey.rectTransform, 0, 1, 0, 1, statsLeft, 0, 30, 20, 0, -40);
-                var hpVal = MakeText("HpVal", cardGo.transform, $"{h.Hp}/{h.MaxHp}", 16, TextAnchor.MiddleRight, TextWarm, false, bestFit: true, minBestFit: 12);
+                // HP Row (razor-thin 3.5px bar + diamond endcap!)
+                var hpKey = MakeText("HpKey", shiftGo.transform, "HP", 11, TextAnchor.MiddleLeft, GoldSub, false);
+                SetRect(hpKey.rectTransform, 0, 1, 0, 1, statsLeft, 0, 28, 18, 0, -54);
+                var hpVal = MakeText("HpVal", shiftGo.transform, $"{h.Hp} / {h.MaxHp}", 15, TextAnchor.MiddleRight, IvoryMain, false, bestFit: true, minBestFit: 12);
                 AddShadow(hpVal.gameObject);
-                SetRect(hpVal.rectTransform, 0, 1, 1, 1, statsLeft + 28f, -12, 0, 20, 0, -40);
+                SetRect(hpVal.rectTransform, 0, 1, 1, 1, statsLeft + 24f, -14, 0, 19, 0, -53);
 
-                var hpTrack = MakeSlicedImage("HpTrack", cardGo.transform, JRPGUiArt.BarTrack, JRPGUiArt.ClassicHpTrack);
-                SetRect(hpTrack.rectTransform, 0, 1, 1, 1, statsLeft, -12, 0, 9, 0, -63);
-                var hpTrail = MakeSlicedImage("HpTrail", hpTrack.transform, JRPGUiArt.BarFill, JRPGUiArt.CinemaHpTrail);
-                StretchFull(hpTrail.rectTransform, 1, 1, 1, 1);
-                var hpFill = MakeSlicedImage("HpFill", hpTrack.transform, JRPGUiArt.BarFill, JRPGUiArt.CinemaHpHealthy);
-                StretchFull(hpFill.rectTransform, 1, 1, 1, 1);
+                var hpTrack = new GameObject("HpTrack").AddComponent<Image>();
+                hpTrack.transform.SetParent(shiftGo.transform, false);
+                hpTrack.color = new Color(0.96f, 0.94f, 0.89f, 0.14f);
+                hpTrack.raycastTarget = false;
+                SetRect(hpTrack.rectTransform, 0, 1, 1, 1, statsLeft, -14, 0, 3.5f, 0, -76);
 
-                // MP Row
-                var mpKey = MakeText("MpKey", cardGo.transform, "MP", 13, TextAnchor.MiddleLeft, CyanLabel, false);
-                SetRect(mpKey.rectTransform, 0, 1, 0, 1, statsLeft, 0, 30, 20, 0, -78);
-                var mpVal = MakeText("MpVal", cardGo.transform, $"{h.Mp}/{h.MaxMp}", 16, TextAnchor.MiddleRight, TextWarm, false, bestFit: true, minBestFit: 12);
+                var hpTrail = new GameObject("HpTrail").AddComponent<Image>();
+                hpTrail.transform.SetParent(hpTrack.transform, false);
+                hpTrail.color = JRPGUiArt.CinemaHpTrail;
+                hpTrail.raycastTarget = false;
+                StretchFull(hpTrail.rectTransform, 0, 0, 0, 0);
+
+                var hpFill = new GameObject("HpFill").AddComponent<Image>();
+                hpFill.transform.SetParent(hpTrack.transform, false);
+                hpFill.color = HpGold;
+                hpFill.raycastTarget = false;
+                StretchFull(hpFill.rectTransform, 0, 0, 0, 0);
+
+                var hpCap = new GameObject("HpCap").AddComponent<Image>();
+                hpCap.transform.SetParent(hpFill.transform, false);
+                hpCap.sprite = JRPGUiArt.BattleHairlineDiamond;
+                hpCap.color = new Color(1f, 0.97f, 0.88f, 1f);
+                hpCap.raycastTarget = false;
+                SetRect(hpCap.rectTransform, 1, 0.5f, 1, 0.5f, 0, 0, 6, 6, 0, 0);
+
+                // MP Row (razor-thin 3.5px cerulean bar!)
+                var mpKey = MakeText("MpKey", shiftGo.transform, "MP", 11, TextAnchor.MiddleLeft, new Color(0.56f, 0.78f, 0.89f, 0.82f), false);
+                SetRect(mpKey.rectTransform, 0, 1, 0, 1, statsLeft, 0, 28, 18, 0, -88);
+                var mpVal = MakeText("MpVal", shiftGo.transform, $"{h.Mp} / {h.MaxMp}", 15, TextAnchor.MiddleRight, IvoryMain, false, bestFit: true, minBestFit: 12);
                 AddShadow(mpVal.gameObject);
-                SetRect(mpVal.rectTransform, 0, 1, 1, 1, statsLeft + 28f, -12, 0, 20, 0, -78);
+                SetRect(mpVal.rectTransform, 0, 1, 1, 1, statsLeft + 24f, -14, 0, 19, 0, -87);
 
-                var mpTrack = MakeSlicedImage("MpTrack", cardGo.transform, JRPGUiArt.BarTrack, JRPGUiArt.ClassicMpTrack);
-                SetRect(mpTrack.rectTransform, 0, 1, 1, 1, statsLeft, -12, 0, 8, 0, -101);
-                var mpFill = MakeSlicedImage("MpFill", mpTrack.transform, JRPGUiArt.BarFill, JRPGUiArt.CinemaMpFill);
-                StretchFull(mpFill.rectTransform, 1, 1, 1, 1);
+                var mpTrack = new GameObject("MpTrack").AddComponent<Image>();
+                mpTrack.transform.SetParent(shiftGo.transform, false);
+                mpTrack.color = new Color(0.96f, 0.94f, 0.89f, 0.14f);
+                mpTrack.raycastTarget = false;
+                SetRect(mpTrack.rectTransform, 0, 1, 1, 1, statsLeft, -14, 0, 3.5f, 0, -110);
 
-                // Dedicated Buff Icon Row (⚔️ 攻N / 🛡️ 防N / ⚡ 速N)
+                var mpFill = new GameObject("MpFill").AddComponent<Image>();
+                mpFill.transform.SetParent(mpTrack.transform, false);
+                mpFill.color = MpCerulean;
+                mpFill.raycastTarget = false;
+                StretchFull(mpFill.rectTransform, 0, 0, 0, 0);
+
+                // Etched Diamond Buff Micro-Emblems Row
                 var buffRow = new GameObject("BuffRow");
-                buffRow.transform.SetParent(cardGo.transform, false);
-                SetRect(buffRow.AddComponent<RectTransform>(), 0, 0, 1, 0, statsLeft, -10, 0, 24, 10, 0);
+                buffRow.transform.SetParent(shiftGo.transform, false);
+                SetRect(buffRow.AddComponent<RectTransform>(), 0, 0, 1, 0, statsLeft, -10, 0, 26, 4, 0);
                 var brL = buffRow.AddComponent<HorizontalLayoutGroup>();
-                brL.spacing = 5;
+                brL.spacing = 12;
                 brL.childAlignment = TextAnchor.MiddleLeft;
                 brL.childControlWidth = false;
                 brL.childControlHeight = false;
+                brL.childForceExpandWidth = false;
+                brL.childForceExpandHeight = false;
 
-                var atkB = CreateBuffSlot(buffRow.transform, JRPGUiArt.IconBuffAtk, new Color(0.38f, 0.11f, 0.13f, 0.94f));
-                var defB = CreateBuffSlot(buffRow.transform, JRPGUiArt.IconBuffDef, new Color(0.11f, 0.24f, 0.44f, 0.94f));
-                var spdB = CreateBuffSlot(buffRow.transform, JRPGUiArt.IconBuffSpd, new Color(0.08f, 0.30f, 0.24f, 0.94f));
+                var atkB = CreateEtchedBuffSlot(buffRow.transform, JRPGUiArt.BattleBuffDiamondAtk, "攻");
+                var defB = CreateEtchedBuffSlot(buffRow.transform, JRPGUiArt.BattleBuffDiamondDef, "防");
+                var spdB = CreateEtchedBuffSlot(buffRow.transform, JRPGUiArt.BattleBuffDiamondSpd, "速");
 
                 float initHpR = h.MaxHp > 0 ? Mathf.Clamp01((float)h.Hp / h.MaxHp) : 0f;
                 var hc = new HeroCard
                 {
                     Index = i,
                     RootRect = outerRt,
-                    CardShiftRect = cardRt,
-                    SlotFrame = slotFrame,
+                    ShiftRect = shiftRt,
+                    CardCg = cardCg,
+                    TopBeam = topBeam,
+                    RadialAura = auraImg,
                     PortraitRaw = raw,
-                    PortraitWell = portWell,
-                    ActiveTag = activeTag.gameObject,
-                    DownBadge = downBadge.gameObject,
-                    TouchConfirmBadge = touchConfirm.gameObject,
+                    ActiveStar = actStar,
+                    DownBadge = downGo,
+                    TouchConfirmBadge = touchConfirm,
                     AllyCursorArrow = allyCur,
                     NameText = nameTxt,
                     LevelText = lvTxt,
                     HpTrailFill = hpTrail,
                     HpFill = hpFill,
+                    HpEndCap = hpCap.rectTransform,
                     HpValueText = hpVal,
                     MpFill = mpFill,
                     MpValueText = mpVal,
@@ -2013,13 +2025,8 @@ namespace RainbowEngine.Unity.UI
             if (!_pickingAlly || _session == null || heroIdx < 0 || heroIdx >= _session.Heroes.Count) return;
             var h = _session.Heroes[heroIdx];
             bool eligible = _allyDeadOnly ? !h.IsAlive : h.IsAlive;
-            if (!eligible)
-            {
-                OnUiCancelFeedback?.Invoke();
-                return;
-            }
+            if (!eligible) { OnUiCancelFeedback?.Invoke(); return; }
 
-            // On Touch devices, first tap selects & previews the ally card (anti-misclick!), second tap confirms!
             if (ActiveInputMode == BattleInputMode.Touch && _touchPendingAllyIdx != heroIdx)
             {
                 _focusedAllyIdx = heroIdx;
@@ -2029,7 +2036,6 @@ namespace RainbowEngine.Unity.UI
                 OnUiCursorMoved?.Invoke();
                 return;
             }
-
             ConfirmAllySelection(heroIdx);
         }
 
@@ -2038,11 +2044,7 @@ namespace RainbowEngine.Unity.UI
             if (!_pickingAlly || _session == null || heroIdx < 0 || heroIdx >= _session.Heroes.Count) return;
             var h = _session.Heroes[heroIdx];
             bool eligible = _allyDeadOnly ? !h.IsAlive : h.IsAlive;
-            if (!eligible)
-            {
-                OnUiCancelFeedback?.Invoke();
-                return;
-            }
+            if (!eligible) { OnUiCancelFeedback?.Invoke(); return; }
 
             if (_activeHeroIdx >= 0 && _activeHeroIdx < _session.Heroes.Count)
                 _cursorMemory?.RecordAllyTarget(_session.Heroes[_activeHeroIdx].ActorId, heroIdx);
@@ -2076,24 +2078,18 @@ namespace RainbowEngine.Unity.UI
                 if (sk == null) continue;
                 int rowIdx = idx++;
                 string scope = sk.ResolveTargetScope();
-                string kind = sk.ResolveEffectKind();
-
                 bool canAfford = hero.Mp >= sk.MpCost;
                 bool hasTarget = scope != "DeadAlly" || anyDeadAlly;
                 bool enabled = canAfford && hasTarget;
-                string disabledReason = !canAfford
-                    ? $"MP 不足（需要 {sk.MpCost} / 当前 {hero.Mp}）"
+                string disabledReason = !canAfford ? $"魔力不足（需 {sk.MpCost} / 余 {hero.Mp}）"
                     : (!hasTarget ? "当前没有阵亡的队友" : "");
 
-                string rightPill = !canAfford ? $"{sk.MpCost} MP"
-                    : (!hasTarget ? "无倒地" : $"{sk.MpCost} MP");
-                Sprite icon = kind == "Revive" ? JRPGUiArt.IconSparkleStar
-                    : (sk.IsSupportSkill() ? JRPGUiArt.IconPotion : JRPGUiArt.IconMagicBook);
-
+                string rightMeta = !canAfford ? "魔力不足" : (!hasTarget ? "无倒地" : $"{sk.MpCost} MP");
                 var entry = BuildDrawerRow(
                     $"Skill_{sid}", _skillListContainer, rowIdx, sid, isSkill: true,
-                    sk.Name, rightPill, enabled, disabledReason,
-                    FormatScopeLabel(scope), $"{sk.MpCost} MP", BuildEffectSummary(sk), scope, icon,
+                    sk.Name, rightMeta, enabled, disabledReason,
+                    FormatScopeLabel(scope), "魔力消耗", $"{sk.MpCost} MP（余 {hero.Mp}）",
+                    BuildEffectSummary(sk), BuildFlavorDesc(sk),
                     () =>
                     {
                         _drawerCursorIdx = rowIdx;
@@ -2113,8 +2109,8 @@ namespace RainbowEngine.Unity.UI
 
             if (_skillRows.Count == 0)
             {
-                var empty = MakeText("NoSkill", _skillListContainer, "当前等级尚未习得魔法", 17, TextAnchor.MiddleCenter, TextMuted, false);
-                empty.gameObject.AddComponent<LayoutElement>().preferredHeight = 48;
+                var empty = MakeText("NoSkill", _skillListContainer, "尚未习得魔法", 17, TextAnchor.MiddleLeft, IvoryMuted, false);
+                empty.gameObject.AddComponent<LayoutElement>().preferredHeight = 44;
             }
         }
 
@@ -2144,12 +2140,13 @@ namespace RainbowEngine.Unity.UI
                     bool hasTarget = scope != "DeadAlly" || anyDeadAlly;
                     bool enabled = hasTarget;
                     string disabledReason = !hasTarget ? "当前没有阵亡的队友" : "";
-                    string rightPill = !hasTarget ? "无倒地" : $"×{count}";
+                    string rightMeta = !hasTarget ? "无倒地" : $"×{count}";
 
                     var entry = BuildDrawerRow(
                         $"Item_{itemId}", _itemListContainer, rowIdx, itemId, isSkill: false,
-                        item.Name, rightPill, enabled, disabledReason,
-                        FormatScopeLabel(scope), $"库存 ×{count}", BuildEffectSummary(item), scope, JRPGUiArt.IconPotion,
+                        item.Name, rightMeta, enabled, disabledReason,
+                        FormatScopeLabel(scope), "当前库存", $"剩余 {count} 件",
+                        BuildEffectSummary(item), BuildFlavorDesc(item),
                         () =>
                         {
                             _drawerCursorIdx = rowIdx;
@@ -2170,55 +2167,54 @@ namespace RainbowEngine.Unity.UI
 
             if (_itemRows.Count == 0)
             {
-                var empty = MakeText("NoItem", _itemListContainer, "背包中暂无战斗消耗品", 17, TextAnchor.MiddleCenter, TextMuted, false);
-                empty.gameObject.AddComponent<LayoutElement>().preferredHeight = 48;
+                var empty = MakeText("NoItem", _itemListContainer, "背包中暂无战斗消耗品", 17, TextAnchor.MiddleLeft, IvoryMuted, false);
+                empty.gameObject.AddComponent<LayoutElement>().preferredHeight = 44;
             }
         }
 
         private DrawerRowEntry BuildDrawerRow(
             string goName, Transform parent, int rowIdx, int entityId, bool isSkill,
-            string title, string rightPill, bool enabled, string disabledReason,
-            string scopeLabel, string costLabel, string effectSummary, string rawScope,
-            Sprite icon, Action onClick, Action onHover)
+            string title, string rightMeta, bool enabled, string disabledReason,
+            string scopeLabel, string costKey, string costVal, string effectSummary, string flavorDesc,
+            Action onClick, Action onHover)
         {
             var go = new GameObject(goName);
             go.transform.SetParent(parent, false);
             var rt = go.AddComponent<RectTransform>();
             var le = go.AddComponent<LayoutElement>();
-            le.preferredHeight = 48f; // ≥44-56px comfortable touch hit area!
+            le.preferredHeight = 44f;
 
-            var bg = go.AddComponent<Image>();
-            bg.sprite = JRPGUiArt.BattleCommandGlow;
-            bg.color = new Color(1f, 1f, 1f, 0.01f);
-
+            var hitImg = go.AddComponent<Image>();
+            hitImg.color = new Color(0f, 0f, 0f, 0.004f);
             var btn = go.AddComponent<Button>();
             btn.transition = Selectable.Transition.None;
             btn.onClick.AddListener(() => onClick?.Invoke());
             AttachPointerHover(go, onHover, null);
 
-            var cur = new GameObject("Cursor").AddComponent<Image>();
-            cur.transform.SetParent(go.transform, false);
-            cur.sprite = JRPGUiArt.GoldCursorDiamond;
-            cur.raycastTarget = false;
-            SetRect(cur.rectTransform, 0, 0.5f, 0, 0.5f, 6, 0, 16, 16, 0, 0);
-            cur.gameObject.SetActive(false);
+            // Option #4 Crisp 4-Point Gold Star Cursor in left gutter (x = -24px inside padded viewport!)
+            var star = new GameObject("CursorStar").AddComponent<Image>();
+            star.transform.SetParent(go.transform, false);
+            star.sprite = JRPGUiArt.BattleCursorStar4;
+            star.raycastTarget = false;
+            SetRect(star.rectTransform, 0, 0.5f, 0, 0.5f, 2, 0, 17, 17, 0, 0);
+            star.gameObject.SetActive(false);
 
-            var ic = new GameObject("Icon").AddComponent<Image>();
-            ic.transform.SetParent(go.transform, false);
-            ic.sprite = icon;
-            ic.preserveAspect = true;
-            ic.raycastTarget = false;
-            ic.color = enabled ? Color.white : new Color(0.55f, 0.58f, 0.65f, 0.72f);
-            SetRect(ic.rectTransform, 0, 0.5f, 0, 0.5f, 26, 0, 22, 22, 0, 0);
-
-            var lbl = MakeText("Label", go.transform, title, 18, TextAnchor.MiddleLeft, enabled ? TextWarm : new Color(0.56f, 0.60f, 0.68f, 0.85f), false, bestFit: true, minBestFit: 13);
+            // Text strictly aligned at x = 26 (matches viewport offset -26 -> exact LeftAxisX = 76px!)
+            var lbl = MakeText("Label", go.transform, title, 19, TextAnchor.MiddleLeft, enabled ? IvoryIdle : SlateDown, false, bestFit: true, minBestFit: 13);
             AddShadow(lbl.gameObject);
-            StretchFull(lbl.rectTransform, 56, 98, 0, 2);
+            StretchFull(lbl.rectTransform, 26, 78, 0, 2);
 
-            var pillBg = MakePillBadge("RightPill", go.transform, rightPill, 14,
-                enabled ? (isSkill ? CyanLabel : GoldLight) : DangerText,
-                enabled ? new Color(0.08f, 0.14f, 0.26f, 0.88f) : new Color(0.28f, 0.09f, 0.12f, 0.88f));
-            SetRect(pillBg.rectTransform, 1, 0.5f, 1, 0.5f, -8, 0, 82, 28, 0, 0);
+            var metaTxt = MakeText("RightMeta", go.transform, rightMeta, 14, TextAnchor.MiddleRight,
+                enabled ? (isSkill ? MpCerulean : GoldSub) : CoralDisabled, false);
+            AddShadow(metaTxt.gameObject);
+            SetRect(metaTxt.rectTransform, 1, 0.5f, 1, 0.5f, 0, 0, 76, 24, 0, 0);
+
+            var ul = new GameObject("Underline").AddComponent<Image>();
+            ul.transform.SetParent(go.transform, false);
+            ul.sprite = JRPGUiArt.BattleHairlineFadeRight;
+            ul.raycastTarget = false;
+            SetRect(ul.rectTransform, 0, 0, 1, 0, 26, 0, 0, 1.8f, 2, 0);
+            ul.gameObject.SetActive(false);
 
             return new DrawerRowEntry
             {
@@ -2228,16 +2224,16 @@ namespace RainbowEngine.Unity.UI
                 Enabled = enabled,
                 Name = title,
                 ScopeLabel = scopeLabel,
-                CostLabel = costLabel,
+                CostKey = costKey,
+                CostVal = costVal,
                 EffectSummary = effectSummary,
+                FlavorDesc = flavorDesc,
                 DisabledReason = disabledReason,
-                RawScope = rawScope,
                 Button = btn,
-                Bg = bg,
-                Cursor = cur.gameObject,
+                Underline = ul,
+                CursorStar = star.gameObject,
                 Label = lbl,
-                RightPillBg = pillBg,
-                RightPillText = pillBg.GetComponentInChildren<Text>(),
+                RightMetaText = metaTxt,
                 Rect = rt,
             };
         }
@@ -2248,24 +2244,12 @@ namespace RainbowEngine.Unity.UI
             {
                 var r = _mainCmdRows[i];
                 bool focused = i == _mainCursorIdx;
-                if (r.Bg != null) r.Bg.color = focused ? Color.white : new Color(1f, 1f, 1f, 0.01f);
-                if (r.Cursor != null) r.Cursor.SetActive(focused);
+                if (r.CursorStar != null) r.CursorStar.SetActive(focused);
+                if (r.Underline != null) r.Underline.gameObject.SetActive(focused);
                 if (r.Label != null)
                 {
-                    r.Label.color = !r.Enabled
-                        ? new Color(0.54f, 0.58f, 0.66f, 0.78f)
-                        : (focused ? GoldLight : TextWarm);
+                    r.Label.color = !r.Enabled ? SlateDown : (focused ? GoldFocus : IvoryIdle);
                 }
-            }
-
-            // Show floating detail strip on Main Deck only when Run is disabled & focused so normal Attack view stays super clean
-            if (_mainCursorIdx >= 0 && _mainCursorIdx < _mainCmdRows.Count && !_mainCmdRows[_mainCursorIdx].Enabled)
-            {
-                ShowDetailStrip(_mainCmdRows[_mainCursorIdx].Label.text, "受限", "", "", _mainCmdRows[_mainCursorIdx].DisabledReason);
-            }
-            else if (_detailStrip != null && !IsSkillDrawerOpen && !IsItemDrawerOpen)
-            {
-                _detailStrip.SetActive(false);
             }
         }
 
@@ -2273,22 +2257,43 @@ namespace RainbowEngine.Unity.UI
         {
             if (rows == null || rows.Count == 0)
             {
-                if (_detailStrip != null) _detailStrip.SetActive(false);
+                if (_detailCol != null) _detailCol.SetActive(false);
                 return;
             }
+            if (_detailCol != null) _detailCol.SetActive(true);
             _drawerCursorIdx = Mathf.Clamp(_drawerCursorIdx, 0, rows.Count - 1);
+
             for (int i = 0; i < rows.Count; i++)
             {
                 var r = rows[i];
                 bool focused = i == _drawerCursorIdx;
-                if (r.Bg != null) r.Bg.color = focused ? (r.Enabled ? Color.white : new Color(0.85f, 0.45f, 0.48f, 0.52f)) : new Color(1f, 1f, 1f, 0.01f);
-                if (r.Cursor != null) r.Cursor.SetActive(focused);
+                if (r.CursorStar != null) r.CursorStar.SetActive(focused);
+                if (r.Underline != null)
+                {
+                    r.Underline.gameObject.SetActive(focused);
+                    r.Underline.color = r.Enabled ? Color.white : CoralDisabled;
+                }
                 if (r.Label != null)
-                    r.Label.color = !r.Enabled ? new Color(0.58f, 0.62f, 0.70f, 0.85f) : (focused ? GoldLight : TextWarm);
+                    r.Label.color = !r.Enabled ? SlateDown : (focused ? GoldFocus : IvoryIdle);
             }
 
             var sel = rows[_drawerCursorIdx];
-            ShowDetailStrip(sel.Name, sel.ScopeLabel, sel.CostLabel, sel.EffectSummary, sel.Enabled ? "" : sel.DisabledReason);
+            if (_detailTitleText != null) _detailTitleText.text = sel.Name;
+            if (_detailScopeText != null) _detailScopeText.text = sel.ScopeLabel;
+            if (_detailEffectKeyText != null) _detailEffectKeyText.text = sel.Enabled ? (sel.IsSkill ? "技能效果" : "物品效果") : "状态提示";
+            if (_detailEffectValText != null)
+            {
+                _detailEffectValText.text = sel.Enabled ? sel.EffectSummary : sel.DisabledReason;
+                _detailEffectValText.color = sel.Enabled ? ExpJade : CoralDisabled;
+            }
+            if (_detailCostKeyText != null) _detailCostKeyText.text = sel.CostKey;
+            if (_detailCostValText != null)
+            {
+                _detailCostValText.text = sel.CostVal;
+                _detailCostValText.color = sel.IsSkill ? MpCerulean : GoldFocus;
+            }
+            if (_detailDescText != null) _detailDescText.text = sel.FlavorDesc;
+
             ScrollDrawerToFocusedRow(sr, rows.Count, _drawerCursorIdx);
         }
 
@@ -2298,68 +2303,35 @@ namespace RainbowEngine.Unity.UI
             if (sr.content != null) LayoutRebuilder.ForceRebuildLayoutImmediate(sr.content);
             float contentH = sr.content != null ? sr.content.rect.height : 0f;
             float vpH = sr.viewport != null ? sr.viewport.rect.height : 0f;
-            if (contentH <= vpH + 2f)
-            {
-                sr.verticalNormalizedPosition = 1f;
-                return;
-            }
-            float rowPitch = 53f; // 48 height + 5 spacing
+            if (contentH <= vpH + 2f) { sr.verticalNormalizedPosition = 1f; return; }
+            float rowPitch = 46f;
             float itemTop = focusedIdx * rowPitch;
-            float itemBot = itemTop + 48f;
+            float itemBot = itemTop + 44f;
             float scrollRange = contentH - vpH;
-            float currentScrollY = (1f - sr.verticalNormalizedPosition) * scrollRange;
-            if (itemTop < currentScrollY + 4f)
-            {
-                float targetY = Mathf.Max(0f, itemTop - 4f);
-                sr.verticalNormalizedPosition = 1f - Mathf.Clamp01(targetY / scrollRange);
-            }
-            else if (itemBot > currentScrollY + vpH - 4f)
-            {
-                float targetY = Mathf.Min(scrollRange, itemBot - vpH + 4f);
-                sr.verticalNormalizedPosition = 1f - Mathf.Clamp01(targetY / scrollRange);
-            }
+            float curY = (1f - sr.verticalNormalizedPosition) * scrollRange;
+            if (itemTop < curY + 4f)
+                sr.verticalNormalizedPosition = 1f - Mathf.Clamp01(Mathf.Max(0f, itemTop - 4f) / scrollRange);
+            else if (itemBot > curY + vpH - 4f)
+                sr.verticalNormalizedPosition = 1f - Mathf.Clamp01(Mathf.Min(scrollRange, itemBot - vpH + 4f) / scrollRange);
         }
 
-        private void ShowDetailStrip(string title, string scopeTag, string costTag, string effectSummary, string disabledReason)
+        private static string FormatScopeLabel(string scope) => scope switch
         {
-            if (_detailStrip == null) return;
-            _detailStrip.SetActive(true);
-            if (_detailTitleText != null) _detailTitleText.text = title;
-            if (_detailScopeBadge != null) _detailScopeBadge.SetActive(!string.IsNullOrEmpty(scopeTag));
-            if (_detailScopeText != null) _detailScopeText.text = scopeTag;
-            if (_detailCostBadge != null) _detailCostBadge.SetActive(!string.IsNullOrEmpty(costTag));
-            if (_detailCostText != null) _detailCostText.text = costTag;
-            if (_detailDescText != null)
-            {
-                bool hasErr = !string.IsNullOrEmpty(disabledReason);
-                _detailDescText.text = hasErr ? $"⚠ {disabledReason}" : effectSummary;
-                _detailDescText.color = hasErr ? DangerText : TextWarm;
-            }
-        }
-
-        private static string FormatScopeLabel(string scope)
-        {
-            return scope switch
-            {
-                "SingleEnemy" => "单体敌方",
-                "AllEnemies" => "全体敌方",
-                "SingleAlly" => "单体队友",
-                "AllAllies" => "全体队友",
-                "DeadAlly" => "阵亡队友",
-                "Self" => "自身",
-                _ => "单体敌方",
-            };
-        }
+            "SingleEnemy" => "单体敌方",
+            "AllEnemies" => "全体敌方",
+            "SingleAlly" => "单体队友",
+            "AllAllies" => "全体队友",
+            "DeadAlly" => "阵亡队友",
+            "Self" => "自身",
+            _ => "单体敌方",
+        };
 
         private static string BuildEffectSummary(ItemDef def)
         {
             if (def == null) return "";
             string kind = def.ResolveEffectKind();
             var parts = new List<string>();
-            if (kind == "Revive")
-            {
-                parts.Add("复活阵亡队友并恢复体力");
-            }
+            if (kind == "Revive") parts.Add("复活阵亡队友");
             else if (kind == "BuffAtk")
             {
                 parts.Add(def.BuffFlatBonus > 0 ? $"攻击 +{def.BuffFlatBonus}" : "提升攻击力");
@@ -2377,25 +2349,34 @@ namespace RainbowEngine.Unity.UI
             }
             else if (kind == "Heal")
             {
-                if (def.HpRestore > 0) parts.Add($"回复 {def.HpRestore} HP");
-                else if (def.Power > 0) parts.Add($"回复约 {def.Power} HP");
-                if (def.MpRestore > 0) parts.Add($"回复 {def.MpRestore} MP");
+                if (def.HpRestore > 0) parts.Add($"回复 {def.HpRestore} 生命");
+                else if (def.Power > 0) parts.Add($"回复约 {def.Power} 生命");
+                if (def.MpRestore > 0) parts.Add($"回复 {def.MpRestore} 魔力");
                 if (parts.Count == 0) parts.Add("恢复生命值");
             }
             else
             {
                 int pwr = Mathf.Abs(def.Power);
                 if (pwr > 0) parts.Add($"威力 {pwr}");
-                parts.Add(def.ResolveTargetScope() == "AllEnemies" ? "全体魔法打击" : "强力单体魔法");
+                parts.Add(def.ResolveTargetScope() == "AllEnemies" ? "全体魔法打击" : "单体魔法打击");
             }
+            return string.Join(" · ", parts);
+        }
 
-            if (def.HpRestore > 0 && kind != "Heal" && kind != "Revive") parts.Add($"+{def.HpRestore} HP");
-            if (def.MpRestore > 0 && kind != "Heal") parts.Add($"+{def.MpRestore} MP");
-
-            string summary = string.Join(" · ", parts);
-            if (!string.IsNullOrEmpty(def.Desc) && def.Desc.Length <= 26 && !summary.Contains(def.Desc))
-                return $"{summary}（{def.Desc}）";
-            return summary;
+        private static string BuildFlavorDesc(ItemDef def)
+        {
+            if (def == null) return "";
+            if (!string.IsNullOrEmpty(def.Desc)) return def.Desc;
+            string kind = def.ResolveEffectKind();
+            return kind switch
+            {
+                "Revive" => "以神圣光辉唤醒倒下的同伴并令其重返战阵。",
+                "BuffAtk" => "凝聚战意祝福，显著强化同伴的物理打击威力。",
+                "BuffDef" => "构筑坚韧护壁，减轻敌方猛攻带来的创伤。",
+                "BuffSpd" => "借风之律动加快身法，抢占行动先机。",
+                "Heal" => "柔和的治愈光流抚平伤痕，稳固战线。",
+                _ => "唤起元素魔力直击敌阵要害。",
+            };
         }
 
         private void RefreshHeroCardBars(HeroCard hc, Combatant h, bool snapTrail)
@@ -2406,25 +2387,30 @@ namespace RainbowEngine.Unity.UI
 
             hc.HpFill.rectTransform.anchorMax = new Vector2(hpRatio, 1f);
             hc.HpTrailFill.rectTransform.anchorMax = new Vector2(hc.TrailHpRatio, 1f);
+            if (hc.HpEndCap != null) hc.HpEndCap.gameObject.SetActive(hpRatio > 0.02f);
+
             hc.IsDown = hc.DisplayedHp <= 0;
             hc.IsDanger = !hc.IsDown && hpRatio < 0.28f;
 
-            hc.HpFill.color = hc.IsDanger ? JRPGUiArt.CinemaHpDanger : JRPGUiArt.CinemaHpHealthy;
-            hc.HpValueText.text = $"{hc.DisplayedHp}/{h.MaxHp}";
-            hc.HpValueText.color = hc.IsDown ? TextMuted : (hc.IsDanger ? DangerText : TextWarm);
+            hc.HpFill.color = hc.IsDanger ? HpDanger : HpGold;
+            hc.HpValueText.text = $"{hc.DisplayedHp} / {h.MaxHp}";
+            hc.HpValueText.color = hc.IsDown ? SlateDown : (hc.IsDanger ? HpDanger : IvoryMain);
 
             float mpRatio = h.MaxMp > 0 ? Mathf.Clamp01((float)hc.DisplayedMp / h.MaxMp) : 0f;
             hc.MpFill.rectTransform.anchorMax = new Vector2(mpRatio, 1f);
-            hc.MpValueText.text = $"{hc.DisplayedMp}/{h.MaxMp}";
+            hc.MpValueText.text = $"{hc.DisplayedMp} / {h.MaxMp}";
+            hc.MpValueText.color = hc.IsDown ? SlateDown : IvoryMain;
 
             int lv = h.SourceHero != null ? h.SourceHero.Level : 1;
             hc.LevelText.text = $"Lv.{lv}";
             if (hc.DownBadge != null) hc.DownBadge.SetActive(hc.IsDown);
             if (hc.PortraitRaw != null)
             {
-                hc.PortraitRaw.color = hc.IsDown
-                    ? new Color(0.42f, 0.45f, 0.54f, 0.80f)
-                    : Color.white;
+                if (hc.IsDown && JRPGUiArt.FeatheredBustDownMaterial != null)
+                    hc.PortraitRaw.material = JRPGUiArt.FeatheredBustDownMaterial;
+                else if (JRPGUiArt.FeatheredBustMaterial != null)
+                    hc.PortraitRaw.material = JRPGUiArt.FeatheredBustMaterial;
+                hc.PortraitRaw.color = hc.IsDown ? new Color(0.62f, 0.64f, 0.68f, 0.90f) : Color.white;
             }
 
             UpdateBuffSlot(hc.AtkBuff, h.IsAlive ? h.AtkBuffTurns : 0);
@@ -2441,7 +2427,7 @@ namespace RainbowEngine.Unity.UI
 
             ep.HpFill.rectTransform.anchorMax = new Vector2(hpRatio, 1f);
             ep.HpTrailFill.rectTransform.anchorMax = new Vector2(ep.TrailHpRatio, 1f);
-            ep.HpLabel.text = $"{ep.DisplayedHp}/{e.MaxHp}";
+            ep.HpLabel.text = $"{ep.DisplayedHp} / {e.MaxHp}";
 
             bool anyBuff = e.IsActive && (e.AtkBuffTurns > 0 || e.DefBuffTurns > 0 || e.SpdBuffTurns > 0);
             if (ep.BuffRow != null) ep.BuffRow.SetActive(anyBuff);
@@ -2475,64 +2461,78 @@ namespace RainbowEngine.Unity.UI
 
         private void ApplyHeroCardVisualState(HeroCard hc)
         {
-            if (hc == null || hc.SlotFrame == null) return;
+            if (hc == null) return;
 
+            float statsLeft = _heroCards.Count >= 4 ? 110f : 118f;
             if (_pickingAlly)
             {
-                if (hc.IsAllyFocused)
+                hc.CardCg.alpha = hc.IsAllyEligible ? 1f : 0.40f;
+                hc.TargetLiftY = hc.IsAllyFocused ? 12f : (hc.IsAllyEligible ? 3f : 0f);
+                if (hc.TopBeam != null)
                 {
-                    hc.SlotFrame.sprite = JRPGUiArt.BattleHeroCardTarget;
-                    hc.TargetLiftY = 14f;
+                    hc.TopBeam.gameObject.SetActive(hc.IsAllyFocused);
+                    hc.TopBeam.color = ExpJade;
                 }
-                else if (hc.IsAllyEligible)
+                if (hc.RadialAura != null)
                 {
-                    hc.SlotFrame.sprite = JRPGUiArt.BattleHeroCardActive;
-                    hc.TargetLiftY = 4f;
+                    hc.RadialAura.gameObject.SetActive(hc.IsAllyEligible);
+                    hc.RadialAura.sprite = hc.IsAllyFocused ? JRPGUiArt.BattleHeroAuraTarget : JRPGUiArt.BattleHeroAuraGold;
+                    hc.RadialAura.color = Color.white;
                 }
-                else
-                {
-                    hc.SlotFrame.sprite = JRPGUiArt.BattleHeroCardDown;
-                    hc.TargetLiftY = 0f;
-                }
-                if (hc.ActiveTag != null) hc.ActiveTag.SetActive(false);
+                if (hc.ActiveStar != null) hc.ActiveStar.SetActive(false);
                 if (hc.AllyCursorArrow != null) hc.AllyCursorArrow.SetActive(hc.IsAllyFocused);
                 if (hc.TouchConfirmBadge != null)
                     hc.TouchConfirmBadge.SetActive(ActiveInputMode == BattleInputMode.Touch && _touchPendingAllyIdx == hc.Index && hc.IsAllyEligible);
-
-                var cg = hc.CardShiftRect.GetComponent<CanvasGroup>();
-                if (cg == null) cg = hc.CardShiftRect.gameObject.AddComponent<CanvasGroup>();
-                cg.alpha = hc.IsAllyEligible ? 1f : 0.44f;
+                SetRect(hc.NameText.rectTransform, 0, 1, 1, 1, statsLeft, -56, 0, 26, 0, -22);
+                hc.NameText.color = hc.IsAllyFocused ? ExpJade : (hc.IsAllyEligible ? IvoryMain : SlateDown);
                 return;
             }
 
-            var existingCg = hc.CardShiftRect.GetComponent<CanvasGroup>();
-            if (existingCg != null) existingCg.alpha = 1f;
+            hc.CardCg.alpha = 1f;
             if (hc.AllyCursorArrow != null) hc.AllyCursorArrow.SetActive(false);
             if (hc.TouchConfirmBadge != null) hc.TouchConfirmBadge.SetActive(false);
 
+            bool showStar = hc.IsActiveTurn && !hc.IsDown;
+            if (hc.ActiveStar != null) hc.ActiveStar.SetActive(showStar);
+            SetRect(hc.NameText.rectTransform, 0, 1, 1, 1, showStar ? statsLeft + 16f : statsLeft, -56, 0, 26, 0, -22);
+
             if (hc.IsDown)
             {
-                hc.SlotFrame.sprite = JRPGUiArt.BattleHeroCardDown;
                 hc.TargetLiftY = 0f;
+                if (hc.TopBeam != null) hc.TopBeam.gameObject.SetActive(false);
+                if (hc.RadialAura != null) hc.RadialAura.gameObject.SetActive(false);
+                hc.NameText.color = SlateDown;
             }
             else if (hc.IsActiveTurn)
             {
-                hc.SlotFrame.sprite = JRPGUiArt.BattleHeroCardActive;
-                hc.TargetLiftY = 12f;
+                hc.TargetLiftY = 7f;
+                if (hc.TopBeam != null) { hc.TopBeam.gameObject.SetActive(true); hc.TopBeam.color = Color.white; }
+                if (hc.RadialAura != null)
+                {
+                    hc.RadialAura.gameObject.SetActive(true);
+                    hc.RadialAura.sprite = JRPGUiArt.BattleHeroAuraGold;
+                    hc.RadialAura.color = Color.white;
+                }
+                hc.NameText.color = GoldFocus;
             }
             else if (hc.IsDanger)
             {
-                hc.SlotFrame.sprite = JRPGUiArt.BattleHeroCardDanger;
                 hc.TargetLiftY = 0f;
+                if (hc.TopBeam != null) hc.TopBeam.gameObject.SetActive(false);
+                if (hc.RadialAura != null)
+                {
+                    hc.RadialAura.gameObject.SetActive(true);
+                    hc.RadialAura.sprite = JRPGUiArt.BattleHeroAuraDanger;
+                }
+                hc.NameText.color = IvoryMain;
             }
             else
             {
-                hc.SlotFrame.sprite = JRPGUiArt.BattleHeroCardIdle;
                 hc.TargetLiftY = 0f;
+                if (hc.TopBeam != null) hc.TopBeam.gameObject.SetActive(false);
+                if (hc.RadialAura != null) hc.RadialAura.gameObject.SetActive(false);
+                hc.NameText.color = IvoryMain;
             }
-
-            if (hc.ActiveTag != null) hc.ActiveTag.SetActive(hc.IsActiveTurn);
-            if (hc.NameText != null) hc.NameText.color = hc.IsDown ? TextMuted : (hc.IsActiveTurn ? GoldLight : TextWarm);
         }
 
         private void UpdateEnemyPlateHighlights()
@@ -2542,30 +2542,29 @@ namespace RainbowEngine.Unity.UI
             {
                 var ep = _enemyPlates[i];
                 bool sel = i == _selectedEnemyIdx;
-                if (ep.PlateBg != null)
-                    ep.PlateBg.sprite = sel ? JRPGUiArt.BattleEnemyPlateSelected : JRPGUiArt.BattleEnemyPlateBg;
+                if (ep.CapLeft != null) ep.CapLeft.SetActive(sel);
+                if (ep.CapRight != null) ep.CapRight.SetActive(sel);
+                if (ep.MistBg != null) ep.MistBg.color = sel ? Color.white : new Color(1f, 1f, 1f, 0.72f);
 
                 if (sel)
                 {
-                    ep.FootRect.sizeDelta = new Vector2(212, 46);
+                    ep.FootRect.sizeDelta = new Vector2(218, 36);
                     ep.HpLabel.gameObject.SetActive(true);
-                    ep.NameLabel.gameObject.SetActive(true);
                     ep.NameLabel.fontSize = 15;
-                    float left = ep.BossCrown != null && ep.BossCrown.activeSelf ? 27f : 10f;
-                    SetRect(ep.NameLabel.rectTransform, 0, 1, 1, 1, left, -96, 0, 22, 0, -4);
-                    SetRect(ep.HpTrackRect, 0, 0, 1, 0, 10, -10, 0, 9, 7, 0);
+                    ep.NameLabel.alignment = TextAnchor.MiddleLeft;
+                    float left = ep.BossStar != null && ep.BossStar.activeSelf ? 25f : 10f;
+                    SetRect(ep.NameLabel.rectTransform, 0, 1, 1, 1, left, -102, 0, 22, 0, -2);
+                    SetRect(ep.HpTrackRect, 0, 0, 1, 0, 10, -10, 0, 3.5f, 5, 0);
                 }
                 else
                 {
-                    // Compact sleek plate on non-selected enemies (even cleaner when 4-5 enemies swarm!)
                     bool compactSwarm = count >= 4;
-                    ep.FootRect.sizeDelta = compactSwarm ? new Vector2(126, 32) : new Vector2(146, 36);
+                    ep.FootRect.sizeDelta = compactSwarm ? new Vector2(118, 28) : new Vector2(132, 30);
                     ep.HpLabel.gameObject.SetActive(false);
-                    ep.NameLabel.gameObject.SetActive(true);
                     ep.NameLabel.fontSize = compactSwarm ? 12 : 13;
-                    float left = ep.BossCrown != null && ep.BossCrown.activeSelf ? 24f : 8f;
-                    SetRect(ep.NameLabel.rectTransform, 0, 1, 1, 1, left, -8, 0, 18, 0, -2);
-                    SetRect(ep.HpTrackRect, 0, 0, 1, 0, 8, -8, 0, 7, 5, 0);
+                    ep.NameLabel.alignment = TextAnchor.MiddleCenter;
+                    SetRect(ep.NameLabel.rectTransform, 0, 1, 1, 1, 6, -6, 0, 18, 0, -2);
+                    SetRect(ep.HpTrackRect, 0, 0, 1, 0, 8, -8, 0, 2.5f, 4, 0);
                 }
             }
             UpdateTurnOrderTargetHighlight();
@@ -2576,78 +2575,74 @@ namespace RainbowEngine.Unity.UI
             var mode = ActiveInputMode;
             bool showKeycaps = mode != BattleInputMode.Touch;
 
-            // Speed button shortcut badge & balanced Touch centering
             if (_speedKeyBadge != null) _speedKeyBadge.SetActive(showKeycaps);
             if (_speedKeyBadgeText != null) _speedKeyBadgeText.text = mode == BattleInputMode.Gamepad ? "RB" : "F";
-            if (_speedBtnBg != null)
-                SetRect(_speedBtnBg.rectTransform, 1, 1, 1, 1, -28, 0, showKeycaps ? 212f : 172f, 48, 0, -20);
             if (_speedBtnText != null)
-                StretchFull(_speedBtnText.rectTransform, 42, showKeycaps ? 50 : 18, 0, 2);
+                SetRect(_speedBtnText.rectTransform, 1, 0.5f, 1, 0.5f, showKeycaps ? -30f : -2f, 0, 92, 26, 0, 0);
 
-            // Main command row shortcut badges
-            string[] kbKeys = { "1", "2", "3", "4" };
-            string[] padKeys = { "A", "X", "Y", "LB" };
-            for (int i = 0; i < _mainCmdRows.Count && i < 4; i++)
+            if (_drawerBackText != null)
             {
-                var r = _mainCmdRows[i];
-                if (r.KeyBadge != null) r.KeyBadge.SetActive(showKeycaps && r.Enabled);
-                if (r.KeyBadgeText != null) r.KeyBadgeText.text = mode == BattleInputMode.Gamepad ? padKeys[i] : kbKeys[i];
-            }
-
-            // Drawer back button shortcut text
-            string backHint = mode == BattleInputMode.Touch ? "←  返回"
-                : (mode == BattleInputMode.Gamepad ? "←  返回  [B]" : "←  返回  [Esc]");
-            if (_skillBackKeyText != null) _skillBackKeyText.text = backHint;
-            if (_itemBackKeyText != null) _itemBackKeyText.text = backHint;
-
-            // Victory / Outcome button prompt
-            if (_outcomeContinueText != null)
-            {
-                _outcomeContinueText.text = mode switch
+                _drawerBackText.text = mode switch
                 {
-                    BattleInputMode.Gamepad => "继续冒险 ▶   [A]",
-                    BattleInputMode.Touch => "继续冒险 ▶",
-                    _ => "继续冒险 ▶   [Space]",
+                    BattleInputMode.Gamepad => "←  返回指令  [B]",
+                    BattleInputMode.Touch => "←  返回指令",
+                    _ => "←  返回指令",
                 };
             }
 
-            // Bottom-center adaptive prompt footer (hidden on Touch!)
+            if (_victoryCtaSubText != null)
+            {
+                _victoryCtaSubText.gameObject.SetActive(showKeycaps);
+                _victoryCtaSubText.text = mode == BattleInputMode.Gamepad ? "按 A 键继续" : "按空格或回车继续";
+            }
+            if (_outcomeSimpleCta != null)
+            {
+                _outcomeSimpleCta.text = mode switch
+                {
+                    BattleInputMode.Gamepad => "✦  继续冒险  [A]  ✦",
+                    BattleInputMode.Touch => "✦  继续冒险  ✦",
+                    _ => "✦  继续冒险  ✦",
+                };
+            }
+
             if (_inputHintBar != null)
             {
-                bool showFooter = showKeycaps && !IsOutcomeVisible && (_commandPanel != null && _commandPanel.activeSelf || _pickingAlly);
+                bool showFooter = showKeycaps && !IsOutcomeVisible && ((_commandPanel != null && _commandPanel.activeSelf) || _pickingAlly);
                 _inputHintBar.SetActive(showFooter);
                 if (showFooter && _inputHintText != null)
                 {
                     if (_pickingAlly)
                     {
                         _inputHintText.text = mode == BattleInputMode.Gamepad
-                            ? "✚ 切换队友   ·   [A] 确认目标   ·   [B] 返回"
-                            : "←→ / 点击 选择队友   ·   Enter 确认   ·   Esc / 右键 返回";
+                            ? "十字键  切换队友      A  确认目标      B  返回"
+                            : "A / D  切换队友      回车  确认目标      Esc / 右键  返回";
                     }
                     else if (IsSkillDrawerOpen || IsItemDrawerOpen)
                     {
                         _inputHintText.text = mode == BattleInputMode.Gamepad
-                            ? "✚ 浏览列表   ·   [A] 确认施放   ·   [B] 返回   ·   [RB] 倍速"
-                            : "↑↓ 选择   ·   ←→ 换目标   ·   Enter 确认   ·   Esc / 右键 返回";
+                            ? "十字键  浏览列表      A  确认施放      B  返回      RB  切换倍速"
+                            : "W / S  浏览列表      A / D  切换目标      回车  确认      Esc / 右键  返回";
                     }
                     else
                     {
                         _inputHintText.text = mode == BattleInputMode.Gamepad
-                            ? "✚ 选指令/目标   ·   [A] 确认   ·   [X] 魔法   ·   [Y] 物品   ·   [RB] 倍速"
-                            : "↑↓ 选指令   ·   ←→ 切目标   ·   Enter 确认   ·   1-4 快捷   ·   F 倍速";
+                            ? "十字键  选择指令/目标      A  确认      X  魔法      Y  物品      RB  切换倍速"
+                            : "W / S  选择指令      A / D  切换目标      回车  确认      F  切换倍速";
                     }
                 }
             }
         }
 
-        private void SetCommandPanelExpanded(bool expanded)
+        private void SetLeftVeilExpanded(bool expanded)
         {
-            if (_commandPanelRect == null) return;
-            float w = expanded ? 444f : 326f;
-            float h = expanded ? 304f : 292f;
-            SetRect(_commandPanelRect, 0, 0, 0, 0, 32, 0, w, h, 44, 0);
-            if (_detailStripRect != null)
-                SetRect(_detailStripRect, 0, 0, 0, 0, 32, 0, w, 66, 44 + h + 8f, 0);
+            if (_veilBLRect == null) return;
+            SetRect(_veilBLRect, 0, 0, 0, 0, 0, 0, expanded ? 980f : 620f, expanded ? 540f : 480f, 0, 0);
+        }
+
+        private static string SpaceChars(string s)
+        {
+            if (string.IsNullOrEmpty(s) || s.Length > 3) return s;
+            return string.Join(" ", s.ToCharArray());
         }
 
         private Texture2D LoadTextureCached(string resourcePath)
@@ -2664,59 +2659,37 @@ namespace RainbowEngine.Unity.UI
         {
             uvRect = new Rect(0f, 0f, 1f, 1f);
             var def = _db?.GetActor(actorId);
-
             if (def != null && !string.IsNullOrEmpty(def.PortraitSprite))
             {
                 var customPort = LoadTextureCached(def.PortraitSprite);
                 if (customPort != null) return customPort;
             }
-
-            // New 512x512 HD-2D cel-shaded bust portraits (Resources/HD/portrait/{spriteId})
             int spId = def != null && def.SpriteId > 0 ? def.SpriteId : Mathf.Clamp(actorId, 1, 5);
             var hdPortrait = RainbowEngine.Unity.HD2D.HD2DSpriteSource.LoadPortrait(spId);
             if (hdPortrait != null)
             {
                 uvRect = headCrop
                     ? new Rect(0.16f, 0.38f, 0.68f, 0.60f)
-                    : new Rect(0.10f, 0.16f, 0.80f, 0.82f);
+                    : new Rect(0.08f, 0.14f, 0.84f, 0.84f);
                 return hdPortrait;
             }
-
             if (def != null && !string.IsNullOrEmpty(def.BattleSprite))
             {
                 var customBattle = LoadTextureCached(def.BattleSprite);
-                if (customBattle != null)
-                {
-                    int c = def.SpriteGridCols > 0 ? def.SpriteGridCols : 1;
-                    int r = def.SpriteGridRows > 0 ? def.SpriteGridRows : 1;
-                    if (c > 1 || r > 1)
-                    {
-                        float uW = 1f / c;
-                        float vH = 1f / r;
-                        int rowFromTop = r >= 3 ? 2 : 0;
-                        float uX = RainbowEngine.Unity.HD2D.HD2DSpriteSource.GetIdleCol(c, r) * uW;
-                        float hFrac = headCrop ? 0.78f : 1f;
-                        uvRect = new Rect(uX, 1f - (rowFromTop + hFrac) * vH, uW, vH * hFrac);
-                    }
-                    return customBattle;
-                }
+                if (customBattle != null) return customBattle;
             }
-
             var walk = RainbowEngine.Unity.HD2D.HD2DSpriteSource.LoadWalkSheet(spId, def != null ? def.FieldSprite : null);
-            var spTex = walk.Texture;
-            if (spTex != null)
+            if (walk.Texture != null)
             {
                 int cols = def != null && def.SpriteGridCols > 0 ? def.SpriteGridCols : Mathf.Max(1, walk.Cols);
                 int rows = def != null && def.SpriteGridRows > 0 ? def.SpriteGridRows : Mathf.Max(1, walk.Rows);
-                float uW = 1f / cols;
-                float vH = 1f / rows;
+                float uW = 1f / cols, vH = 1f / rows;
                 int rowFromTop = rows >= 3 ? 2 : 0;
                 float uX = RainbowEngine.Unity.HD2D.HD2DSpriteSource.GetIdleCol(cols, rows) * uW;
                 float hFrac = headCrop ? 0.78f : 1f;
                 uvRect = new Rect(uX, 1f - (rowFromTop + hFrac) * vH, uW, vH * hFrac);
-                return spTex;
+                return walk.Texture;
             }
-
             int imgId = def != null && def.FighterImgId > 0 ? def.FighterImgId : (59 + Mathf.Clamp(actorId, 1, 5));
             return RainbowEngine.Unity.HD2D.HD2DSpriteSource.LoadFighterById(imgId);
         }
@@ -2790,51 +2763,90 @@ namespace RainbowEngine.Unity.UI
             cGo.AddComponent<GraphicRaycaster>();
             _canvasRect = cGo.GetComponent<RectTransform>();
 
-            // 0. Subtle bottom cinema vignette so floating obsidian-gold docks integrate organically into the stage
-            var vigGo = new GameObject("BottomCinemaVignette");
-            vigGo.transform.SetParent(cGo.transform, false);
-            _bottomVignette = vigGo.AddComponent<Image>();
-            _bottomVignette.sprite = JRPGUiArt.BattleVignetteBottom;
-            _bottomVignette.raycastTarget = false;
-            SetRect(_bottomVignette.rectTransform, 0, 0, 1, 0, 0, 0, 0, 230, 0, 0);
+            // 0. Feathered Atmospheric Dark-Ink Veils (full-canvas, zero closed boxes!)
+            _veilsRoot = new GameObject("AtmosphericInkVeils");
+            _veilsRoot.transform.SetParent(cGo.transform, false);
+            StretchFull(_veilsRoot.AddComponent<RectTransform>(), 0, 0, 0, 0);
 
-            // 1. World-Tracked Overlay Layer stays full-canvas so WorldToCanvasPoint matches 1:1 on notched devices
+            var vTL = new GameObject("VeilTL").AddComponent<Image>();
+            vTL.transform.SetParent(_veilsRoot.transform, false);
+            vTL.sprite = JRPGUiArt.BattleVeilCornerTL;
+            vTL.raycastTarget = false;
+            SetRect(vTL.rectTransform, 0, 1, 0, 1, 0, 0, 1120, 220, 0, 0);
+
+            var vTR = new GameObject("VeilTR").AddComponent<Image>();
+            vTR.transform.SetParent(_veilsRoot.transform, false);
+            vTR.sprite = JRPGUiArt.BattleVeilCornerTR;
+            vTR.raycastTarget = false;
+            SetRect(vTR.rectTransform, 1, 1, 1, 1, 0, 0, 600, 210, 0, 0);
+
+            var vBot = new GameObject("VeilBottom").AddComponent<Image>();
+            vBot.transform.SetParent(_veilsRoot.transform, false);
+            vBot.sprite = JRPGUiArt.BattleVeilBottomStrip;
+            vBot.raycastTarget = false;
+            SetRect(vBot.rectTransform, 0, 0, 1, 0, 0, 0, 0, 340, 0, 0);
+
+            var vBL = new GameObject("VeilBL").AddComponent<Image>();
+            vBL.transform.SetParent(_veilsRoot.transform, false);
+            vBL.sprite = JRPGUiArt.BattleVeilCornerBL;
+            vBL.raycastTarget = false;
+            _veilBLRect = vBL.rectTransform;
+            SetRect(_veilBLRect, 0, 0, 0, 0, 0, 0, 620, 480, 0, 0);
+
+            // 1. World-Tracked Overlay Layer (full-canvas for 1:1 screen-space projection)
             var ovGo = new GameObject("WorldOverlayLayer");
             ovGo.transform.SetParent(cGo.transform, false);
             _overlayLayer = ovGo.AddComponent<RectTransform>();
             StretchFull(_overlayLayer, 0, 0, 0, 0);
 
-            // 2. SafeArea-fitted HUD Root
+            // 2. SafeArea-Fitted HUD Root
             _root = new GameObject("BattleHudRoot");
             _root.transform.SetParent(cGo.transform, false);
             _rootRect = _root.AddComponent<RectTransform>();
             StretchFull(_rootRect, 0, 0, 0, 0);
             _root.AddComponent<HD2DSafeAreaFitter>();
 
-            // 2a. Top-Left Cinema Obsidian-Gold Round Ribbon + Extended CTB Diamond Strip
-            var chevGo = new GameObject("ChevronTurnBanner");
-            chevGo.transform.SetParent(_root.transform, false);
-            var chevImg = chevGo.AddComponent<Image>();
-            chevImg.sprite = JRPGUiArt.BattleRoundRibbon;
-            chevImg.raycastTarget = false;
-            SetRect(chevImg.rectTransform, 0, 1, 0, 1, 0, 0, 212, 52, 0, -18);
+            // 2a. Top-Left Editorial Turn Label + Continuous Gold-Wire CTB Diamond Timeline (aligned at LeftAxisX = 76!)
+            var turnBlock = new GameObject("TurnHeader");
+            turnBlock.transform.SetParent(_root.transform, false);
+            _turnHeaderGo = turnBlock;
+            SetRect(turnBlock.AddComponent<RectTransform>(), 0, 1, 0, 1, LeftAxisX, 0, 126, 40, 0, -34);
 
-            var chevDot = new GameObject("RibbonDiamond").AddComponent<Image>();
-            chevDot.transform.SetParent(chevGo.transform, false);
-            chevDot.sprite = JRPGUiArt.GoldCursorDiamond;
-            chevDot.raycastTarget = false;
-            SetRect(chevDot.rectTransform, 0, 0.5f, 0, 0.5f, 14, 0, 14, 14, 0, 0);
-
-            _turnBadgeText = MakeText("TurnBadge", chevGo.transform, "第 1 回合", 21, TextAnchor.MiddleCenter, GoldLight, false);
+            _turnBadgeText = MakeText("TurnBadge", turnBlock.transform, "第 01 回合", 24, TextAnchor.MiddleLeft, IvoryMain, false);
             AddShadow(_turnBadgeText.gameObject);
-            StretchFull(_turnBadgeText.rectTransform, 28, 30, 0, 2);
+            SetRect(_turnBadgeText.rectTransform, 0, 1, 1, 1, 0, 0, 0, 32, 0, 0);
+
+            var turnRule = new GameObject("TurnRule").AddComponent<Image>();
+            turnRule.transform.SetParent(turnBlock.transform, false);
+            turnRule.sprite = JRPGUiArt.BattleHairlineFadeRight;
+            turnRule.raycastTarget = false;
+            SetRect(turnRule.rectTransform, 0, 0, 1, 0, 0, 0, 0, 2f, 2, 0);
+
+            var turnPin = new GameObject("TurnPin").AddComponent<Image>();
+            turnPin.transform.SetParent(turnBlock.transform, false);
+            turnPin.sprite = JRPGUiArt.BattleHairlineDiamond;
+            turnPin.raycastTarget = false;
+            SetRect(turnPin.rectTransform, 0, 0, 0, 0, -2, 0, 6, 6, 0, 0);
+
+            var tlHost = new GameObject("DiamondTurnStripHost");
+            tlHost.transform.SetParent(_root.transform, false);
+            _timelineHostGo = tlHost;
+            var tlHostRt = tlHost.AddComponent<RectTransform>();
+            SetRect(tlHostRt, 0, 1, 0, 1, LeftAxisX + 148f, 0, 620, 64, 0, -24);
+
+            _timelineWire = new GameObject("TimelineGoldWire").AddComponent<Image>();
+            _timelineWire.transform.SetParent(tlHost.transform, false);
+            _timelineWire.sprite = JRPGUiArt.BattleHairlineFadeRight;
+            _timelineWire.color = new Color(0.92f, 0.80f, 0.56f, 0.56f);
+            _timelineWire.raycastTarget = false;
+            SetRect(_timelineWire.rectTransform, 0, 0.5f, 0, 0.5f, -14, 0, 420, 1.5f, 0, 0);
 
             var tlGo = new GameObject("DiamondTurnStrip");
-            tlGo.transform.SetParent(_root.transform, false);
+            tlGo.transform.SetParent(tlHost.transform, false);
             _turnOrderRect = tlGo.AddComponent<RectTransform>();
-            SetRect(_turnOrderRect, 0, 1, 0, 1, 204, 0, 620, 80, 0, -8);
+            StretchFull(_turnOrderRect, 0, 0, 0, 0);
             var tlLayout = tlGo.AddComponent<HorizontalLayoutGroup>();
-            tlLayout.spacing = 4;
+            tlLayout.spacing = 12;
             tlLayout.childAlignment = TextAnchor.MiddleLeft;
             tlLayout.childControlWidth = true;
             tlLayout.childControlHeight = true;
@@ -2842,295 +2854,250 @@ namespace RainbowEngine.Unity.UI
             tlLayout.childForceExpandHeight = false;
             _turnOrderContainer = tlGo.transform;
 
-            // 2b. Top-Right Clean Speed Pill ONLY (debug VFX pack button permanently removed!)
+            // 2b. Top-Right Borderless Typographic Speed Control ONLY (Zero Debug VFX Button, Zero Pill Box!)
             var spdGo = new GameObject("BtnSpeed");
             spdGo.transform.SetParent(_root.transform, false);
-            _speedBtnBg = spdGo.AddComponent<Image>();
-            _speedBtnBg.sprite = JRPGUiArt.BattleSpeedPill;
-            _speedBtnBg.type = Image.Type.Sliced;
-            SetRect(_speedBtnBg.rectTransform, 1, 1, 1, 1, -28, 0, 212, 48, 0, -20);
+            var spdHit = spdGo.AddComponent<Image>();
+            spdHit.color = new Color(0f, 0f, 0f, 0.004f);
+            _speedHitRect = spdHit.rectTransform;
+            SetRect(_speedHitRect, 1, 1, 1, 1, -RightMarginX, 0, 174, 48, 0, -32);
             var spdBtn = spdGo.AddComponent<Button>();
+            spdBtn.transition = Selectable.Transition.None;
             spdBtn.onClick.AddListener(() => OnToggleDoubleSpeed?.Invoke());
 
-            var clkImg = new GameObject("ClockIcon").AddComponent<Image>();
+            var clkImg = new GameObject("ClockDiamond").AddComponent<Image>();
             clkImg.transform.SetParent(spdGo.transform, false);
-            clkImg.sprite = JRPGUiArt.IconClock;
+            clkImg.sprite = JRPGUiArt.BattleSpeedDiamondClock;
             clkImg.preserveAspect = true;
             clkImg.raycastTarget = false;
-            SetRect(clkImg.rectTransform, 0, 0.5f, 0, 0.5f, 16, 0, 22, 22, 0, 0);
+            SetRect(clkImg.rectTransform, 0, 0.5f, 0, 0.5f, 16, 0, 18, 18, 0, 0);
 
-            _speedBtnText = MakeText("SpdLbl", spdGo.transform, "1× 原速", 19, TextAnchor.MiddleCenter, TextWarm, false);
+            _speedBtnText = MakeText("SpdLbl", spdGo.transform, "1× 原速", 17, TextAnchor.MiddleRight, IvoryMain, false);
             AddShadow(_speedBtnText.gameObject);
-            StretchFull(_speedBtnText.rectTransform, 40, 50, 0, 2);
+            SetRect(_speedBtnText.rectTransform, 1, 0.5f, 1, 0.5f, -30, 0, 92, 26, 0, 0);
 
-            var spdKey = MakePillBadge("SpdKeyBadge", spdGo.transform, "F", 13, GoldLight, new Color(0.14f, 0.18f, 0.30f, 0.92f));
-            SetRect(spdKey.rectTransform, 1, 0.5f, 1, 0.5f, -12, 0, 34, 24, 0, 0);
-            _speedKeyBadge = spdKey.gameObject;
-            _speedKeyBadgeText = spdKey.GetComponentInChildren<Text>();
+            var spdKeyImg = new GameObject("SpdKeyOutline").AddComponent<Image>();
+            spdKeyImg.transform.SetParent(spdGo.transform, false);
+            spdKeyImg.sprite = JRPGUiArt.BattleKeyMicroOutline;
+            spdKeyImg.type = Image.Type.Sliced;
+            spdKeyImg.raycastTarget = false;
+            SetRect(spdKeyImg.rectTransform, 1, 0.5f, 1, 0.5f, 0, 0, 24, 20, 0, 0);
+            _speedKeyBadge = spdKeyImg.gameObject;
+            _speedKeyBadgeText = MakeText("KeyTxt", spdKeyImg.transform, "F", 11, TextAnchor.MiddleCenter, GoldFocus, false);
+            StretchFull(_speedKeyBadgeText.rectTransform, 2, 2, 0, 0);
 
-            // 2c. Octopath-Style Full-Width Ultimate Cut-In Banner
-            _ultimateCutIn = new GameObject("UltimateCutInBanner");
-            _ultimateCutIn.transform.SetParent(_root.transform, false);
-            _ultimateCutInCg = _ultimateCutIn.AddComponent<CanvasGroup>();
-            _ultimateCutInCg.blocksRaycasts = false;
-            var uBg = _ultimateCutIn.AddComponent<Image>();
-            uBg.color = new Color(0.03f, 0.05f, 0.11f, 0.86f);
-            uBg.raycastTarget = false;
-            SetRect(uBg.rectTransform, 0, 1, 1, 1, 0, 0, 0, 108, 0, -108);
+            _speedUnderline = new GameObject("SpdUnderline").AddComponent<Image>();
+            _speedUnderline.transform.SetParent(spdGo.transform, false);
+            _speedUnderline.sprite = JRPGUiArt.BattleHairlineFadeLeft;
+            _speedUnderline.raycastTarget = false;
+            SetRect(_speedUnderline.rectTransform, 1, 0, 1, 0, 0, 0, 136, 1.8f, 6, 0);
 
-            _ultimateAccentLineTop = new GameObject("UltTrimTop").AddComponent<Image>();
-            _ultimateAccentLineTop.transform.SetParent(_ultimateCutIn.transform, false);
-            _ultimateAccentLineTop.color = GoldLight;
-            _ultimateAccentLineTop.raycastTarget = false;
-            SetRect(_ultimateAccentLineTop.rectTransform, 0, 1, 1, 1, 0, 0, 0, 3, 0, 0);
+            // 2c. Ultimate Cut-In & Flash/Curtain
+            BuildCinematicOverlays(cGo.transform);
 
-            _ultimateAccentLineBot = new GameObject("UltTrimBot").AddComponent<Image>();
-            _ultimateAccentLineBot.transform.SetParent(_ultimateCutIn.transform, false);
-            _ultimateAccentLineBot.color = GoldLight;
-            _ultimateAccentLineBot.raycastTarget = false;
-            SetRect(_ultimateAccentLineBot.rectTransform, 0, 0, 1, 0, 0, 0, 0, 3, 0, 0);
-
-            _ultimateSubText = MakeText("UltSub", _ultimateCutIn.transform, "", 18, TextAnchor.MiddleCenter, GoldLight, false);
-            AddShadow(_ultimateSubText.gameObject);
-            SetRect(_ultimateSubText.rectTransform, 0, 1, 1, 1, 20, -20, 0, 30, 0, -10);
-
-            _ultimateTitleText = MakeText("UltTitle", _ultimateCutIn.transform, "", 38, TextAnchor.MiddleCenter, Color.white, true);
-            AddOutline(_ultimateTitleText.gameObject);
-            SetRect(_ultimateTitleText.rectTransform, 0, 0, 1, 1, 20, -20, 0, 0, 8, -36);
-            _ultimateCutIn.SetActive(false);
-
-            // Screen Impact Flash & Encounter Curtain
-            var flashGo = new GameObject("ImpactFlashOverlay");
-            flashGo.transform.SetParent(cGo.transform, false);
-            _impactFlashOverlay = flashGo.AddComponent<Image>();
-            _impactFlashOverlay.color = Color.clear;
-            _impactFlashOverlay.raycastTarget = false;
-            StretchFull(_impactFlashOverlay.rectTransform, 0, 0, 0, 0);
-            flashGo.SetActive(false);
-
-            var curtainGo = new GameObject("EncounterCurtainOverlay");
-            curtainGo.transform.SetParent(cGo.transform, false);
-            _encounterCurtainOverlay = curtainGo.AddComponent<Image>();
-            _encounterCurtainOverlay.color = new Color(0.03f, 0.04f, 0.09f, 0f);
-            _encounterCurtainOverlay.raycastTarget = false;
-            StretchFull(_encounterCurtainOverlay.rectTransform, 0, 0, 0, 0);
-            curtainGo.SetActive(false);
-
-            // 2d. Top-Center Action Callout Banner
-            _calloutBanner = MakeCinemaPanel("ActionCallout", _root.transform, detailStyle: true);
-            SetRect(_calloutBanner.GetComponent<RectTransform>(), 0.5f, 1, 0.5f, 1, 0, 0, 580, 50, 0, -86);
-            _calloutText = MakeText("CalloutTxt", _calloutBanner.transform, "", 21, TextAnchor.MiddleCenter, GoldLight, false, bestFit: true, minBestFit: 15);
-            AddShadow(_calloutText.gameObject);
-            StretchFull(_calloutText.rectTransform, 20, 20, 4, 4);
+            // 2d. Top-Center Floating Mist Callout Banner (Zero box border!)
+            _calloutBanner = new GameObject("ActionCallout");
+            _calloutBanner.transform.SetParent(_root.transform, false);
+            var cbImg = _calloutBanner.AddComponent<Image>();
+            cbImg.sprite = JRPGUiArt.BattleVeilLocalMist;
+            cbImg.raycastTarget = false;
+            SetRect(cbImg.rectTransform, 0.5f, 1, 0.5f, 1, 0, 0, 660, 62, 0, -84);
+            var cbRule = new GameObject("CalloutRule").AddComponent<Image>();
+            cbRule.transform.SetParent(_calloutBanner.transform, false);
+            cbRule.sprite = JRPGUiArt.BattleHairlineCenter;
+            cbRule.color = new Color(1f, 1f, 1f, 0.72f);
+            cbRule.raycastTarget = false;
+            SetRect(cbRule.rectTransform, 0.5f, 0, 0.5f, 0, 0, 0, 380, 1.5f, 6, 0);
+            _calloutText = MakeText("CalloutTxt", _calloutBanner.transform, "", 20, TextAnchor.MiddleCenter, GoldFocus, false, bestFit: true, minBestFit: 15);
+            AddOutline(_calloutText.gameObject);
+            StretchFull(_calloutText.rectTransform, 24, 24, 4, 8);
             _calloutBanner.SetActive(false);
 
-            // 2e. Floating Skill/Item/Command Detail Strip (above Command Panel)
-            _detailStrip = MakeCinemaPanel("SkillDetailStrip", _root.transform, detailStyle: true);
-            _detailStripRect = _detailStrip.GetComponent<RectTransform>();
-            SetRect(_detailStripRect, 0, 0, 0, 0, 32, 0, 444, 66, 356, 0);
+            // 2e. Bottom-Left Laser-Aligned Borderless Command Deck + Dual-Column Drawer
+            BuildCommandAndDrawerDeck();
 
-            _detailTitleText = MakeText("DetailTitle", _detailStrip.transform, "", 17, TextAnchor.MiddleLeft, GoldLight, false, bestFit: true, minBestFit: 13);
-            AddShadow(_detailTitleText.gameObject);
-            SetRect(_detailTitleText.rectTransform, 0, 1, 1, 1, 14, -186, 0, 24, 0, -7);
-
-            var scopePill = MakePillBadge("ScopePill", _detailStrip.transform, "单体敌方", 13, TextWarm, new Color(0.14f, 0.22f, 0.36f, 0.92f));
-            SetRect(scopePill.rectTransform, 1, 1, 1, 1, -94, 0, 82, 22, 0, -8);
-            _detailScopeBadge = scopePill.gameObject;
-            _detailScopeText = scopePill.GetComponentInChildren<Text>();
-
-            var costPill = MakePillBadge("CostPill", _detailStrip.transform, "12 MP", 13, CyanLabel, new Color(0.08f, 0.16f, 0.28f, 0.94f));
-            SetRect(costPill.rectTransform, 1, 1, 1, 1, -10, 0, 78, 22, 0, -8);
-            _detailCostBadge = costPill.gameObject;
-            _detailCostText = costPill.GetComponentInChildren<Text>();
-
-            _detailDescText = MakeText("DetailDesc", _detailStrip.transform, "", 15, TextAnchor.MiddleLeft, TextWarm, false, bestFit: true, minBestFit: 12);
-            AddShadow(_detailDescText.gameObject);
-            SetRect(_detailDescText.rectTransform, 0, 0, 1, 0, 14, -12, 0, 24, 7, 0);
-            _detailStrip.SetActive(false);
-
-            // 2f. Bottom-Left Cinema Obsidian-Gold Command Deck
-            _commandPanel = MakeCinemaPanel("CommandPanel", _root.transform, detailStyle: false);
-            _commandPanelRect = _commandPanel.GetComponent<RectTransform>();
-            SetRect(_commandPanelRect, 0, 0, 0, 0, 32, 0, 326, 292, 44, 0);
-
-            var hdrDot = new GameObject("HdrDiamond").AddComponent<Image>();
-            hdrDot.transform.SetParent(_commandPanel.transform, false);
-            hdrDot.sprite = JRPGUiArt.GoldCursorDiamond;
-            hdrDot.raycastTarget = false;
-            SetRect(hdrDot.rectTransform, 0, 1, 0, 1, 16, 0, 14, 14, 0, -17);
-
-            _commandTitle = MakeText("CmdTitle", _commandPanel.transform, "阿凯", 22, TextAnchor.MiddleLeft, GoldLight, false, bestFit: true, minBestFit: 16);
-            AddShadow(_commandTitle.gameObject);
-            SetRect(_commandTitle.rectTransform, 0, 1, 1, 1, 36, -86, 0, 38, 0, -5);
-
-            var breadPill = MakePillBadge("Breadcrumb", _commandPanel.transform, "指令", 13, TextMuted, new Color(0.10f, 0.14f, 0.24f, 0.85f));
-            SetRect(breadPill.rectTransform, 1, 1, 1, 1, -14, 0, 62, 24, 0, -12);
-            _commandBreadcrumb = breadPill.GetComponentInChildren<Text>();
-
-            var cmdDiv = new GameObject("CmdDivider").AddComponent<Image>();
-            cmdDiv.transform.SetParent(_commandPanel.transform, false);
-            cmdDiv.color = DividerGold;
-            cmdDiv.raycastTarget = false;
-            SetRect(cmdDiv.rectTransform, 0, 1, 1, 1, 14, -14, 0, 1.5f, 0, -46);
-
-            _mainCmdList = new GameObject("MainCmdList");
-            _mainCmdList.transform.SetParent(_commandPanel.transform, false);
-            SetRect(_mainCmdList.AddComponent<RectTransform>(), 0, 0, 1, 1, 12, -12, 0, 0, 12, -52);
-            var cmdVl = _mainCmdList.AddComponent<VerticalLayoutGroup>();
-            cmdVl.spacing = 6;
-            cmdVl.childControlWidth = true;
-            cmdVl.childControlHeight = true;
-            cmdVl.childForceExpandWidth = true;
-            cmdVl.childForceExpandHeight = true;
-
-            _mainCmdRows.Clear();
-            _mainCmdRows.Add(CreateMainCommandRow(0, "BtnAttack", "攻击", JRPGUiArt.IconSword, "1"));
-            _mainCmdRows.Add(CreateMainCommandRow(1, "BtnSkill", "魔法", JRPGUiArt.IconMagicBook, "2"));
-            _mainCmdRows.Add(CreateMainCommandRow(2, "BtnItem", "物品", JRPGUiArt.IconPotion, "3"));
-            var runRow = CreateMainCommandRow(3, "BtnRun", "逃跑", JRPGUiArt.IconBoot, "4", addDisabledTag: true);
-            _mainCmdRows.Add(runRow);
-            _runBtn = runRow.Button;
-
-            _skillDrawer = CreateScrollableDrawer("SkillDrawer", _commandPanel.transform, out _skillScrollRect, out _skillListContainer, out _skillBackKeyText, () => CancelCurrentLayer(false));
-            _itemDrawer = CreateScrollableDrawer("ItemDrawer", _commandPanel.transform, out _itemScrollRect, out _itemListContainer, out _itemBackKeyText, () => CancelCurrentLayer(false));
-
-            // 2g. Bottom-Right Cinema Party Dock (No redundant header bar — lets 512x512 cel portraits shine!)
+            // 2f. Bottom-Right Borderless Architectural Party Ribbon (aligned to BottomAxisY = 54!)
             var partyDock = new GameObject("PartyStatusDock");
             partyDock.transform.SetParent(_root.transform, false);
             _partyDockRect = partyDock.AddComponent<RectTransform>();
-            SetRect(_partyDockRect, 1, 0, 1, 0, -32, 0, 1120, 166, 44, 0);
+            SetRect(_partyDockRect, 1, 0, 1, 0, -RightMarginX, 0, 1076, 154, BottomAxisY, 0);
 
-            var pLayout = partyDock.AddComponent<HorizontalLayoutGroup>();
-            pLayout.spacing = 10;
+            var partyRow = new GameObject("PartyRow");
+            partyRow.transform.SetParent(partyDock.transform, false);
+            StretchFull(partyRow.AddComponent<RectTransform>(), 0, 0, 0, 2);
+            var pLayout = partyRow.AddComponent<HorizontalLayoutGroup>();
+            pLayout.spacing = 0;
             pLayout.childAlignment = TextAnchor.LowerRight;
             pLayout.childControlWidth = true;
             pLayout.childControlHeight = true;
-            pLayout.childForceExpandWidth = true;
+            pLayout.childForceExpandWidth = false;
             pLayout.childForceExpandHeight = false;
-            _partyContainer = partyDock.transform;
+            _partyContainer = partyRow.transform;
 
-            // 2h. Adaptive Bottom-Center Subtle Input Prompt Ribbon (auto-hidden on Touch!)
-            var hintBg = MakePillBadge("InputHintFooter", _root.transform, "", 14, TextMuted, new Color(0.03f, 0.05f, 0.11f, 0.78f));
-            SetRect(hintBg.rectTransform, 0.5f, 0, 0.5f, 0, 0, 0, 740, 28, 8, 0);
-            _inputHintBar = hintBg.gameObject;
-            _inputHintText = hintBg.GetComponentInChildren<Text>();
+            _partyBaseline = new GameObject("PartyBaseline").AddComponent<Image>();
+            _partyBaseline.transform.SetParent(partyDock.transform, false);
+            _partyBaseline.sprite = JRPGUiArt.BattleHairlineCenter;
+            _partyBaseline.color = new Color(1f, 1f, 1f, 0.65f);
+            _partyBaseline.raycastTarget = false;
+            SetRect(_partyBaseline.rectTransform, 0, 0, 1, 0, -10, 0, 0, 1.6f, 0, 0);
+
+            // 2g. Quiet Bottom-Left Adaptive Control Legend (strictly aligned at LeftAxisX = 76, zero pill!)
+            var hintGo = new GameObject("InputHintFooter");
+            hintGo.transform.SetParent(_root.transform, false);
+            SetRect(hintGo.AddComponent<RectTransform>(), 0, 0, 0, 0, LeftAxisX, 0, 760, 24, 16, 0);
+            _inputHintText = MakeText("HintTxt", hintGo.transform, "", 13, TextAnchor.MiddleLeft, new Color(0.90f, 0.87f, 0.80f, 0.68f), false);
+            AddShadow(_inputHintText.gameObject);
+            StretchFull(_inputHintText.rectTransform, 0, 0, 0, 0);
+            _inputHintBar = hintGo;
             _inputHintBar.SetActive(false);
 
-            // 3. Cinema Outcome & Victory Celebration Modal
-            BuildOutcomeModal();
+            // 3. Cinema Letterbox Outcome & Victory Celebration
+            BuildOutcomeLetterbox();
         }
 
-        private void BuildOutcomeModal()
+        private void BuildCommandAndDrawerDeck()
         {
-            _outcomeBackdrop = new GameObject("OutcomeBackdrop");
-            _outcomeBackdrop.transform.SetParent(_root.transform, false);
-            var bdImg = _outcomeBackdrop.AddComponent<Image>();
-            bdImg.color = new Color(0.02f, 0.03f, 0.08f, 0.68f);
-            StretchFull(bdImg.rectTransform, 0, 0, 0, 0);
+            _commandPanel = new GameObject("CommandPanel");
+            _commandPanel.transform.SetParent(_root.transform, false);
+            _commandPanelRect = _commandPanel.AddComponent<RectTransform>();
+            SetRect(_commandPanelRect, 0, 0, 0, 0, LeftAxisX, 0, 640, 320, BottomAxisY, 0);
 
-            _outcomePanel = MakeCinemaPanel("OutcomeModal", _outcomeBackdrop.transform, detailStyle: false);
-            _outcomePanelRect = _outcomePanel.GetComponent<RectTransform>();
-            SetRect(_outcomePanelRect, 0.5f, 0.5f, 0.5f, 0.5f, 0, 0, 940, 560, 0, 0);
+            // --- Level 0: Main Command Deck (width 228px, strictly aligned at x=0 -> screen 76px!) ---
+            _mainDeckContainer = new GameObject("MainDeck");
+            _mainDeckContainer.transform.SetParent(_commandPanel.transform, false);
+            SetRect(_mainDeckContainer.AddComponent<RectTransform>(), 0, 0, 0, 0, 0, 0, 228, 244, 0, 0);
 
-            _outcomeTitle = MakeText("OutTitle", _outcomePanel.transform, "✦   战 斗 胜 利   ✦", 32, TextAnchor.MiddleCenter, GoldLight, false);
-            AddShadow(_outcomeTitle.gameObject);
-            SetRect(_outcomeTitle.rectTransform, 0, 1, 1, 1, 24, -24, 0, 54, 0, -14);
+            var hdr = BuildEditorialColumnHeader(_mainDeckContainer.transform, 228, out _commandTitle, out _commandSubtitle, "丽 莎", "行动指令", 28);
+            SetRect(hdr, 0, 1, 1, 1, 0, 0, 0, 44, 0, 0);
 
-            var outDiv = new GameObject("OutDivider").AddComponent<Image>();
-            outDiv.transform.SetParent(_outcomePanel.transform, false);
-            outDiv.color = DividerGold;
-            outDiv.raycastTarget = false;
-            SetRect(outDiv.rectTransform, 0, 1, 1, 1, 32, -32, 0, 1.5f, 0, -72);
+            var mainList = new GameObject("MainCmdList");
+            mainList.transform.SetParent(_mainDeckContainer.transform, false);
+            SetRect(mainList.AddComponent<RectTransform>(), 0, 0, 1, 1, 0, 0, 0, 0, 0, -52);
+            var vl = mainList.AddComponent<VerticalLayoutGroup>();
+            vl.spacing = 2;
+            vl.childControlWidth = true;
+            vl.childControlHeight = true;
+            vl.childForceExpandWidth = true;
+            vl.childForceExpandHeight = true;
 
-            // Simple text body (for Escaped / Defeat / custom messages)
-            _outcomeBody = MakeText("OutBody", _outcomePanel.transform, "", 21, TextAnchor.MiddleCenter, TextWarm, false, bestFit: true, minBestFit: 16);
-            _outcomeBody.lineSpacing = 1.32f;
-            SetRect(_outcomeBody.rectTransform, 0, 0, 1, 1, 36, -36, 0, 0, 88, -86);
+            _mainCmdRows.Clear();
+            _mainCmdRows.Add(CreateMainCommandRow(0, "BtnAttack", mainList.transform, "攻 击"));
+            _mainCmdRows.Add(CreateMainCommandRow(1, "BtnSkill", mainList.transform, "魔 法"));
+            _mainCmdRows.Add(CreateMainCommandRow(2, "BtnItem", mainList.transform, "物 品"));
+            var runRow = CreateMainCommandRow(3, "BtnRun", mainList.transform, "逃 跑", addDisabledTag: true);
+            _mainCmdRows.Add(runRow);
+            _runBtn = runRow.Button;
 
-            // Rich Victory Celebration Body (EXP, Gold, Loot Chips, HeroLevelUpDelta Cards)
-            _victoryRichRoot = new GameObject("VictoryRichRoot");
-            _victoryRichRoot.transform.SetParent(_outcomePanel.transform, false);
-            StretchFull(_victoryRichRoot.AddComponent<RectTransform>(), 28, 28, 82, 82);
+            // --- Level 1: Top-Aligned Dual-Column Skill/Item Drawer + Editorial Detail Note ---
+            _drawerShell = new GameObject("DualColumnDrawer");
+            _drawerShell.transform.SetParent(_commandPanel.transform, false);
+            SetRect(_drawerShell.AddComponent<RectTransform>(), 0, 0, 0, 0, 0, 0, 628, 312, 0, 0);
 
-            // Rewards Summary Row (EXP + Gold)
-            var rewRow = new GameObject("RewardsSummaryRow");
-            rewRow.transform.SetParent(_victoryRichRoot.transform, false);
-            SetRect(rewRow.AddComponent<RectTransform>(), 0, 1, 1, 1, 0, 0, 0, 44, 0, 0);
-            var rewHl = rewRow.AddComponent<HorizontalLayoutGroup>();
-            rewHl.spacing = 16;
-            rewHl.childAlignment = TextAnchor.MiddleCenter;
-            rewHl.childControlWidth = false;
-            rewHl.childControlHeight = false;
+            // Left Column (272px wide)
+            var leftCol = new GameObject("DrawerLeftCol");
+            leftCol.transform.SetParent(_drawerShell.transform, false);
+            SetRect(leftCol.AddComponent<RectTransform>(), 0, 0, 0, 1, 0, 0, 272, 0, 0, 0);
 
-            var expPill = MakePillBadge("ExpGainPill", rewRow.transform, "+0 EXP", 20, HealText, new Color(0.07f, 0.22f, 0.20f, 0.92f));
-            expPill.rectTransform.sizeDelta = new Vector2(220, 40);
-            _victoryExpValText = expPill.GetComponentInChildren<Text>();
+            var dHdr = BuildEditorialColumnHeader(leftCol.transform, 272, out _drawerHeaderTitle, out _drawerHeaderSub, "魔 法", "丽莎", 28);
+            SetRect(dHdr, 0, 1, 1, 1, 0, 0, 0, 44, 0, 0);
 
-            var goldPill = MakePillBadge("GoldGainPill", rewRow.transform, "+0 G", 20, GoldLight, new Color(0.24f, 0.18f, 0.07f, 0.92f));
-            goldPill.rectTransform.sizeDelta = new Vector2(200, 40);
-            _victoryGoldValText = goldPill.GetComponentInChildren<Text>();
+            _skillScrollHost = CreateBorderlessScrollHost("SkillList", leftCol.transform, out _skillScrollRect, out _skillListContainer);
+            _itemScrollHost = CreateBorderlessScrollHost("ItemList", leftCol.transform, out _itemScrollRect, out _itemListContainer);
 
-            // Loot Drop Chips Row
-            _victoryDropsRow = new GameObject("VictoryDropsRow");
-            _victoryDropsRow.transform.SetParent(_victoryRichRoot.transform, false);
-            SetRect(_victoryDropsRow.AddComponent<RectTransform>(), 0, 1, 1, 1, 0, 0, 0, 38, 0, -50);
-            var dropHl = _victoryDropsRow.AddComponent<HorizontalLayoutGroup>();
-            dropHl.spacing = 10;
-            dropHl.childAlignment = TextAnchor.MiddleCenter;
-            dropHl.childControlWidth = false;
-            dropHl.childControlHeight = false;
-            var dropTag = MakeText("DropHdr", _victoryDropsRow.transform, "战利品：", 16, TextAnchor.MiddleRight, TextMuted, false);
-            dropTag.rectTransform.sizeDelta = new Vector2(72, 32);
-            var dropsInner = new GameObject("DropsInner");
-            dropsInner.transform.SetParent(_victoryDropsRow.transform, false);
-            var dInHl = dropsInner.AddComponent<HorizontalLayoutGroup>();
-            dInHl.spacing = 8;
-            dInHl.childAlignment = TextAnchor.MiddleLeft;
-            dInHl.childControlWidth = true;
-            dInHl.childControlHeight = false;
-            dInHl.childForceExpandWidth = false;
-            _victoryDropsContainer = dropsInner.transform;
+            var backGo = new GameObject("BtnDrawerBack");
+            backGo.transform.SetParent(leftCol.transform, false);
+            var backHit = backGo.AddComponent<Image>();
+            backHit.color = new Color(0f, 0f, 0f, 0.004f);
+            SetRect(backHit.rectTransform, 0, 0, 1, 0, 0, 0, 0, 38, 0, 0);
+            var backBtn = backGo.AddComponent<Button>();
+            backBtn.transition = Selectable.Transition.None;
+            backBtn.onClick.AddListener(() => CancelCurrentLayer(false));
+            _drawerBackText = MakeText("BackLbl", backGo.transform, "←  返回指令", 14, TextAnchor.MiddleLeft, GoldSub, false);
+            AddShadow(_drawerBackText.gameObject);
+            StretchFull(_drawerBackText.rectTransform, 0, 0, 0, 0);
 
-            // Hero EXP & Level-Up Cards Vertical List
-            var heroesList = new GameObject("VictoryHeroesList");
-            heroesList.transform.SetParent(_victoryRichRoot.transform, false);
-            StretchFull(heroesList.AddComponent<RectTransform>(), 0, 0, 94, 0);
-            var hVl = heroesList.AddComponent<VerticalLayoutGroup>();
-            hVl.spacing = 8;
-            hVl.childAlignment = TextAnchor.UpperCenter;
-            hVl.childControlWidth = true;
-            hVl.childControlHeight = true;
-            hVl.childForceExpandWidth = true;
-            hVl.childForceExpandHeight = false;
-            _victoryHeroesContainer = heroesList.transform;
-            _victoryRichRoot.SetActive(false);
+            // Centered Vertical Fading Gold Divider
+            var midRule = new GameObject("DrawerMidRule").AddComponent<Image>();
+            midRule.transform.SetParent(_drawerShell.transform, false);
+            midRule.sprite = JRPGUiArt.BattleHairlineVertical;
+            midRule.raycastTarget = false;
+            SetRect(midRule.rectTransform, 0, 0, 0, 1, 296, 0, 2f, 0, 8, -6);
 
-            // Bottom Tactile Gold-Rimmed Continue Button
-            var contGo = new GameObject("BtnContinue");
-            contGo.transform.SetParent(_outcomePanel.transform, false);
-            var cImg = contGo.AddComponent<Image>();
-            cImg.sprite = JRPGUiArt.BattleSpeedPillActive;
-            cImg.type = Image.Type.Sliced;
-            SetRect(cImg.rectTransform, 0.5f, 0, 0.5f, 0, 0, 0, 290, 50, 20, 0);
-            contGo.AddComponent<Button>().onClick.AddListener(() =>
-            {
-                if (IsVictoryAnimating) FastForwardVictoryAnimation();
-                else OnContinueAfterOutcome?.Invoke();
-            });
-            _outcomeContinueText = MakeText("Lbl", contGo.transform, "继续冒险 ▶   [Space]", 19, TextAnchor.MiddleCenter, GoldLight, false);
-            AddShadow(_outcomeContinueText.gameObject);
-            StretchFull(_outcomeContinueText.rectTransform, 10, 10, 0, 2);
+            // Right Detail Column — TOP-ALIGNED TO EXACT SAME Y AS LEFT COLUMN!
+            _detailCol = new GameObject("DrawerDetailCol");
+            _detailCol.transform.SetParent(_drawerShell.transform, false);
+            SetRect(_detailCol.AddComponent<RectTransform>(), 0, 0, 0, 1, 322, 0, 306, 0, 0, 0);
 
-            _outcomeBackdrop.SetActive(false);
+            var detHdr = BuildEditorialColumnHeader(_detailCol.transform, 306, out _detailTitleText, out _detailScopeText, "技能详情", "单体敌方", 24);
+            SetRect(detHdr, 0, 1, 1, 1, 0, 0, 0, 44, 0, 0);
+
+            _detailEffectKeyText = MakeText("EffK", _detailCol.transform, "技能效果", 15, TextAnchor.MiddleLeft, IvoryMuted, false);
+            AddShadow(_detailEffectKeyText.gameObject);
+            SetRect(_detailEffectKeyText.rectTransform, 0, 1, 0, 1, 0, 0, 84, 26, 0, -60);
+
+            _detailEffectValText = MakeText("EffV", _detailCol.transform, "", 15, TextAnchor.MiddleRight, ExpJade, false, bestFit: true, minBestFit: 12);
+            AddShadow(_detailEffectValText.gameObject);
+            SetRect(_detailEffectValText.rectTransform, 0, 1, 1, 1, 86, 0, 0, 26, 0, -60);
+
+            _detailCostKeyText = MakeText("CostK", _detailCol.transform, "魔力消耗", 15, TextAnchor.MiddleLeft, IvoryMuted, false);
+            AddShadow(_detailCostKeyText.gameObject);
+            SetRect(_detailCostKeyText.rectTransform, 0, 1, 0, 1, 0, 0, 84, 26, 0, -92);
+
+            _detailCostValText = MakeText("CostV", _detailCol.transform, "", 15, TextAnchor.MiddleRight, MpCerulean, false, bestFit: true, minBestFit: 12);
+            AddShadow(_detailCostValText.gameObject);
+            SetRect(_detailCostValText.rectTransform, 0, 1, 1, 1, 86, 0, 0, 26, 0, -92);
+
+            var descRule = new GameObject("DescRule").AddComponent<Image>();
+            descRule.transform.SetParent(_detailCol.transform, false);
+            descRule.sprite = JRPGUiArt.BattleHairlineFadeRight;
+            descRule.color = new Color(1f, 1f, 1f, 0.32f);
+            descRule.raycastTarget = false;
+            SetRect(descRule.rectTransform, 0, 1, 1, 1, 0, 0, 0, 1.5f, 0, -128);
+
+            _detailDescText = MakeText("DescTxt", _detailCol.transform, "", 14, TextAnchor.UpperLeft, new Color(0.86f, 0.83f, 0.77f, 0.76f), false);
+            _detailDescText.horizontalOverflow = HorizontalWrapMode.Wrap;
+            _detailDescText.lineSpacing = 1.48f;
+            AddShadow(_detailDescText.gameObject);
+            SetRect(_detailDescText.rectTransform, 0, 0, 1, 1, 0, 0, 0, 0, 12, -142);
+
+            _drawerShell.SetActive(false);
         }
 
-        private CommandRowEntry CreateMainCommandRow(int idx, string name, string label, Sprite icon, string keyHint, bool addDisabledTag = false)
+        private RectTransform BuildEditorialColumnHeader(Transform parent, float width, out Text titleTxt, out Text subTxt, string initTitle, string initSub, int titleSize)
+        {
+            var go = new GameObject("ColumnHeader");
+            go.transform.SetParent(parent, false);
+            var rt = go.AddComponent<RectTransform>();
+
+            titleTxt = MakeText("Title", go.transform, initTitle, titleSize, TextAnchor.LowerLeft, IvoryMain, false, bestFit: true, minBestFit: 18);
+            AddShadow(titleTxt.gameObject);
+            SetRect(titleTxt.rectTransform, 0, 0, 1, 1, 0, -82, 0, 0, 10, 0);
+
+            subTxt = MakeText("Subtitle", go.transform, initSub, 13, TextAnchor.LowerRight, GoldSub, false);
+            AddShadow(subTxt.gameObject);
+            SetRect(subTxt.rectTransform, 1, 0, 1, 1, -86, 0, 86, 0, 13, 0);
+
+            var rule = new GameObject("HeaderRule").AddComponent<Image>();
+            rule.transform.SetParent(go.transform, false);
+            rule.sprite = JRPGUiArt.BattleHairlineFadeRight;
+            rule.raycastTarget = false;
+            SetRect(rule.rectTransform, 0, 0, 1, 0, 0, 0, 0, 2f, 2, 0);
+
+            var pin = new GameObject("AnchorDiamond").AddComponent<Image>();
+            pin.transform.SetParent(go.transform, false);
+            pin.sprite = JRPGUiArt.BattleHairlineDiamond;
+            pin.raycastTarget = false;
+            SetRect(pin.rectTransform, 0, 0, 0, 0, -2, 0, 6, 6, 0, 0);
+
+            return rt;
+        }
+
+        private CommandRowEntry CreateMainCommandRow(int idx, string name, Transform parent, string label, bool addDisabledTag = false)
         {
             var go = new GameObject(name);
-            go.transform.SetParent(_mainCmdList.transform, false);
-            var bg = go.AddComponent<Image>();
-            bg.sprite = JRPGUiArt.BattleCommandGlow;
-            bg.color = new Color(1f, 1f, 1f, 0.01f);
+            go.transform.SetParent(parent, false);
+            var hit = go.AddComponent<Image>();
+            hit.color = new Color(0f, 0f, 0f, 0.004f);
 
             var btn = go.AddComponent<Button>();
             btn.transition = Selectable.Transition.None;
@@ -3150,67 +3117,60 @@ namespace RainbowEngine.Unity.UI
                 }
             }, null);
 
-            var ptr = new GameObject("GoldPointer").AddComponent<Image>();
-            ptr.transform.SetParent(go.transform, false);
-            ptr.sprite = JRPGUiArt.GoldCursorDiamond;
-            ptr.raycastTarget = false;
-            SetRect(ptr.rectTransform, 0, 0.5f, 0, 0.5f, 10, 0, 18, 18, 0, 0);
-            ptr.gameObject.SetActive(false);
+            // Option #4 Approved Crisp 4-Point Gold Star Cursor cleanly in left gutter (x = -25px!)
+            var star = new GameObject("CursorStar").AddComponent<Image>();
+            star.transform.SetParent(go.transform, false);
+            star.sprite = JRPGUiArt.BattleCursorStar4;
+            star.raycastTarget = false;
+            SetRect(star.rectTransform, 0, 0.5f, 0, 0.5f, -25, 0, 18, 18, 0, 0);
+            star.gameObject.SetActive(false);
 
-            var ic = new GameObject("Icon").AddComponent<Image>();
-            ic.transform.SetParent(go.transform, false);
-            ic.sprite = icon;
-            ic.preserveAspect = true;
-            ic.raycastTarget = false;
-            SetRect(ic.rectTransform, 0, 0.5f, 0, 0.5f, 38, 0, 26, 26, 0, 0);
-
-            var t = MakeText("Label", go.transform, label, 22, TextAnchor.MiddleLeft, TextWarm, false);
+            // Text starts strictly at x = 0 (aligned to LeftAxisX = 76px!)
+            var t = MakeText("Label", go.transform, label, 21, TextAnchor.MiddleLeft, IvoryIdle, false);
             AddShadow(t.gameObject);
-            StretchFull(t.rectTransform, 78, 88, 0, 2);
+            StretchFull(t.rectTransform, 0, 72, 0, 2);
 
-            var keyPill = MakePillBadge("KeyHint", go.transform, keyHint, 13, GoldLight, new Color(0.12f, 0.16f, 0.28f, 0.88f));
-            SetRect(keyPill.rectTransform, 1, 0.5f, 1, 0.5f, -12, 0, 32, 24, 0, 0);
-
-            GameObject disTag = null;
+            Text disTxt = null;
             if (addDisabledTag)
             {
-                var dt = MakePillBadge("DisabledTag", go.transform, "不可逃跑", 12, DangerText, new Color(0.32f, 0.09f, 0.12f, 0.90f));
-                SetRect(dt.rectTransform, 1, 0.5f, 1, 0.5f, -10, 0, 72, 24, 0, 0);
-                disTag = dt.gameObject;
-                disTag.SetActive(false);
+                disTxt = MakeText("DisabledTag", go.transform, "不可逃跑", 13, TextAnchor.MiddleRight, CoralDisabled, false);
+                AddShadow(disTxt.gameObject);
+                SetRect(disTxt.rectTransform, 1, 0.5f, 1, 0.5f, 0, 0, 74, 24, 0, 0);
+                disTxt.gameObject.SetActive(false);
             }
+
+            var ul = new GameObject("Underline").AddComponent<Image>();
+            ul.transform.SetParent(go.transform, false);
+            ul.sprite = JRPGUiArt.BattleHairlineFadeRight;
+            ul.raycastTarget = false;
+            SetRect(ul.rectTransform, 0, 0, 1, 0, 0, 0, 0, 1.8f, 3, 0);
+            ul.gameObject.SetActive(false);
 
             return new CommandRowEntry
             {
                 Index = idx,
                 Button = btn,
-                Bg = bg,
-                Cursor = ptr.gameObject,
+                Underline = ul,
+                CursorStar = star.gameObject,
                 Label = t,
-                KeyBadge = keyPill.gameObject,
-                KeyBadgeText = keyPill.GetComponentInChildren<Text>(),
-                DisabledTag = disTag,
+                DisabledTag = disTxt,
                 Enabled = true,
             };
         }
 
-        private GameObject CreateScrollableDrawer(string name, Transform parent, out ScrollRect scrollRect, out Transform contentContainer, out Text backText, Action onBack)
+        private GameObject CreateBorderlessScrollHost(string name, Transform parent, out ScrollRect scrollRect, out Transform contentContainer)
         {
-            var drawer = new GameObject(name);
-            drawer.transform.SetParent(parent, false);
-            var sdRt = drawer.AddComponent<RectTransform>();
-            SetRect(sdRt, 0, 0, 1, 1, 12, -12, 0, 0, 10, -52);
-
-            var vpGo = new GameObject("Viewport");
-            vpGo.transform.SetParent(drawer.transform, false);
-            var vpRt = vpGo.AddComponent<RectTransform>();
-            SetRect(vpRt, 0, 0, 1, 1, 0, 0, 0, 0, 48, 0);
-            vpGo.AddComponent<RectMask2D>();
-            var vpImg = vpGo.AddComponent<Image>();
-            vpImg.color = new Color(0f, 0f, 0f, 0.005f);
+            var host = new GameObject(name);
+            host.transform.SetParent(parent, false);
+            var vpRt = host.AddComponent<RectTransform>();
+            // Left offset = -26 so Option #4 4-point star at x=+2 sits cleanly in left gutter without being clipped by RectMask2D!
+            SetRect(vpRt, 0, 0, 1, 1, -26, 0, 0, 0, 42, -52);
+            host.AddComponent<RectMask2D>();
+            var vpImg = host.AddComponent<Image>();
+            vpImg.color = new Color(0f, 0f, 0f, 0.004f);
 
             var contentGo = new GameObject("Content");
-            contentGo.transform.SetParent(vpGo.transform, false);
+            contentGo.transform.SetParent(host.transform, false);
             var contentRt = contentGo.AddComponent<RectTransform>();
             contentRt.anchorMin = new Vector2(0f, 1f);
             contentRt.anchorMax = new Vector2(1f, 1f);
@@ -3218,7 +3178,7 @@ namespace RainbowEngine.Unity.UI
             contentRt.offsetMin = Vector2.zero;
             contentRt.offsetMax = Vector2.zero;
             var vl = contentGo.AddComponent<VerticalLayoutGroup>();
-            vl.spacing = 5;
+            vl.spacing = 2;
             vl.childControlWidth = true;
             vl.childControlHeight = true;
             vl.childForceExpandWidth = true;
@@ -3226,7 +3186,7 @@ namespace RainbowEngine.Unity.UI
             var csf = contentGo.AddComponent<ContentSizeFitter>();
             csf.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
 
-            scrollRect = vpGo.AddComponent<ScrollRect>();
+            scrollRect = host.AddComponent<ScrollRect>();
             scrollRect.viewport = vpRt;
             scrollRect.content = contentRt;
             scrollRect.horizontal = false;
@@ -3237,50 +3197,230 @@ namespace RainbowEngine.Unity.UI
             scrollRect.movementType = ScrollRect.MovementType.Elastic;
             scrollRect.elasticity = 0.08f;
 
-            // Touch-friendly bottom Back bar (height 44px!)
-            var backGo = new GameObject($"Btn{name}Back");
-            backGo.transform.SetParent(drawer.transform, false);
-            var backBg = backGo.AddComponent<Image>();
-            backBg.sprite = JRPGUiArt.BattleSpeedPill;
-            backBg.type = Image.Type.Sliced;
-            SetRect(backBg.rectTransform, 0, 0, 1, 0, 0, 0, 0, 42, 0, 0);
-            var backBtn = backGo.AddComponent<Button>();
-            backBtn.onClick.AddListener(() => onBack?.Invoke());
-            backText = MakeText("BackLbl", backGo.transform, "←  返回  [Esc]", 16, TextAnchor.MiddleCenter, GoldLight, false);
-            AddShadow(backText.gameObject);
-            StretchFull(backText.rectTransform, 10, 10, 0, 2);
-
-            drawer.SetActive(false);
+            host.SetActive(false);
             contentContainer = contentGo.transform;
-            return drawer;
+            return host;
         }
 
-        private BuffSlotUi CreateBuffSlot(Transform parent, Sprite icon, Color bgTint)
+        private void BuildCinematicOverlays(Transform canvasTransform)
         {
-            var go = new GameObject("BuffPill");
+            _ultimateCutIn = new GameObject("UltimateCutInBanner");
+            _ultimateCutIn.transform.SetParent(_root.transform, false);
+            _ultimateCutInCg = _ultimateCutIn.AddComponent<CanvasGroup>();
+            _ultimateCutInCg.blocksRaycasts = false;
+            var uBg = _ultimateCutIn.AddComponent<Image>();
+            uBg.color = new Color(0.02f, 0.035f, 0.06f, 0.86f);
+            uBg.raycastTarget = false;
+            SetRect(uBg.rectTransform, 0, 1, 1, 1, 0, 0, 0, 108, 0, -108);
+
+            _ultimateAccentLineTop = new GameObject("UltTrimTop").AddComponent<Image>();
+            _ultimateAccentLineTop.transform.SetParent(_ultimateCutIn.transform, false);
+            _ultimateAccentLineTop.sprite = JRPGUiArt.BattleHairlineCenter;
+            _ultimateAccentLineTop.raycastTarget = false;
+            SetRect(_ultimateAccentLineTop.rectTransform, 0, 1, 1, 1, 0, 0, 0, 2.5f, 0, 0);
+
+            _ultimateAccentLineBot = new GameObject("UltTrimBot").AddComponent<Image>();
+            _ultimateAccentLineBot.transform.SetParent(_ultimateCutIn.transform, false);
+            _ultimateAccentLineBot.sprite = JRPGUiArt.BattleHairlineCenter;
+            _ultimateAccentLineBot.raycastTarget = false;
+            SetRect(_ultimateAccentLineBot.rectTransform, 0, 0, 1, 0, 0, 0, 0, 2.5f, 0, 0);
+
+            _ultimateSubText = MakeText("UltSub", _ultimateCutIn.transform, "", 18, TextAnchor.MiddleCenter, GoldFocus, false);
+            AddShadow(_ultimateSubText.gameObject);
+            SetRect(_ultimateSubText.rectTransform, 0, 1, 1, 1, 20, -20, 0, 30, 0, -10);
+
+            _ultimateTitleText = MakeText("UltTitle", _ultimateCutIn.transform, "", 38, TextAnchor.MiddleCenter, IvoryMain, false);
+            AddOutline(_ultimateTitleText.gameObject);
+            SetRect(_ultimateTitleText.rectTransform, 0, 0, 1, 1, 20, -20, 0, 0, 8, -36);
+            _ultimateCutIn.SetActive(false);
+
+            var flashGo = new GameObject("ImpactFlashOverlay");
+            flashGo.transform.SetParent(canvasTransform, false);
+            _impactFlashOverlay = flashGo.AddComponent<Image>();
+            _impactFlashOverlay.color = Color.clear;
+            _impactFlashOverlay.raycastTarget = false;
+            StretchFull(_impactFlashOverlay.rectTransform, 0, 0, 0, 0);
+            flashGo.SetActive(false);
+
+            var curtainGo = new GameObject("EncounterCurtainOverlay");
+            curtainGo.transform.SetParent(canvasTransform, false);
+            _encounterCurtainOverlay = curtainGo.AddComponent<Image>();
+            _encounterCurtainOverlay.color = new Color(0.03f, 0.04f, 0.09f, 0f);
+            _encounterCurtainOverlay.raycastTarget = false;
+            StretchFull(_encounterCurtainOverlay.rectTransform, 0, 0, 0, 0);
+            curtainGo.SetActive(false);
+        }
+
+        private void BuildOutcomeLetterbox()
+        {
+            _outcomeBackdrop = new GameObject("OutcomeBackdrop");
+            _outcomeBackdrop.transform.SetParent(_root.transform, false);
+            var bdImg = _outcomeBackdrop.AddComponent<Image>();
+            bdImg.sprite = JRPGUiArt.BattleVeilVictoryBand;
+            StretchFull(bdImg.rectTransform, 0, 0, 0, 0);
+
+            // Clicking anywhere on outcome backdrop fast-forwards or continues cleanly on mouse/touch
+            var bdBtn = _outcomeBackdrop.AddComponent<Button>();
+            bdBtn.transition = Selectable.Transition.None;
+            bdBtn.onClick.AddListener(() =>
+            {
+                if (IsVictoryAnimating) FastForwardVictoryAnimation();
+                else OnContinueAfterOutcome?.Invoke();
+            });
+
+            // 1. Simple Letterbox Outcome (Escaped / Defeat / Story end)
+            _outcomeSimpleRoot = new GameObject("OutcomeSimpleRoot");
+            _outcomeSimpleRoot.transform.SetParent(_outcomeBackdrop.transform, false);
+            SetRect(_outcomeSimpleRoot.AddComponent<RectTransform>(), 0.5f, 0.5f, 0.5f, 0.5f, 0, 0, 760, 290, 0, 0);
+
+            _outcomeSimpleTitle = MakeText("SimpleTitle", _outcomeSimpleRoot.transform, "战斗结束", 40, TextAnchor.MiddleCenter, IvoryMain, false);
+            AddShadow(_outcomeSimpleTitle.gameObject);
+            SetRect(_outcomeSimpleTitle.rectTransform, 0, 1, 1, 1, 0, 0, 0, 56, 0, -14);
+
+            var sOrn = new GameObject("SimpleOrnament").AddComponent<Image>();
+            sOrn.transform.SetParent(_outcomeSimpleRoot.transform, false);
+            sOrn.sprite = JRPGUiArt.BattleVictoryOrnament;
+            sOrn.raycastTarget = false;
+            SetRect(sOrn.rectTransform, 0.5f, 1, 0.5f, 1, 0, 0, 520, 22, 0, -78);
+
+            _outcomeSimpleBody = MakeText("SimpleBody", _outcomeSimpleRoot.transform, "", 20, TextAnchor.MiddleCenter, IvoryIdle, false, bestFit: true, minBestFit: 15);
+            _outcomeSimpleBody.lineSpacing = 1.4f;
+            SetRect(_outcomeSimpleBody.rectTransform, 0, 0, 1, 1, 24, -24, 0, 0, 74, -108);
+
+            _outcomeSimpleCta = MakeText("SimpleCta", _outcomeSimpleRoot.transform, "✦  继续冒险  ✦", 18, TextAnchor.MiddleCenter, GoldFocus, false);
+            AddShadow(_outcomeSimpleCta.gameObject);
+            SetRect(_outcomeSimpleCta.rectTransform, 0, 0, 1, 0, 0, 0, 0, 34, 18, 0);
+            _outcomeSimpleRoot.SetActive(false);
+
+            // 2. Cinema Letterbox Victory Celebration (Zero box!)
+            _victoryRichRoot = new GameObject("VictoryRichRoot");
+            _victoryRichRoot.transform.SetParent(_outcomeBackdrop.transform, false);
+            SetRect(_victoryRichRoot.AddComponent<RectTransform>(), 0.5f, 0.5f, 0.5f, 0.5f, 0, 0, 1180, 540, 0, 0);
+
+            _victoryTitleText = MakeText("VictoryTitle", _victoryRichRoot.transform, "战  斗  胜  利", 44, TextAnchor.MiddleCenter, IvoryMain, false);
+            AddShadow(_victoryTitleText.gameObject);
+            SetRect(_victoryTitleText.rectTransform, 0, 1, 1, 1, 0, 0, 0, 58, 0, -10);
+
+            var vOrn = new GameObject("VictoryOrnament").AddComponent<Image>();
+            vOrn.transform.SetParent(_victoryRichRoot.transform, false);
+            vOrn.sprite = JRPGUiArt.BattleVictoryOrnament;
+            vOrn.raycastTarget = false;
+            SetRect(vOrn.rectTransform, 0.5f, 1, 0.5f, 1, 0, 0, 680, 24, 0, -74);
+
+            // Rewards Summary Line (获得经验 +120  ◇  获得银币 +800  ◇  战利品 ...)
+            var rewRow = new GameObject("RewardsLine");
+            rewRow.transform.SetParent(_victoryRichRoot.transform, false);
+            SetRect(rewRow.AddComponent<RectTransform>(), 0, 1, 1, 1, 0, 0, 0, 38, 0, -108);
+            var rHl = rewRow.AddComponent<HorizontalLayoutGroup>();
+            rHl.spacing = 24;
+            rHl.childAlignment = TextAnchor.MiddleCenter;
+            rHl.childControlWidth = false;
+            rHl.childControlHeight = false;
+            rHl.childForceExpandWidth = false;
+            rHl.childForceExpandHeight = false;
+
+            BuildRewardItem(rewRow.transform, "获得经验", "+0", ExpJade, 174, out _victoryExpValText);
+            BuildRewardSep(rewRow.transform);
+            BuildRewardItem(rewRow.transform, "获得银币", "+0", GoldFocus, 174, out _victoryGoldValText);
+            _victoryLootSep = BuildRewardSep(rewRow.transform);
+            _victoryLootGroup = BuildRewardItem(rewRow.transform, "战利品", "", GoldFocus, 260, out _victoryLootValText);
+
+            // Top & Bottom Gold Hairlines Framing the 4 Vertical Architectural Hero Columns
+            var topRule = new GameObject("GridTopRule").AddComponent<Image>();
+            topRule.transform.SetParent(_victoryRichRoot.transform, false);
+            topRule.sprite = JRPGUiArt.BattleHairlineCenter;
+            topRule.color = new Color(1f, 1f, 1f, 0.52f);
+            topRule.raycastTarget = false;
+            SetRect(topRule.rectTransform, 0, 1, 1, 1, 0, 0, 0, 1.5f, 0, -168);
+
+            var heroesRow = new GameObject("VictoryHeroesColumns");
+            heroesRow.transform.SetParent(_victoryRichRoot.transform, false);
+            SetRect(heroesRow.AddComponent<RectTransform>(), 0, 1, 1, 1, 0, 0, 0, 256, 0, -178);
+            var hHl = heroesRow.AddComponent<HorizontalLayoutGroup>();
+            hHl.spacing = 0;
+            hHl.childAlignment = TextAnchor.UpperCenter;
+            hHl.childControlWidth = true;
+            hHl.childControlHeight = true;
+            hHl.childForceExpandWidth = false;
+            hHl.childForceExpandHeight = true;
+            _victoryHeroesContainer = heroesRow.transform;
+
+            var botRule = new GameObject("GridBotRule").AddComponent<Image>();
+            botRule.transform.SetParent(_victoryRichRoot.transform, false);
+            botRule.sprite = JRPGUiArt.BattleHairlineCenter;
+            botRule.color = new Color(1f, 1f, 1f, 0.52f);
+            botRule.raycastTarget = false;
+            SetRect(botRule.rectTransform, 0, 1, 1, 1, 0, 0, 0, 1.5f, 0, -442);
+
+            var ctaMain = MakeText("VictoryCtaMain", _victoryRichRoot.transform, "✦   继续冒险   ✦", 19, TextAnchor.MiddleCenter, GoldFocus, false);
+            AddShadow(ctaMain.gameObject);
+            SetRect(ctaMain.rectTransform, 0, 0, 1, 0, 0, 0, 0, 32, 42, 0);
+
+            _victoryCtaSubText = MakeText("VictoryCtaSub", _victoryRichRoot.transform, "按空格或回车继续", 13, TextAnchor.MiddleCenter, IvoryMuted, false);
+            SetRect(_victoryCtaSubText.rectTransform, 0, 0, 1, 0, 0, 0, 0, 22, 16, 0);
+
+            _victoryRichRoot.SetActive(false);
+            _outcomeBackdrop.SetActive(false);
+        }
+
+        private GameObject BuildRewardItem(Transform parent, string label, string initVal, Color valColor, float width, out Text valText)
+        {
+            var go = new GameObject($"Rew_{label}");
             go.transform.SetParent(parent, false);
             var rt = go.AddComponent<RectTransform>();
-            rt.sizeDelta = new Vector2(44, 22);
+            rt.sizeDelta = new Vector2(width, 34);
+            var hl = go.AddComponent<HorizontalLayoutGroup>();
+            hl.spacing = 10;
+            hl.childAlignment = TextAnchor.MiddleCenter;
+            hl.childControlWidth = false;
+            hl.childControlHeight = false;
+            hl.childForceExpandWidth = false;
+            hl.childForceExpandHeight = false;
 
-            var bg = go.AddComponent<Image>();
-            bg.sprite = JRPGUiArt.BattlePillBadge;
-            bg.type = Image.Type.Sliced;
-            bg.color = bgTint;
-            bg.raycastTarget = false;
+            var k = MakeText("K", go.transform, label, 17, TextAnchor.MiddleRight, IvoryIdle, false);
+            k.rectTransform.sizeDelta = new Vector2(78, 30);
 
-            var ic = new GameObject("Icon").AddComponent<Image>();
-            ic.transform.SetParent(go.transform, false);
-            ic.sprite = icon;
-            ic.preserveAspect = true;
-            ic.raycastTarget = false;
-            SetRect(ic.rectTransform, 0, 0.5f, 0, 0.5f, 4, 0, 16, 16, 0, 0);
+            valText = MakeText("V", go.transform, initVal, 21, TextAnchor.MiddleLeft, valColor, false, bestFit: true, minBestFit: 14);
+            AddShadow(valText.gameObject);
+            valText.rectTransform.sizeDelta = new Vector2(width - 88, 32);
+            return go;
+        }
 
-            var txt = MakeText("Turns", go.transform, "3", 13, TextAnchor.MiddleRight, Color.white, true);
-            AddShadow(txt.gameObject);
-            StretchFull(txt.rectTransform, 20, 6, 0, 1);
+        private static GameObject BuildRewardSep(Transform parent)
+        {
+            var go = new GameObject("RewSep");
+            go.transform.SetParent(parent, false);
+            var img = go.AddComponent<Image>();
+            img.sprite = JRPGUiArt.BattleHairlineDiamond;
+            img.color = new Color(0.92f, 0.80f, 0.56f, 0.72f);
+            img.raycastTarget = false;
+            img.rectTransform.sizeDelta = new Vector2(7, 7);
+            return go;
+        }
+
+        private BuffSlotUi CreateEtchedBuffSlot(Transform parent, Sprite diamondSprite, string glyph)
+        {
+            var go = new GameObject($"Buff_{glyph}");
+            go.transform.SetParent(parent, false);
+            var rt = go.AddComponent<RectTransform>();
+            rt.sizeDelta = new Vector2(44, 24);
+
+            var dia = new GameObject("Dia").AddComponent<Image>();
+            dia.transform.SetParent(go.transform, false);
+            dia.sprite = diamondSprite;
+            dia.raycastTarget = false;
+            SetRect(dia.rectTransform, 0, 0.5f, 0, 0.5f, 0, 0, 24, 24, 0, 0);
+
+            var gTxt = MakeText("Ch", dia.transform, glyph, 12, TextAnchor.MiddleCenter, IvoryMain, false);
+            AddShadow(gTxt.gameObject);
+            StretchFull(gTxt.rectTransform, 0, 0, 0, 1);
+
+            var tTxt = MakeText("Turns", go.transform, "3", 14, TextAnchor.MiddleLeft, GoldFocus, false);
+            AddOutline(tTxt.gameObject);
+            SetRect(tTxt.rectTransform, 0, 0.5f, 1, 0.5f, 26, 0, 0, 20, -10, 0);
 
             go.SetActive(false);
-            return new BuffSlotUi { Root = go, Bg = bg, Icon = ic, TurnsText = txt };
+            return new BuffSlotUi { Root = go, TurnsText = tTxt };
         }
 
         private static void UpdateBuffSlot(BuffSlotUi slot, int turns)
@@ -3288,24 +3428,7 @@ namespace RainbowEngine.Unity.UI
             if (slot == null || slot.Root == null) return;
             bool active = turns > 0;
             slot.Root.SetActive(active);
-            if (active && slot.TurnsText != null)
-                slot.TurnsText.text = turns.ToString();
-        }
-
-        private Image MakePillBadge(string name, Transform parent, string text, int fontSize, Color textColor, Color bgColor)
-        {
-            var go = new GameObject(name);
-            go.transform.SetParent(parent, false);
-            var img = go.AddComponent<Image>();
-            img.sprite = JRPGUiArt.BattlePillBadge;
-            img.type = Image.Type.Sliced;
-            img.color = bgColor;
-            img.raycastTarget = false;
-
-            var t = MakeText("Text", go.transform, text, fontSize, TextAnchor.MiddleCenter, textColor, false, bestFit: true, minBestFit: 10);
-            AddShadow(t.gameObject);
-            StretchFull(t.rectTransform, 6, 6, 1, 1);
-            return img;
+            if (active && slot.TurnsText != null) slot.TurnsText.text = turns.ToString();
         }
 
         private static void AttachPointerHover(GameObject target, Action onEnter, Action onExit)
@@ -3327,35 +3450,12 @@ namespace RainbowEngine.Unity.UI
             }
         }
 
-        private static GameObject MakeCinemaPanel(string name, Transform parent, bool detailStyle)
-        {
-            var go = new GameObject(name);
-            go.transform.SetParent(parent, false);
-            var img = go.AddComponent<Image>();
-            img.sprite = detailStyle ? JRPGUiArt.BattleDetailPanel : JRPGUiArt.BattleGlassPanel;
-            img.type = Image.Type.Sliced;
-            img.color = Color.white;
-            return go;
-        }
-
-        private static Image MakeSlicedImage(string name, Transform parent, Sprite sp, Color tint)
-        {
-            var go = new GameObject(name);
-            go.transform.SetParent(parent, false);
-            var img = go.AddComponent<Image>();
-            img.sprite = sp;
-            img.type = Image.Type.Sliced;
-            img.color = tint;
-            img.raycastTarget = false;
-            return img;
-        }
-
         private Text MakeText(string name, Transform parent, string txt, int fontSize, TextAnchor align, Color color, bool bold, bool bestFit = false, int minBestFit = 12)
         {
             var go = new GameObject(name);
             go.transform.SetParent(parent, false);
             var t = go.AddComponent<Text>();
-            t.font = _font != null ? _font : JRPGUiArt.GameFont;
+            t.font = _font != null ? _font : JRPGUiArt.EditorialFont;
             t.text = txt;
             t.fontSize = fontSize;
             t.alignment = align;
@@ -3381,15 +3481,15 @@ namespace RainbowEngine.Unity.UI
         private static void AddShadow(GameObject go)
         {
             var s = go.AddComponent<Shadow>();
-            s.effectColor = new Color(0.01f, 0.02f, 0.05f, 0.92f);
-            s.effectDistance = new Vector2(1.4f, -1.4f);
+            s.effectColor = new Color(0.01f, 0.015f, 0.03f, 0.94f);
+            s.effectDistance = new Vector2(1.2f, -1.4f);
         }
 
         private static void AddOutline(GameObject go)
         {
             var o = go.AddComponent<Outline>();
-            o.effectColor = new Color(0.01f, 0.02f, 0.06f, 0.96f);
-            o.effectDistance = new Vector2(1.5f, -1.5f);
+            o.effectColor = new Color(0.01f, 0.015f, 0.03f, 0.96f);
+            o.effectDistance = new Vector2(1.4f, -1.4f);
         }
 
         private static void StretchFull(RectTransform rt, float left, float right, float top, float bottom)

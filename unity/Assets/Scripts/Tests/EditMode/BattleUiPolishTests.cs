@@ -121,6 +121,40 @@ namespace RainbowEngine.Core.Tests
             Assert.IsNotNull(JRPGUiArt.IconBossCrown);
             Assert.IsNotNull(JRPGUiArt.IconSparkleStar);
 
+            // Verify Borderless Editorial Battle UI v2 kit (LXGWNeoZhiSong font, feathered bust shader, ink veils & 4-point star)
+            Assert.IsNotNull(JRPGUiArt.EditorialFont);
+            Assert.AreEqual("LXGWNeoZhiSong", JRPGUiArt.EditorialFont.name,
+                "Battle HUD EditorialFont must load bundled LXGWNeoZhiSong.ttf!");
+            Assert.IsNotNull(JRPGUiArt.FeatheredBustMaterial);
+            Assert.IsNotNull(JRPGUiArt.FeatheredBustDownMaterial);
+            Assert.IsNotNull(JRPGUiArt.BattleVeilCornerTL);
+            Assert.IsNotNull(JRPGUiArt.BattleVeilCornerTR);
+            Assert.IsNotNull(JRPGUiArt.BattleVeilCornerBL);
+            Assert.IsNotNull(JRPGUiArt.BattleVeilBottomStrip);
+            Assert.IsNotNull(JRPGUiArt.BattleVeilLocalMist);
+            Assert.IsNotNull(JRPGUiArt.BattleVeilVictoryBand);
+            Assert.IsNotNull(JRPGUiArt.BattleHairlineFadeRight);
+            Assert.IsNotNull(JRPGUiArt.BattleHairlineFadeLeft);
+            Assert.IsNotNull(JRPGUiArt.BattleHairlineCenter);
+            Assert.IsNotNull(JRPGUiArt.BattleHairlineVertical);
+            Assert.IsNotNull(JRPGUiArt.BattleCursorStar4);
+            Assert.IsNotNull(JRPGUiArt.BattleHairlineDiamond);
+            Assert.IsNotNull(JRPGUiArt.BattleAstrolabeNeedle);
+            Assert.IsNotNull(JRPGUiArt.BattleSpeedDiamondClock);
+            Assert.IsNotNull(JRPGUiArt.BattleBuffDiamondAtk);
+            Assert.IsNotNull(JRPGUiArt.BattleBuffDiamondDef);
+            Assert.IsNotNull(JRPGUiArt.BattleBuffDiamondSpd);
+            Assert.IsNotNull(JRPGUiArt.BattleVictoryOrnament);
+            Assert.IsNotNull(JRPGUiArt.BattleHeroAuraGold);
+            Assert.IsNotNull(JRPGUiArt.BattleHeroAuraDanger);
+            Assert.IsNotNull(JRPGUiArt.BattleHeroAuraTarget);
+            Assert.IsNotNull(JRPGUiArt.BattleKeyMicroOutline);
+            Assert.IsNotNull(JRPGUiArt.BattleWireDiamondGold);
+            Assert.IsNotNull(JRPGUiArt.BattleWireDiamondTarget);
+            Assert.IsNotNull(JRPGUiArt.BattleWireDiamondAlly);
+            Assert.IsNotNull(JRPGUiArt.BattleWireDiamondEnemy);
+            Assert.IsNotNull(JRPGUiArt.BattleWireDiamondNext);
+
             // Verify 100% HD 512x512 cel portraits for all 5 playable heroes & all combat enemies
             bool prevHd = HD2DSpriteSource.UseHDAssets;
             try
