@@ -1739,13 +1739,31 @@ namespace RainbowEngine.Unity.Battle
             CreateStageBox(parent, "CavernForeRock_L", new Vector3(-4.6f, 0.18f, -3.15f), new Vector3(3.4f, 0.48f, 0.85f), rockMat, false, new Vector3(6f, 12f, -4f));
             CreateStageBox(parent, "CavernForeRock_R", new Vector3( 4.6f, 0.18f, -3.15f), new Vector3(3.4f, 0.48f, 0.85f), rockMat, false, new Vector3(-5f, -14f, 5f));
 
-            // 3. LOW RECESSED REAR CAVERN ROCK RIM (lets the cel-shaded vaulted arches & misty chasm breathe openly!)
-            CreateStageBox(parent, "CavernRearLedge_L", new Vector3(-5.2f, 0.14f, 4.75f), new Vector3(5.6f, 0.52f, 1.25f), rockMat, true, new Vector3(0f, 10f, 0f));
-            CreateStageBox(parent, "CavernRearLedge_R", new Vector3( 5.2f, 0.14f, 4.75f), new Vector3(5.6f, 0.52f, 1.25f), rockMat, true, new Vector3(0f, -10f, 0f));
+            // 3. ORGANIC JAGGED LIMESTONE CAVERN RIM & BOULDER FOOTING (replaces sharp rectangular blocks & dissolves straight floor edge!)
+            void SpawnCavernRock(string name, Vector3 pos, float w, float h, float tilt = 12f, bool addShadow = true)
+            {
+                if (addShadow)
+                {
+                    float sw = Mathf.Abs(w) * 0.96f;
+                    SpawnPropContactShadow(parent, unlitShader, $"{name}_Shadow", new Vector3(pos.x, 0f, pos.z - 0.14f), sw, Mathf.Min(sw * 0.30f, 1.35f), new Color(0.02f, 0.04f, 0.12f, 0.64f));
+                }
+                var go = new GameObject(name);
+                go.transform.SetParent(parent, false);
+                go.transform.localPosition = pos;
+                var pb = go.AddComponent<HD2DPropBillboard>();
+                pb.Initialize("BattleArt/CavernDepths/arena_prop_cavern_rock", w, h, tilt, false);
+            }
+            // Stepped organic cavern rock-rim ridge framing the glowing stalactite chasm (high on flanks, continuous jagged lip across center!)
+            SpawnCavernRock("CavernRim_Left",    new Vector3(-4.65f, -0.14f, 4.78f),  6.30f, 3.75f, 12f);
+            SpawnCavernRock("CavernRim_CenterL", new Vector3(-0.75f, -0.14f, 4.86f),  4.65f, 2.40f, 12f);
+            SpawnCavernRock("CavernRim_CenterR", new Vector3( 1.25f, -0.16f, 4.88f), -4.35f, 2.25f, 12f);
+            SpawnCavernRock("CavernRim_Right",   new Vector3( 4.65f, -0.14f, 4.78f), -6.30f, 3.75f, 12f);
 
-            // Natural flanking cavern rock walls framing the grotto (relying on organic painted stalactites in skyTex — zero blocky top cylinders!)
+            // Natural flanking cavern rock walls + boulder base collars so outer pillars emerge organically out of the cave floor!
             CreateStageCylinder(parent, "CavernPillar_OuterL", new Vector3(-6.75f, 2.85f, 2.95f), new Vector3(1.45f, 3.25f, 1.45f), rockMat, false, new Vector3(2f, 0f, -4f));
             CreateStageCylinder(parent, "CavernPillar_OuterR", new Vector3( 6.75f, 2.85f, 2.95f), new Vector3(1.45f, 3.25f, 1.45f), rockMat, false, new Vector3(-2f, 0f, 4f));
+            SpawnCavernRock("CavernPillarBase_L", new Vector3(-6.15f, -0.10f, 3.35f),  3.45f, 2.55f, 14f);
+            SpawnCavernRock("CavernPillarBase_R", new Vector3( 6.15f, -0.10f, 3.35f), -3.45f, 2.55f, 14f);
 
             // 4. FOUR LUMINOUS CYAN-BLUE CAVE CRYSTAL CLUSTERS (balanced glow framing without competing with combatants or UI!)
             void SpawnCrystalCluster(string name, Vector3 pos, float scale, float lightIntensity)
@@ -1756,10 +1774,10 @@ namespace RainbowEngine.Unity.Battle
 
                 var pGo = new GameObject("CrystalProp");
                 pGo.transform.SetParent(root.transform, false);
-                pGo.transform.localPosition = new Vector3(0f, -0.04f, 0f);
+                pGo.transform.localPosition = new Vector3(0f, -0.06f, 0f);
                 var pb = pGo.AddComponent<HD2DPropBillboard>();
                 pb.Initialize("BattleArt/CavernDepths/arena_prop_crystal", 1.95f * scale, 1.85f * scale, 16f, false);
-                SpawnPropContactShadow(parent, unlitShader, $"{name}_Shadow", pos, 2.10f * scale, 1.15f * scale, new Color(0.03f, 0.06f, 0.16f, 0.56f));
+                SpawnPropContactShadow(parent, unlitShader, $"{name}_Shadow", pos, 2.05f * scale, 1.10f * scale, new Color(0.02f, 0.05f, 0.14f, 0.66f));
 
                 var ltGo = new GameObject("CrystalPointLight");
                 ltGo.transform.SetParent(root.transform, false);
@@ -1814,9 +1832,19 @@ namespace RainbowEngine.Unity.Battle
                 0.28f, 0.90f, 0.46f, templeShadow);
 
             var marbleMat = CreateNeoPixelStageMat(
-                "TempleMarbleBlockMat", floorTex != null ? floorTex : marbleTex, floorTex != null ? floorPath : marblePath, new Vector2(1.4f, 1.0f),
+                "TempleMarbleBlockMat", floorTex != null ? floorTex : marbleTex, floorTex != null ? floorPath : marblePath, new Vector2(0.75f, 0.85f),
                 new Color(0.90f, 0.91f, 0.95f),
                 0.22f, 0.82f, 0.36f, templeShadow);
+
+            var templeStylobateMat = CreateNeoPixelStageMat(
+                "TempleStylobateMat", floorTex != null ? floorTex : marbleTex, floorTex != null ? floorPath : marblePath, new Vector2(4.8f, 0.22f),
+                new Color(0.92f, 0.93f, 0.96f),
+                0.22f, 0.82f, 0.36f, templeShadow);
+
+            var templePlinthMat = CreateNeoPixelStageMat(
+                "TemplePlinthMat", floorTex != null ? floorTex : marbleTex, floorTex != null ? floorPath : marblePath, new Vector2(0.45f, 0.22f),
+                new Color(0.94f, 0.94f, 0.98f),
+                0.24f, 0.84f, 0.38f, templeShadow);
 
             var columnMat = CreateNeoPixelStageMat(
                 "TempleFlutedColumnMat", marbleTex, marblePath, new Vector2(1.1f, 1.0f),
@@ -1853,28 +1881,29 @@ namespace RainbowEngine.Unity.Battle
             // 2. FOREGROUND CLASSICAL MARBLE STYLOBATE STEPS (tucked cleanly along bottom edge)
             for (int s = 0; s < 3; s++)
             {
-                CreateStageBox(parent, $"TempleForeStep_{s}", new Vector3(0f, -0.14f - s * 0.22f, -3.25f - s * 0.45f), new Vector3(19.5f, 0.22f, 0.48f), marbleMat, false);
+                CreateStageBox(parent, $"TempleForeStep_{s}", new Vector3(0f, -0.14f - s * 0.22f, -3.25f - s * 0.45f), new Vector3(19.5f, 0.22f, 0.48f), templeStylobateMat, false);
             }
 
             // 3. CLASSICAL FANTASY SANCTUARY COLONNADE & RUINED PILLARS (1:1 echoing effect/6.png!)
-            CreateStageBox(parent, "TempleRearStylobate", new Vector3(0f, 0.14f, 4.25f), new Vector3(18.5f, 0.34f, 0.92f), marbleMat, true);
+            CreateStageBox(parent, "TempleRearStylobate", new Vector3(0f, 0.14f, 4.25f), new Vector3(18.5f, 0.34f, 0.92f), templeStylobateMat, true);
 
             void BuildMarbleDoricColumn(string name, float cx, float cz, float radius, float shaftHalfHeight, bool intactCap, bool castShadow = true)
             {
-                CreateStageBox(parent, $"{name}_Base", new Vector3(cx, 0.22f, cz), new Vector3(radius * 2.5f, 0.38f, radius * 2.5f), marbleMat, castShadow);
-                CreateStageCylinder(parent, $"{name}_Shaft", new Vector3(cx, 0.40f + shaftHalfHeight, cz), new Vector3(radius * 2f, shaftHalfHeight, radius * 2f), columnMat, castShadow);
+                // Base embedded cleanly into TempleMainDeck (bottom = -0.03f, zero floating gap!) with crisp 2-course stone UV
+                CreateStageBox(parent, $"{name}_Base", new Vector3(cx, 0.17f, cz), new Vector3(radius * 2.5f, 0.40f, radius * 2.5f), templePlinthMat, castShadow);
+                CreateStageCylinder(parent, $"{name}_Shaft", new Vector3(cx, 0.36f + shaftHalfHeight, cz), new Vector3(radius * 2f, shaftHalfHeight, radius * 2f), columnMat, castShadow);
                 if (intactCap)
                 {
-                    float topY = 0.40f + shaftHalfHeight * 2f;
-                    CreateStageBox(parent, $"{name}_Echinus", new Vector3(cx, topY + 0.10f, cz), new Vector3(radius * 2.4f, 0.20f, radius * 2.4f), marbleMat, false);
-                    CreateStageBox(parent, $"{name}_Abacus", new Vector3(cx, topY + 0.28f, cz), new Vector3(radius * 2.85f, 0.18f, radius * 2.85f), columnMat, false);
+                    float topY = 0.36f + shaftHalfHeight * 2f;
+                    CreateStageBox(parent, $"{name}_Echinus", new Vector3(cx, topY + 0.10f, cz), new Vector3(radius * 2.4f, 0.20f, radius * 2.4f), templePlinthMat, false);
+                    CreateStageBox(parent, $"{name}_Abacus", new Vector3(cx, topY + 0.28f, cz), new Vector3(radius * 2.85f, 0.18f, radius * 2.85f), templePlinthMat, false);
                 }
             }
 
             // Left grand sanctuary colonnade with carved horizontal entablature lintel (casts dramatic diagonal shadow across combat plaza!)
             BuildMarbleDoricColumn("TempleCol_LeftOuter", -6.25f, 3.65f, 0.44f, 2.65f, true, false);
             BuildMarbleDoricColumn("TempleCol_LeftInner", -4.45f, 3.65f, 0.44f, 2.65f, true, true);
-            CreateStageBox(parent, "TempleLeftEntablature", new Vector3(-5.45f, 6.22f, 3.65f), new Vector3(3.40f, 0.56f, 1.35f), marbleMat, false);
+            CreateStageBox(parent, "TempleLeftEntablature", new Vector3(-5.45f, 6.22f, 3.65f), new Vector3(3.40f, 0.56f, 1.35f), templePlinthMat, false);
 
             // Center iconic tall standing sanctuary pillar + broken shorter ruined pillar (no barrel-like fallen drum!)
             BuildMarbleDoricColumn("TempleCol_CenterTall",   -1.85f, 4.05f, 0.38f, 2.55f, true, true);
@@ -1884,7 +1913,7 @@ namespace RainbowEngine.Unity.Battle
             BuildMarbleDoricColumn("TempleCol_RightOuter", 6.15f, 3.55f, 0.46f, 2.55f, true, false);
             CreateStageBox(parent, "TempleRightRuinWall", new Vector3(7.45f, 1.35f, 3.25f), new Vector3(2.15f, 2.85f, 1.45f), marbleMat, false);
 
-            // 4. FOUR ORNATE MARBLE & GOLD CEREMONIAL TEMPLE FIRE URNS (hand-painted prop + calibrated warm point light)
+            // 4. FOUR ORNATE MARBLE & GOLD CEREMONIAL TEMPLE FIRE URNS (firmly grounded with two-tier AO contact shadows!)
             void SpawnTempleUrn(string name, Vector3 pos, float scale)
             {
                 var root = new GameObject(name);
@@ -1893,10 +1922,11 @@ namespace RainbowEngine.Unity.Battle
 
                 var pGo = new GameObject("TempleUrnProp");
                 pGo.transform.SetParent(root.transform, false);
-                pGo.transform.localPosition = new Vector3(0f, -0.02f, 0f);
+                pGo.transform.localPosition = new Vector3(0f, -0.05f, 0f);
                 var pb = pGo.AddComponent<HD2DPropBillboard>();
                 pb.Initialize("BattleArt/AncientTemple/arena_prop_temple_brazier", 1.15f * scale, 1.44f * scale, 16f, false);
-                SpawnPropContactShadow(parent, unlitShader, $"{name}_Shadow", pos, 1.25f * scale, 0.72f * scale, new Color(0.08f, 0.11f, 0.22f, 0.48f));
+                SpawnPropContactShadow(parent, unlitShader, $"{name}_ShadowSoft", new Vector3(pos.x, 0f, pos.z - 0.04f), 1.32f * scale, 0.72f * scale, new Color(0.06f, 0.09f, 0.22f, 0.54f));
+                SpawnPropContactShadow(parent, unlitShader, $"{name}_ShadowCore", new Vector3(pos.x, 0f, pos.z - 0.02f), 0.78f * scale, 0.38f * scale, new Color(0.03f, 0.05f, 0.14f, 0.68f));
 
                 var ltGo = new GameObject("TempleUrnLight");
                 ltGo.transform.SetParent(root.transform, false);
@@ -1958,9 +1988,19 @@ namespace RainbowEngine.Unity.Battle
                 0.30f, 0.94f, 0.54f, demonShadow);
 
             var wallMat = CreateNeoPixelStageMat(
-                "DemonGothicWallMat", wallTex != null ? wallTex : floorTex, wallTex != null ? wallPath : floorPath, new Vector2(2.2f, 1.0f),
+                "DemonGothicWallMat", wallTex != null ? wallTex : floorTex, wallTex != null ? wallPath : floorPath, new Vector2(1.4f, 1.4f),
                 new Color(0.88f, 0.82f, 0.94f),
                 0.24f, 0.88f, 0.44f, demonShadow);
+
+            var demonStylobateMat = CreateNeoPixelStageMat(
+                "DemonStylobateMat", wallTex != null ? wallTex : floorTex, wallTex != null ? wallPath : floorPath, new Vector2(5.8f, 0.24f),
+                new Color(0.88f, 0.82f, 0.94f),
+                0.24f, 0.88f, 0.44f, demonShadow);
+
+            var demonPlinthMat = CreateNeoPixelStageMat(
+                "DemonPlinthMat", wallTex != null ? wallTex : floorTex, wallTex != null ? wallPath : floorPath, new Vector2(0.55f, 0.25f),
+                new Color(0.90f, 0.84f, 0.96f),
+                0.26f, 0.88f, 0.46f, demonShadow);
 
             var pillarMat = CreateNeoPixelStageMat(
                 "DemonFlutedPillarMat", pillarTex, pillarTex != null ? pillarPath : wallPath, new Vector2(1.1f, 1.0f),
@@ -2003,16 +2043,17 @@ namespace RainbowEngine.Unity.Battle
             }
 
             // 3. REAR OBSIDIAN PARAPET + MONOLITHIC FLUTED DEMON CITADEL PILLARS (frames the Eclipse cleanly!)
-            CreateStageBox(parent, "DemonRearStylobate", new Vector3(0f, 0.16f, 4.30f), new Vector3(18.5f, 0.38f, 0.92f), wallMat, true);
+            CreateStageBox(parent, "DemonRearStylobate", new Vector3(0f, 0.16f, 4.30f), new Vector3(18.5f, 0.38f, 0.92f), demonStylobateMat, true);
 
             void BuildDemonMonolith(string name, float cx, float cz, float radius, float shaftHalfHeight, bool broken, bool castShadow = true)
             {
-                CreateStageBox(parent, $"{name}_Base", new Vector3(cx, 0.24f, cz), new Vector3(radius * 2.5f, 0.44f, radius * 2.5f), wallMat, castShadow);
-                CreateStageCylinder(parent, $"{name}_Shaft", new Vector3(cx, 0.44f + shaftHalfHeight, cz), new Vector3(radius * 2f, shaftHalfHeight, radius * 2f), pillarMat, castShadow);
+                // Embedded cleanly into DemonMainDeck (bottom = -0.03f, zero floating gap!)
+                CreateStageBox(parent, $"{name}_Base", new Vector3(cx, 0.19f, cz), new Vector3(radius * 2.5f, 0.44f, radius * 2.5f), demonPlinthMat, castShadow);
+                CreateStageCylinder(parent, $"{name}_Shaft", new Vector3(cx, 0.40f + shaftHalfHeight, cz), new Vector3(radius * 2f, shaftHalfHeight, radius * 2f), pillarMat, castShadow);
                 if (!broken)
                 {
-                    float topY = 0.44f + shaftHalfHeight * 2f;
-                    CreateStageBox(parent, $"{name}_Crown", new Vector3(cx, topY + 0.16f, cz), new Vector3(radius * 2.75f, 0.30f, radius * 2.75f), wallMat, false);
+                    float topY = 0.40f + shaftHalfHeight * 2f;
+                    CreateStageBox(parent, $"{name}_Crown", new Vector3(cx, topY + 0.16f, cz), new Vector3(radius * 2.75f, 0.30f, radius * 2.75f), demonPlinthMat, false);
                 }
             }
 
@@ -2033,10 +2074,10 @@ namespace RainbowEngine.Unity.Battle
 
                 var pGo = new GameObject("DemonBrazierProp");
                 pGo.transform.SetParent(root.transform, false);
-                pGo.transform.localPosition = new Vector3(0f, -0.03f, 0f);
+                pGo.transform.localPosition = new Vector3(0f, -0.05f, 0f);
                 var pb = pGo.AddComponent<HD2DPropBillboard>();
                 pb.Initialize("BattleArt/DarkDemonHall/arena_prop_demon_brazier", 1.18f * scale, 1.48f * scale, 16f, false);
-                SpawnPropContactShadow(parent, unlitShader, $"{name}_Shadow", pos, 1.38f * scale, 0.80f * scale, new Color(0.04f, 0.01f, 0.08f, 0.62f));
+                SpawnPropContactShadow(parent, unlitShader, $"{name}_Shadow", new Vector3(pos.x, 0f, pos.z - 0.03f), 1.32f * scale, 0.74f * scale, new Color(0.03f, 0.01f, 0.07f, 0.72f));
 
                 // Crisp rising cursed magenta-crimson sparks
                 var emberGo = new GameObject("DemonBrazierSparks");
@@ -2199,6 +2240,18 @@ namespace RainbowEngine.Unity.Battle
                 "BalconyStoneBlockMat", hiWall != null ? hiWall : hiFloor, hiWall != null ? wallPath : floorPath, new Vector2(1.0f, 1.0f),
                 new Color(0.92f, 0.86f, 0.80f), 0.18f, 0.82f, 0.30f, castleShadow);
 
+            var parapetMat = CreateNeoPixelStageMat(
+                "BalconyParapetMat", hiWall != null ? hiWall : hiFloor, hiWall != null ? wallPath : floorPath, new Vector2(5.8f, 0.32f),
+                new Color(0.92f, 0.86f, 0.80f), 0.18f, 0.82f, 0.30f, castleShadow);
+
+            var foreBalustradeMat = CreateNeoPixelStageMat(
+                "BalconyForeBalustradeMat", hiWall != null ? hiWall : hiFloor, hiWall != null ? wallPath : floorPath, new Vector2(2.4f, 0.20f),
+                new Color(0.92f, 0.86f, 0.80f), 0.18f, 0.82f, 0.30f, castleShadow);
+
+            var plinthBlockMat = CreateNeoPixelStageMat(
+                "BalconyPlinthBlockMat", hiWall != null ? hiWall : hiFloor, hiWall != null ? wallPath : floorPath, new Vector2(0.50f, 0.28f),
+                new Color(0.93f, 0.87f, 0.80f), 0.18f, 0.82f, 0.30f, castleShadow);
+
             var columnMat = CreateNeoPixelStageMat(
                 "BalconyColumnMat", hiWall != null ? hiWall : hiFloor, hiWall != null ? wallPath : floorPath, new Vector2(1.2f, 2.2f),
                 new Color(0.94f, 0.88f, 0.80f), 0.22f, 0.84f, 0.34f, castleShadow);
@@ -2240,12 +2293,12 @@ namespace RainbowEngine.Unity.Battle
             mcMr.receiveShadows = true;
 
             // 2. FOREGROUND BALUSTRADE + LOW CORNER PIERS + DESCENDING RED-CARPET STAIRS (tucked cleanly along bottom edge!)
-            MakeBox("ForeBalustrade_L", new Vector3(-4.85f, 0.11f, -3.15f), new Vector3(6.8f, 0.30f, 0.56f), stoneBlockMat, false);
-            MakeBox("ForeBalustrade_R", new Vector3( 4.85f, 0.11f, -3.15f), new Vector3(6.8f, 0.30f, 0.56f), stoneBlockMat, false);
+            MakeBox("ForeBalustrade_L", new Vector3(-4.85f, 0.11f, -3.15f), new Vector3(6.8f, 0.30f, 0.56f), foreBalustradeMat, false);
+            MakeBox("ForeBalustrade_R", new Vector3( 4.85f, 0.11f, -3.15f), new Vector3(6.8f, 0.30f, 0.56f), foreBalustradeMat, false);
             // Two flanking square balcony piers opening onto center descending red-carpet staircase
-            MakeBox("StairPier_L", new Vector3(-1.50f, 0.15f, -3.18f), new Vector3(0.68f, 0.38f, 0.68f), stoneBlockMat, false);
+            MakeBox("StairPier_L", new Vector3(-1.50f, 0.15f, -3.18f), new Vector3(0.68f, 0.38f, 0.68f), plinthBlockMat, false);
             MakeBox("StairPierCap_L", new Vector3(-1.50f, 0.38f, -3.18f), new Vector3(0.84f, 0.10f, 0.84f), columnMat, false);
-            MakeBox("StairPier_R", new Vector3( 1.50f, 0.15f, -3.18f), new Vector3(0.68f, 0.38f, 0.68f), stoneBlockMat, false);
+            MakeBox("StairPier_R", new Vector3( 1.50f, 0.15f, -3.18f), new Vector3(0.68f, 0.38f, 0.68f), plinthBlockMat, false);
             MakeBox("StairPierCap_R", new Vector3( 1.50f, 0.38f, -3.18f), new Vector3(0.84f, 0.10f, 0.84f), columnMat, false);
 
             // 4 Descending Stone Steps + Descending Red Carpet Runner right in bottom center!
@@ -2260,21 +2313,21 @@ namespace RainbowEngine.Unity.Battle
             // Lower stone landing visible beside stairs
             MakeBox("LowerLanding", new Vector3(0f, -1.15f, -5.0f), new Vector3(18.5f, 0.50f, 4.2f), floorMat, false);
 
-            // 3. BACKGROUND TRUE 3D CRENELLATED BATTLEMENTS (projects to exact y=31..41%, open golden sky gaps!)
-            MakeBox("RearParapetBase", new Vector3(0f, 0.28f, 4.20f), new Vector3(17.5f, 0.58f, 0.58f), stoneBlockMat, true);
+            // 3. BACKGROUND TRUE 3D CRENELLATED BATTLEMENTS (world-proportioned sandstone ashlar blocks — zero horizontal UV stretch!)
+            MakeBox("RearParapetBase", new Vector3(0f, 0.28f, 4.20f), new Vector3(17.5f, 0.58f, 0.58f), parapetMat, true);
             for (int m = -7; m <= 7; m++)
             {
                 float mx = m * 1.06f;
                 if (Mathf.Abs(mx + 2.25f) < 0.48f || Mathf.Abs(mx - 2.25f) < 0.48f) continue;
-                MakeBox($"Merlon_{m}", new Vector3(mx, 0.72f, 4.20f), new Vector3(0.52f, 0.36f, 0.54f), stoneBlockMat, true);
+                MakeBox($"Merlon_{m}", new Vector3(mx, 0.72f, 4.20f), new Vector3(0.52f, 0.36f, 0.54f), plinthBlockMat, true);
                 MakeBox($"MerlonCap_{m}", new Vector3(mx, 0.93f, 4.20f), new Vector3(0.60f, 0.07f, 0.62f), columnMat, true);
             }
 
             // 4. TALL 3D CARVED CYLINDRICAL STONE COLUMNS (Framing distant Castle Spires & casting crisp diagonal shadows!)
             void BuildTallStoneColumn(string name, float cx, float cz, float radius, bool castShadow = true)
             {
-                MakeBox($"{name}_Base", new Vector3(cx, 0.24f, cz), new Vector3(radius * 2.4f, 0.48f, radius * 2.4f), stoneBlockMat, castShadow);
-                MakeBox($"{name}_Plinth", new Vector3(cx, 0.54f, cz), new Vector3(radius * 2.1f, 0.14f, radius * 2.1f), columnMat, castShadow);
+                MakeBox($"{name}_Base", new Vector3(cx, 0.22f, cz), new Vector3(radius * 2.4f, 0.50f, radius * 2.4f), plinthBlockMat, castShadow);
+                MakeBox($"{name}_Plinth", new Vector3(cx, 0.53f, cz), new Vector3(radius * 2.1f, 0.14f, radius * 2.1f), columnMat, castShadow);
                 var cyl = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
                 cyl.name = $"{name}_Shaft";
                 cyl.transform.SetParent(parent, false);
@@ -2331,10 +2384,11 @@ namespace RainbowEngine.Unity.Battle
             {
                 var pGo = new GameObject("BrazierArtBillboard");
                 pGo.transform.SetParent(root.transform, false);
-                pGo.transform.localPosition = new Vector3(0f, -0.02f, 0f);
+                pGo.transform.localPosition = new Vector3(0f, -0.05f, 0f);
                 var pb = pGo.AddComponent<HD2DPropBillboard>();
                 pb.Initialize("BattleArt/CastleCourtyard/arena_prop_brazier", 1.15f * scale, 1.38f * scale, 18f, false);
-                SpawnPropContactShadow(parent, unlitShader, "BrazierContactShadow", localPos, 1.35f * scale, 0.78f * scale, new Color(0.08f, 0.05f, 0.14f, 0.48f));
+                SpawnPropContactShadow(parent, unlitShader, "BrazierContactShadowSoft", new Vector3(localPos.x, 0f, localPos.z - 0.03f), 1.32f * scale, 0.72f * scale, new Color(0.06f, 0.03f, 0.10f, 0.56f));
+                SpawnPropContactShadow(parent, unlitShader, "BrazierContactShadowCore", new Vector3(localPos.x, 0f, localPos.z - 0.01f), 0.78f * scale, 0.36f * scale, new Color(0.03f, 0.01f, 0.06f, 0.68f));
             }
 
             // Crisp rising amber sparks complementing the hand-painted cel flame (zero muddy giant glow blobs!)
