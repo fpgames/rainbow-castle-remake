@@ -70,9 +70,10 @@ const SFX_MAP = [
   { wav: "sfx_magic_thunder", action: "Play_SFX_Magic_Thunder", bus: "SFX" },
   { wav: "sfx_magic_explode", action: "Play_SFX_Magic_Explode", bus: "SFX" },
   { wav: "sfx_magic_heal", action: "Play_SFX_Magic_Heal", bus: "SFX" },
+  { wav: "sfx_sky_waterfall", action: "Play_SFX_Sky_Waterfall", bus: "SFX", optional: true },
 ];
 
-// Batch 1: Set Vorbis default conversion, create buses, import all 31 WAVs, set loop counts, create & bind all 31 Actions
+// Batch 1: Set Vorbis default conversion, create buses, import all WAVs, set loop counts, create & bind Actions
 const batch1 = [
   { cmd: "set_default_conversion", args: { platform_id: winPlat.id, conversion: "Medium Quality" } },
   { cmd: "set_default_conversion", args: { platform_id: macPlat.id, conversion: "Medium Quality" } },
@@ -109,9 +110,14 @@ for (const id of BGM_IDS) {
   });
 }
 
+const activeSfx = [];
 for (const sfx of SFX_MAP) {
   const wavPath = path.join(WAV_DIR, `${sfx.wav}.wav`);
-  if (!fs.existsSync(wavPath)) throw new Error(`Missing WAV: ${wavPath}`);
+  if (!fs.existsSync(wavPath)) {
+    if (sfx.optional) continue;
+    throw new Error(`Missing WAV: ${wavPath}`);
+  }
+  activeSfx.push(sfx);
   batch1.push({ cmd: "import_audio", args: { path: wavPath } });
   batch1.push({ cmd: "create_action", args: { name: sfx.action } });
   batch1.push({
@@ -124,9 +130,10 @@ for (const sfx of SFX_MAP) {
   });
 }
 
+const totalSounds = BGM_IDS.length + activeSfx.length;
 const tmpBatch1 = path.join(ROOT, "audio", "_harken_batch1.json");
 fs.writeFileSync(tmpBatch1, JSON.stringify(batch1, null, 2));
-console.log(`[2/5] Running Harken batch 1 (${batch1.length} commands: buses + 31 sounds + 31 actions)...`);
+console.log(`[2/5] Running Harken batch 1 (${batch1.length} commands: 3 buses + ${totalSounds} sounds + ${totalSounds} actions)...`);
 runCli(["run", "--project", PROJ_FILE, "--input", tmpBatch1, "--save", "--json"]);
 fs.unlinkSync(tmpBatch1);
 
@@ -151,7 +158,7 @@ for (const id of BGM_IDS) {
     });
   }
 }
-for (const sfx of SFX_MAP) {
+for (const sfx of activeSfx) {
   const g = soundGuid[sfx.wav];
   const bg = busGuid[sfx.bus];
   if (g && bg) {
@@ -164,7 +171,7 @@ for (const sfx of SFX_MAP) {
 
 const tmpBatch2 = path.join(ROOT, "audio", "_harken_batch2.json");
 fs.writeFileSync(tmpBatch2, JSON.stringify(batch2, null, 2));
-console.log(`[3/5] Routing 31 sounds to BGM / SFX / UI buses (${batch2.length} commands)...`);
+console.log(`[3/5] Routing ${totalSounds} sounds to BGM / SFX / UI buses (${batch2.length} commands)...`);
 try {
   runCli(["run", "--project", PROJ_FILE, "--input", tmpBatch2, "--save", "--json"]);
 } catch (err) {

@@ -231,8 +231,9 @@ namespace RainbowEngine.Unity.HD2D
                     Vector3 pos = actor.BasePos;
                     if (Mathf.Abs(actor.DriftSpeedX) > 0.0001f)
                     {
-                        // Gentle bounded horizontal cloud drift
-                        pos.x += Mathf.Sin(elapsed * 0.28f + actor.BobPhase) * actor.DriftSpeedX * 3.4f;
+                        // Gentle serene horizontal cloud drift (unhurried breathing pace in peaceful sky scenes)
+                        float driftFreq = (_state != null && _state.CurrentSceneId == 100) ? 0.16f : 0.28f;
+                        pos.x += Mathf.Sin(elapsed * driftFreq + actor.BobPhase) * actor.DriftSpeedX * 3.4f;
                     }
                     if (actor.BobAmpY > 0f)
                     {
@@ -493,9 +494,9 @@ namespace RainbowEngine.Unity.HD2D
                 }
                 driftX = isSkyStormSC102
                     ? ((y.NpcId % 2 == 0) ? -0.34f : -0.24f)
-                    : ((y.NpcId % 2 == 0) ? 0.16f : -0.14f);
-                bobAmpY = isSkyStormSC102 ? 0.06f : 0.04f;
-                bobFreq = 0.95f + (y.NpcId % 3) * 0.20f;
+                    : ((y.NpcId % 2 == 0) ? 0.08f : -0.07f);
+                bobAmpY = isSkyStormSC102 ? 0.06f : 0.024f;
+                bobFreq = isSkyStormSC102 ? (0.95f + (y.NpcId % 3) * 0.20f) : (0.48f + (y.NpcId % 3) * 0.12f);
             }
             else if (y.CutsceneSpriteId == 41)
             {
@@ -1015,19 +1016,23 @@ namespace RainbowEngine.Unity.HD2D
 
                         if (actor.FadeOutOnMove && isHeroicSkyActor && actor.SpriteId == 41)
                         {
-                            // Oscar-worthy Studio Ghibli cloud curtain reveal: sweep briskly outward left/right in ~1.95s
-                            // with a gentle wind fan instead of lingering 5+ seconds as slow translucent fog!
+                            // Serene, tranquil Laputa-style cloud sea parting: unhurried smoothstep breeze over ~4.45s
+                            // (fills the natural 4.6s peaceful breath before the golden Rainbow Arch rises over the castle!)
                             ComputeSkyVistaAxes(out _, out Vector3 skyUpPart, out _, out _, out _);
                             bool isLeftCurtain = (actorId == 24 || actorId == 23 || actorId == 14 || actorId == 13);
                             bool isUpperCurtain = (actorId == 24 || actorId == 14 || actorId == 12 || actorId == 22);
-                            float outX = isLeftCurtain ? -18.5f : 18.5f;
-                            float outUp = isUpperCurtain ? 3.2f : -2.6f;
+                            bool isOuterBank = (actorId >= 21);
+                            float horizMag = isOuterBank ? 14.6f : 12.2f;
+                            float outX = isLeftCurtain ? -horizMag : horizMag;
+                            float outUp = isUpperCurtain ? 1.9f : -1.5f;
                             endPos = startPos + Vector3.right * outX + skyUpPart * outUp;
-                            dur = 1.95f;
+                            // Slight layered stagger (outer banks 4.25s, inner veil 4.65s) for organic, peaceful depth!
+                            dur = isOuterBank ? 4.25f : 4.65f;
                             if (!_sc100CloudWindSfxPlayed)
                             {
                                 _sc100CloudWindSfxPlayed = true;
                                 HD2DAudioManager.Instance?.PlaySfx("Play_SFX_Magic_Wind");
+                                HD2DAudioManager.Instance?.PlaySfx("Play_SFX_Sky_Waterfall");
                             }
                         }
 
@@ -1061,7 +1066,7 @@ namespace RainbowEngine.Unity.HD2D
                             float u = Mathf.Clamp01(t / dur);
                             float moveT = isSC102RainbowGem
                                 ? (1f - Mathf.Pow(1f - u, 1.55f)) // Explosive initial burst tapering into graceful comet glide
-                                : (actor.FadeOutOnMove ? (1f - Mathf.Pow(1f - u, 2.25f)) : u); // Brisk silky curtain sweep-out
+                                : (actor.FadeOutOnMove ? (u * u * (3f - 2f * u)) : u); // Serene Smoothstep S-curve (zero sudden blast!)
                             Vector3 nextPos = Vector3.Lerp(startPos, endPos, moveT);
                             if (isSC102RainbowGem)
                             {
@@ -1073,8 +1078,8 @@ namespace RainbowEngine.Unity.HD2D
                             actor.BasePos = nextPos;
                             if (actor.FadeOutOnMove && actor.Billboard != null)
                             {
-                                // Clean airy dissolve completing by u=0.76 (~1.48s) so the sunlit castle shines crystal-clear quickly!
-                                float fadeU = Mathf.Clamp01((u - 0.08f) / 0.68f);
+                                // Unhurried airy dissolve across u=0.22..0.94 so clouds drift peacefully away before melting into blue sky
+                                float fadeU = Mathf.Clamp01((u - 0.22f) / 0.72f);
                                 float alpha = actor.BaseAlpha * (1f - fadeU * fadeU * (3f - 2f * fadeU));
                                 actor.Billboard.SetCutsceneVisualParams(alpha);
                             }
@@ -1313,9 +1318,9 @@ namespace RainbowEngine.Unity.HD2D
                     IsDynamic = true,
                     IsStatic1x1 = true,
                     BaseAlpha = alpha,
-                    DriftSpeedX = isStorm ? -0.20f : (s.flipX ? -0.10f : 0.12f),
-                    BobAmpY = 0.038f,
-                    BobFreq = 0.85f + s.queueOff * 0.04f,
+                    DriftSpeedX = isStorm ? -0.20f : (s.flipX ? -0.055f : 0.065f),
+                    BobAmpY = isStorm ? 0.038f : 0.022f,
+                    BobFreq = isStorm ? (0.85f + s.queueOff * 0.04f) : (0.42f + s.queueOff * 0.02f),
                     BobPhase = s.queueOff * 1.13f,
                     SpawnTime = Time.time,
                 };
@@ -1326,9 +1331,9 @@ namespace RainbowEngine.Unity.HD2D
         {
             if (_cameraRig == null) yield break;
             ConfigureSkyVistaCamera();
-            float startDist = 23.8f;
-            float endDist = 20.6f;
-            float dur = 6.2f;
+            float startDist = 23.6f;
+            float endDist = 20.8f;
+            float dur = 7.6f;
             _cameraRig.SetCutsceneDistanceOverride(startDist, snap: true);
 
             float t = 0f;

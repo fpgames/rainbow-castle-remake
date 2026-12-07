@@ -1,15 +1,15 @@
 #!/usr/bin/env node
 /**
- * Deterministic Native 4K (3840x2160) 60fps Watermark-Free Opening Cutscene Recorder (SC100 -> SC104).
+ * Deterministic Native 4K (3840x2160) 60fps Watermark-Free Opening Cutscene Recorder (SC100 -> SC104 -> SC1001 -> KV Finale).
  *
- * Uses Unity's embedded HD2DPlaytestHttpServer (/record_start + Time.captureFramerate=60 + ffmpeg raw pipe)
- * so every single frame advances exact 1/60s with zero dropped frames, zero desktop capture, and zero watermark
- * when pointed at a --release Standalone player build.
- *
- * Usage:
- *   node tools/playtest/record_opening_4k60.mjs \
- *     --exe builds/playtest_release/RainbowCastleTrailer.exe \
- *     --out project-hub/screenshots/opening_full_sc100_sc104_4k60.mp4
+ * Flow:
+ *   1. Records native 4K 60fps SC100..SC104 + SC1001 ("序章：英雄的远征" chapter card -> live Saban Imperial Capital
+ *      with cinema letterbox bars & Ada marching 4 resolute steps north toward the guarded palace stairs).
+ *   2. Renders a native 4K 60fps Multiplane 90s Cel-Shaded Demon Lord Finale (Blood-Eclipse Floating Castle +
+ *      looming Demon Lord Somon shadow + Captain Ada + Gold-Beveled Title Logo & Suspense Hook)
+ *      via tools/playtest/render_opening_finale_card.py and dissolves smoothly (1.15s fade) from live SC1001 into it.
+ *   3. Muxes pure Suno V6 orchestral BGM + ElevenLabs cinema SFX (zero subtitle TTS), aligning bgm_11's authentic
+ *      symphonic brass climax & real final cadence chord directly onto the slow pull-out Cel Finale.
  */
 import fs from "node:fs";
 import path from "node:path";
@@ -26,9 +26,12 @@ function parseArgs(argv) {
     height: 1080,
     crf: 16,
     codec: "h264_nvenc",
-    narrationHoldSec: 1.25,
-    dialogueHoldSec: 2.15,
-    maxVideoSec: 95,
+    narrationHoldSec: 1.35,
+    dialogueHoldSec: 2.25,
+    finaleDurSec: 10.8,
+    finaleXfadeSec: 1.15,
+    maxVideoSec: 115,
+    sc100Only: false,
   };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
@@ -43,13 +46,18 @@ function parseArgs(argv) {
     else if (a === "--codec") opts.codec = next();
     else if (a === "--narration-hold") opts.narrationHoldSec = Number(next());
     else if (a === "--dialogue-hold") opts.dialogueHoldSec = Number(next());
+    else if (a === "--finale-dur") opts.finaleDurSec = Number(next());
+    else if (a === "--sc100-only") opts.sc100Only = true;
   }
   return opts;
 }
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-const AUDIO_SRC_DIR = path.resolve("audio/RainbowCastleAudio/AudioSources");
+const RAW_WAV_DIR = path.resolve("audio/raw_wav");
+const CINEMA_OGG_DIR = path.resolve("unity/Assets/Resources/Audio/OpeningCinema");
+const HARKEN_SRC_DIR = path.resolve("audio/RainbowCastleAudio/AudioSources");
+
 const SCENE_FALLBACK_BGM = {
   100: "Play_BGM_15",
   101: "Play_BGM_16",
@@ -58,101 +66,208 @@ const SCENE_FALLBACK_BGM = {
   104: "Play_BGM_11",
 };
 
-function resolveActionWavPath(actionName) {
-  if (!actionName || typeof actionName !== "string") return null;
-  let m = /^Play_BGM_(\d+)$/i.exec(actionName.trim());
-  if (m) {
-    const p = path.join(AUDIO_SRC_DIR, `bgm_${m[1]}.wav`);
-    return fs.existsSync(p) ? p : null;
-  }
-  m = /^Play_SFX_(.+)$/i.exec(actionName.trim());
-  if (m) {
-    const p = path.join(AUDIO_SRC_DIR, `sfx_${m[1].toLowerCase()}.wav`);
-    return fs.existsSync(p) ? p : null;
+function resolveAudioStemPath(stemBase) {
+  if (!stemBase) return null;
+  const candidates = [
+    path.join(RAW_WAV_DIR, `${stemBase}.wav`),
+    path.join(CINEMA_OGG_DIR, `${stemBase}.ogg`),
+    path.join(HARKEN_SRC_DIR, `${stemBase}.wav`),
+  ];
+  for (const p of candidates) {
+    if (fs.existsSync(p)) return p;
   }
   return null;
 }
 
+function resolveActionAudioPath(actionName) {
+  if (!actionName || typeof actionName !== "string") return null;
+  const trimmed = actionName.trim();
+  let m = /^Play_BGM_(\d+)$/i.exec(trimmed);
+  if (m) return resolveAudioStemPath(`bgm_${m[1]}`);
+  m = /^Play_SFX_(.+)$/i.exec(trimmed);
+  if (m) return resolveAudioStemPath(`sfx_${m[1].toLowerCase()}`);
+  return null;
+}
+
+function probeDurationSec(filePath) {
+  const out = execFileSync(
+    "ffprobe",
+    ["-v", "error", "-show_entries", "format=duration", "-of", "default=nw=1:nk=1", filePath],
+    { encoding: "utf8" }
+  ).trim();
+  return Number(out) || 0;
+}
+
+function computeReadingHoldSec(sceneId, mode, text, opts) {
+  const clean = String(text || "").replace(/\\[a-zA-Z]/g, "").trim();
+  if (mode === "BlackNarration") {
+    if (sceneId === 1001) {
+      // Chapter curtain: "序章：" (1.20s) -> "序章：\n\n英雄的远征" (2.55s)
+      return clean.includes("英雄的远征") ? 2.55 : 1.20;
+    }
+    if (clean.includes("…") || clean.includes("．．．")) return 1.35;
+    return Math.min(1.65, Math.max(opts.narrationHoldSec, 0.90 + clean.length * 0.055));
+  }
+  if (sceneId === 1001 && clean.includes("萨班帝都城")) {
+    return 1.50;
+  }
+  if (clean.includes("阿达领命")) return 2.35;
+  return Math.min(3.35, Math.max(opts.dialogueHoldSec, 1.35 + clean.length * 0.06));
+}
+
+function appendCelDemonLordFinale(rawVideoPath, finaleDurSec, xfadeSec, codec) {
+  const finaleClip = path.resolve("builds/_finale_kv_4k60.mp4");
+  const stitchedOut = rawVideoPath.replace(/\.mp4$/i, ".stitched.tmp.mp4");
+
+  console.log(`[4K60] Rendering 4K 60fps Multiplane 90s Cel-Shaded Demon Lord Finale (${finaleDurSec.toFixed(2)}s)...`);
+  execFileSync("python", [
+    path.resolve("tools/playtest/render_opening_finale_card.py"),
+    "--video", finaleClip,
+    "--duration", String(finaleDurSec),
+  ], { stdio: "inherit" });
+
+  const baseDur = probeDurationSec(rawVideoPath);
+  const offset = Math.max(1.0, baseDur - xfadeSec);
+  console.log(`[4K60] Dissolving live SC1001 (${baseDur.toFixed(2)}s) -> 90s Cel Demon Lord Finale via ${xfadeSec.toFixed(2)}s fade @ ${offset.toFixed(2)}s...`);
+
+  const encArgs = codec === "h264_nvenc"
+    ? ["-c:v", "h264_nvenc", "-preset", "p5", "-cq", "16"]
+    : ["-c:v", "libx264", "-preset", "medium", "-crf", "16"];
+
+  execFileSync("ffmpeg", [
+    "-y", "-hide_banner", "-loglevel", "warning",
+    "-i", rawVideoPath,
+    "-i", finaleClip,
+    "-filter_complex",
+    `[0:v]fps=60,settb=AVTB,format=yuv420p[v0];` +
+    `[1:v]fps=60,settb=AVTB,format=yuv420p[v1];` +
+    `[v0][v1]xfade=transition=fade:duration=${xfadeSec.toFixed(3)}:offset=${offset.toFixed(3)},format=yuv420p[vout]`,
+    "-map", "[vout]",
+    ...encArgs,
+    "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709",
+    "-movflags", "+faststart",
+    stitchedOut,
+  ], { stdio: "inherit" });
+
+  fs.renameSync(stitchedOut, rawVideoPath);
+  fs.rmSync(finaleClip, { force: true });
+  const newDur = probeDurationSec(rawVideoPath);
+  console.log(`[4K60] Seamless 90s Cel Finale stitched! New master video duration = ${newDur.toFixed(3)}s`);
+  return newDur;
+}
+
 function muxDeterministicAudio(videoPath, videoDurationSec, rawAudioCues, sceneTransitions) {
   const cues = Array.isArray(rawAudioCues) ? [...rawAudioCues] : [];
-  // Ensure every opening scene transition has its BGM represented even if Harken initialized slightly after reset
-  const hasAnyBgm = cues.some((c) => c.kind === "bgm");
-  if (!hasAnyBgm && Array.isArray(sceneTransitions)) {
+  const existingBgmActions = new Set(cues.filter((c) => c.kind === "bgm").map((c) => c.action));
+  if (Array.isArray(sceneTransitions)) {
     for (const st of sceneTransitions) {
       const act = SCENE_FALLBACK_BGM[st.sceneId];
-      if (act) cues.push({ timeSec: st.timeSec, kind: "bgm", action: act });
+      if (act && !existingBgmActions.has(act)) {
+        cues.push({ timeSec: st.timeSec, kind: "bgm", action: act });
+        existingBgmActions.add(act);
+      }
     }
   }
   cues.sort((a, b) => Number(a.timeSec ?? 0) - Number(b.timeSec ?? 0));
 
-  // Build deduplicated BGM timeline windows
+  // Deduplicated BGM timeline windows:
+  // Ignore SC1001's legacy Play_BGM_13 so Suno V6's heroic Play_BGM_11 flows uninterrupted from SC104
+  // across "序章：英雄的远征", Saban arrival, and all the way into its authentic final symphonic chord!
   const bgmSegments = [];
   for (const c of cues) {
     if (c.kind !== "bgm") continue;
-    const wav = resolveActionWavPath(c.action);
-    if (!wav) continue;
+    if (/^Play_BGM_13$/i.test(c.action || "")) continue;
+    const stem = resolveActionAudioPath(c.action);
+    if (!stem) continue;
     const t = Math.max(0, Math.min(videoDurationSec, Number(c.timeSec ?? 0)));
+    if (bgmSegments.length > 0 && videoDurationSec - t < 0.65) continue;
     if (bgmSegments.length > 0 && bgmSegments[bgmSegments.length - 1].action === c.action) continue;
-    bgmSegments.push({ timeSec: t, action: c.action, wav });
+    bgmSegments.push({ timeSec: t, action: c.action, file: stem });
   }
-  // Cap SFX list and deduplicate ultra-dense identical blips (< 0.08s apart)
+
+  // Cinematic SFX cues (skip retro dialog_blip / UI blips in trailer mix)
   const sfxCues = [];
   const lastSfxAt = new Map();
   for (const c of cues) {
     if (c.kind !== "sfx") continue;
-    const wav = resolveActionWavPath(c.action);
-    if (!wav) continue;
+    if (/dialog_blip|ui_/i.test(c.action || "")) continue;
+    const stem = resolveActionAudioPath(c.action);
+    if (!stem) continue;
     const t = Math.max(0, Math.min(videoDurationSec - 0.05, Number(c.timeSec ?? 0)));
     const prev = lastSfxAt.get(c.action) ?? -99;
-    if (t - prev < 0.08) continue;
+    if (t - prev < 0.10) continue;
     lastSfxAt.set(c.action, t);
-    sfxCues.push({ timeSec: t, action: c.action, wav });
+    sfxCues.push({ timeSec: t, action: c.action, file: stem });
   }
 
   if (bgmSegments.length === 0 && sfxCues.length === 0) {
-    console.log("[4K60] No audio cues / WAV stems available; keeping video-only MP4.");
+    console.log("[4K60] No audio cues / stems available; keeping video-only MP4.");
     return false;
   }
 
   const ffArgs = ["-y", "-loglevel", "warning", "-i", videoPath];
   const filterParts = [];
-  const mixLabels = [];
-
-  // Input 0 is the silent 4K60 video; generate an exact-length 48kHz stereo silence bed as mix anchor
-  filterParts.push(`anullsrc=r=48000:cl=stereo,atrim=0:${videoDurationSec.toFixed(3)}[bed]`);
-  mixLabels.push("[bed]");
-
+  const mixLabels = ["[bed]"];
   let inputIdx = 1;
+
+  filterParts.push(`anullsrc=r=48000:cl=stereo,atrim=0:${videoDurationSec.toFixed(3)},asetpts=PTS-STARTPTS[bed]`);
+
+  // 1. Orchestral BGM segments with silky 0.90s crossfades between acts.
+  // For the final segment (Play_BGM_11), film-edit seamlessly into its true symphonic climax & final chord (46.20s..59.85s)
+  // so the orchestral brass crest lands right on the Key Visual dissolve and rings out naturally into silence!
   for (let i = 0; i < bgmSegments.length; i++) {
     const seg = bgmSegments[i];
-    const nextStart = i + 1 < bgmSegments.length ? bgmSegments[i + 1].timeSec : videoDurationSec;
-    const xfade = i + 1 < bgmSegments.length ? 0.55 : 0.0;
-    const segDur = Math.max(0.25, Math.min(videoDurationSec - seg.timeSec, (nextStart - seg.timeSec) + xfade));
-    const fadeIn = i === 0 ? 0.25 : 0.45;
-    const fadeOut = i + 1 < bgmSegments.length ? 0.55 : Math.min(1.2, segDur * 0.4);
+    const isLast = i === bgmSegments.length - 1;
+    const nextT = !isLast ? bgmSegments[i + 1].timeSec : videoDurationSec;
+    const overlapOut = !isLast ? 0.90 : 0.0;
+    const segDur = Math.max(0.4, (nextT - seg.timeSec) + overlapOut);
+    const fadeIn = i === 0 ? 0.25 : 0.70;
     const delayMs = Math.round(seg.timeSec * 1000);
     const lbl = `[bgm${i}]`;
 
-    ffArgs.push("-stream_loop", "-1", "-i", seg.wav);
-    filterParts.push(
-      `[${inputIdx}:a]aformat=sample_rates=48000:channel_layouts=stereo,` +
-      `atrim=0:${segDur.toFixed(3)},asetpts=PTS-STARTPTS,` +
-      `afade=t=in:st=0:d=${fadeIn.toFixed(3)},` +
-      `afade=t=out:st=${Math.max(0, segDur - fadeOut).toFixed(3)}:d=${fadeOut.toFixed(3)},` +
-      `volume=0.72,adelay=${delayMs}|${delayMs}${lbl}`
-    );
-    mixLabels.push(lbl);
-    inputIdx++;
+    const fileDur = probeDurationSec(seg.file);
+    const tailStart = 46.20;
+    const tailDur = Math.max(0, fileDur - tailStart);
+    const xfadeMusic = 1.40;
+    const canSpliceRealCadence = isLast && /Play_BGM_11$/i.test(seg.action) && fileDur >= 58.0 && segDur > tailDur + 6.0 && segDur < fileDur - 1.5;
+
+    if (canSpliceRealCadence) {
+      const headDur = segDur - tailDur + xfadeMusic;
+      console.log(`[4K60] Film-scoring ${seg.action}: 0.00s..${headDur.toFixed(2)}s xfade(${xfadeMusic}s) -> true symphonic finale ${tailStart.toFixed(2)}s..${fileDur.toFixed(2)}s (exact ${segDur.toFixed(2)}s)`);
+      ffArgs.push("-i", seg.file);
+      filterParts.push(
+        `[${inputIdx}:a]aformat=sample_rates=48000:channel_layouts=stereo,asplit=2[b11_a][b11_b];` +
+        `[b11_a]atrim=start=0:end=${headDur.toFixed(3)},asetpts=PTS-STARTPTS,afade=t=in:st=0:d=${fadeIn.toFixed(3)}[b11_head];` +
+        `[b11_b]atrim=start=${tailStart.toFixed(3)}:end=${fileDur.toFixed(3)},asetpts=PTS-STARTPTS[b11_tail];` +
+        `[b11_head][b11_tail]acrossfade=d=${xfadeMusic.toFixed(3)}:c1=tri:c2=tri,volume=0.86,adelay=${delayMs}|${delayMs}${lbl}`
+      );
+      mixLabels.push(lbl);
+      inputIdx++;
+    } else {
+      const fadeOut = isLast ? 1.60 : Math.min(1.10, segDur * 0.35);
+      ffArgs.push("-stream_loop", "-1", "-i", seg.file);
+      filterParts.push(
+        `[${inputIdx}:a]aformat=sample_rates=48000:channel_layouts=stereo,` +
+        `atrim=0:${segDur.toFixed(3)},asetpts=PTS-STARTPTS,` +
+        `afade=t=in:st=0:d=${fadeIn.toFixed(3)},` +
+        `afade=t=out:st=${Math.max(0, segDur - fadeOut).toFixed(3)}:d=${fadeOut.toFixed(3)},` +
+        `volume=0.86,adelay=${delayMs}|${delayMs}${lbl}`
+      );
+      mixLabels.push(lbl);
+      inputIdx++;
+    }
   }
 
+  // 2. Cinematic SFX & Waterfall Ambience
   for (let i = 0; i < sfxCues.length; i++) {
     const sfx = sfxCues[i];
     const delayMs = Math.round(sfx.timeSec * 1000);
-    const isSoftUi = /dialog_blip|ui_/i.test(sfx.action);
-    const vol = isSoftUi ? 0.42 : (/explode|thunder/i.test(sfx.action) ? 0.90 : 0.76);
+    const isWaterfall = /waterfall/i.test(sfx.action);
+    const isBigImpact = /explode|thunder/i.test(sfx.action);
+    const vol = isWaterfall ? 0.38 : (isBigImpact ? 0.90 : 0.76);
     const lbl = `[sfx${i}]`;
 
-    ffArgs.push("-i", sfx.wav);
+    ffArgs.push("-i", sfx.file);
     filterParts.push(
       `[${inputIdx}:a]aformat=sample_rates=48000:channel_layouts=stereo,` +
       `volume=${vol.toFixed(2)},adelay=${delayMs}|${delayMs}${lbl}`
@@ -161,11 +276,12 @@ function muxDeterministicAudio(videoPath, videoDurationSec, rawAudioCues, sceneT
     inputIdx++;
   }
 
-  const endFadeSt = Math.max(0, videoDurationSec - 0.85);
+  // Gentle 0.45s safety tail polish (natural symphonic hall reverb already rings out to silence!)
+  const endFadeSt = Math.max(0, videoDurationSec - 0.45);
   filterParts.push(
     `${mixLabels.join("")}amix=inputs=${mixLabels.length}:duration=first:normalize=0,` +
-    `alimiter=limit=0.92:attack=5:release=60,` +
-    `afade=t=out:st=${endFadeSt.toFixed(3)}:d=0.85[aout]`
+    `alimiter=limit=0.94:attack=5:release=60,` +
+    `afade=t=out:st=${endFadeSt.toFixed(3)}:d=0.45[aout]`
   );
 
   const tmpOut = videoPath.replace(/\.mp4$/i, ".with_audio.tmp.mp4");
@@ -183,8 +299,8 @@ function muxDeterministicAudio(videoPath, videoDurationSec, rawAudioCues, sceneT
     tmpOut
   );
 
-  console.log(`[4K60] Muxing deterministic studio audio (${bgmSegments.length} BGM segments + ${sfxCues.length} SFX cues)...`);
-  for (const b of bgmSegments) console.log(`  BGM @ ${b.timeSec.toFixed(2)}s -> ${b.action}`);
+  console.log(`[4K60] Muxing pure orchestral BGM + cinema SFX (${bgmSegments.length} BGM + ${sfxCues.length} SFX)...`);
+  for (const b of bgmSegments) console.log(`  BGM @ ${b.timeSec.toFixed(2)}s -> ${b.action} (${path.basename(b.file)})`);
   for (const s of sfxCues) console.log(`  SFX @ ${s.timeSec.toFixed(2)}s -> ${s.action}`);
 
   execFileSync("ffmpeg", ffArgs, { stdio: "inherit" });
@@ -225,16 +341,21 @@ async function main() {
     recordingStarted = true;
     console.log("[4K60] Recording started:", JSON.stringify(startRes));
 
-    let seenSC104 = false;
+    let seenSC1001 = false;
+    let sc1001FilmBarsSet = false;
+    let sc1001WalkIssued = false;
+    let sc1001WalkIssuedAtSec = -1;
+    let sc1001WalkDoneAtSec = -1;
     let lastSceneId = -1;
     let lastTextKey = "";
     let textShownVideoSec = 0;
+    let currentHoldSec = opts.narrationHoldSec;
     let lastAdvanceVideoSec = -99;
     const sceneTransitions = [];
     const wallStart = Date.now();
 
-    while (Date.now() - wallStart < 420_000) {
-      await sleep(120);
+    while (Date.now() - wallStart < 540_000) {
+      await sleep(100);
       const obs = await bridge.observe(false);
       const rec = obs.recording || (await bridge.recordStatus());
       const videoSec = Number(rec.videoTimeSec ?? 0);
@@ -242,6 +363,8 @@ async function main() {
       const mode = String(obs.mode || "");
       const speaker = String(obs.dialogue?.speaker || "").trim();
       const text = String(obs.dialogue?.text || "").trim();
+      const agentStatus = String(obs.agent?.status || "idle");
+      const playerY = Number(obs.player?.y ?? 23);
 
       if (rec.error) {
         throw new Error(`Recorder reported error at ${videoSec}s: ${rec.error}`);
@@ -251,12 +374,44 @@ async function main() {
         lastSceneId = sceneId;
         sceneTransitions.push({ timeSec: videoSec, sceneId });
         console.log(`[4K60] t=${videoSec.toFixed(2)}s (frames=${rec.frames}, ${rec.width}x${rec.height}, ${rec.textureFormat}) -> SC${sceneId} [${mode}]`);
+        if (opts.sc100Only && sceneId === 101) {
+          console.log(`[4K60] --sc100-only reached SC101 cleanly at videoTime=${videoSec.toFixed(2)}s!`);
+          await sleep(250);
+          break;
+        }
       }
 
-      if (sceneId === 104) seenSC104 = true;
+      if (sceneId === 1001) {
+        seenSC1001 = true;
+        // Enable clean cinema letterbox bars BEFORE the black chapter curtain lifts so zero HUD ever flashes!
+        if (!sc1001FilmBarsSet) {
+          sc1001FilmBarsSet = true;
+          await bridge.act("set_film_bars", { id: 1 });
+          console.log(`[4K60] t=${videoSec.toFixed(2)}s Enabled cinema letterbox bars in SC1001 (HUD hidden before curtain lift)`);
+        }
 
-      if (seenSC104 && (mode === "Explore" || sceneId > 104)) {
-        console.log(`[4K60] Opening completed cleanly at SC${sceneId} (${mode}), videoTime=${videoSec.toFixed(2)}s (frames=${rec.frames})`);
+        // Once SC1001 enters Explore after "萨班帝都城" banner, ensure cinema film bars stay ON (no HUD!)
+        // and march Ada 4 resolute steps north (7,23) -> (7,19) right up to the guarded palace gate stairs!
+        if (mode === "Explore" && !sc1001WalkIssued) {
+          sc1001WalkIssued = true;
+          sc1001WalkIssuedAtSec = videoSec;
+          await bridge.act("set_film_bars", { id: 1 });
+          console.log(`[4K60] t=${videoSec.toFixed(2)}s SC1001 Explore: cinema bars locked, marching Ada north (7, ${playerY}) -> (7, 19) toward palace guards...`);
+          await bridge.act("walk_to_tile", { x: 7, y: 19, sprint: false });
+        } else if (sc1001WalkIssued) {
+          const walkTimedOut = sc1001WalkIssuedAtSec > 0 && (videoSec - sc1001WalkIssuedAtSec >= 4.0);
+          if (sc1001WalkDoneAtSec < 0 && (playerY <= 19 || walkTimedOut || (agentStatus === "idle" && videoSec - sc1001WalkIssuedAtSec >= 1.2 && playerY < 23))) {
+            sc1001WalkDoneAtSec = videoSec;
+            console.log(`[4K60] t=${videoSec.toFixed(2)}s Ada halted at (7, ${playerY}) facing guarded imperial palace; holding 1.85s before KV dissolve...`);
+          }
+          if (sc1001WalkDoneAtSec > 0 && videoSec - sc1001WalkDoneAtSec >= 1.85) {
+            console.log(`[4K60] Live SC1001 arrival showcase complete at videoTime=${videoSec.toFixed(2)}s (frames=${rec.frames})`);
+            break;
+          }
+        }
+      }
+
+      if (seenSC1001 && sceneId !== 1001 && sceneId > 104) {
         break;
       }
 
@@ -270,11 +425,16 @@ async function main() {
         if (key !== lastTextKey) {
           lastTextKey = key;
           textShownVideoSec = videoSec;
+          currentHoldSec = computeReadingHoldSec(sceneId, mode, text, opts);
+          console.log(`[4K60]   t=${videoSec.toFixed(2)}s [${mode}] hold=${currentHoldSec.toFixed(2)}s | ${text.replace(/\n+/g, " / ").slice(0, 40)}`);
         }
-        const holdSec = mode === "BlackNarration" ? opts.narrationHoldSec : opts.dialogueHoldSec;
-        if (videoSec - textShownVideoSec >= holdSec && videoSec - lastAdvanceVideoSec >= 0.45) {
+        if (videoSec - textShownVideoSec >= currentHoldSec && videoSec - lastAdvanceVideoSec >= 0.45) {
           lastAdvanceVideoSec = videoSec;
           await bridge.act("advance");
+          // Immediately re-lock cinema film bars when advancing out of SC1001's "萨班帝都城" banner so zero HUD flashes!
+          if (sceneId === 1001 && mode === "Dialogue") {
+            await bridge.act("set_film_bars", { id: 1 });
+          }
         }
       } else {
         lastTextKey = "";
@@ -299,13 +459,16 @@ async function main() {
       outputPath: stopRes.outputPath,
     }));
 
-    // Mux deterministic 48kHz stereo BGM + SFX audio directly into the 4K60 master MP4 (zero video re-encode)
-    const videoDur = Number(stopRes.videoTimeSec || 0);
-    if (videoDur > 0.5) {
-      muxDeterministicAudio(outAbs, videoDur, stopRes.audioCues, sceneTransitions);
+    if (!opts.sc100Only) {
+      // Dissolve smoothly from live SC1001 into our 4K 60fps Multiplane 90s Cel-Shaded Demon Lord Finale!
+      const finalVideoDur = appendCelDemonLordFinale(outAbs, opts.finaleDurSec, opts.finaleXfadeSec, opts.codec);
+
+      // Mux pure orchestral BGM + cinema SFX synced to bgm_11's authentic symphonic final chord!
+      if (finalVideoDur > 0.5) {
+        muxDeterministicAudio(outAbs, finalVideoDur, stopRes.audioCues, sceneTransitions);
+      }
     }
 
-    // Verify BOTH video and audio streams with ffprobe
     const probe = execFileSync("ffprobe", [
       "-v", "error",
       "-show_entries", "stream=codec_type,codec_name,profile,level,width,height,pix_fmt,r_frame_rate,avg_frame_rate,nb_frames,sample_rate,channels,bit_rate,color_space:format=duration,size",

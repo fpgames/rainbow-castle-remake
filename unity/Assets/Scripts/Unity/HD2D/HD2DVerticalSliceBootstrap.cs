@@ -582,7 +582,10 @@ namespace RainbowEngine.Unity.HD2D
                 AdvanceScript();
                 return;
             }
-            HD2DAudioManager.Instance?.PlayDialogBlip();
+            if (!(SceneId >= 100 && SceneId <= 104))
+            {
+                HD2DAudioManager.Instance?.PlayDialogBlip();
+            }
             if (_ui.TryCompleteTypewriterOrAdvance()) return;
             AdvanceScript();
         }

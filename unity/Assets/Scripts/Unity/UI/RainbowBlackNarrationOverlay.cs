@@ -189,7 +189,12 @@ namespace RainbowEngine.Unity.UI
         {
             if (string.IsNullOrEmpty(raw)) return "";
             string stripped = Regex.Replace(raw, @"\\[a-zA-Z]", "");
-            return Regex.Replace(stripped, @"[ \t]{2,}", " ").Trim();
+            var lines = stripped.Replace("\r\n", "\n").Split('\n');
+            for (int i = 0; i < lines.Length; i++)
+            {
+                lines[i] = Regex.Replace(lines[i], @"[ \t]{2,}", " ").Trim();
+            }
+            return string.Join("\n", lines).Trim();
         }
     }
 }

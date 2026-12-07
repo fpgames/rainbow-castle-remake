@@ -67,6 +67,15 @@ namespace RainbowEngine.Unity.Audio
         private string _lastPlayedAction = string.Empty;
         private int _sfxPlayedCount;
 
+        // Native Unity Cinema Audio Bus (Suno V6 orchestral BGM overrides & ElevenLabs cinematic SFX)
+        private const string CinemaResourcePrefix = "Audio/OpeningCinema/";
+        private readonly Dictionary<string, AudioClip> _cinemaClipCache = new Dictionary<string, AudioClip>(StringComparer.OrdinalIgnoreCase);
+        private AudioSource _cinemaBgmSource;
+        private AudioSource _cinemaSfxSource;
+        private float _cinemaBgmFadeGain = 1f;
+        private float _cinemaBgmFadeSpeed = 4f;
+        private const float CinemaBgmBaseVolume = 0.78f;
+
         public static HD2DAudioManager EnsureInstance()
         {
             if (Instance != null) return Instance;
@@ -96,7 +105,61 @@ namespace RainbowEngine.Unity.Audio
             _masterVolume = Mathf.Clamp01(PlayerPrefs.GetFloat(PrefMasterVolume, 0.85f));
             _isMuted = PlayerPrefs.GetInt(PrefMuted, 0) != 0;
 
+            EnsureCinemaAudioSources();
             InitializeHarken();
+        }
+
+        private void EnsureCinemaAudioSources()
+        {
+            if (_cinemaBgmSource == null)
+            {
+                _cinemaBgmSource = gameObject.AddComponent<AudioSource>();
+                _cinemaBgmSource.playOnAwake = false;
+                _cinemaBgmSource.spatialBlend = 0f;
+                _cinemaBgmSource.loop = true;
+            }
+            if (_cinemaSfxSource == null)
+            {
+                _cinemaSfxSource = gameObject.AddComponent<AudioSource>();
+                _cinemaSfxSource.playOnAwake = false;
+                _cinemaSfxSource.spatialBlend = 0f;
+                _cinemaSfxSource.loop = false;
+            }
+            ApplyCinemaSourceVolumes();
+        }
+
+        private void Update()
+        {
+            if (_cinemaBgmSource == null) return;
+            if (_cinemaBgmFadeGain < 1f)
+            {
+                float dt = Time.unscaledDeltaTime;
+                if (dt <= 0f) dt = 1f / 60f;
+                _cinemaBgmFadeGain = Mathf.MoveTowards(_cinemaBgmFadeGain, 1f, dt * _cinemaBgmFadeSpeed);
+                ApplyCinemaSourceVolumes();
+            }
+        }
+
+        private void ApplyCinemaSourceVolumes()
+        {
+            float master = _isMuted ? 0f : _masterVolume;
+            if (_cinemaBgmSource != null)
+            {
+                _cinemaBgmSource.volume = master * CinemaBgmBaseVolume * _cinemaBgmFadeGain;
+            }
+            if (_cinemaSfxSource != null)
+            {
+                _cinemaSfxSource.volume = master;
+            }
+        }
+
+        private AudioClip TryLoadCinemaClip(string clipKey)
+        {
+            if (string.IsNullOrEmpty(clipKey)) return null;
+            if (_cinemaClipCache.TryGetValue(clipKey, out var cached)) return cached;
+            var loaded = Resources.Load<AudioClip>(CinemaResourcePrefix + clipKey);
+            _cinemaClipCache[clipKey] = loaded;
+            return loaded;
         }
 
         private void OnDestroy()
@@ -193,6 +256,7 @@ namespace RainbowEngine.Unity.Audio
 
         private void ApplyMasterVolume()
         {
+            ApplyCinemaSourceVolumes();
             if (!IsHarkenReady) return;
             _harken.SetMasterVolume(_isMuted ? 0f : _masterVolume);
         }
@@ -242,6 +306,10 @@ namespace RainbowEngine.Unity.Audio
                 _activeBgmFiring.Stop(fadeMs);
                 _activeBgmFiring = default;
             }
+            if (_cinemaBgmSource != null && _cinemaBgmSource.isPlaying)
+            {
+                _cinemaBgmSource.Stop();
+            }
             _currentBgmTrackId = -1;
         }
 
@@ -249,6 +317,39 @@ namespace RainbowEngine.Unity.Audio
         {
             if (!ValidBgmTracks.Contains(trackId)) return;
             if (recordAsField) _fieldBgmTrackId = trackId;
+
+            string actionName = $"Play_BGM_{trackId}";
+            EnsureCinemaAudioSources();
+            var cinemaBgm = TryLoadCinemaClip($"bgm_{trackId}");
+            if (cinemaBgm != null && _cinemaBgmSource != null)
+            {
+                if (_currentBgmTrackId == trackId && _cinemaBgmSource.isPlaying && _cinemaBgmSource.clip == cinemaBgm)
+                {
+                    return;
+                }
+                if (_activeBgmFiring.IsValid)
+                {
+                    _activeBgmFiring.Stop(fadeMs);
+                    _activeBgmFiring = default;
+                }
+                _pendingBgmTrackId = -1;
+                _cinemaBgmSource.Stop();
+                _cinemaBgmSource.clip = cinemaBgm;
+                _cinemaBgmSource.loop = (trackId != 3);
+                _cinemaBgmFadeGain = fadeMs > 0 ? 0.05f : 1f;
+                _cinemaBgmFadeSpeed = fadeMs > 0 ? (1000f / Mathf.Max(80f, fadeMs)) : 100f;
+                ApplyCinemaSourceVolumes();
+                _cinemaBgmSource.Play();
+                _currentBgmTrackId = trackId;
+                _lastPlayedAction = actionName;
+                OnAudioActionPlayed?.Invoke("bgm", actionName);
+                return;
+            }
+
+            if (_cinemaBgmSource != null && _cinemaBgmSource.isPlaying)
+            {
+                _cinemaBgmSource.Stop();
+            }
 
             if (!IsHarkenReady)
             {
@@ -268,7 +369,6 @@ namespace RainbowEngine.Unity.Audio
                 _activeBgmFiring = default;
             }
 
-            string actionName = $"Play_BGM_{trackId}";
             string projectId = _harken.Session?.ProjectId;
             var res = _harken.PlayAction(actionName, projectId, out ActionFiring firing);
             if (res == VnResult.VN_OK)
@@ -286,7 +386,29 @@ namespace RainbowEngine.Unity.Audio
 
         public void PlaySfx(string actionName)
         {
-            if (string.IsNullOrEmpty(actionName) || !IsHarkenReady) return;
+            if (string.IsNullOrEmpty(actionName)) return;
+
+            if (actionName.StartsWith("Play_SFX_", StringComparison.OrdinalIgnoreCase))
+            {
+                string clipKey = "sfx_" + actionName.Substring("Play_SFX_".Length).ToLowerInvariant();
+                var cinemaSfx = TryLoadCinemaClip(clipKey);
+                if (cinemaSfx != null)
+                {
+                    EnsureCinemaAudioSources();
+                    if (_cinemaSfxSource != null)
+                    {
+                        float gain = clipKey.Contains("waterfall") ? 0.42f
+                            : (clipKey.Contains("thunder") || clipKey.Contains("explode") ? 0.96f : 0.84f);
+                        _cinemaSfxSource.PlayOneShot(cinemaSfx, gain);
+                    }
+                    _lastPlayedAction = actionName;
+                    _sfxPlayedCount++;
+                    OnAudioActionPlayed?.Invoke("sfx", actionName);
+                    return;
+                }
+            }
+
+            if (!IsHarkenReady) return;
             var res = _harken.PlayAction(actionName, _harken.Session?.ProjectId, out _);
             if (res == VnResult.VN_OK)
             {
