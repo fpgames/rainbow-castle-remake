@@ -265,11 +265,14 @@ namespace RainbowEngine.Core.Tests
             Assert.Greater(session.Heroes[0].Mp, 20);
             Assert.AreEqual(0, state.GetItemCount(33));
 
-            // Use Revive item on already-alive high-HP hero: must NEVER reduce HP!
-            int hpBeforeRevive = session.Heroes[0].Hp;
+            // Revive item when no ally is fallen: strictly rejected (j.java:427) without lowering HP, consuming item, or wasting turn!
             session.AdvanceUntilHeroTurnOrEnd();
-            session.SubmitHeroAction(new BattleAction { ActorIndex = 0, Kind = ActionKind.Item, SkillOrItemId = 35, TargetIndex = 0 });
-            Assert.GreaterOrEqual(session.Heroes[0].Hp, hpBeforeRevive, "Revive fallback on alive ally must never decrease HP!");
+            int hpBeforeRevive = session.Heroes[0].Hp;
+            var rejectedReviveLogs = session.SubmitHeroAction(new BattleAction { ActorIndex = 0, Kind = ActionKind.Item, SkillOrItemId = 35, TargetIndex = 0 });
+            Assert.AreEqual(0, rejectedReviveLogs.Count, "DeadAlly revive item must not fire when no ally is fallen.");
+            Assert.AreEqual(hpBeforeRevive, session.Heroes[0].Hp, "Revive item when no ally is fallen must never alter alive HP.");
+            Assert.AreEqual(1, state.GetItemCount(35), "Rejected revive item must not be consumed.");
+            Assert.AreSame(session.Heroes[0], session.WaitingHero, "Rejected revive item must preserve the hero's turn.");
         }
 
         [Test]
@@ -321,6 +324,219 @@ namespace RainbowEngine.Core.Tests
             Assert.AreEqual(-1, y.SpeakerId, "info command must emit SpeakerId = -1 so UI never displays hero portrait for narrator.");
             Assert.AreEqual("旁白", y.SpeakerName);
             Assert.AreEqual("亚辛大陆东北部", y.Text);
+        }
+
+        [Test]
+        public void BattleEngine_CannotRunInBossBattle_DoesNotConsumeHeroTurn()
+        {
+            var state = new GameState("rc1", _db.Manifest.FlagCount);
+            var h0 = PartyMemberState.FromActorDef(_db.GetActor(1));
+            h0.BaseSpd = 99; h0.Spd = 99;
+            state.Party.Add(h0);
+
+            var session = new BattleSession(_db, state, new[] { 14 }, canRun: false, loseIsGameOver: true, rng: new SeededRandomSource(5));
+            session.AdvanceUntilHeroTurnOrEnd();
+            Assert.AreSame(session.Heroes[0], session.WaitingHero);
+            int scoreBefore = session.Heroes[0].ActionScore;
+
+            var runAction = new BattleAction { ActorIndex = 0, Kind = ActionKind.Run, TargetIndex = 0 };
+            Assert.IsFalse(session.CanExecuteHeroAction(session.Heroes[0], runAction, out string reason));
+            Assert.IsNotEmpty(reason);
+
+            var logs = session.SubmitHeroAction(runAction);
+            Assert.AreEqual(0, logs.Count, "Disallowed run in Boss fight must emit zero execution logs (j.java:410).");
+            Assert.AreSame(session.Heroes[0], session.WaitingHero, "Disallowed run must keep WaitingHero intact.");
+            Assert.AreEqual(scoreBefore, session.Heroes[0].ActionScore, "Disallowed run must not zero ActionScore.");
+            Assert.IsFalse(session.Heroes[0].HasActedThisRound, "Disallowed run must not mark hero as having acted.");
+            Assert.AreEqual(BattleOutcome.Ongoing, session.Outcome);
+        }
+
+        [Test]
+        public void BattleEngine_ReviveSkill_RejectsWhenNoDeadAlly_AndSucceedsWhenDead()
+        {
+            var state = new GameState("rc1", _db.Manifest.FlagCount);
+            var caster = PartyMemberState.FromActorDef(_db.GetActor(2));
+            caster.BaseMaxMp = 100; caster.MaxMp = 100; caster.CurrentMp = 60;
+            caster.BaseSpd = 90; caster.Spd = 90;
+            caster.KnownSkills.Add(72); // 灵魂召唤 (MP 25, DeadAlly)
+            var ally = PartyMemberState.FromActorDef(_db.GetActor(1));
+            ally.BaseMaxHp = 150; ally.MaxHp = 150; ally.CurrentHp = 150;
+            state.Party.Add(caster);
+            state.Party.Add(ally);
+
+            var session = new BattleSession(_db, state, new[] { 26 }, canRun: true, loseIsGameOver: false, rng: new SeededRandomSource(9));
+            session.AdvanceUntilHeroTurnOrEnd();
+            Assert.AreSame(session.Heroes[0], session.WaitingHero);
+
+            // 1. All allies alive -> Revive skill must be rejected without spending MP or turn!
+            var reviveAct = new BattleAction { ActorIndex = 0, Kind = ActionKind.Skill, SkillOrItemId = 72, TargetIndex = 1 };
+            Assert.IsFalse(session.CanExecuteHeroAction(session.Heroes[0], reviveAct, out _));
+            var rejected = session.SubmitHeroAction(reviveAct);
+            Assert.AreEqual(0, rejected.Count);
+            Assert.AreEqual(60, session.Heroes[0].Mp, "Rejected revive skill must not spend MP.");
+            Assert.AreSame(session.Heroes[0], session.WaitingHero, "Rejected revive skill must preserve hero turn.");
+
+            // 2. Ally falls -> Revive skill now succeeds, spends 25 MP, revives ally and lets them act same round!
+            session.Heroes[1].Hp = 0;
+            session.Heroes[1].ActionScore = 0;
+            Assert.IsTrue(session.CanExecuteHeroAction(session.Heroes[0], reviveAct, out _));
+            var okLogs = session.SubmitHeroAction(reviveAct);
+            Assert.AreEqual(1, okLogs.Count);
+            Assert.IsTrue(okLogs[0].IsRevive);
+            Assert.AreEqual(35, session.Heroes[0].Mp);
+            Assert.IsTrue(session.Heroes[1].IsAlive);
+            Assert.Greater(session.Heroes[1].ActionScore, 0);
+        }
+
+        [Test]
+        public void BattleEngine_VictoryLevelUp_RevivesDeadHero_CapturesDelta_AndRespectsCaps()
+        {
+            var state = new GameState("rc1", _db.Manifest.FlagCount);
+            var h0 = PartyMemberState.FromActorDef(_db.GetActor(1));
+            h0.BaseAtk = 999; h0.Atk = 999; h0.BaseSpd = 99; h0.Spd = 99;
+            h0.Level = 28; // Already at max level cap!
+            var h1 = PartyMemberState.FromActorDef(_db.GetActor(2));
+            h1.Level = 2; // Lv.2 -> Lv.3 teaches Lisa skill #40 (一级火焰) per learn_table.json
+            h1.CurrentHp = 0; // Starts dead to test j.java:325-327 dead-hero level-up revival!
+            h1.CurrentMp = 0;
+            state.Party.Add(h0);
+            state.Party.Add(h1);
+
+            // Enemy #14 (扎鲁) grants plenty of EXP for lv2 -> lv3 (single-level-per-victory cap)
+            var session = new BattleSession(_db, state, new[] { 14 }, canRun: false, loseIsGameOver: true, rng: new SeededRandomSource(3));
+            session.Enemies[0].Hp = 1;
+            session.AdvanceUntilHeroTurnOrEnd();
+
+            var logs = session.SubmitHeroAction(new BattleAction { ActorIndex = 0, Kind = ActionKind.Attack, TargetIndex = 0 });
+            Assert.AreEqual(BattleOutcome.Victory, session.Outcome);
+            Assert.IsNotNull(session.Reward);
+
+            // Hero 0 stays capped at Lv.28; Hero 1 levels up exactly once (Lv.2 -> Lv.3) and revives at full HP/MP!
+            Assert.AreEqual(28, h0.Level);
+            Assert.AreEqual(3, h1.Level, "Original j.java:257 grants at most 1 level-up per victory.");
+            Assert.AreEqual(h1.MaxHp, h1.CurrentHp, "Dead hero leveling up must revive with full HP (j.java:325-327).");
+            Assert.AreEqual(h1.MaxMp, h1.CurrentMp, "Dead hero leveling up must restore full MP.");
+
+            Assert.AreEqual(1, session.Reward.LevelUpDeltas.Count);
+            var delta = session.Reward.LevelUpDeltas[0];
+            Assert.AreEqual(1, delta.HeroIndex);
+            Assert.AreEqual(2, delta.LevelBefore);
+            Assert.AreEqual(3, delta.LevelAfter);
+            Assert.IsTrue(delta.WasRevivedByLevelUp);
+            Assert.Greater(delta.MaxHpAfter, delta.MaxHpBefore);
+            Assert.Greater(delta.AtkAfter, delta.AtkBefore);
+            Assert.Contains(40, delta.LearnedSkillIds, "Lisa Lv.3 must learn skill #40 (一级火焰) and expose it in HeroLevelUpDelta.");
+            Assert.Contains("一级火焰", delta.LearnedSkillNames);
+        }
+
+        [Test]
+        public void BattleEngine_BuffTicksAfterRoundRefill_AndTieBreaksHeroBeforeEnemy()
+        {
+            var state = new GameState("rc1", _db.Manifest.FlagCount);
+            var h0 = PartyMemberState.FromActorDef(_db.GetActor(1));
+            h0.BaseSpd = 30; h0.Spd = 30; h0.BaseMaxHp = 500; h0.MaxHp = 500; h0.CurrentHp = 500;
+            h0.BaseMaxMp = 100; h0.MaxMp = 100; h0.CurrentMp = 100;
+            h0.KnownSkills.Add(53); // 愤怒一击: ATK +28 for 2 turns
+            state.Party.Add(h0);
+
+            var session = new BattleSession(_db, state, new[] { 13 }, canRun: false, loseIsGameOver: false, rng: new SeededRandomSource(4));
+            session.Enemies[0].Spd = 30;
+            session.Enemies[0].ActionScore = 30; // Exact speed tie!
+
+            // Equal speed: Hero MUST act before Enemy (j.java:562)
+            var pre = session.AdvanceUntilHeroTurnOrEnd();
+            Assert.AreEqual(0, pre.Count, "On equal speed tie, Hero must act before Enemy.");
+            Assert.AreSame(session.Heroes[0], session.WaitingHero);
+
+            // Cast 愤怒一击 (ATK +28, 2 turns) in Round 1
+            int baseAtk = session.Heroes[0].Atk;
+            session.SubmitHeroAction(new BattleAction { ActorIndex = 0, Kind = ActionKind.Skill, SkillOrItemId = 53, TargetIndex = 0 });
+            Assert.AreEqual(2, session.Heroes[0].AtkBuffTurns);
+            Assert.AreEqual(baseAtk + 28, session.Heroes[0].EffectiveAtk);
+
+            // Round 2 starts: buff ticks down 2 -> 1 (still active!)
+            session.AdvanceUntilHeroTurnOrEnd();
+            Assert.AreEqual(2, session.TurnNumber);
+            Assert.AreEqual(1, session.Heroes[0].AtkBuffTurns);
+            Assert.AreEqual(baseAtk + 28, session.Heroes[0].EffectiveAtk);
+
+            // Round 3 starts: buff ticks down 1 -> 0 and clears flat bonus!
+            session.SubmitHeroAction(new BattleAction { ActorIndex = 0, Kind = ActionKind.Attack, TargetIndex = 0 });
+            session.AdvanceUntilHeroTurnOrEnd();
+            Assert.AreEqual(3, session.TurnNumber);
+            Assert.AreEqual(0, session.Heroes[0].AtkBuffTurns);
+            Assert.AreEqual(baseAtk, session.Heroes[0].EffectiveAtk);
+        }
+
+        [Test]
+        public void BattleEngine_PeekEnemyNextSkillId_AndTurnOrderDetailed_AreReadOnly()
+        {
+            var state = new GameState("rc1", _db.Manifest.FlagCount);
+            var h0 = PartyMemberState.FromActorDef(_db.GetActor(1));
+            h0.BaseSpd = 50; h0.Spd = 50; h0.BaseMaxHp = 999; h0.MaxHp = 999; h0.CurrentHp = 999;
+            state.Party.Add(h0);
+
+            // Boss #21 巴拉姆 skillsOrAi = [168, 164, 0, 164, 167]
+            var session = new BattleSession(_db, state, new[] { 21 }, canRun: false, loseIsGameOver: false, rng: new SeededRandomSource(2));
+            session.Enemies[0].Spd = 20;
+            session.Enemies[0].ActionScore = 20;
+            session.AdvanceUntilHeroTurnOrEnd();
+
+            int cycleBefore = session.Enemies[0].AiCycleIndex;
+            Assert.AreEqual(168, session.PeekEnemyNextSkillId(0), "Peek must read upcoming skill #168.");
+            Assert.AreEqual(cycleBefore, session.Enemies[0].AiCycleIndex, "Peek must never mutate AiCycleIndex.");
+
+            // If enemy has insufficient MP, Peek must return 0 (falls back to basic attack)
+            int mpBackup = session.Enemies[0].Mp;
+            session.Enemies[0].Mp = 0;
+            Assert.AreEqual(0, session.PeekEnemyNextSkillId(0));
+            session.Enemies[0].Mp = mpBackup;
+
+            // Detailed turn order separates current round (2 active) vs next round preview
+            var slots = session.GetPredictedTurnOrderDetailed(4, out int currentRoundCount);
+            Assert.AreEqual(2, currentRoundCount);
+            Assert.AreEqual(4, slots.Count);
+            Assert.IsTrue(slots[0].IsPlayer);
+            Assert.IsFalse(slots[1].IsPlayer);
+            Assert.IsTrue(slots[2].IsPlayer);
+            Assert.IsFalse(slots[3].IsPlayer);
+        }
+
+        [Test]
+        public void ContentPack_BossClassification_SeparatesTrueBossesFromRandomEncounters()
+        {
+            var randomEncounterIds = new HashSet<int>();
+            foreach (var sc in _db.Scenes.Values)
+            {
+                if (sc.EncounterTable?.Entries == null) continue;
+                foreach (var entry in sc.EncounterTable.Entries)
+                    randomEncounterIds.Add(entry.EnemyId);
+            }
+
+            foreach (int wildId in randomEncounterIds)
+            {
+                var def = _db.GetActor(wildId);
+                Assert.IsNotNull(def);
+                Assert.IsFalse(def.IsBoss, $"Random-encounter wild monster #{wildId} ({def.Name}) must not be tagged isBoss=true.");
+            }
+
+            int epicCount = 0;
+            int storyCount = 0;
+            foreach (var actor in _db.Actors.Values)
+            {
+                if (!actor.IsBoss) continue;
+                Assert.IsFalse(actor.IsPlayable, $"Playable hero #{actor.Id} cannot be a Boss.");
+                Assert.IsNotEmpty(actor.BossTitle, $"Boss #{actor.Id} ({actor.Name}) must have a BossTitle.");
+                if (actor.IsEpicBoss) epicCount++;
+                else if (actor.BossTier == "StoryBoss") storyCount++;
+                else Assert.Fail($"Boss #{actor.Id} ({actor.Name}) has invalid BossTier '{actor.BossTier}'.");
+            }
+
+            Assert.AreEqual(11, epicCount, "Expected 11 EpicBoss entries across all 4 chapters.");
+            Assert.AreEqual(6, storyCount, "Expected 6 StoryBoss entries across all 4 chapters.");
+            Assert.IsTrue(_db.GetActor(10).IsEpicBoss);
+            Assert.IsTrue(_db.GetActor(14).IsEpicBoss);
+            Assert.AreEqual("StoryBoss", _db.GetActor(13).BossTier);
         }
     }
 }
