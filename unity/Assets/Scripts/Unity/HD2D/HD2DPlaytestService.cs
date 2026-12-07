@@ -232,11 +232,12 @@ namespace RainbowEngine.Unity.HD2D
                     }
                     else if (ui != null && ui.IsDialogueVisible)
                     {
-                        // If typewriter is still typing, complete AND advance cleanly in one authentic step
+                        // If typewriter is still typing, complete AND advance cleanly in one authentic step (never double-skip!)
                         if (ui.BlackNarrationOverlay != null && ui.BlackNarrationOverlay.IsVisible)
                         {
+                            var beforeYield = bootstrap.CurrentYield;
                             bootstrap.AdvanceDialogueForPlaytest();
-                            if (ui.BlackNarrationOverlay.IsVisible && bootstrap.CurrentYield?.Kind == ScriptYieldKind.BlackNarration)
+                            if (ui.BlackNarrationOverlay.IsVisible && ReferenceEquals(bootstrap.CurrentYield, beforeYield))
                                 bootstrap.AdvanceDialogueForPlaytest();
                         }
                         else
@@ -270,6 +271,11 @@ namespace RainbowEngine.Unity.HD2D
                 case "skip_opening":
                     bootstrap.SkipOpeningForPlaytest();
                     ok = true; msg = "Skipped opening cutscene to SC1002";
+                    break;
+
+                case "set_film_bars":
+                    ui?.SetFilmBars(id != 0);
+                    ok = true; msg = id != 0 ? "Enabled cinema film bars (HUD hidden)" : "Disabled cinema film bars";
                     break;
 
                 case "walk_to_npc":

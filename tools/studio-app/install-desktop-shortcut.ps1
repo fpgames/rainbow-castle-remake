@@ -8,7 +8,10 @@ $ErrorActionPreference = 'Stop'
 $ToolDir = $PSScriptRoot
 $ProjectRoot = Split-Path -Parent (Split-Path -Parent $ToolDir)
 $VbsPath = Join-Path $ToolDir 'launch-studio.vbs'
-$IconPath = Join-Path $ToolDir 'rainbow-castle.ico'
+$IconPath = Join-Path $ToolDir 'rainbow-castle-app.ico'
+if (-not (Test-Path $IconPath)) {
+  $IconPath = Join-Path $ToolDir 'rainbow-castle.ico'
+}
 $ShortcutName = '彩虹城堡重制工坊.lnk'
 
 function New-StudioShortcut([string]$OutPath) {
