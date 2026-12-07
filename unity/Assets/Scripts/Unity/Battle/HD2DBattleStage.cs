@@ -85,6 +85,8 @@ namespace RainbowEngine.Unity.Battle
                 _instanceMat = _renderer.material;
                 _baseColor = new Color(1.06f, 1.05f, 1.02f, 1f);
                 _instanceMat.SetColor("_BaseColor", _baseColor);
+                if (_instanceMat.HasProperty("_CombatantColorPreserve"))
+                    _instanceMat.SetFloat("_CombatantColorPreserve", 1f);
             }
 
             AttachContactShadow(Mathf.Clamp(BillboardWidth * 1.16f, 0.65f, 1.15f));
@@ -201,6 +203,8 @@ namespace RainbowEngine.Unity.Battle
                 _instanceMat.SetFloat("_SpecStrength", isBossOrElite ? 0.26f : 0.20f);
                 _instanceMat.SetFloat("_AmbientLift", 0.03f);
             }
+            if (_instanceMat.HasProperty("_CombatantColorPreserve"))
+                _instanceMat.SetFloat("_CombatantColorPreserve", 1f);
             _baseColor = Color.white;
             _instanceMat.SetColor("_BaseColor", _baseColor);
             if (_instanceMat.HasProperty("_Smoothness")) _instanceMat.SetFloat("_Smoothness", 0.08f);
@@ -1282,26 +1286,26 @@ namespace RainbowEngine.Unity.Battle
                     spriteRimColor = new Color(1.00f, 0.92f, 0.66f, 0.88f);
                     spriteRimBoost = 0.28f;
                     break;
-                case 7: // DarkDemonHall — apocalyptic eclipse obsidian sanctuary x fiery crimson rift glow x intense back-rim contrast!
+                case 7: // DarkDemonHall — apocalyptic eclipse obsidian sanctuary x crisp readable heroes & vivid crimson-violet rim!
                     sky = new Color(0.19f, 0.09f, 0.34f);
                     eq = new Color(0.28f, 0.13f, 0.32f);
                     gnd = new Color(0.09f, 0.04f, 0.16f);
-                    directTint = new Vector4(1.94f, 1.52f, 1.46f, 0.92f);
-                    indirectTint = new Vector4(0.76f, 0.58f, 0.96f, 0.88f);
-                    splitSh = new Color(0.30f, 0.12f, 0.56f, 1f);
-                    splitHi = new Color(1.00f, 0.50f, 0.30f, 1f);
-                    splitBal = -6f;
-                    exp = 0.13f; con = 14f; sat = 10f; shadowInt = 0.88f;
-                    bloomThresh = 0.94f; bloomInt = 0.44f; bloomScat = 0.68f; bloomTint = new Color(1.00f, 0.62f, 0.80f, 1f);
-                    vigInt = 0.35f; vigSmooth = 0.48f; vigColor = new Color(0.14f, 0.03f, 0.16f, 1f);
+                    directTint = new Vector4(1.86f, 1.56f, 1.50f, 0.92f);
+                    indirectTint = new Vector4(0.76f, 0.62f, 0.96f, 0.88f);
+                    splitSh = new Color(0.28f, 0.14f, 0.52f, 1f);
+                    splitHi = new Color(1.00f, 0.88f, 0.86f, 1f);
+                    splitBal = -4f;
+                    exp = 0.12f; con = 13f; sat = 4f; shadowInt = 0.88f;
+                    bloomThresh = 0.96f; bloomInt = 0.42f; bloomScat = 0.66f; bloomTint = new Color(1.00f, 0.78f, 0.88f, 1f);
+                    vigInt = 0.34f; vigSmooth = 0.48f; vigColor = new Color(0.14f, 0.03f, 0.16f, 1f);
                     poolCenterRad = new Vector4(-0.15f, 0.12f, 5.6f, 3.3f);
                     poolParams = new Vector4(0.34f, 0.48f, -0.95f, 0.48f);
                     goboParams = new Vector4(6f, 0.88f, 0.85f, 0f);
                     goboAccent = new Color(0.96f, 0.18f, 0.34f, 0.18f);
                     hazeColor = new Color(0.46f, 0.12f, 0.36f, 0.44f);
                     hazeParams = new Vector4(2.7f, 7.8f, 3.4f, 1f);
-                    spriteRimColor = new Color(1.00f, 0.40f, 0.58f, 0.96f);
-                    spriteRimBoost = 0.42f;
+                    spriteRimColor = new Color(1.00f, 0.36f, 0.62f, 0.96f);
+                    spriteRimBoost = 0.48f;
                     break;
                 case 8: // MistyForest — Princess-Mononoke luminous moonlit teal canopy dapples x warm amber spirit lantern contrast!
                     sky = new Color(0.14f, 0.28f, 0.36f);
@@ -1324,17 +1328,17 @@ namespace RainbowEngine.Unity.Battle
                     spriteRimColor = new Color(0.58f, 0.96f, 1.00f, 0.92f);
                     spriteRimBoost = 0.34f;
                     break;
-                default: // CastleCourtyard — 19° golden-hour sunset raking light x roaring flickering braziers x royal violet shadows!
+                default: // CastleCourtyard — 19° golden-hour sunset raking light x roaring braziers x clean hero colors + gold sunset rim!
                     sky = new Color(0.18f, 0.18f, 0.44f);
                     eq = new Color(0.30f, 0.26f, 0.46f);
                     gnd = new Color(0.10f, 0.08f, 0.22f);
-                    directTint = new Vector4(1.88f, 1.56f, 1.24f, 0.92f);
-                    indirectTint = new Vector4(0.64f, 0.66f, 0.92f, 0.88f);
+                    directTint = new Vector4(1.82f, 1.56f, 1.28f, 0.92f);
+                    indirectTint = new Vector4(0.66f, 0.68f, 0.92f, 0.88f);
                     splitSh = new Color(0.28f, 0.34f, 0.82f, 1f);
-                    splitHi = new Color(1.00f, 0.66f, 0.30f, 1f);
+                    splitHi = new Color(1.00f, 0.86f, 0.68f, 1f);
                     splitBal = -2f;
-                    exp = 0.07f; con = 12f; sat = 8f; shadowInt = 0.88f;
-                    bloomThresh = 0.98f; bloomInt = 0.38f; bloomScat = 0.64f; bloomTint = new Color(1.00f, 0.82f, 0.58f, 1f);
+                    exp = 0.07f; con = 12f; sat = 5f; shadowInt = 0.88f;
+                    bloomThresh = 0.98f; bloomInt = 0.38f; bloomScat = 0.64f; bloomTint = new Color(1.00f, 0.86f, 0.68f, 1f);
                     vigInt = 0.28f; vigSmooth = 0.44f; vigColor = new Color(0.10f, 0.06f, 0.20f, 1f);
                     poolCenterRad = new Vector4(0.0f, 0.05f, 6.0f, 3.4f);
                     poolParams = new Vector4(0.22f, 0.56f, -1.00f, 0.42f);
@@ -1342,8 +1346,8 @@ namespace RainbowEngine.Unity.Battle
                     goboAccent = Color.clear;
                     hazeColor = new Color(0.90f, 0.56f, 0.38f, 0.34f);
                     hazeParams = new Vector4(2.9f, 8.6f, 3.4f, 1f);
-                    spriteRimColor = new Color(1.00f, 0.78f, 0.38f, 0.90f);
-                    spriteRimBoost = 0.30f;
+                    spriteRimColor = new Color(1.00f, 0.76f, 0.34f, 0.94f);
+                    spriteRimBoost = 0.38f;
                     break;
             }
 

@@ -814,6 +814,17 @@ namespace RainbowEngine.Core.Tests
                 UnityEngine.Object.DestroyImmediate(stageMat);
             }
 
+            var spriteSh = Resources.Load<Shader>("Shaders/NeoPixelSpriteLit");
+            var spriteMat = new Material(spriteSh);
+            try
+            {
+                Assert.IsTrue(spriteMat.HasProperty("_CombatantColorPreserve"), "NeoPixelSpriteLit must expose _CombatantColorPreserve for true-albedo combatant lighting");
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(spriteMat);
+            }
+
             bool prevHd = HD2DSpriteSource.UseHDAssets;
             try
             {
