@@ -708,13 +708,21 @@ namespace RainbowEngine.Core.Tests
             Assert.IsNotNull(Resources.Load<Texture2D>("BattleArt/AncientTemple/arena_seal_temple"), "Missing AncientTemple floor seal");
             Assert.IsNotNull(Resources.Load<Texture2D>("BattleArt/MeadowField/arena_prop_meadow_fence"), "Missing Meadow cel fence prop");
             Assert.IsNotNull(Resources.Load<Texture2D>("BattleArt/MeadowField/arena_prop_meadow_bush"), "Missing Meadow cel hedgerow bush prop");
+            Assert.IsNotNull(Resources.Load<Texture2D>("BattleArt/MeadowField/arena_prop_meadow_signpost"), "Missing Meadow roadside signpost prop");
             Assert.IsNotNull(Resources.Load<Texture2D>("BattleArt/CavernDepths/arena_prop_cavern_rock"), "Missing Cavern cel rock rim prop");
+            Assert.IsNotNull(Resources.Load<Texture2D>("BattleArt/CastleCourtyard/arena_prop_castle_banner"), "Missing Castle royal banner prop");
+            Assert.IsNotNull(Resources.Load<Texture2D>("BattleArt/AncientTemple/arena_prop_temple_ruin"), "Missing Temple fallen marble ruin prop");
+            Assert.IsNotNull(Resources.Load<Texture2D>("BattleArt/DarkDemonHall/arena_prop_demon_shard"), "Missing DarkDemonHall obsidian shard prop");
             Assert.IsNotNull(HD2DSpriteSource.LoadNormal("BattleArt/DarkDemonHall/arena_floor_demon", true));
             Assert.IsNotNull(HD2DSpriteSource.LoadNormal("BattleArt/DarkDemonHall/arena_pillar_demon", true));
             Assert.IsNotNull(HD2DSpriteSource.LoadPropNormal("BattleArt/DarkDemonHall/arena_prop_demon_brazier"));
+            Assert.IsNotNull(HD2DSpriteSource.LoadPropNormal("BattleArt/DarkDemonHall/arena_prop_demon_shard"));
             Assert.IsNotNull(HD2DSpriteSource.LoadPropNormal("BattleArt/MeadowField/arena_prop_meadow_fence"));
             Assert.IsNotNull(HD2DSpriteSource.LoadPropNormal("BattleArt/MeadowField/arena_prop_meadow_bush"));
+            Assert.IsNotNull(HD2DSpriteSource.LoadPropNormal("BattleArt/MeadowField/arena_prop_meadow_signpost"));
             Assert.IsNotNull(HD2DSpriteSource.LoadPropNormal("BattleArt/CavernDepths/arena_prop_cavern_rock"));
+            Assert.IsNotNull(HD2DSpriteSource.LoadPropNormal("BattleArt/CastleCourtyard/arena_prop_castle_banner"));
+            Assert.IsNotNull(HD2DSpriteSource.LoadPropNormal("BattleArt/AncientTemple/arena_prop_temple_ruin"));
 
             // Automatic Chapter 4 Dark Realm routing: bg=6 + Somon(#10) or Four Dark Altars(#27-#30) -> 7, Sanctuary Guardian(#24) -> 6
             var gs = new GameState("rc1", _db.Manifest.FlagCount);
