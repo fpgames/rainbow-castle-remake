@@ -77,12 +77,20 @@ namespace RainbowEngine.Core.Models
 
         // Unified visual & combat presentation fields (shared by both playable heroes & enemies/bosses!)
         [JsonProperty("isBoss")] public bool IsBoss;
+        // Pure presentation metadata for Boss battles (does NOT alter 1:1 original 2006 combat math!)
+        // bossTier: "" / "Normal" | "StoryBoss" | "EpicBoss"
+        // bossTitle: e.g. "帝国猛将 · 扎鲁", "灭世魔神 · 黑暗魔神索蒙"
+        [JsonProperty("bossTier")] public string BossTier = "";
+        [JsonProperty("bossTitle")] public string BossTitle = "";
         [JsonProperty("portraitSprite")] public string PortraitSprite = "";
         [JsonProperty("battleSprite")] public string BattleSprite = "";
         [JsonProperty("battleWorldHeight")] public float BattleWorldHeight;
         [JsonProperty("basicAttackPresentationId")] public int BasicAttackPresentationId;
         [JsonProperty("spriteGridCols")] public int SpriteGridCols;
         [JsonProperty("spriteGridRows")] public int SpriteGridRows;
+
+        [JsonIgnore] public bool IsEpicBoss => string.Equals(BossTier, "EpicBoss", System.StringComparison.OrdinalIgnoreCase);
+        [JsonIgnore] public bool IsStoryOrEpicBoss => IsBoss || IsEpicBoss || string.Equals(BossTier, "StoryBoss", System.StringComparison.OrdinalIgnoreCase);
 
         // HD remaster sprites written by the pixel-hd pipeline (empty = original art).
         // fieldSprite: HD walking sheet (same frame layout as the original, N x bigger).

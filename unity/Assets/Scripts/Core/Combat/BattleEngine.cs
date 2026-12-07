@@ -65,6 +65,11 @@ namespace RainbowEngine.Core.Combat
         public int GoldReward;
         public PartyMemberState SourceHero;
 
+        // Pure presentation metadata mirrored from ActorDef (zero effect on 1:1 combat math)
+        public bool IsBoss;
+        public string BossTier = "";
+        public string BossTitle = "";
+
         public bool IsAlive => Hp > 0;
         public bool IsActive => Hp > 0 && !HasEscaped;
         public int EffectiveAtk => Math.Max(1, Atk + (AtkBuffTurns > 0 ? AtkBuffFlat : 0));
@@ -79,7 +84,7 @@ namespace RainbowEngine.Core.Combat
         public int ActorIndex;
         public string ActorName;
         public string ActionName;
-        public int SkillId; // 0=physical, >0=skill/item, -1=defend, -2=run
+        public int SkillId; // 0=physical, >0=skill/item, -2=run
         public bool TargetIsPlayer;
         public int TargetIndex;
         public string TargetName;
@@ -99,22 +104,46 @@ namespace RainbowEngine.Core.Combat
         public string Message;
     }
 
+    public sealed class HeroLevelUpDelta
+    {
+        public int HeroIndex;
+        public int ActorId;
+        public string Name;
+        public int LevelBefore;
+        public int LevelAfter;
+        public int MaxHpBefore;
+        public int MaxHpAfter;
+        public int MaxMpBefore;
+        public int MaxMpAfter;
+        public int AtkBefore;
+        public int AtkAfter;
+        public int DefBefore;
+        public int DefAfter;
+        public int SpdBefore;
+        public int SpdAfter;
+        public bool WasRevivedByLevelUp;
+        public List<int> LearnedSkillIds = new List<int>();
+        public List<string> LearnedSkillNames = new List<string>();
+    }
+
     public sealed class BattleReward
     {
         public int TotalExp;
         public int TotalGold;
         public List<int> DroppedItemIds = new List<int>();
         public List<string> LevelUpMessages = new List<string>();
+        public List<HeroLevelUpDelta> LevelUpDeltas = new List<HeroLevelUpDelta>();
     }
 
     /// <summary>
-    /// 100% data-driven, 1:1 original 2006 Rainbow Castle CTB BattleEngine (j.java + l.java):
+    /// 100% data-driven, strict 1:1 original 2006 Rainbow Castle CTB BattleEngine (j.java + l.java):
     /// - True CTB per-actor speed queue (ActionScore = EffectiveSpd, stable tie-break, revived actors act same round)
-    /// - Authentic 4 commands (Attack / Skill / Item / Run) + optional Defend
+    /// - Authentic 4 commands only (Attack / Skill / Item / Run) — no invented combat rules
     /// - Real equipment stat integration via PartyMemberState.RecalculateEffectiveStats
     /// - Exact 93% hit rate (physical & offensive magic), 7% crit, additive Buffs, 7% enemy escape,
-    ///   50% player escape (sets LastBattleResult=0), battle consumables, revive, composite status effects,
-    ///   and 1-level-per-victory cap preserving equipment & story skills.
+    ///   50% player escape (sets LastBattleResult=0; disallowed run in Boss fights never consumes a turn),
+    ///   battle consumables, strict DeadAlly revive validation, composite status effects,
+    ///   and 1-level-per-victory cap (reviving fallen heroes on level-up) preserving equipment & story skills.
     /// </summary>
     public sealed class BattleSession
     {
@@ -194,6 +223,9 @@ namespace RainbowEngine.Core.Combat
                     Drops = new List<DropEntry>(def.Drops ?? new List<DropEntry>()),
                     ExpReward = def.ExpReward,
                     GoldReward = def.GoldReward,
+                    IsBoss = def.IsBoss,
+                    BossTier = def.BossTier ?? "",
+                    BossTitle = def.BossTitle ?? "",
                 });
             }
 
@@ -283,6 +315,143 @@ namespace RainbowEngine.Core.Combat
         }
 
         /// <summary>
+        /// Extended CTB turn-order preview that returns remaining current-round actors followed by
+        /// next-round actors (capped at maxSlots) and exposes the exact current-round boundary count.
+        /// </summary>
+        public List<Combatant> GetPredictedTurnOrderDetailed(int maxSlots, out int currentRoundCount)
+        {
+            int cap = Math.Max(1, maxSlots);
+            var result = new List<Combatant>();
+
+            var remaining = new List<Combatant>();
+            foreach (var h in Heroes) if (h.IsActive && h.ActionScore > 0) remaining.Add(h);
+            foreach (var e in Enemies) if (e.IsActive && e.ActionScore > 0) remaining.Add(e);
+            remaining.Sort((a, b) => CompareTurnOrder(a, b, true));
+
+            for (int i = 0; i < remaining.Count && result.Count < cap; i++)
+                result.Add(remaining[i]);
+            currentRoundCount = result.Count;
+
+            if (result.Count < cap)
+            {
+                var next = new List<Combatant>();
+                foreach (var h in Heroes) if (h.IsActive) next.Add(h);
+                foreach (var e in Enemies) if (e.IsActive) next.Add(e);
+                next.Sort((a, b) => CompareTurnOrder(a, b, false));
+                for (int i = 0; i < next.Count && result.Count < cap; i++)
+                    result.Add(next[i]);
+            }
+
+            return result;
+        }
+
+        /// <summary>
+        /// Strictly read-only preview of an enemy's next scheduled skill ID in its 1:1 original
+        /// SkillsOrAi cycle (0 = physical attack, >0 = castable skill ID). Never mutates AiCycleIndex!
+        /// </summary>
+        public int PeekEnemyNextSkillId(int enemyIndex)
+        {
+            if (enemyIndex < 0 || enemyIndex >= Enemies.Count) return 0;
+            var enemy = Enemies[enemyIndex];
+            if (enemy == null || !enemy.IsActive || enemy.SkillsOrAi == null || enemy.SkillsOrAi.Count == 0)
+                return 0;
+
+            int skillId = enemy.SkillsOrAi[enemy.AiCycleIndex % enemy.SkillsOrAi.Count];
+            if (skillId <= 0) return 0;
+
+            var skill = _db.GetItem(skillId);
+            if (skill == null || enemy.Mp < skill.MpCost) return 0;
+
+            string scope = skill.ResolveTargetScope();
+            if (scope == "DeadAlly" && FirstDeadIndex(Enemies) < 0) return 0;
+
+            return skillId;
+        }
+
+        /// <summary>
+        /// Strict 1:1 original j.java legality validation before consuming a hero's CTB turn, MP, or item:
+        /// - Run when CanRun == false is rejected without spending the turn (j.java:410)
+        /// - DeadAlly revive skills/items require a fallen ally (j.java:187, 427)
+        /// - Skills require sufficient MP; items require battle-consumable inventory count > 0
+        /// </summary>
+        public bool CanExecuteHeroAction(Combatant hero, BattleAction act, out string rejectReason)
+        {
+            rejectReason = "";
+            if (Outcome != BattleOutcome.Ongoing) { rejectReason = "战斗已结束"; return false; }
+            if (hero == null || !hero.IsPlayer || !hero.IsActive) { rejectReason = "当前角色无法行动"; return false; }
+            if (act == null) return FirstActiveIndex(Enemies) >= 0;
+
+            switch (act.Kind)
+            {
+                case ActionKind.Run:
+                    if (!CanRun)
+                    {
+                        rejectReason = "此战无法逃跑！";
+                        return false;
+                    }
+                    return true;
+
+                case ActionKind.Skill:
+                {
+                    var skill = _db.GetItem(act.SkillOrItemId);
+                    if (skill == null || !skill.IsSkill)
+                    {
+                        rejectReason = "无效技能";
+                        return false;
+                    }
+                    if (hero.Mp < skill.MpCost)
+                    {
+                        rejectReason = $"MP 不足（需要 {skill.MpCost}）";
+                        return false;
+                    }
+                    string scope = skill.ResolveTargetScope();
+                    if (scope == "DeadAlly" && ResolveDeadTarget(Heroes, act.TargetIndex) == null)
+                    {
+                        rejectReason = "当前没有阵亡的队友";
+                        return false;
+                    }
+                    if ((scope == "SingleEnemy" || scope == "AllEnemies") && FirstActiveIndex(Enemies) < 0)
+                    {
+                        rejectReason = "没有可攻击的目标";
+                        return false;
+                    }
+                    return true;
+                }
+
+                case ActionKind.Item:
+                {
+                    var item = _db.GetItem(act.SkillOrItemId);
+                    if (item == null || !item.IsBattleConsumable)
+                    {
+                        rejectReason = "该物品无法在战斗中使用";
+                        return false;
+                    }
+                    if (_state.GetItemCount(item.Id) <= 0)
+                    {
+                        rejectReason = $"{item.Name} 数量不足";
+                        return false;
+                    }
+                    string scope = item.ResolveTargetScope();
+                    if (scope == "DeadAlly" && ResolveDeadTarget(Heroes, act.TargetIndex) == null)
+                    {
+                        rejectReason = "当前没有阵亡的队友";
+                        return false;
+                    }
+                    return true;
+                }
+
+                case ActionKind.Attack:
+                default:
+                    if (ResolveActiveTarget(Enemies, act.TargetIndex) == null)
+                    {
+                        rejectReason = "没有可攻击的目标";
+                        return false;
+                    }
+                    return true;
+            }
+        }
+
+        /// <summary>
         /// True CTB step (j.java:530-588): executes AI turns one by one until either
         /// a Playable Hero's turn arrives (sets WaitingHero) or battle ends.
         /// Returns the newly generated BattleLogEntry list for immediate playback!
@@ -325,6 +494,8 @@ namespace RainbowEngine.Core.Combat
 
         /// <summary>
         /// Executes the single waiting Hero's chosen command immediately (CTB) and returns its log entries!
+        /// Illegal commands (e.g. Run when CanRun==false, DeadAlly revive when no ally is dead, insufficient MP)
+        /// return an empty list WITHOUT consuming the hero's turn, MP, or item (exact j.java:410, 427).
         /// </summary>
         public List<BattleLogEntry> SubmitHeroAction(BattleAction act)
         {
@@ -334,15 +505,23 @@ namespace RainbowEngine.Core.Combat
             var hero = WaitingHero ?? PickNextPendingActor();
             if (hero == null || !hero.IsPlayer || !hero.IsActive) return new List<BattleLogEntry>();
 
+            if (act == null)
+            {
+                act = new BattleAction { ActorIndex = hero.Index, Kind = ActionKind.Attack, TargetIndex = FirstActiveIndex(Enemies) };
+            }
+
+            if (!CanExecuteHeroAction(hero, act, out _))
+            {
+                // Preserve WaitingHero and ActionScore so the player can pick a valid command.
+                WaitingHero = hero;
+                return new List<BattleLogEntry>();
+            }
+
             WaitingHero = null;
             hero.ActionScore = 0;
             hero.HasActedThisRound = true;
             int groupId = ++_nextActionGroupId;
 
-            if (act == null)
-            {
-                act = new BattleAction { ActorIndex = hero.Index, Kind = ActionKind.Attack, TargetIndex = FirstActiveIndex(Enemies) };
-            }
             ExecuteHeroAction(hero, act, groupId);
             CheckOutcome();
 
@@ -382,7 +561,7 @@ namespace RainbowEngine.Core.Combat
                 if (next.IsPlayer)
                 {
                     WaitingHero = next;
-                    if (!actionMap.TryGetValue(next.Index, out var act))
+                    if (!actionMap.TryGetValue(next.Index, out var act) || !CanExecuteHeroAction(next, act, out _))
                     {
                         act = new BattleAction { ActorIndex = next.Index, Kind = ActionKind.Attack, TargetIndex = FirstActiveIndex(Enemies) };
                     }
@@ -793,11 +972,6 @@ namespace RainbowEngine.Core.Combat
                 case "DeadAlly":
                     var dead = ResolveDeadTarget(allies, targetIndex);
                     if (dead != null) res.Add(dead);
-                    else
-                    {
-                        var aliveFallback = ResolveActiveTarget(allies, targetIndex);
-                        if (aliveFallback != null) res.Add(aliveFallback);
-                    }
                     break;
                 case "SingleAlly":
                     var ally = ResolveActiveTarget(allies, targetIndex);
@@ -870,13 +1044,60 @@ namespace RainbowEngine.Core.Combat
                     int need = BattleCalculator.ExpNeededForNextLevel(pm.Level, _db.GrowthProfiles);
                     if (pm.Exp >= need)
                     {
+                        bool wasDead = !h.IsAlive;
+                        var delta = new HeroLevelUpDelta
+                        {
+                            HeroIndex = h.Index,
+                            ActorId = pm.ActorId,
+                            Name = pm.Name,
+                            LevelBefore = pm.Level,
+                            MaxHpBefore = pm.MaxHp,
+                            MaxMpBefore = pm.MaxMp,
+                            AtkBefore = pm.Atk,
+                            DefBefore = pm.Def,
+                            SpdBefore = pm.Spd,
+                            WasRevivedByLevelUp = wasDead,
+                        };
+                        var skillsBefore = new HashSet<int>(pm.KnownSkills ?? new List<int>());
+
                         pm.Exp -= need;
                         BattleCalculator.ApplyOneLevelUp(pm, _db.GetLearnTable(pm.ClassId), _db.GrowthProfiles, _db.Items);
                         h.Hp = pm.CurrentHp;
                         h.MaxHp = pm.MaxHp;
                         h.Mp = pm.CurrentMp;
                         h.MaxMp = pm.MaxMp;
+                        h.Atk = pm.Atk;
+                        h.Def = pm.Def;
+                        h.Spd = pm.Spd;
+                        h.SkillsOrAi = new List<int>(pm.KnownSkills ?? new List<int>());
+
+                        delta.LevelAfter = pm.Level;
+                        delta.MaxHpAfter = pm.MaxHp;
+                        delta.MaxMpAfter = pm.MaxMp;
+                        delta.AtkAfter = pm.Atk;
+                        delta.DefAfter = pm.Def;
+                        delta.SpdAfter = pm.Spd;
+
+                        if (pm.KnownSkills != null)
+                        {
+                            foreach (int sid in pm.KnownSkills)
+                            {
+                                if (skillsBefore.Add(sid))
+                                {
+                                    delta.LearnedSkillIds.Add(sid);
+                                    var skDef = _db.GetItem(sid);
+                                    string skName = skDef != null && !string.IsNullOrEmpty(skDef.Name) ? skDef.Name : $"技能#{sid}";
+                                    delta.LearnedSkillNames.Add(skName);
+                                }
+                            }
+                        }
+
+                        Reward.LevelUpDeltas.Add(delta);
                         Reward.LevelUpMessages.Add($"{pm.Name} 升到了 Lv.{pm.Level}！");
+                        foreach (string skName in delta.LearnedSkillNames)
+                        {
+                            Reward.LevelUpMessages.Add($"{pm.Name} 学会了「{skName}」！");
+                        }
                     }
                 }
             }

@@ -516,6 +516,13 @@ namespace RainbowEngine.Unity.HD2D
         private void SubmitAndPlayHeroAction(BattleAction action)
         {
             if (_isPlayingAction || _outcomeShown || _session == null) return;
+            var hero = _session.WaitingHero;
+            if (hero != null && action != null && !_session.CanExecuteHeroAction(hero, action, out string rejectReason))
+            {
+                HD2DAudioManager.Instance?.PlayUiCancel();
+                _hud?.ShowActionCallout(string.IsNullOrEmpty(rejectReason) ? "当前无法执行该操作" : rejectReason, 1.0f);
+                return;
+            }
             HD2DAudioManager.Instance?.PlayUiConfirm();
             StartCoroutine(ExecuteHeroAndContinueCtbRoutine(action));
         }
