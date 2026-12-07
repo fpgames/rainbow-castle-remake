@@ -145,8 +145,18 @@ namespace RainbowEngine.Unity.HD2D
         private bool _isPlayingAction;
         private bool _outcomeShown;
         private bool _doubleSpeed;
-        private float _gamepadNavCooldown;
+        private float _navRepeatTimer;
+        private int _lastHeldVertDir;
+        private int _lastHeldHorizDir;
+        private Vector2 _lastMousePos;
         private Font _uiFont;
+
+        private readonly BattleCursorMemory _cursorMemory = new BattleCursorMemory();
+        private readonly Dictionary<int, int> _preBattleHeroExp = new Dictionary<int, int>();
+        private readonly Dictionary<int, int> _preBattleHeroLevel = new Dictionary<int, int>();
+
+        public HD2DBattleHud Hud => _hud;
+        public BattleCursorMemory CursorMemory => _cursorMemory;
 
         public void Configure(Font uiFont)
         {
@@ -170,12 +180,26 @@ namespace RainbowEngine.Unity.HD2D
             _db = db;
             _state = state;
             _onCompleted = onCompleted;
+            _cursorMemory.Clear();
+            _preBattleHeroExp.Clear();
+            _preBattleHeroLevel.Clear();
+            if (state?.Party != null)
+            {
+                for (int i = 0; i < state.Party.Count; i++)
+                {
+                    var pm = state.Party[i];
+                    _preBattleHeroExp[pm.ActorId] = pm.Exp;
+                    _preBattleHeroLevel[pm.ActorId] = pm.Level;
+                }
+            }
+
             _session = new BattleSession(db, state, enemyIds, canRun, loseIsGameOver, new SeededRandomSource(Environment.TickCount));
             _selectedEnemyIdx = FirstActiveEnemyIndex();
             _isPlayingAction = false;
             _outcomeShown = false;
 
             _stage.OpenStage(db, _session, biomeMappicId, exploreCamRig);
+            _hud.BindCursorMemory(_cursorMemory);
             _hud.BindBattle(db, state, _session, _stage, _doubleSpeed);
             _hud.PlayEncounterReveal(0.38f);
 
@@ -203,6 +227,7 @@ namespace RainbowEngine.Unity.HD2D
                 _hud = GetComponent<HD2DBattleHud>();
                 if (_hud == null) _hud = gameObject.AddComponent<HD2DBattleHud>();
                 _hud.Initialize(_uiFont);
+                _hud.BindCursorMemory(_cursorMemory);
                 _hud.OnAttackClicked += HandleAttackClicked;
                 _hud.OnSkillClicked += HandleSkillClicked;
                 _hud.OnItemClicked += HandleItemClicked;
@@ -210,6 +235,50 @@ namespace RainbowEngine.Unity.HD2D
                 _hud.OnEnemyTargetSelected += SelectEnemyTarget;
                 _hud.OnToggleDoubleSpeed += ToggleDoubleSpeed;
                 _hud.OnContinueAfterOutcome += FinishBattleAndClose;
+                _hud.OnUiCursorMoved += () => HD2DAudioManager.Instance?.PlayUiCursor();
+                _hud.OnUiCancelFeedback += () => HD2DAudioManager.Instance?.PlayUiCancel();
+            }
+        }
+
+        private void DetectActiveInputDevice(Keyboard kb, Mouse mouse, Gamepad pad, Touchscreen touch)
+        {
+            if (touch != null && touch.primaryTouch.press.wasPressedThisFrame)
+            {
+                _hud?.NotifyInputMode(BattleInputMode.Touch);
+                return;
+            }
+
+            if (pad != null)
+            {
+                bool padActive = pad.buttonSouth.wasPressedThisFrame
+                    || pad.buttonEast.wasPressedThisFrame
+                    || pad.buttonWest.wasPressedThisFrame
+                    || pad.buttonNorth.wasPressedThisFrame
+                    || pad.leftShoulder.wasPressedThisFrame
+                    || pad.rightShoulder.wasPressedThisFrame
+                    || pad.startButton.wasPressedThisFrame
+                    || pad.dpad.ReadValue().sqrMagnitude > 0.25f
+                    || pad.leftStick.ReadValue().sqrMagnitude > 0.30f;
+                if (padActive)
+                {
+                    _hud?.NotifyInputMode(BattleInputMode.Gamepad);
+                    return;
+                }
+            }
+
+            bool kbActive = kb != null && kb.anyKey.wasPressedThisFrame;
+            bool mouseActive = false;
+            if (mouse != null)
+            {
+                Vector2 mPos = mouse.position.ReadValue();
+                mouseActive = mouse.leftButton.wasPressedThisFrame
+                    || mouse.rightButton.wasPressedThisFrame
+                    || (_lastMousePos != Vector2.zero && (mPos - _lastMousePos).sqrMagnitude > 36f);
+                _lastMousePos = mPos;
+            }
+            if (kbActive || mouseActive)
+            {
+                _hud?.NotifyInputMode(BattleInputMode.KeyboardMouse);
             }
         }
 
@@ -219,14 +288,25 @@ namespace RainbowEngine.Unity.HD2D
             var kb = Keyboard.current;
             var mouse = Mouse.current;
             var pad = Gamepad.current;
-            if (_gamepadNavCooldown > 0f) _gamepadNavCooldown -= Time.unscaledDeltaTime;
+            var touch = Touchscreen.current;
+            DetectActiveInputDevice(kb, mouse, pad, touch);
+
+            if (_navRepeatTimer > 0f) _navRepeatTimer -= Time.unscaledDeltaTime;
 
             if (_outcomeShown)
             {
-                if ((kb != null && (kb.spaceKey.wasPressedThisFrame || kb.enterKey.wasPressedThisFrame)) ||
-                    (pad != null && (pad.buttonSouth.wasPressedThisFrame || pad.startButton.wasPressedThisFrame)))
+                bool confirmOutcome = (kb != null && (kb.spaceKey.wasPressedThisFrame || kb.enterKey.wasPressedThisFrame || kb.numpadEnterKey.wasPressedThisFrame))
+                    || (pad != null && (pad.buttonSouth.wasPressedThisFrame || pad.startButton.wasPressedThisFrame));
+                if (confirmOutcome)
                 {
-                    FinishBattleAndClose();
+                    if (_hud != null && _hud.IsVictoryAnimating)
+                    {
+                        _hud.FastForwardVictoryAnimation();
+                    }
+                    else
+                    {
+                        FinishBattleAndClose();
+                    }
                 }
                 return;
             }
@@ -236,52 +316,154 @@ namespace RainbowEngine.Unity.HD2D
 
             if (_isPlayingAction || _session.WaitingHero == null) return;
 
-            // Esc, Right-click, or Gamepad B cancels sub-drawers or manual ally target selection
-            if ((kb != null && kb.escapeKey.wasPressedThisFrame) ||
-                (mouse != null && mouse.rightButton.wasPressedThisFrame) ||
-                (pad != null && pad.buttonEast.wasPressedThisFrame))
+            // 1. Hierarchical Cancel at EVERY depth (Ally Picker -> Skill/Item Drawer -> Main Command Deck)
+            bool cancelPressed = (kb != null && (kb.escapeKey.wasPressedThisFrame || kb.backspaceKey.wasPressedThisFrame))
+                || (mouse != null && mouse.rightButton.wasPressedThisFrame)
+                || (pad != null && pad.buttonEast.wasPressedThisFrame);
+            if (cancelPressed)
             {
                 if (_hud.IsSubMenuOpen)
                 {
                     HD2DAudioManager.Instance?.PlayUiCancel();
-                    _hud.CloseSubMenus();
+                    _hud.CancelCurrentLayer(returnToParentDrawer: true);
                     return;
                 }
             }
 
-            // Do not fire main command shortcuts while inside Skill/Item drawer or Ally Target Picker
+            // 2. Full-hierarchy Directional Navigation (Main Deck + Skill/Item Drawer + Ally Target Picker)
+            int vertDir = ReadVerticalDirection(kb, pad, out bool vertEdge);
+            if (vertDir != 0)
+            {
+                if (vertEdge || vertDir != _lastHeldVertDir)
+                {
+                    _hud.MoveCursorVertical(vertDir);
+                    _lastHeldVertDir = vertDir;
+                    _navRepeatTimer = 0.28f;
+                }
+                else if (_navRepeatTimer <= 0f)
+                {
+                    _hud.MoveCursorVertical(vertDir);
+                    _navRepeatTimer = 0.10f;
+                }
+            }
+            else
+            {
+                _lastHeldVertDir = 0;
+            }
+
+            int horizDir = ReadHorizontalDirection(kb, pad, out bool horizEdge);
+            if (horizDir != 0)
+            {
+                if (horizEdge || horizDir != _lastHeldHorizDir)
+                {
+                    if (!_hud.MoveCursorHorizontal(horizDir))
+                        CycleEnemyTarget(horizDir);
+                    _lastHeldHorizDir = horizDir;
+                    _navRepeatTimer = 0.24f;
+                }
+                else if (_navRepeatTimer <= 0f)
+                {
+                    if (!_hud.MoveCursorHorizontal(horizDir))
+                        CycleEnemyTarget(horizDir);
+                    _navRepeatTimer = 0.12f;
+                }
+            }
+            else
+            {
+                _lastHeldHorizDir = 0;
+            }
+
+            // 3. Universal Confirm across ALL depths (Main Command / Skill Drawer / Item Drawer / Ally Target Picker)
+            bool confirmPressed = (kb != null && (kb.enterKey.wasPressedThisFrame || kb.numpadEnterKey.wasPressedThisFrame || kb.spaceKey.wasPressedThisFrame))
+                || (pad != null && pad.buttonSouth.wasPressedThisFrame);
+            if (confirmPressed)
+            {
+                _hud.ConfirmFocusedSelection();
+                return;
+            }
+
+            // 4. Direct Main-Command Hotkeys (only when at root command deck)
             if (_hud.IsSubMenuOpen) return;
 
-            // Gamepad main command shortcuts: D-pad/Stick cycle enemy, A=Attack, X=Skill, Y=Item, LB=Run
             if (pad != null)
             {
-                float axis = pad.dpad.x.ReadValue();
-                if (Mathf.Abs(axis) < 0.25f) axis = pad.leftStick.x.ReadValue();
-                if (Mathf.Abs(axis) > 0.45f && _gamepadNavCooldown <= 0f)
+                if (pad.buttonWest.wasPressedThisFrame) { HD2DAudioManager.Instance?.PlayUiCursor(); _hud.OpenSkillDrawer(); return; }
+                if (pad.buttonNorth.wasPressedThisFrame) { HD2DAudioManager.Instance?.PlayUiCursor(); _hud.OpenItemDrawer(); return; }
+                if (pad.leftShoulder.wasPressedThisFrame)
                 {
-                    CycleEnemyTarget(axis > 0f ? 1 : -1);
-                    _gamepadNavCooldown = 0.22f;
+                    if (_session.CanRun) HandleRunClicked();
+                    else { HD2DAudioManager.Instance?.PlayUiCancel(); _hud.ShowActionCallout("本场战斗无法逃跑", 1.2f); }
+                    return;
                 }
-                if (pad.buttonSouth.wasPressedThisFrame) { HandleAttackClicked(); return; }
-                if (pad.buttonWest.wasPressedThisFrame) { _hud.OpenSkillDrawer(); return; }
-                if (pad.buttonNorth.wasPressedThisFrame) { _hud.OpenItemDrawer(); return; }
-                if (pad.leftShoulder.wasPressedThisFrame && _session.CanRun) { HandleRunClicked(); return; }
             }
 
             if (kb == null) return;
 
-            if (kb.aKey.wasPressedThisFrame || kb.leftArrowKey.wasPressedThisFrame || kb.wKey.wasPressedThisFrame || kb.upArrowKey.wasPressedThisFrame)
-                CycleEnemyTarget(-1);
-            else if (kb.dKey.wasPressedThisFrame || kb.rightArrowKey.wasPressedThisFrame || kb.sKey.wasPressedThisFrame || kb.downArrowKey.wasPressedThisFrame)
-                CycleEnemyTarget(1);
-            else if (kb.digit1Key.wasPressedThisFrame)
+            if (kb.digit1Key.wasPressedThisFrame)
+            {
+                _hud.SelectMainCommandCursor(0);
                 HandleAttackClicked();
+            }
             else if (kb.digit2Key.wasPressedThisFrame)
+            {
+                HD2DAudioManager.Instance?.PlayUiCursor();
                 _hud.OpenSkillDrawer();
+            }
             else if (kb.digit3Key.wasPressedThisFrame)
+            {
+                HD2DAudioManager.Instance?.PlayUiCursor();
                 _hud.OpenItemDrawer();
-            else if (kb.digit4Key.wasPressedThisFrame && _session.CanRun)
-                HandleRunClicked();
+            }
+            else if (kb.digit4Key.wasPressedThisFrame)
+            {
+                _hud.SelectMainCommandCursor(3);
+                if (_session.CanRun) HandleRunClicked();
+                else { HD2DAudioManager.Instance?.PlayUiCancel(); _hud.ShowActionCallout("本场战斗无法逃跑", 1.2f); }
+            }
+        }
+
+        private static int ReadVerticalDirection(Keyboard kb, Gamepad pad, out bool isEdge)
+        {
+            isEdge = false;
+            if (kb != null)
+            {
+                if (kb.upArrowKey.wasPressedThisFrame || kb.wKey.wasPressedThisFrame) { isEdge = true; return -1; }
+                if (kb.downArrowKey.wasPressedThisFrame || kb.sKey.wasPressedThisFrame) { isEdge = true; return 1; }
+                if (kb.upArrowKey.isPressed || kb.wKey.isPressed) return -1;
+                if (kb.downArrowKey.isPressed || kb.sKey.isPressed) return 1;
+            }
+            if (pad != null)
+            {
+                if (pad.dpad.up.wasPressedThisFrame) { isEdge = true; return -1; }
+                if (pad.dpad.down.wasPressedThisFrame) { isEdge = true; return 1; }
+                float y = pad.dpad.y.ReadValue();
+                if (Mathf.Abs(y) < 0.25f) y = pad.leftStick.y.ReadValue();
+                if (y > 0.50f) return -1;
+                if (y < -0.50f) return 1;
+            }
+            return 0;
+        }
+
+        private static int ReadHorizontalDirection(Keyboard kb, Gamepad pad, out bool isEdge)
+        {
+            isEdge = false;
+            if (kb != null)
+            {
+                if (kb.leftArrowKey.wasPressedThisFrame || kb.aKey.wasPressedThisFrame) { isEdge = true; return -1; }
+                if (kb.rightArrowKey.wasPressedThisFrame || kb.dKey.wasPressedThisFrame) { isEdge = true; return 1; }
+                if (kb.leftArrowKey.isPressed || kb.aKey.isPressed) return -1;
+                if (kb.rightArrowKey.isPressed || kb.dKey.isPressed) return 1;
+            }
+            if (pad != null)
+            {
+                if (pad.dpad.left.wasPressedThisFrame) { isEdge = true; return -1; }
+                if (pad.dpad.right.wasPressedThisFrame) { isEdge = true; return 1; }
+                float x = pad.dpad.x.ReadValue();
+                if (Mathf.Abs(x) < 0.25f) x = pad.leftStick.x.ReadValue();
+                if (x < -0.50f) return -1;
+                if (x > 0.50f) return 1;
+            }
+            return 0;
         }
 
         private void ToggleDoubleSpeed()
@@ -296,6 +478,8 @@ namespace RainbowEngine.Unity.HD2D
             if (idx < 0 || idx >= _session.Enemies.Count || !_session.Enemies[idx].IsActive) return;
             if (_selectedEnemyIdx != idx) HD2DAudioManager.Instance?.PlayUiCursor();
             _selectedEnemyIdx = idx;
+            if (_session.WaitingHero != null)
+                _cursorMemory.RecordEnemyTarget(_session.WaitingHero.ActorId, idx);
             _stage.SetTargetHighlight(_selectedEnemyIdx);
             _hud.SetSelectedEnemy(_selectedEnemyIdx);
         }
@@ -347,10 +531,12 @@ namespace RainbowEngine.Unity.HD2D
         {
             if (_session == null || _session.WaitingHero == null) return;
 
-            if (_selectedEnemyIdx < 0 || _selectedEnemyIdx >= _session.Enemies.Count || !_session.Enemies[_selectedEnemyIdx].IsActive)
-                _selectedEnemyIdx = FirstActiveEnemyIndex();
-
             var activeHero = _session.WaitingHero;
+            var activeMask = new bool[_session.Enemies.Count];
+            for (int i = 0; i < _session.Enemies.Count; i++) activeMask[i] = _session.Enemies[i].IsActive;
+            int resolvedEnemy = _cursorMemory.ResolveEnemyTarget(activeHero.ActorId, activeMask, _selectedEnemyIdx);
+            _selectedEnemyIdx = resolvedEnemy >= 0 ? resolvedEnemy : FirstActiveEnemyIndex();
+
             _stage.ResetCameraToWide();
             _stage.SetActiveHeroHighlight(activeHero.Index);
             _stage.SetTargetHighlight(_selectedEnemyIdx);
@@ -361,6 +547,8 @@ namespace RainbowEngine.Unity.HD2D
         {
             var hero = _session?.WaitingHero;
             if (hero == null || _isPlayingAction || _outcomeShown) return;
+            _cursorMemory.RecordMainCommand(hero.ActorId, 0);
+            _cursorMemory.RecordEnemyTarget(hero.ActorId, _selectedEnemyIdx);
             SubmitAndPlayHeroAction(new BattleAction
             {
                 ActorIndex = hero.Index,
@@ -385,7 +573,7 @@ namespace RainbowEngine.Unity.HD2D
                     _hud.ShowActionCallout("当前没有阵亡的队友", 1.1f);
                     return;
                 }
-                _hud.EnterAllyTargetSelection(true, $"选择复活目标：{sk.Name}（点击右侧队友卡，右键/Esc取消）",
+                _hud.EnterAllyTargetSelection(true, $"✦ 复活目标：{sk.Name}",
                     pickedIdx => SubmitAndPlayHeroAction(new BattleAction
                     {
                         ActorIndex = hero.Index,
@@ -411,7 +599,7 @@ namespace RainbowEngine.Unity.HD2D
                     return;
                 }
 
-                _hud.EnterAllyTargetSelection(false, $"选择队友目标：{sk.Name}（点击右侧队友卡，右键/Esc取消）",
+                _hud.EnterAllyTargetSelection(false, $"✦ 施放目标：{sk.Name}",
                     pickedIdx => SubmitAndPlayHeroAction(new BattleAction
                     {
                         ActorIndex = hero.Index,
@@ -454,7 +642,7 @@ namespace RainbowEngine.Unity.HD2D
                     _hud.ShowActionCallout("当前没有阵亡的队友", 1.1f);
                     return;
                 }
-                _hud.EnterAllyTargetSelection(true, $"选择使用目标：{item.Name}（点击阵亡队友卡，右键/Esc取消）",
+                _hud.EnterAllyTargetSelection(true, $"◆ 复活目标：{item.Name}",
                     pickedIdx => SubmitAndPlayHeroAction(new BattleAction
                     {
                         ActorIndex = hero.Index,
@@ -490,7 +678,7 @@ namespace RainbowEngine.Unity.HD2D
                 return;
             }
 
-            _hud.EnterAllyTargetSelection(false, $"选择使用目标：{item.Name}（点击右侧队友卡，右键/Esc取消）",
+            _hud.EnterAllyTargetSelection(false, $"◆ 使用目标：{item.Name}",
                 pickedIdx => SubmitAndPlayHeroAction(new BattleAction
                 {
                     ActorIndex = hero.Index,
@@ -825,8 +1013,6 @@ namespace RainbowEngine.Unity.HD2D
         private void ShowOutcomeModal()
         {
             _outcomeShown = true;
-            string title;
-            string body;
             if (_session.Outcome == BattleOutcome.Victory)
             {
                 // Sync 3D hero stage views so any fallen hero revived by Victory level-up stands back up!
@@ -838,17 +1024,13 @@ namespace RainbowEngine.Unity.HD2D
                 _hud.SyncAllStatsFromSession();
 
                 HD2DAudioManager.Instance?.PlayVictoryFanfare();
-                var r = _session.Reward;
-                string drops = r != null && r.DroppedItemIds.Count > 0
-                    ? "\n◆ 战利品：" + string.Join("、", r.DroppedItemIds.Select(id => _db.GetItem(id)?.Name ?? $"#{id}"))
-                    : "";
-                string lvUps = r != null && r.LevelUpMessages.Count > 0
-                    ? "\n✦ " + string.Join("\n✦ ", r.LevelUpMessages)
-                    : "";
-                title = "✦ 战斗胜利 ✦";
-                body = $"获得经验值  +{r?.TotalExp ?? 0} EXP\n获得银币  +{r?.TotalGold ?? 0} G{drops}{lvUps}";
+                _hud.SetVictoryOutcome(_session.Reward, _session, _db, _preBattleHeroExp, _preBattleHeroLevel);
+                return;
             }
-            else if (_session.Outcome == BattleOutcome.Escaped)
+
+            string title;
+            string body;
+            if (_session.Outcome == BattleOutcome.Escaped)
             {
                 title = "◆ 成功撤离 ◆";
                 body = "队伍顺利脱离了战场。";
@@ -856,7 +1038,7 @@ namespace RainbowEngine.Unity.HD2D
             else if (_session.LoseIsGameOver)
             {
                 title = "— GAME OVER —";
-                body = "队伍全灭……按空格返回并恢复队伍状态。";
+                body = "队伍全灭……按确认键返回并恢复队伍状态。";
             }
             else
             {

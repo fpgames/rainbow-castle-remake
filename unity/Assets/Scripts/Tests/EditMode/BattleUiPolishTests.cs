@@ -1,0 +1,166 @@
+using System.IO;
+using System.Linq;
+using NUnit.Framework;
+using RainbowEngine.Core.Combat;
+using RainbowEngine.Core.Database;
+using RainbowEngine.Core.Models;
+using RainbowEngine.Unity.HD2D;
+using RainbowEngine.Unity.UI;
+using UnityEngine;
+
+namespace RainbowEngine.Core.Tests
+{
+    public sealed class BattleUiPolishTests
+    {
+        private static ContentDatabase LoadRc1Database()
+        {
+            string packDir = Path.Combine(Application.streamingAssetsPath, "ContentPacks", "rc1");
+            return ContentDatabase.LoadFromDirectory(packDir);
+        }
+
+        [Test]
+        public void BattleCursorMemory_RemembersPerHeroMultiLevelSelections_AndResetsChildOnParentSwitch()
+        {
+            var mem = new BattleCursorMemory();
+
+            // Hero 1 (Akai) chooses Magic -> Skill #44 (index 2)
+            mem.RecordMainCommand(1, 1);
+            mem.RecordSkillSelection(1, 2, 44);
+            mem.RecordEnemyTarget(1, 1);
+
+            // Hero 2 (Lisa) chooses Item -> Item #30 (index 1), Ally 0
+            mem.RecordMainCommand(2, 2);
+            mem.RecordItemSelection(2, 1, 30);
+            mem.RecordAllyTarget(2, 0);
+
+            // Hero 3 (Leiman) chooses Attack (index 0)
+            mem.RecordMainCommand(3, 0);
+
+            Assert.AreEqual(1, mem.GetMainCommandIndex(1, canRun: true));
+            Assert.AreEqual(2, mem.ResolveSkillIndex(1, new[] { 40, 53, 44, 47 }));
+            Assert.AreEqual(1, mem.ResolveEnemyTarget(1, new[] { true, true, true }, 0));
+
+            Assert.AreEqual(2, mem.GetMainCommandIndex(2, canRun: true));
+            Assert.AreEqual(1, mem.ResolveItemIndex(2, new[] { 29, 30, 31 }));
+            Assert.AreEqual(0, mem.ResolveAllyTarget(2, new[] { true, true, true }, 1));
+
+            Assert.AreEqual(0, mem.GetMainCommandIndex(3, canRun: true));
+
+            // If Hero 1's remembered enemy dies, falls back gracefully to active enemy
+            Assert.AreEqual(2, mem.ResolveEnemyTarget(1, new[] { false, false, true }, 0));
+
+            // Exact j.java:462-466: switching parent command from Magic(1) to Item(2) resets newly entered child cursor to 0
+            mem.RecordMainCommand(1, 2);
+            Assert.AreEqual(2, mem.GetMainCommandIndex(1, canRun: true));
+            Assert.AreEqual(0, mem.ResolveItemIndex(1, new[] { 29, 30, 31 }));
+
+            // If Run(3) was remembered but next battle forbids running (Boss), clamps cleanly back to Attack(0)
+            mem.RecordMainCommand(3, 3);
+            Assert.AreEqual(3, mem.GetMainCommandIndex(3, canRun: true));
+            Assert.AreEqual(0, mem.GetMainCommandIndex(3, canRun: false));
+        }
+
+        [Test]
+        public void BattlePlateLayoutSolver_FiveEnemySwarm_SeparatesAllOverlappingPlatesWithinBounds()
+        {
+            // Simulate 5 enemies tightly clustered in front/back rows (like form_4v5_swarm)
+            var boxes = new[]
+            {
+                new BattlePlateLayoutSolver.PlateBox { X = -420f, Y = -110f, Width = 212f, Height = 46f, IsPriority = true },
+                new BattlePlateLayoutSolver.PlateBox { X = -405f, Y = -102f, Width = 126f, Height = 32f, IsPriority = false },
+                new BattlePlateLayoutSolver.PlateBox { X = -390f, Y = -115f, Width = 126f, Height = 32f, IsPriority = false },
+                new BattlePlateLayoutSolver.PlateBox { X = -290f, Y = -108f, Width = 126f, Height = 32f, IsPriority = false },
+                new BattlePlateLayoutSolver.PlateBox { X = -280f, Y = -98f,  Width = 126f, Height = 32f, IsPriority = false },
+            };
+
+            const float minX = -920f, maxX = 920f, minY = -320f, maxY = 420f;
+            BattlePlateLayoutSolver.ResolveOverlaps(boxes, minX, maxX, minY, maxY, padding: 6f, iterations: 16);
+
+            for (int i = 0; i < boxes.Length; i++)
+            {
+                Assert.GreaterOrEqual(boxes[i].X - boxes[i].Width * 0.5f, minX - 0.5f, $"Box {i} left out of bounds");
+                Assert.LessOrEqual(boxes[i].X + boxes[i].Width * 0.5f, maxX + 0.5f, $"Box {i} right out of bounds");
+                Assert.GreaterOrEqual(boxes[i].Y - boxes[i].Height * 0.5f, minY - 0.5f, $"Box {i} bottom out of bounds");
+                Assert.LessOrEqual(boxes[i].Y + boxes[i].Height * 0.5f, maxY + 0.5f, $"Box {i} top out of bounds");
+
+                for (int j = i + 1; j < boxes.Length; j++)
+                {
+                    float dx = Mathf.Abs(boxes[i].X - boxes[j].X);
+                    float dy = Mathf.Abs(boxes[i].Y - boxes[j].Y);
+                    bool overlapX = dx < (boxes[i].Width + boxes[j].Width) * 0.5f - 0.5f;
+                    bool overlapY = dy < (boxes[i].Height + boxes[j].Height) * 0.5f - 0.5f;
+                    Assert.IsFalse(overlapX && overlapY, $"Enemy plates {i} and {j} still overlap after resolution!");
+                }
+            }
+        }
+
+        [Test]
+        public void BattleHudCinemaArt_AndAllHdPortraits_LoadCleanlyWithoutDebugVfxButton()
+        {
+            var db = LoadRc1Database();
+            Assert.IsNotNull(db);
+
+            // Verify all new Cinema HD-2D procedural sprites & Buff icons generate cleanly
+            Assert.IsNotNull(JRPGUiArt.BattleGlassPanel);
+            Assert.IsNotNull(JRPGUiArt.BattleDetailPanel);
+            Assert.IsNotNull(JRPGUiArt.BattleHeroCardIdle);
+            Assert.IsNotNull(JRPGUiArt.BattleHeroCardActive);
+            Assert.IsNotNull(JRPGUiArt.BattleHeroCardDanger);
+            Assert.IsNotNull(JRPGUiArt.BattleHeroCardDown);
+            Assert.IsNotNull(JRPGUiArt.BattleHeroCardTarget);
+            Assert.IsNotNull(JRPGUiArt.BattleCommandGlow);
+            Assert.IsNotNull(JRPGUiArt.BattleRoundRibbon);
+            Assert.IsNotNull(JRPGUiArt.BattleSpeedPill);
+            Assert.IsNotNull(JRPGUiArt.BattleSpeedPillActive);
+            Assert.IsNotNull(JRPGUiArt.BattleDiamondGold);
+            Assert.IsNotNull(JRPGUiArt.BattleDiamondTarget);
+            Assert.IsNotNull(JRPGUiArt.BattleDiamondNextRound);
+            Assert.IsNotNull(JRPGUiArt.IconBuffAtk);
+            Assert.IsNotNull(JRPGUiArt.IconBuffDef);
+            Assert.IsNotNull(JRPGUiArt.IconBuffSpd);
+            Assert.IsNotNull(JRPGUiArt.IconBossCrown);
+            Assert.IsNotNull(JRPGUiArt.IconSparkleStar);
+
+            // Verify 100% HD 512x512 cel portraits for all 5 playable heroes & all combat enemies
+            bool prevHd = HD2DSpriteSource.UseHDAssets;
+            try
+            {
+                HD2DSpriteSource.SetUseHDAssets(true, notify: false);
+                for (int heroId = 1; heroId <= 5; heroId++)
+                {
+                    var p = HD2DSpriteSource.LoadPortrait(heroId);
+                    Assert.IsNotNull(p, $"Missing HD hero portrait HD/portrait/{heroId}");
+                }
+
+                var enemies = db.Actors.Values.Where(a => a.FighterImgId >= 11 && a.FighterImgId < 60).ToList();
+                Assert.Greater(enemies.Count, 30);
+                foreach (var e in enemies)
+                {
+                    var bp = HD2DSpriteSource.LoadBossPortrait(e.FighterImgId);
+                    Assert.IsNotNull(bp, $"Missing HD enemy portrait HD/portrait/boss_{e.FighterImgId} for {e.Name}");
+                }
+            }
+            finally
+            {
+                HD2DSpriteSource.SetUseHDAssets(prevHd, notify: false);
+            }
+
+            // Instantiate HD2DBattleHud shell in EditMode and assert zero debug VFX button exists
+            var go = new GameObject("TestBattleHudHost");
+            try
+            {
+                var hud = go.AddComponent<HD2DBattleHud>();
+                hud.Initialize(JRPGUiArt.GameFont);
+                Assert.IsFalse(hud.HasDebugVfxPackButton);
+                Assert.IsNull(go.transform.Find("RainbowBattleHUD_Canvas/BattleHudRoot/BtnVfxPack"),
+                    "Formal battle HUD must NOT contain the debug BtnVfxPack button!");
+                Assert.IsNotNull(go.transform.Find("RainbowBattleHUD_Canvas/BattleHudRoot/BtnSpeed"),
+                    "Formal battle HUD must keep the clean 1x/2x speed pill!");
+            }
+            finally
+            {
+                Object.DestroyImmediate(go);
+            }
+        }
+    }
+}

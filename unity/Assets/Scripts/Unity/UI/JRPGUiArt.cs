@@ -21,6 +21,20 @@ namespace RainbowEngine.Unity.UI
         public static readonly Color GoldHighlight  = new Color(1.00f, 0.90f, 0.48f, 1.00f);
         public static readonly Color CyanLabel      = new Color(0.45f, 0.82f, 1.00f, 1.00f);
 
+        // Cinema HD-2D Battle UI Palette (Obsidian Velvet & Brushed Champagne Gold)
+        public static readonly Color CinemaGoldLight   = new Color(0.96f, 0.85f, 0.54f, 1.00f);
+        public static readonly Color CinemaGoldMid     = new Color(0.76f, 0.60f, 0.30f, 1.00f);
+        public static readonly Color CinemaGoldMuted   = new Color(0.68f, 0.62f, 0.48f, 0.85f);
+        public static readonly Color CinemaHpTrail     = new Color(1.00f, 0.95f, 0.78f, 0.88f);
+        public static readonly Color CinemaHpHealthy   = new Color(0.95f, 0.82f, 0.30f, 1.00f);
+        public static readonly Color CinemaHpDanger    = new Color(0.96f, 0.30f, 0.32f, 1.00f);
+        public static readonly Color CinemaMpFill      = new Color(0.30f, 0.74f, 1.00f, 1.00f);
+        public static readonly Color CinemaExpFill     = new Color(0.34f, 0.90f, 0.68f, 1.00f);
+        public static readonly Color CinemaTextWarm    = new Color(0.97f, 0.95f, 0.90f, 1.00f);
+        public static readonly Color CinemaTextMuted   = new Color(0.66f, 0.71f, 0.82f, 1.00f);
+        public static readonly Color CinemaDangerText  = new Color(1.00f, 0.48f, 0.46f, 1.00f);
+        public static readonly Color CinemaHealText    = new Color(0.46f, 0.96f, 0.78f, 1.00f);
+
         private static Font _gameFont;
         private static Sprite _panelFrame;
         private static Sprite _activeHeroFrame;
@@ -48,6 +62,34 @@ namespace RainbowEngine.Unity.UI
         private static Sprite _iconShield;
         private static Sprite _iconBoot;
         private static Sprite _iconClock;
+
+        // Cinema HD-2D Battle UI Cached Sprites
+        private static Sprite _battleGlassPanel;
+        private static Sprite _battleDetailPanel;
+        private static Sprite _battleHeroCardIdle;
+        private static Sprite _battleHeroCardActive;
+        private static Sprite _battleHeroCardDanger;
+        private static Sprite _battleHeroCardDown;
+        private static Sprite _battleHeroCardTarget;
+        private static Sprite _battleCommandGlow;
+        private static Sprite _battleRoundRibbon;
+        private static Sprite _battleSpeedPill;
+        private static Sprite _battleSpeedPillActive;
+        private static Sprite _battleEnemyPlateBg;
+        private static Sprite _battleEnemyPlateSelected;
+        private static Sprite _battlePillBadge;
+        private static Sprite _battlePortraitBacking;
+        private static Sprite _battleVignetteBottom;
+        private static Sprite _battleDiamondGold;
+        private static Sprite _battleDiamondTarget;
+        private static Sprite _battleDiamondAlly;
+        private static Sprite _battleDiamondEnemy;
+        private static Sprite _battleDiamondNextRound;
+        private static Sprite _iconBuffAtk;
+        private static Sprite _iconBuffDef;
+        private static Sprite _iconBuffSpd;
+        private static Sprite _iconBossCrown;
+        private static Sprite _iconSparkleStar;
 
         /// <summary>
         /// Embedded SIL OFL 1.1 Source Han Serif SC SemiBold (思源宋体 SemiBold):
@@ -102,6 +144,34 @@ namespace RainbowEngine.Unity.UI
         public static Sprite IconShield => _iconShield != null ? _iconShield : (_iconShield = CreatePixelIconShield());
         public static Sprite IconBoot => _iconBoot != null ? _iconBoot : (_iconBoot = CreatePixelIconBoot());
         public static Sprite IconClock => _iconClock != null ? _iconClock : (_iconClock = CreatePixelIconClock());
+
+        // Cinema HD-2D Battle UI Accessors
+        public static Sprite BattleGlassPanel => _battleGlassPanel != null ? _battleGlassPanel : (_battleGlassPanel = CreateCinemaObsidianPanel(0.89f, true));
+        public static Sprite BattleDetailPanel => _battleDetailPanel != null ? _battleDetailPanel : (_battleDetailPanel = CreateCinemaObsidianPanel(0.93f, false));
+        public static Sprite BattleHeroCardIdle => _battleHeroCardIdle != null ? _battleHeroCardIdle : (_battleHeroCardIdle = CreateCinemaHeroCardSprite(0));
+        public static Sprite BattleHeroCardActive => _battleHeroCardActive != null ? _battleHeroCardActive : (_battleHeroCardActive = CreateCinemaHeroCardSprite(1));
+        public static Sprite BattleHeroCardDanger => _battleHeroCardDanger != null ? _battleHeroCardDanger : (_battleHeroCardDanger = CreateCinemaHeroCardSprite(2));
+        public static Sprite BattleHeroCardDown => _battleHeroCardDown != null ? _battleHeroCardDown : (_battleHeroCardDown = CreateCinemaHeroCardSprite(3));
+        public static Sprite BattleHeroCardTarget => _battleHeroCardTarget != null ? _battleHeroCardTarget : (_battleHeroCardTarget = CreateCinemaHeroCardSprite(4));
+        public static Sprite BattleCommandGlow => _battleCommandGlow != null ? _battleCommandGlow : (_battleCommandGlow = CreateCinemaCommandGlowSprite());
+        public static Sprite BattleRoundRibbon => _battleRoundRibbon != null ? _battleRoundRibbon : (_battleRoundRibbon = CreateCinemaRoundRibbonSprite());
+        public static Sprite BattleSpeedPill => _battleSpeedPill != null ? _battleSpeedPill : (_battleSpeedPill = CreateCinemaPillSprite(false));
+        public static Sprite BattleSpeedPillActive => _battleSpeedPillActive != null ? _battleSpeedPillActive : (_battleSpeedPillActive = CreateCinemaPillSprite(true));
+        public static Sprite BattleEnemyPlateBg => _battleEnemyPlateBg != null ? _battleEnemyPlateBg : (_battleEnemyPlateBg = CreateCinemaEnemyPlateSprite(false));
+        public static Sprite BattleEnemyPlateSelected => _battleEnemyPlateSelected != null ? _battleEnemyPlateSelected : (_battleEnemyPlateSelected = CreateCinemaEnemyPlateSprite(true));
+        public static Sprite BattlePillBadge => _battlePillBadge != null ? _battlePillBadge : (_battlePillBadge = CreateSoftRoundedBadgeSprite());
+        public static Sprite BattlePortraitBacking => _battlePortraitBacking != null ? _battlePortraitBacking : (_battlePortraitBacking = CreatePortraitWellSprite());
+        public static Sprite BattleVignetteBottom => _battleVignetteBottom != null ? _battleVignetteBottom : (_battleVignetteBottom = CreateBottomVignetteSprite());
+        public static Sprite BattleDiamondGold => _battleDiamondGold != null ? _battleDiamondGold : (_battleDiamondGold = CreateCinemaDiamondFrame(new Color(1.00f, 0.86f, 0.42f, 1f), new Color(1.00f, 0.72f, 0.18f, 0.65f), true));
+        public static Sprite BattleDiamondTarget => _battleDiamondTarget != null ? _battleDiamondTarget : (_battleDiamondTarget = CreateCinemaDiamondFrame(new Color(1.00f, 0.42f, 0.34f, 1f), new Color(1.00f, 0.24f, 0.24f, 0.72f), true));
+        public static Sprite BattleDiamondAlly => _battleDiamondAlly != null ? _battleDiamondAlly : (_battleDiamondAlly = CreateCinemaDiamondFrame(new Color(0.84f, 0.79f, 0.64f, 0.96f), new Color(0.04f, 0.06f, 0.12f, 0.88f), false));
+        public static Sprite BattleDiamondEnemy => _battleDiamondEnemy != null ? _battleDiamondEnemy : (_battleDiamondEnemy = CreateCinemaDiamondFrame(new Color(0.86f, 0.48f, 0.42f, 0.94f), new Color(0.10f, 0.04f, 0.06f, 0.88f), false));
+        public static Sprite BattleDiamondNextRound => _battleDiamondNextRound != null ? _battleDiamondNextRound : (_battleDiamondNextRound = CreateCinemaDiamondFrame(new Color(0.56f, 0.62f, 0.74f, 0.76f), new Color(0.03f, 0.05f, 0.10f, 0.72f), false));
+        public static Sprite IconBuffAtk => _iconBuffAtk != null ? _iconBuffAtk : (_iconBuffAtk = CreatePixelIconBuffAtk());
+        public static Sprite IconBuffDef => _iconBuffDef != null ? _iconBuffDef : (_iconBuffDef = CreatePixelIconBuffDef());
+        public static Sprite IconBuffSpd => _iconBuffSpd != null ? _iconBuffSpd : (_iconBuffSpd = CreatePixelIconBuffSpd());
+        public static Sprite IconBossCrown => _iconBossCrown != null ? _iconBossCrown : (_iconBossCrown = CreatePixelIconBossCrown());
+        public static Sprite IconSparkleStar => _iconSparkleStar != null ? _iconSparkleStar : (_iconSparkleStar = CreatePixelIconSparkleStar());
 
         private static Sprite LoadSprite(string resourcePath)
         {
@@ -705,6 +775,545 @@ namespace RainbowEngine.Unity.UI
                 'W' => new Color(0.98f, 0.99f, 1.00f, 1f),
                 _ => Color.clear
             }, "JRPG_Icon_Clock");
+        }
+
+        // =========================================================================
+        // CINEMA HD-2D BATTLE UI ART KIT (Obsidian Velvet & Antique Champagne Gold)
+        // =========================================================================
+
+        private static Sprite CreateCinemaObsidianPanel(float opacity, bool cornerRivets)
+        {
+            const int s = 128;
+            const int b = 22;
+            var tex = new Texture2D(s, s, TextureFormat.RGBA32, false)
+            {
+                filterMode = FilterMode.Bilinear,
+                wrapMode = TextureWrapMode.Clamp,
+                name = cornerRivets ? "CinemaBattle_GlassPanel" : "CinemaBattle_DetailPanel",
+            };
+
+            Color topBg = new Color(0.075f, 0.105f, 0.195f, opacity);
+            Color midBg = new Color(0.045f, 0.068f, 0.138f, Mathf.Min(0.96f, opacity + 0.03f));
+            Color botBg = new Color(0.025f, 0.038f, 0.088f, Mathf.Min(0.97f, opacity + 0.05f));
+            Color goldTop = new Color(0.95f, 0.84f, 0.54f, 0.96f);
+            Color goldBot = new Color(0.56f, 0.43f, 0.22f, 0.86f);
+            Color outerShadow = new Color(0.01f, 0.015f, 0.04f, 0.88f);
+            Color innerGroove = new Color(0.015f, 0.02f, 0.05f, 0.82f);
+
+            for (int y = 0; y < s; y++)
+            {
+                float ny = (float)y / (s - 1);
+                Color interior = ny > 0.5f
+                    ? Color.Lerp(midBg, topBg, (ny - 0.5f) * 2f)
+                    : Color.Lerp(botBg, midBg, ny * 2f);
+                Color goldRim = Color.Lerp(goldBot, goldTop, Mathf.Pow(ny, 0.7f));
+
+                for (int x = 0; x < s; x++)
+                {
+                    int dx = Mathf.Min(x, s - 1 - x);
+                    int dy = Mathf.Min(y, s - 1 - y);
+                    int d = Mathf.Min(dx, dy);
+                    int cd = dx + dy;
+
+                    if (cd < 8) { tex.SetPixel(x, y, Color.clear); continue; }
+                    if (d == 0 || cd == 8) { tex.SetPixel(x, y, outerShadow); continue; }
+                    if (d == 1 || d == 2 || cd == 9 || cd == 10)
+                    {
+                        float spec = (d == 1 || cd == 9) ? 1.0f : 0.72f;
+                        tex.SetPixel(x, y, new Color(goldRim.r * spec, goldRim.g * spec, goldRim.b * spec, goldRim.a));
+                        continue;
+                    }
+                    if (d == 3 || cd == 11) { tex.SetPixel(x, y, innerGroove); continue; }
+
+                    // Delicate antique-gold chamfered filigree pin in each corner
+                    if (cornerRivets && dx <= 12 && dy <= 12)
+                    {
+                        bool pin = (Mathf.Abs(dx - 8) + Mathf.Abs(dy - 8)) <= 2;
+                        bool brace = (dx == 5 && dy >= 5 && dy <= 11) || (dy == 5 && dx >= 5 && dx <= 11);
+                        if (pin)
+                        {
+                            tex.SetPixel(x, y, new Color(0.98f, 0.88f, 0.58f, 0.92f));
+                            continue;
+                        }
+                        if (brace)
+                        {
+                            tex.SetPixel(x, y, new Color(0.84f, 0.70f, 0.40f, 0.55f));
+                            continue;
+                        }
+                    }
+
+                    Color c = interior;
+                    if (dy == 4 && y > s / 2)
+                        c = Color.Lerp(c, new Color(0.96f, 0.86f, 0.58f, opacity), 0.24f);
+                    else if (dy <= 10 && y > s / 2)
+                        c = Color.Lerp(c, new Color(0.28f, 0.42f, 0.74f, opacity), (11 - dy) * 0.018f);
+                    tex.SetPixel(x, y, c);
+                }
+            }
+            tex.Apply();
+            return Sprite.Create(tex, new Rect(0, 0, s, s), new Vector2(0.5f, 0.5f), 100f, 0, SpriteMeshType.FullRect, new Vector4(b, b, b, b));
+        }
+
+        // mode: 0=Idle, 1=ActiveGold, 2=DangerRed, 3=DownedSlate, 4=AllyTargetJade
+        private static Sprite CreateCinemaHeroCardSprite(int mode)
+        {
+            const int s = 96;
+            const int b = 18;
+            var tex = new Texture2D(s, s, TextureFormat.RGBA32, false)
+            {
+                filterMode = FilterMode.Bilinear,
+                wrapMode = TextureWrapMode.Clamp,
+                name = $"CinemaBattle_HeroCard_{mode}",
+            };
+
+            Color topBg, botBg, rimTop, rimBot, innerGlow;
+            switch (mode)
+            {
+                case 1: // Active Gold
+                    topBg = new Color(0.13f, 0.16f, 0.28f, 0.93f);
+                    botBg = new Color(0.05f, 0.07f, 0.15f, 0.96f);
+                    rimTop = new Color(1.00f, 0.90f, 0.52f, 1.00f);
+                    rimBot = new Color(0.88f, 0.64f, 0.22f, 0.96f);
+                    innerGlow = new Color(1.00f, 0.84f, 0.34f, 0.30f);
+                    break;
+                case 2: // Danger Crimson
+                    topBg = new Color(0.22f, 0.07f, 0.11f, 0.91f);
+                    botBg = new Color(0.08f, 0.03f, 0.06f, 0.95f);
+                    rimTop = new Color(1.00f, 0.44f, 0.42f, 1.00f);
+                    rimBot = new Color(0.76f, 0.18f, 0.22f, 0.94f);
+                    innerGlow = new Color(1.00f, 0.28f, 0.30f, 0.28f);
+                    break;
+                case 3: // Downed Slate
+                    topBg = new Color(0.06f, 0.07f, 0.10f, 0.80f);
+                    botBg = new Color(0.03f, 0.04f, 0.06f, 0.88f);
+                    rimTop = new Color(0.46f, 0.49f, 0.58f, 0.68f);
+                    rimBot = new Color(0.28f, 0.30f, 0.38f, 0.62f);
+                    innerGlow = new Color(0f, 0f, 0f, 0f);
+                    break;
+                case 4: // Ally Target Jade
+                    topBg = new Color(0.07f, 0.20f, 0.24f, 0.92f);
+                    botBg = new Color(0.03f, 0.10f, 0.14f, 0.96f);
+                    rimTop = new Color(0.42f, 1.00f, 0.86f, 1.00f);
+                    rimBot = new Color(0.20f, 0.74f, 0.72f, 0.96f);
+                    innerGlow = new Color(0.32f, 0.96f, 0.82f, 0.28f);
+                    break;
+                default: // Idle Obsidian
+                    topBg = new Color(0.07f, 0.10f, 0.19f, 0.86f);
+                    botBg = new Color(0.03f, 0.05f, 0.11f, 0.92f);
+                    rimTop = new Color(0.76f, 0.68f, 0.48f, 0.78f);
+                    rimBot = new Color(0.40f, 0.38f, 0.46f, 0.62f);
+                    innerGlow = new Color(0.55f, 0.68f, 0.95f, 0.06f);
+                    break;
+            }
+
+            bool thickRim = mode == 1 || mode == 2 || mode == 4;
+            for (int y = 0; y < s; y++)
+            {
+                float ny = (float)y / (s - 1);
+                Color bg = Color.Lerp(botBg, topBg, ny);
+                Color rim = Color.Lerp(rimBot, rimTop, ny);
+                for (int x = 0; x < s; x++)
+                {
+                    int dx = Mathf.Min(x, s - 1 - x);
+                    int dy = Mathf.Min(y, s - 1 - y);
+                    int d = Mathf.Min(dx, dy);
+                    int cd = dx + dy;
+
+                    if (cd < 7) { tex.SetPixel(x, y, Color.clear); continue; }
+                    if (d == 0 || cd == 7)
+                    {
+                        tex.SetPixel(x, y, thickRim ? new Color(rim.r, rim.g, rim.b, 0.46f) : new Color(0.01f, 0.015f, 0.04f, 0.84f));
+                        continue;
+                    }
+                    if (d == 1 || (thickRim && d == 2) || cd == 8 || (thickRim && cd == 9))
+                    {
+                        tex.SetPixel(x, y, rim);
+                        continue;
+                    }
+                    if (d <= 6 && innerGlow.a > 0.01f)
+                    {
+                        float t = (7 - d) / 5f;
+                        tex.SetPixel(x, y, Color.Lerp(bg, new Color(innerGlow.r, innerGlow.g, innerGlow.b, bg.a), t * innerGlow.a));
+                        continue;
+                    }
+                    Color c = bg;
+                    if (dy == 3 && y > s / 2) c = Color.Lerp(c, rimTop, thickRim ? 0.30f : 0.14f);
+                    tex.SetPixel(x, y, c);
+                }
+            }
+            tex.Apply();
+            return Sprite.Create(tex, new Rect(0, 0, s, s), new Vector2(0.5f, 0.5f), 100f, 0, SpriteMeshType.FullRect, new Vector4(b, b, b, b));
+        }
+
+        private static Sprite CreateCinemaCommandGlowSprite()
+        {
+            const int w = 256;
+            const int h = 48;
+            var tex = new Texture2D(w, h, TextureFormat.RGBA32, false) { filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp };
+            for (int y = 0; y < h; y++)
+            {
+                bool isBorder = y == 0 || y == h - 1;
+                float ny = (float)y / (h - 1);
+                float centerBoost = 1f - Mathf.Abs(ny - 0.5f) * 0.42f;
+                for (int x = 0; x < w; x++)
+                {
+                    float nx = (float)x / (w - 1);
+                    float fade = nx < 0.62f ? 1f : Mathf.Clamp01(1f - (nx - 0.62f) / 0.38f);
+                    fade = fade * fade * (3f - 2f * fade);
+                    if (x <= 3)
+                    {
+                        tex.SetPixel(x, y, new Color(1.00f, 0.86f, 0.42f, 0.98f));
+                    }
+                    else if (isBorder)
+                    {
+                        tex.SetPixel(x, y, new Color(0.96f, 0.84f, 0.48f, 0.76f * fade));
+                    }
+                    else
+                    {
+                        Color grad = Color.Lerp(new Color(0.56f, 0.42f, 0.16f, 0.48f), new Color(0.18f, 0.34f, 0.66f, 0.36f), nx);
+                        tex.SetPixel(x, y, new Color(grad.r * centerBoost, grad.g * centerBoost, grad.b * centerBoost, grad.a * fade));
+                    }
+                }
+            }
+            tex.Apply();
+            return Sprite.Create(tex, new Rect(0, 0, w, h), new Vector2(0.5f, 0.5f), 100f);
+        }
+
+        private static Sprite CreateCinemaRoundRibbonSprite()
+        {
+            const int w = 240;
+            const int h = 56;
+            var tex = new Texture2D(w, h, TextureFormat.RGBA32, false) { filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp };
+            for (int y = 0; y < h; y++)
+            {
+                float ny = (float)y / (h - 1);
+                float distMid = Mathf.Abs(ny - 0.5f) * 2f;
+                int tipX = w - 4 - Mathf.RoundToInt(distMid * 24f);
+                Color bg = Color.Lerp(new Color(0.03f, 0.05f, 0.12f, 0.90f), new Color(0.10f, 0.14f, 0.25f, 0.88f), ny);
+                Color gold = Color.Lerp(new Color(0.66f, 0.50f, 0.24f, 0.92f), new Color(0.96f, 0.85f, 0.52f, 0.98f), ny);
+                for (int x = 0; x < w; x++)
+                {
+                    if (x > tipX) { tex.SetPixel(x, y, Color.clear); continue; }
+                    bool outer = y == 0 || y == h - 1 || (tipX - x) == 0;
+                    bool rim = y == 1 || y == 2 || y == h - 2 || y == h - 3 || (tipX - x) <= 2;
+                    if (outer) tex.SetPixel(x, y, new Color(0.01f, 0.015f, 0.04f, 0.85f));
+                    else if (rim) tex.SetPixel(x, y, gold);
+                    else tex.SetPixel(x, y, bg);
+                }
+            }
+            tex.Apply();
+            return Sprite.Create(tex, new Rect(0, 0, w, h), new Vector2(0.5f, 0.5f), 100f);
+        }
+
+        private static Sprite CreateCinemaPillSprite(bool activeGold)
+        {
+            const int w = 96;
+            const int h = 44;
+            const int r = 20;
+            var tex = new Texture2D(w, h, TextureFormat.RGBA32, false) { filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp };
+            float halfH = h * 0.5f;
+            Color rimTop = activeGold ? new Color(1.00f, 0.90f, 0.50f, 1.00f) : new Color(0.88f, 0.78f, 0.52f, 0.88f);
+            Color rimBot = activeGold ? new Color(0.86f, 0.60f, 0.20f, 0.96f) : new Color(0.48f, 0.42f, 0.30f, 0.80f);
+            Color bgTop = activeGold ? new Color(0.28f, 0.20f, 0.08f, 0.90f) : new Color(0.09f, 0.13f, 0.24f, 0.84f);
+            Color bgBot = activeGold ? new Color(0.14f, 0.10f, 0.04f, 0.94f) : new Color(0.03f, 0.05f, 0.12f, 0.90f);
+
+            for (int y = 0; y < h; y++)
+            {
+                float ny = (float)y / (h - 1);
+                Color rim = Color.Lerp(rimBot, rimTop, ny);
+                Color bg = Color.Lerp(bgBot, bgTop, ny);
+                for (int x = 0; x < w; x++)
+                {
+                    float cx = x < halfH ? halfH : (x > w - halfH ? w - halfH : x);
+                    float dist = Vector2.Distance(new Vector2(x, y), new Vector2(cx, halfH));
+                    if (dist > halfH - 0.5f) tex.SetPixel(x, y, Color.clear);
+                    else if (dist > halfH - 2.3f) tex.SetPixel(x, y, rim);
+                    else tex.SetPixel(x, y, bg);
+                }
+            }
+            tex.Apply();
+            return Sprite.Create(tex, new Rect(0, 0, w, h), new Vector2(0.5f, 0.5f), 100f, 0, SpriteMeshType.FullRect, new Vector4(r, 4, r, 4));
+        }
+
+        private static Sprite CreateCinemaEnemyPlateSprite(bool selected)
+        {
+            const int w = 96;
+            const int h = 48;
+            const int b = 12;
+            var tex = new Texture2D(w, h, TextureFormat.RGBA32, false) { filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp };
+            Color rim = selected ? new Color(0.98f, 0.84f, 0.44f, 0.96f) : new Color(0.68f, 0.66f, 0.62f, 0.48f);
+            Color bgTop = selected ? new Color(0.08f, 0.07f, 0.14f, 0.88f) : new Color(0.04f, 0.05f, 0.10f, 0.70f);
+            Color bgBot = selected ? new Color(0.03f, 0.03f, 0.07f, 0.94f) : new Color(0.02f, 0.02f, 0.05f, 0.78f);
+
+            for (int y = 0; y < h; y++)
+            {
+                float ny = (float)y / (h - 1);
+                Color bg = Color.Lerp(bgBot, bgTop, ny);
+                for (int x = 0; x < w; x++)
+                {
+                    int dx = Mathf.Min(x, w - 1 - x);
+                    int dy = Mathf.Min(y, h - 1 - y);
+                    int d = Mathf.Min(dx, dy);
+                    if (dx + dy < 5) { tex.SetPixel(x, y, Color.clear); continue; }
+                    if (d == 0 || dx + dy == 5) { tex.SetPixel(x, y, new Color(0.01f, 0.01f, 0.03f, 0.82f)); continue; }
+                    if (d == 1 || dx + dy == 6 || (selected && d == 2)) { tex.SetPixel(x, y, rim); continue; }
+                    tex.SetPixel(x, y, bg);
+                }
+            }
+            tex.Apply();
+            return Sprite.Create(tex, new Rect(0, 0, w, h), new Vector2(0.5f, 0.5f), 100f, 0, SpriteMeshType.FullRect, new Vector4(b, b, b, b));
+        }
+
+        private static Sprite CreateSoftRoundedBadgeSprite()
+        {
+            const int s = 32;
+            const int b = 8;
+            var tex = new Texture2D(s, s, TextureFormat.RGBA32, false) { filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp };
+            for (int y = 0; y < s; y++)
+            {
+                for (int x = 0; x < s; x++)
+                {
+                    int dx = Mathf.Min(x, s - 1 - x);
+                    int dy = Mathf.Min(y, s - 1 - y);
+                    if (dx + dy < 4) { tex.SetPixel(x, y, Color.clear); continue; }
+                    bool border = dx == 0 || dy == 0 || dx + dy == 4;
+                    tex.SetPixel(x, y, border ? new Color(1f, 1f, 1f, 0.55f) : Color.white);
+                }
+            }
+            tex.Apply();
+            return Sprite.Create(tex, new Rect(0, 0, s, s), new Vector2(0.5f, 0.5f), 100f, 0, SpriteMeshType.FullRect, new Vector4(b, b, b, b));
+        }
+
+        private static Sprite CreatePortraitWellSprite()
+        {
+            const int s = 64;
+            const int b = 10;
+            var tex = new Texture2D(s, s, TextureFormat.RGBA32, false) { filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp };
+            float half = s * 0.5f;
+            for (int y = 0; y < s; y++)
+            {
+                float ny = (float)y / (s - 1);
+                for (int x = 0; x < s; x++)
+                {
+                    int dx = Mathf.Min(x, s - 1 - x);
+                    int dy = Mathf.Min(y, s - 1 - y);
+                    int d = Mathf.Min(dx, dy);
+                    if (dx + dy < 4) { tex.SetPixel(x, y, Color.clear); continue; }
+                    if (d == 0 || dx + dy == 4) { tex.SetPixel(x, y, new Color(0.84f, 0.72f, 0.44f, 0.58f)); continue; }
+                    float r = Vector2.Distance(new Vector2(x, y), new Vector2(half, half * 1.08f)) / half;
+                    float glow = Mathf.Clamp01(1f - r * 0.85f);
+                    Color center = new Color(0.16f, 0.22f, 0.38f, 0.92f);
+                    Color edge = new Color(0.03f, 0.05f, 0.11f, 0.96f);
+                    Color c = Color.Lerp(edge, center, glow * (0.65f + 0.35f * ny));
+                    tex.SetPixel(x, y, c);
+                }
+            }
+            tex.Apply();
+            return Sprite.Create(tex, new Rect(0, 0, s, s), new Vector2(0.5f, 0.5f), 100f, 0, SpriteMeshType.FullRect, new Vector4(b, b, b, b));
+        }
+
+        private static Sprite CreateBottomVignetteSprite()
+        {
+            const int w = 8;
+            const int h = 128;
+            var tex = new Texture2D(w, h, TextureFormat.RGBA32, false) { filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp };
+            for (int y = 0; y < h; y++)
+            {
+                float ny = (float)y / (h - 1); // 0 = bottom, 1 = top
+                float a = Mathf.Pow(1f - ny, 1.85f) * 0.52f;
+                Color c = new Color(0.02f, 0.03f, 0.07f, a);
+                for (int x = 0; x < w; x++) tex.SetPixel(x, y, c);
+            }
+            tex.Apply();
+            return Sprite.Create(tex, new Rect(0, 0, w, h), new Vector2(0.5f, 0.5f), 100f);
+        }
+
+        private static Sprite CreateCinemaDiamondFrame(Color rimCol, Color outerCol, bool brightGlow)
+        {
+            const int s = 96;
+            var tex = new Texture2D(s, s, TextureFormat.RGBA32, false) { filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp };
+            float half = s * 0.5f;
+            float outerExtra = brightGlow ? 4.5f : 2.5f;
+            float rOuter = half - 4.5f;
+            float rInner = half - (brightGlow ? 10.5f : 9.0f);
+
+            for (int y = 0; y < s; y++)
+            {
+                for (int x = 0; x < s; x++)
+                {
+                    float manh = Mathf.Abs(x - half) + Mathf.Abs(y - half);
+                    if (manh > rOuter + outerExtra) tex.SetPixel(x, y, Color.clear);
+                    else if (manh > rOuter)
+                    {
+                        float f = 1f - (manh - rOuter) / outerExtra;
+                        tex.SetPixel(x, y, new Color(outerCol.r, outerCol.g, outerCol.b, outerCol.a * f));
+                    }
+                    else if (manh >= rInner)
+                    {
+                        float hi = y > half ? 1.08f : 0.90f;
+                        tex.SetPixel(x, y, new Color(Mathf.Min(1f, rimCol.r * hi), Mathf.Min(1f, rimCol.g * hi), Mathf.Min(1f, rimCol.b * hi), rimCol.a));
+                    }
+                    else tex.SetPixel(x, y, Color.clear);
+                }
+            }
+            tex.Apply();
+            return Sprite.Create(tex, new Rect(0, 0, s, s), new Vector2(0.5f, 0.5f), 100f);
+        }
+
+        private static Sprite CreatePixelIconBuffAtk()
+        {
+            string[] rows =
+            {
+                ".......kk.......",
+                "......kRRk......",
+                ".....kRWWk......",
+                "....kRRWWkk.....",
+                "...kRRkWWkRk....",
+                "..kRRk.kWkkRk...",
+                "...kk..kWk.kk...",
+                ".......kWk......",
+                "......kGGWk.....",
+                ".....kGGGGk.....",
+                "......kGGk......",
+                "......kBBk......",
+                "......kBBk......",
+                ".....kGGGGk.....",
+                "......kkkk......",
+                "................",
+            };
+            return Build16x16Icon(rows, c => c switch
+            {
+                'k' => new Color(0.10f, 0.04f, 0.06f, 1f),
+                'R' => new Color(1.00f, 0.36f, 0.32f, 1f),
+                'W' => new Color(1.00f, 0.94f, 0.84f, 1f),
+                'G' => new Color(1.00f, 0.80f, 0.30f, 1f),
+                'B' => new Color(0.62f, 0.34f, 0.16f, 1f),
+                _ => Color.clear
+            }, "JRPG_Icon_BuffAtk");
+        }
+
+        private static Sprite CreatePixelIconBuffDef()
+        {
+            string[] rows =
+            {
+                "....kkkkkkkk....",
+                "..kkGGGGGGGGkk..",
+                ".kGGBBWWWWBBGk..",
+                ".kGBBWWCCWWBGk..",
+                ".kGBWCCCCCCWBk..",
+                ".kGBWCCWWCCWBk..",
+                ".kGBWCCCCCCWBk..",
+                ".kGBBWWCCWWBGk..",
+                "..kGBBBCCBBGk...",
+                "..kGBBCCCCBGk...",
+                "...kGBBBBBGk....",
+                "....kGBBBGk.....",
+                ".....kGBGk......",
+                "......kGk.......",
+                ".......k........",
+                "................",
+            };
+            return Build16x16Icon(rows, c => c switch
+            {
+                'k' => new Color(0.06f, 0.09f, 0.18f, 1f),
+                'G' => new Color(0.96f, 0.84f, 0.42f, 1f),
+                'B' => new Color(0.24f, 0.56f, 0.96f, 1f),
+                'C' => new Color(0.56f, 0.88f, 1.00f, 1f),
+                'W' => new Color(0.96f, 0.99f, 1.00f, 1f),
+                _ => Color.clear
+            }, "JRPG_Icon_BuffDef");
+        }
+
+        private static Sprite CreatePixelIconBuffSpd()
+        {
+            string[] rows =
+            {
+                "........kkk.....",
+                ".......kGGk.....",
+                "......kGWWk.....",
+                ".....kGWWk......",
+                "....kGWWkk......",
+                "...kGWWWGGkk....",
+                "..kGWWWWWWWGk...",
+                "...kkkkkGWWk....",
+                ".......kGWWk....",
+                "......kGWWk.....",
+                ".....kGWWk......",
+                "....kGWWk.......",
+                "...kGWWk........",
+                "...kGGk.........",
+                "....kk..........",
+                "................",
+            };
+            return Build16x16Icon(rows, c => c switch
+            {
+                'k' => new Color(0.04f, 0.14f, 0.12f, 1f),
+                'G' => new Color(0.32f, 0.96f, 0.74f, 1f),
+                'W' => new Color(0.94f, 1.00f, 0.86f, 1f),
+                _ => Color.clear
+            }, "JRPG_Icon_BuffSpd");
+        }
+
+        private static Sprite CreatePixelIconBossCrown()
+        {
+            string[] rows =
+            {
+                "................",
+                ".......kk.......",
+                "..kk..kGGk..kk..",
+                ".kGGk.kGWk.kGGk.",
+                ".kGWkkGWWGkGWk..",
+                ".kGWWGWRRWGWWk..",
+                ".kGWWWRRRRWWGk..",
+                ".kGGGGWRRWGGGk..",
+                ".kGGRGGGGGGGRk..",
+                "..kGGGGGGGGGGk..",
+                "..kBBBBBBBBBBk..",
+                "..kkkkkkkkkkkk..",
+                "................",
+                "................",
+                "................",
+                "................",
+            };
+            return Build16x16Icon(rows, c => c switch
+            {
+                'k' => new Color(0.14f, 0.05f, 0.05f, 1f),
+                'G' => new Color(1.00f, 0.82f, 0.30f, 1f),
+                'W' => new Color(1.00f, 0.96f, 0.76f, 1f),
+                'R' => new Color(0.96f, 0.24f, 0.28f, 1f),
+                'B' => new Color(0.64f, 0.42f, 0.14f, 1f),
+                _ => Color.clear
+            }, "JRPG_Icon_BossCrown");
+        }
+
+        private static Sprite CreatePixelIconSparkleStar()
+        {
+            string[] rows =
+            {
+                ".......kk.......",
+                "......kGGk......",
+                "......kWWk......",
+                ".....kGWWGk.....",
+                ".....kGWWGk.....",
+                "...kkGWWWWGkk...",
+                ".kkGGGWWWWGGGkk.",
+                "kGWWWWWWWWWWWWGk",
+                ".kkGGGWWWWGGGkk.",
+                "...kkGWWWWGkk...",
+                ".....kGWWGk.....",
+                ".....kGWWGk.....",
+                "......kWWk......",
+                "......kGGk......",
+                ".......kk.......",
+                "................",
+            };
+            return Build16x16Icon(rows, c => c switch
+            {
+                'k' => new Color(0.32f, 0.20f, 0.04f, 0.92f),
+                'G' => new Color(1.00f, 0.82f, 0.32f, 1f),
+                'W' => new Color(1.00f, 0.98f, 0.86f, 1f),
+                _ => Color.clear
+            }, "JRPG_Icon_SparkleStar");
         }
     }
 }

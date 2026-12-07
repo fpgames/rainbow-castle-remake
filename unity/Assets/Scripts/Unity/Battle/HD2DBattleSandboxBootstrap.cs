@@ -1048,11 +1048,19 @@ namespace RainbowEngine.Unity.Battle
                 }
             }
 
-            // 4. Launch actions
-            MakeSectionTitle("4. 启动战斗");
+            // 4. Launch actions & Sandbox-only VFX Pack debug switch
+            MakeSectionTitle("4. 启动战斗 & 调试开关");
             var launchRow = MakeHRow("LaunchRow", _drawerBodyContainer, 42f, 8f);
             MakeFlexButton(launchRow.transform, "▶ 应用配置并开战", AccentGreen, () => ApplyCustomFieldsAndStart(reloadPack: false));
             MakeFlexButton(launchRow.transform, "热重载 JSON 开战", AccentBlue, () => ApplyCustomFieldsAndStart(reloadPack: true));
+
+            var vfxRow = MakeHRow("VfxDebugRow", _drawerBodyContainer, 36f, 8f);
+            string curVfxName = HD2DBattleVfxSystem.GetPackDisplayName(HD2DBattleVfxSystem.ActiveVfxPackId);
+            MakeFlexButton(vfxRow.transform, $"特效包调试：{curVfxName}（点击切换）", CardBg, () =>
+            {
+                HD2DBattleVfxSystem.ActiveVfxPackId = HD2DBattleVfxSystem.CycleNextPackId(HD2DBattleVfxSystem.ActiveVfxPackId);
+                RebuildDrawerBody();
+            });
         }
 
         private void CycleEnemySlot(int slot, int dir)
