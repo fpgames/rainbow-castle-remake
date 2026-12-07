@@ -520,7 +520,7 @@ namespace RainbowEngine.Unity.HD2D
             if (hero != null && action != null && !_session.CanExecuteHeroAction(hero, action, out string rejectReason))
             {
                 HD2DAudioManager.Instance?.PlayUiCancel();
-                _hud?.ShowActionCallout(string.IsNullOrEmpty(rejectReason) ? "当前无法执行该操作" : rejectReason, 1.0f);
+                _hud?.ShowActionCallout(string.IsNullOrEmpty(rejectReason) ? "当前无法执行该操作" : rejectReason, 1.5f);
                 return;
             }
             HD2DAudioManager.Instance?.PlayUiConfirm();
@@ -828,6 +828,14 @@ namespace RainbowEngine.Unity.HD2D
             string body;
             if (_session.Outcome == BattleOutcome.Victory)
             {
+                // Sync 3D hero stage views so any fallen hero revived by Victory level-up stands back up!
+                for (int i = 0; i < _session.Heroes.Count; i++)
+                {
+                    var hv = GetActorView(true, i);
+                    if (hv != null) hv.SetAlive(_session.Heroes[i].IsAlive);
+                }
+                _hud.SyncAllStatsFromSession();
+
                 HD2DAudioManager.Instance?.PlayVictoryFanfare();
                 var r = _session.Reward;
                 string drops = r != null && r.DroppedItemIds.Count > 0
