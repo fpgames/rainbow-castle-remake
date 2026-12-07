@@ -89,11 +89,14 @@ namespace RainbowEngine.Unity.UI
         private GameObject _dialogueRoot;
         private GameObject _dlgPortraitFrame;
         private RawImage _dlgPortrait;
+        private RawImage _dlgBustPortrait;
+        private RectTransform _dlgNameplateRt;
         private Text _dlgNameText;
         private Text _dlgBodyText;
         private RectTransform _dlgBodyRt;
         private Text _dlgContinueHint;
         private RectTransform _dlgChoicesRoot;
+        private int _activeDialogueSpriteId;
         private string _fullDialogueText = "";
         private float _typewriterElapsed;
         private bool _typewriterDone = true;
@@ -440,11 +443,12 @@ namespace RainbowEngine.Unity.UI
             clickBtn.transition = Selectable.Transition.None;
             clickBtn.onClick.AddListener(HandleDialogueBoxClick);
 
-            // Floating Speaker Nameplate on top-left
+            // Floating Speaker Nameplate on top-left (shifts right when HD pop-out bust portrait is active)
             var np = CreatePanel("Nameplate", dlg, new Vector2(0, 1), new Vector2(0, 1), new Vector2(0, 0), new Vector2(24, -4), new Vector2(260, 48), new Color(0.14f, 0.19f, 0.36f, 0.98f), true);
+            _dlgNameplateRt = np;
             _dlgNameText = CreateText("SpeakerName", np, new Vector2(14, -4), new Vector2(232, 40), 25, FontStyle.Bold, ColGold, TextAnchor.MiddleCenter);
 
-            // Left Speaker Pixel Portrait Frame
+            // Left Speaker Pixel Portrait Frame (used in Retro F8 mode or fallback without HD bust)
             var portFrame = CreatePanel("PortraitFrame", dlg, new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(26, 0), new Vector2(150, 186), ColNavyBg, true);
             _dlgPortraitFrame = portFrame.gameObject;
             var portGo = new GameObject("PortraitRaw");
@@ -454,6 +458,19 @@ namespace RainbowEngine.Unity.UI
             portRt.anchorMax = new Vector2(0.5f, 0.5f);
             portRt.sizeDelta = new Vector2(108, 162);
             _dlgPortrait = portGo.AddComponent<RawImage>();
+
+            // Sword-of-Convallaria style HD-2D transparent half-body bust rising above the left edge of the dialogue box
+            var bustGo = new GameObject("PortraitBustHD");
+            bustGo.transform.SetParent(dlg, false);
+            var bustRt = bustGo.AddComponent<RectTransform>();
+            bustRt.anchorMin = new Vector2(0, 0);
+            bustRt.anchorMax = new Vector2(0, 0);
+            bustRt.pivot = new Vector2(0, 0);
+            bustRt.anchoredPosition = new Vector2(-8, 6);
+            bustRt.sizeDelta = new Vector2(356, 356);
+            _dlgBustPortrait = bustGo.AddComponent<RawImage>();
+            _dlgBustPortrait.raycastTarget = false;
+            bustGo.SetActive(false);
 
             // Body Text
             _dlgBodyText = CreateText("BodyText", dlg, new Vector2(204, -26), new Vector2(1020, 152), 28, FontStyle.Normal, Color.white, TextAnchor.UpperLeft);
@@ -605,6 +622,10 @@ namespace RainbowEngine.Unity.UI
             _spriteTexCache.Clear();
             RefreshHdModeLabels();
             RefreshPartyHud();
+            if (IsDialogueVisible)
+            {
+                ApplyDialoguePortraitLayout(_activeDialogueSpriteId);
+            }
         }
 
         private void ToggleAudioMute()
@@ -816,33 +837,62 @@ namespace RainbowEngine.Unity.UI
                 var card = CreatePanel($"Party_{member.ActorId}", _partyStripRoot, new Vector2(0, 0), new Vector2(0, 0), new Vector2(0, 0), Vector2.zero, new Vector2(268, 100), ColNavyBg, true);
                 _partyCardPool.Add(card.gameObject);
 
-                // Cropped pixel standing avatar
-                var avGo = new GameObject("Avatar");
-                avGo.transform.SetParent(card, false);
-                var avRt = avGo.AddComponent<RectTransform>();
-                avRt.anchorMin = new Vector2(0, 0.5f);
-                avRt.anchorMax = new Vector2(0, 0.5f);
-                avRt.pivot = new Vector2(0, 0.5f);
-                avRt.anchoredPosition = new Vector2(10, 0);
-                avRt.sizeDelta = new Vector2(50, 74);
-                var raw = avGo.AddComponent<RawImage>();
-                ApplyFrontStandingSprite(raw, member.ActorId <= 5 ? member.ActorId : 1);
+                var actorDef = _db?.GetActor(member.ActorId);
+                int spId = actorDef != null && actorDef.SpriteId > 0
+                    ? actorDef.SpriteId
+                    : (member.ActorId <= 5 ? member.ActorId : 1);
+                var hdPort = RainbowEngine.Unity.HD2D.HD2DSpriteSource.LoadPortrait(spId);
 
-                var nm = CreateText("Name", card, new Vector2(70, -7), new Vector2(188, 32), 18, FontStyle.Bold, Color.white, TextAnchor.MiddleLeft);
+                if (hdPort != null)
+                {
+                    var bezel = CreatePanel("AvatarFrame", card, new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(10, 0), new Vector2(64, 64), ColNavyBg, true);
+                    var avGo = new GameObject("Avatar");
+                    avGo.transform.SetParent(bezel, false);
+                    var avRt = avGo.AddComponent<RectTransform>();
+                    avRt.anchorMin = Vector2.zero;
+                    avRt.anchorMax = Vector2.one;
+                    avRt.offsetMin = new Vector2(4, 4);
+                    avRt.offsetMax = new Vector2(-4, -4);
+                    var raw = avGo.AddComponent<RawImage>();
+                    raw.texture = hdPort;
+                    raw.uvRect = new Rect(0.18f, 0.36f, 0.64f, 0.64f);
+                    raw.color = Color.white;
+                    raw.raycastTarget = false;
+                }
+                else
+                {
+                    // Classic Retro standing sprite avatar
+                    var avGo = new GameObject("Avatar");
+                    avGo.transform.SetParent(card, false);
+                    var avRt = avGo.AddComponent<RectTransform>();
+                    avRt.anchorMin = new Vector2(0, 0.5f);
+                    avRt.anchorMax = new Vector2(0, 0.5f);
+                    avRt.pivot = new Vector2(0, 0.5f);
+                    avRt.anchoredPosition = new Vector2(10, 0);
+                    avRt.sizeDelta = new Vector2(50, 74);
+                    var raw = avGo.AddComponent<RawImage>();
+                    ApplyFrontStandingSprite(raw, spId);
+                }
+
+                float textLeft = hdPort != null ? 82f : 70f;
+                float nameW = hdPort != null ? 176f : 188f;
+                float barW = hdPort != null ? 172f : 184f;
+
+                var nm = CreateText("Name", card, new Vector2(textLeft, -7), new Vector2(nameW, 32), 18, FontStyle.Bold, Color.white, TextAnchor.MiddleLeft);
                 nm.resizeTextForBestFit = true;
                 nm.resizeTextMinSize = 13;
                 nm.resizeTextMaxSize = 18;
                 nm.verticalOverflow = VerticalWrapMode.Overflow;
                 nm.text = $"{member.Name}  Lv.{member.Level}";
 
-                CreateMiniBar(card, new Vector2(70, -42), new Vector2(184, 21), member.CurrentHp, member.MaxHp, ColHp, $"HP {member.CurrentHp}/{member.MaxHp}");
-                CreateMiniBar(card, new Vector2(70, -68), new Vector2(184, 19), member.CurrentMp, Mathf.Max(1, member.MaxMp), ColMp, $"MP {member.CurrentMp}/{member.MaxMp}");
+                CreateMiniBar(card, new Vector2(textLeft, -42), new Vector2(barW, 21), member.CurrentHp, member.MaxHp, ColHp, $"HP {member.CurrentHp}/{member.MaxHp}");
+                CreateMiniBar(card, new Vector2(textLeft, -68), new Vector2(barW, 19), member.CurrentMp, Mathf.Max(1, member.MaxMp), ColMp, $"MP {member.CurrentMp}/{member.MaxMp}");
             }
         }
 
         /// <summary>
         /// Resolves original RC1 hero/character prefix lines encoded via `say -1 "\b阿达：\c..."`
-        /// so dialogue boxes display the real speaker nameplate + HD pixel portrait instead of "旁白".
+        /// so dialogue boxes display the real speaker nameplate + portrait instead of "旁白".
         /// </summary>
         public static bool TryResolvePrefixedSpeaker(string rawText, out string speakerName, out int portraitSpriteId, out string cleanedBody)
         {
@@ -865,16 +915,100 @@ namespace RainbowEngine.Unity.UI
                 case "阿凯": portraitSpriteId = 1; break;
                 case "丽莎": portraitSpriteId = 2; break;
                 case "雷曼": portraitSpriteId = 3; break;
-                case "阿雅": portraitSpriteId = 4; break;
+                case "艾亚":
+                case "阿雅":
+                case "精灵":
+                case "精灵族长": portraitSpriteId = 4; break;
                 case "阿达": portraitSpriteId = 5; break;
                 case "国王": portraitSpriteId = 11; break;
                 case "大臣": portraitSpriteId = 12; break;
+                case "卫兵":
+                case "卫兵队长": portraitSpriteId = 13; break;
+                case "母亲": portraitSpriteId = 14; break;
+                case "贤者":
+                case "智者": portraitSpriteId = 17; break;
+                case "村长":
+                case "切亚": portraitSpriteId = 21; break;
+                case "小猫": portraitSpriteId = 23; break;
+                // Boss / Demon Lord speakers (negative id encodes -fighterImgId -> HD/portrait/boss_{id})
+                case "安多鲁将军":
+                case "暗夜战士": portraitSpriteId = -11; break;
+                case "安多鲁战士": portraitSpriteId = -12; break;
+                case "森林守护者":
+                case "树精": portraitSpriteId = -13; break;
+                case "强盗头扎鲁":
+                case "扎鲁": portraitSpriteId = -14; break;
+                case "弓箭手":
+                case "精灵弓手": portraitSpriteId = -15; break;
+                case "女巫": portraitSpriteId = -16; break;
+                case "巴拉姆": portraitSpriteId = -17; break;
+                case "迪奥斯":
+                case "暗夜祭司": portraitSpriteId = -18; break;
+                case "黑暗骑士": portraitSpriteId = -19; break;
+                case "黑暗将军": portraitSpriteId = -20; break;
+                case "黑暗祭司": portraitSpriteId = -21; break;
+                case "黑暗精灵王": portraitSpriteId = -22; break;
+                case "索蒙":
+                case "黑暗魔神索蒙": portraitSpriteId = -23; break;
+                case "亚辛守护神": portraitSpriteId = -24; break;
                 default: return false;
             }
 
             speakerName = prefix;
             cleanedBody = body;
             return true;
+        }
+
+        private void ApplyDialoguePortraitLayout(int spId)
+        {
+            _activeDialogueSpriteId = spId;
+            Texture2D hdBust = spId > 0
+                ? RainbowEngine.Unity.HD2D.HD2DSpriteSource.LoadPortrait(spId)
+                : (spId < 0 ? RainbowEngine.Unity.HD2D.HD2DSpriteSource.LoadBossPortrait(-spId) : null);
+            if (hdBust != null && _dlgBustPortrait != null)
+            {
+                _dlgBustPortrait.texture = hdBust;
+                _dlgBustPortrait.uvRect = new Rect(0f, 0f, 1f, 1f);
+                _dlgBustPortrait.color = Color.white;
+                _dlgBustPortrait.gameObject.SetActive(true);
+                if (_dlgPortraitFrame != null) _dlgPortraitFrame.SetActive(false);
+                if (_dlgNameplateRt != null) _dlgNameplateRt.anchoredPosition = new Vector2(358, -4);
+                if (_dlgBodyRt != null)
+                {
+                    _dlgBodyRt.anchoredPosition = new Vector2(358, -26);
+                    _dlgBodyRt.sizeDelta = new Vector2(866, 152);
+                }
+                if (_dlgChoicesRoot != null)
+                {
+                    _dlgChoicesRoot.offsetMin = new Vector2(358, 18);
+                }
+                return;
+            }
+
+            if (_dlgBustPortrait != null) _dlgBustPortrait.gameObject.SetActive(false);
+            if (spId < 0 && _dlgPortrait != null)
+            {
+                var retroBoss = RainbowEngine.Unity.HD2D.HD2DSpriteSource.LoadFighterById(-spId);
+                _dlgPortrait.texture = retroBoss;
+                _dlgPortrait.uvRect = new Rect(0f, 0f, 1f, 1f);
+                _dlgPortrait.color = retroBoss != null ? Color.white : new Color(1, 1, 1, 0);
+            }
+            else
+            {
+                ApplyFrontStandingSprite(_dlgPortrait, spId);
+            }
+            bool hasRetroPortrait = spId != 0 && _dlgPortrait != null && _dlgPortrait.texture != null && _dlgPortrait.color.a > 0.01f;
+            if (_dlgPortraitFrame != null) _dlgPortraitFrame.SetActive(hasRetroPortrait);
+            if (_dlgNameplateRt != null) _dlgNameplateRt.anchoredPosition = new Vector2(24, -4);
+            if (_dlgBodyRt != null)
+            {
+                _dlgBodyRt.anchoredPosition = hasRetroPortrait ? new Vector2(204, -26) : new Vector2(40, -26);
+                _dlgBodyRt.sizeDelta = hasRetroPortrait ? new Vector2(1020, 152) : new Vector2(1184, 152);
+            }
+            if (_dlgChoicesRoot != null)
+            {
+                _dlgChoicesRoot.offsetMin = hasRetroPortrait ? new Vector2(204, 18) : new Vector2(40, 18);
+            }
         }
 
         public void ShowDialogue(ScriptYield yieldData, SceneDef scene)
@@ -914,24 +1048,15 @@ namespace RainbowEngine.Unity.UI
                     if (spId == 24)
                     {
                         var keeper = scene.Npcs.Find(o => o.SpriteId > 0 && o.SpriteId != 24
-                            && Mathf.Abs(o.X - npc.X) <= 1 && Mathf.Abs(o.Y - npc.Y) <= 1);
+                            && Mathf.Abs(o.X - npc.X) <= 1 && Mathf.Abs(o.Y - npc.Y) <= 1)
+                            ?? scene.Npcs.Find(o => o.SpriteId > 0 && o.SpriteId != 24
+                                && Mathf.Abs(o.X - npc.X) <= 2 && Mathf.Abs(o.Y - npc.Y) <= 2);
                         spId = keeper != null ? keeper.SpriteId : 0;
                     }
                 }
             }
             _dlgNameText.text = speaker;
-            ApplyFrontStandingSprite(_dlgPortrait, spId);
-            bool hasPortrait = spId > 0 && _dlgPortrait != null && _dlgPortrait.texture != null && _dlgPortrait.color.a > 0.01f;
-            if (_dlgPortraitFrame != null) _dlgPortraitFrame.SetActive(hasPortrait);
-            if (_dlgBodyRt != null)
-            {
-                _dlgBodyRt.anchoredPosition = hasPortrait ? new Vector2(204, -26) : new Vector2(40, -26);
-                _dlgBodyRt.sizeDelta = hasPortrait ? new Vector2(1020, 152) : new Vector2(1184, 152);
-            }
-            if (_dlgChoicesRoot != null)
-            {
-                _dlgChoicesRoot.offsetMin = hasPortrait ? new Vector2(204, 18) : new Vector2(40, 18);
-            }
+            ApplyDialoguePortraitLayout(spId);
 
             _fullDialogueText = displayBody;
             _typewriterElapsed = 0f;

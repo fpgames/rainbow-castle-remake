@@ -12,6 +12,7 @@ namespace RainbowEngine.Editor
         private void OnPreprocessTexture()
         {
             bool isOctopathPreview = assetPath.StartsWith("Assets/Resources/VFX/Flipbooks_Octopath/");
+            bool isHdPortrait = assetPath.StartsWith("Assets/Resources/HD/portrait/");
             bool isVfxFlipbook = assetPath.StartsWith("Assets/Resources/VFX/Flipbooks");
             bool isRetroPixel = assetPath.StartsWith("Assets/Resources/Retro/")
                              || assetPath.StartsWith("Assets/Resources/HD/") // pixel-hd pipeline output
@@ -24,14 +25,14 @@ namespace RainbowEngine.Editor
             var importer = (TextureImporter)assetImporter;
             importer.textureType = TextureImporterType.Default;
             importer.npotScale = TextureImporterNPOTScale.None;
-            importer.mipmapEnabled = false;
-            importer.filterMode = isOctopathPreview ? FilterMode.Bilinear : FilterMode.Point;
+            importer.mipmapEnabled = isHdPortrait;
+            importer.filterMode = (isOctopathPreview || isHdPortrait) ? FilterMode.Bilinear : FilterMode.Point;
             importer.wrapMode = TextureWrapMode.Clamp;
             importer.alphaIsTransparency = true;
             importer.sRGBTexture = true;
             importer.isReadable = !isVfxFlipbook;
             importer.textureCompression = TextureImporterCompression.Uncompressed;
-            importer.maxTextureSize = isVfxFlipbook ? 4096 : 2048;
+            importer.maxTextureSize = isVfxFlipbook ? 4096 : (isHdPortrait ? 1024 : 2048);
         }
     }
 }

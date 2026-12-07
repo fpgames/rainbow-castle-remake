@@ -125,6 +125,45 @@ namespace RainbowEngine.Unity.HD2D
 
         public static void ClearCache() => Cache.Clear();
 
+        /// <summary>
+        /// Load painterly HD-2D dialogue / HUD bust portrait (512x512 RGBA transparent watercolor)
+        /// from Resources/HD/portrait/{spriteId}. Returns null in Original Retro mode (UseHDAssets == false)
+        /// so callers fall back cleanly to the classic retro sprite frame.
+        /// </summary>
+        public static Texture2D LoadPortrait(int spriteId)
+        {
+            if (!UseHDAssets || spriteId <= 0) return null;
+            string path = $"HD/portrait/{spriteId}";
+            if (Cache.TryGetValue(path, out var cached)) return cached;
+            var tex = Resources.Load<Texture2D>(path);
+            if (tex != null)
+            {
+                tex.filterMode = FilterMode.Bilinear;
+                tex.wrapMode = TextureWrapMode.Clamp;
+            }
+            Cache[path] = tex;
+            return tex;
+        }
+
+        /// <summary>
+        /// Load hand-drawn cel-shaded Boss / Demon Lord bust portrait (512x512 RGBA transparent)
+        /// from Resources/HD/portrait/boss_{fighterImgId}. Returns null in Original Retro mode (UseHDAssets == false).
+        /// </summary>
+        public static Texture2D LoadBossPortrait(int fighterImgId)
+        {
+            if (!UseHDAssets || fighterImgId <= 0) return null;
+            string path = $"HD/portrait/boss_{fighterImgId}";
+            if (Cache.TryGetValue(path, out var cached)) return cached;
+            var tex = Resources.Load<Texture2D>(path);
+            if (tex != null)
+            {
+                tex.filterMode = FilterMode.Bilinear;
+                tex.wrapMode = TextureWrapMode.Clamp;
+            }
+            Cache[path] = tex;
+            return tex;
+        }
+
         /// <summary>Walking / overworld sprite sheet for a sprite id; honors UseHDAssets toggle.</summary>
         public static Sheet LoadWalkSheet(int spriteId, string explicitPath = null)
         {

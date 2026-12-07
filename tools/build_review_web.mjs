@@ -1399,4 +1399,12 @@ if (fs.existsSync(STUDIO_OUT_DIR)) {
   } catch (err) {
     console.warn('Style compare sync skipped:', err?.message || err);
   }
+  try {
+    execFileSync(process.execPath, [path.join(root, 'tools', 'build_roster_gallery.mjs')], {
+      cwd: root,
+      stdio: 'inherit',
+    });
+  } catch (err) {
+    console.warn('Roster gallery sync skipped:', err?.message || err);
+  }
 }

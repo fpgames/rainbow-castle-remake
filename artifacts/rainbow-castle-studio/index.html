@@ -4,11 +4,13 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>彩虹城堡重制工坊</title>
+  <link rel="icon" type="image/png" href="assets/app-icon.png" />
   <link rel="stylesheet" href="ui/main-view.css" />
   <link rel="stylesheet" href="ui/hd2d-review.css" />
   <link rel="stylesheet" href="ui/battle-arenas.css" />
   <link rel="stylesheet" href="ui/playtest-studio.css" />
   <link rel="stylesheet" href="ui/style-compare.css?v=2" />
+  <link rel="stylesheet" href="ui/roster-gallery.css?v=1" />
 </head>
 <body>
   <div class="rc-shell">
@@ -17,7 +19,7 @@
     <header class="rc-header">
       <div class="rc-brand">
         <div class="rc-brand-emblem">
-          <img src="assets/game/sprite/30.png" alt="彩虹城堡" class="pixel-art" />
+          <img src="assets/app-icon.png" alt="彩虹城堡" />
         </div>
         <div class="rc-brand-text">
           <div class="rc-title-row">
@@ -47,6 +49,7 @@
 
     <nav class="rc-nav" role="tablist">
       <button class="rc-tab active" data-tab="tasks" role="tab" aria-selected="true" type="button">⚔️ 任务与总览</button>
+      <button class="rc-tab" data-tab="roster-gallery" role="tab" aria-selected="false" type="button">🎭 新版全角色预览 (56)</button>
       <button class="rc-tab" data-tab="showcase" role="tab" aria-selected="false" type="button">✨ 演示陈列室</button>
       <button class="rc-tab" data-tab="maps" role="tab" aria-selected="false" type="button">🗺️ 地图漫游</button>
       <button class="rc-tab" data-tab="codex" role="tab" aria-selected="false" type="button">📖 图鉴与模拟</button>
@@ -60,6 +63,7 @@
 
     <main class="rc-main" id="rc-main">
       <section class="rc-panel active" id="panel-tasks"></section>
+      <section class="rc-panel" id="panel-roster-gallery"></section>
       <section class="rc-panel" id="panel-showcase"></section>
       <section class="rc-panel" id="panel-maps"></section>
       <section class="rc-panel" id="panel-codex"></section>
@@ -91,6 +95,7 @@
   <script src="ui/style-compare.js?v=2"></script>
   <script src="ui/battle-arenas.js"></script>
   <script src="ui/playtest-studio.js"></script>
-  <script src="ui/app.js"></script>
+  <script src="ui/roster-gallery.js?v=2"></script>
+  <script src="ui/app.js?v=2"></script>
 </body>
 </html>
