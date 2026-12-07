@@ -123,6 +123,17 @@ namespace RainbowEngine.Unity.UI
         private static Sprite _wireDiamondEnemy;
         private static Sprite _wireDiamondNext;
 
+        // Global Editorial UI Kit (Issue #63: Title Dark KV, Field Dialogue Veil, Octagon Gold Minimap, Touch Joystick)
+        private static Texture2D _titleDarkCastleKvTex;
+        private static Sprite _titleLeftInkVeil;
+        private static Sprite _fieldCornerVeilTL;
+        private static Sprite _fieldCornerVeilTR;
+        private static Sprite _fieldDialogueVeil;
+        private static Sprite _octagonGoldBezel;
+        private static Sprite _virtualJoystickRing;
+        private static Sprite _virtualJoystickKnob;
+        private static Sprite _softGoldDustSprite;
+
         /// <summary>
         /// Embedded SIL OFL 1.1 Source Han Serif SC SemiBold (思源宋体 SemiBold):
         /// authentic HD-2D console JRPG literary serif with 100% cross-platform CJK coverage.
@@ -282,6 +293,25 @@ namespace RainbowEngine.Unity.UI
         public static Sprite BattleWireDiamondAlly => _wireDiamondAlly != null ? _wireDiamondAlly : (_wireDiamondAlly = CreateWireDiamondFrame(new Color(0.88f, 0.79f, 0.59f, 0.72f), new Color(0.03f, 0.05f, 0.09f, 0.65f), 1.6f, false));
         public static Sprite BattleWireDiamondEnemy => _wireDiamondEnemy != null ? _wireDiamondEnemy : (_wireDiamondEnemy = CreateWireDiamondFrame(new Color(0.84f, 0.50f, 0.46f, 0.74f), new Color(0.06f, 0.03f, 0.04f, 0.65f), 1.6f, false));
         public static Sprite BattleWireDiamondNext => _wireDiamondNext != null ? _wireDiamondNext : (_wireDiamondNext = CreateWireDiamondFrame(new Color(0.74f, 0.76f, 0.82f, 0.48f), new Color(0.03f, 0.04f, 0.08f, 0.52f), 1.4f, false));
+
+        // Global Editorial UI Accessors (Issue #63)
+        public static Texture2D TitleDarkCastleKvTex
+        {
+            get
+            {
+                if (_titleDarkCastleKvTex != null) return _titleDarkCastleKvTex;
+                _titleDarkCastleKvTex = Resources.Load<Texture2D>("UI/Title/title_dark_castle_kv");
+                return _titleDarkCastleKvTex;
+            }
+        }
+        public static Sprite TitleLeftInkVeil => _titleLeftInkVeil != null ? _titleLeftInkVeil : (_titleLeftInkVeil = CreateTitleLeftInkVeilSprite());
+        public static Sprite FieldCornerVeilTL => _fieldCornerVeilTL != null ? _fieldCornerVeilTL : (_fieldCornerVeilTL = CreateFieldCornerVeilSprite(isRight: false));
+        public static Sprite FieldCornerVeilTR => _fieldCornerVeilTR != null ? _fieldCornerVeilTR : (_fieldCornerVeilTR = CreateFieldCornerVeilSprite(isRight: true));
+        public static Sprite FieldDialogueVeil => _fieldDialogueVeil != null ? _fieldDialogueVeil : (_fieldDialogueVeil = CreateFieldDialogueVeilSprite());
+        public static Sprite OctagonGoldBezel => _octagonGoldBezel != null ? _octagonGoldBezel : (_octagonGoldBezel = CreateOctagonGoldBezelSprite());
+        public static Sprite VirtualJoystickRing => _virtualJoystickRing != null ? _virtualJoystickRing : (_virtualJoystickRing = CreateJoystickRingSprite());
+        public static Sprite VirtualJoystickKnob => _virtualJoystickKnob != null ? _virtualJoystickKnob : (_virtualJoystickKnob = CreateJoystickKnobSprite());
+        public static Sprite SoftGoldDustSprite => _softGoldDustSprite != null ? _softGoldDustSprite : (_softGoldDustSprite = CreateSoftGoldDustSprite());
 
         private static Sprite LoadSprite(string resourcePath)
         {
@@ -1840,6 +1870,247 @@ namespace RainbowEngine.Unity.UI
                     }
 
                     tex.SetPixel(x, y, c);
+                }
+            }
+            tex.Apply();
+            return Sprite.Create(tex, new Rect(0, 0, s, s), new Vector2(0.5f, 0.5f), 100f);
+        }
+
+        // =========================================================================
+        // GLOBAL EDITORIAL UI KIT (Issue #63: Title Veil, Dialogue Veil, Octagon Bezel, Touch Joystick)
+        // =========================================================================
+
+        private static Sprite CreateTitleLeftInkVeilSprite()
+        {
+            const int w = 256;
+            const int h = 144;
+            var tex = new Texture2D(w, h, TextureFormat.RGBA32, false) { filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp };
+            for (int y = 0; y < h; y++)
+            {
+                float ny = (float)y / (h - 1); // 0=bottom, 1=top
+                float botA = ny < 0.24f ? Mathf.Lerp(0.84f, 0f, Mathf.SmoothStep(0f, 1f, ny / 0.24f)) : 0f;
+                float topA = ny > 0.82f ? Mathf.Lerp(0f, 0.34f, Mathf.SmoothStep(0f, 1f, (ny - 0.82f) / 0.18f)) : 0f;
+                for (int x = 0; x < w; x++)
+                {
+                    float nx = (float)x / (w - 1);
+                    float leftA;
+                    if (nx < 0.30f) leftA = Mathf.Lerp(0.86f, 0.64f, nx / 0.30f);
+                    else if (nx < 0.56f) leftA = Mathf.Lerp(0.64f, 0.14f, Mathf.SmoothStep(0f, 1f, (nx - 0.30f) / 0.26f));
+                    else if (nx < 0.76f) leftA = Mathf.Lerp(0.14f, 0f, Mathf.SmoothStep(0f, 1f, (nx - 0.56f) / 0.20f));
+                    else leftA = 0f;
+
+                    // Combine left-side ink veil with subtle top/bottom cinema framing (right castle stays crystal clear!)
+                    float a = 1f - (1f - leftA) * (1f - botA) * (1f - topA);
+                    tex.SetPixel(x, y, new Color(0.025f, 0.020f, 0.056f, a));
+                }
+            }
+            tex.Apply();
+            return Sprite.Create(tex, new Rect(0, 0, w, h), new Vector2(0.5f, 0.5f), 100f);
+        }
+
+        private static Sprite CreateFieldCornerVeilSprite(bool isRight)
+        {
+            const int w = 256;
+            const int h = 128;
+            var tex = new Texture2D(w, h, TextureFormat.RGBA32, false) { filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp };
+            for (int y = 0; y < h; y++)
+            {
+                float ny = (float)y / (h - 1); // 0=bottom, 1=top
+                // Stay rich across upper HUD text band (ny=0.45..1.0), then feather smoothly to 0
+                float vy = ny >= 0.48f
+                    ? Mathf.Lerp(0.84f, 0.94f, (ny - 0.48f) / 0.52f)
+                    : Mathf.SmoothStep(0f, 0.84f, ny / 0.48f);
+                for (int x = 0; x < w; x++)
+                {
+                    float nx = (float)x / (w - 1);
+                    float distFromCorner = isRight ? (1f - nx) : nx;
+                    float vx = distFromCorner <= 0.62f
+                        ? Mathf.Lerp(1.0f, 0.80f, distFromCorner / 0.62f)
+                        : Mathf.SmoothStep(0.80f, 0f, (distFromCorner - 0.62f) / 0.38f);
+                    float a = vx * vy;
+                    tex.SetPixel(x, y, new Color(0.020f, 0.028f, 0.050f, a));
+                }
+            }
+            tex.Apply();
+            return Sprite.Create(tex, new Rect(0, 0, w, h), new Vector2(0.5f, 0.5f), 100f);
+        }
+
+        private static Sprite CreateFieldDialogueVeilSprite()
+        {
+            const int w = 8;
+            const int h = 256;
+            var tex = new Texture2D(w, h, TextureFormat.RGBA32, false) { filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp };
+            for (int y = 0; y < h; y++)
+            {
+                float ny = (float)y / (h - 1); // 0=bottom, 1=top
+                float a;
+                if (ny < 0.56f) a = Mathf.Lerp(0.96f, 0.89f, ny / 0.56f);
+                else if (ny < 0.82f) a = Mathf.Lerp(0.89f, 0.42f, Mathf.SmoothStep(0f, 1f, (ny - 0.56f) / 0.26f));
+                else a = Mathf.Lerp(0.42f, 0f, Mathf.SmoothStep(0f, 1f, (ny - 0.82f) / 0.18f));
+                Color c = new Color(0.020f, 0.028f, 0.050f, a);
+                for (int x = 0; x < w; x++) tex.SetPixel(x, y, c);
+            }
+            tex.Apply();
+            return Sprite.Create(tex, new Rect(0, 0, w, h), new Vector2(0.5f, 0.5f), 100f);
+        }
+
+        private static Sprite CreateOctagonGoldBezelSprite()
+        {
+            const int s = 256;
+            var tex = new Texture2D(s, s, TextureFormat.RGBA32, false) { filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp };
+            float half = (s - 1) * 0.5f;
+            float rOuter = half - 5f;
+            float rInner = half - 13f;
+            const float invSqrt2 = 0.70710678f;
+
+            for (int y = 0; y < s; y++)
+            {
+                for (int x = 0; x < s; x++)
+                {
+                    float ax = Mathf.Abs(x - half);
+                    float ay = Mathf.Abs(y - half);
+                    // Regular octagon SDF distance (inradius = r)
+                    float octDist = Mathf.Max(Mathf.Max(ax, ay), (ax + ay) * invSqrt2);
+
+                    Color c = Color.clear;
+
+                    // Outer crisp 2px champagne-gold hairline
+                    float dOut = Mathf.Abs(octDist - rOuter);
+                    if (dOut <= 2.4f)
+                    {
+                        float a = Mathf.Clamp01(1f - dOut / 2.2f) * 0.90f;
+                        c = new Color(0.93f, 0.83f, 0.60f, a);
+                    }
+
+                    // Inner whisper-thin 1.2px secondary gold hairline
+                    float dIn = Mathf.Abs(octDist - rInner);
+                    if (dIn <= 1.6f)
+                    {
+                        float a = Mathf.Clamp01(1f - dIn / 1.5f) * 0.42f;
+                        if (a > c.a) c = new Color(0.92f, 0.82f, 0.58f, a);
+                    }
+
+                    // Delicate cardinal diamond anchor pins (South, West, East; North has "北" label)
+                    float dSouth = Mathf.Abs(x - half) + Mathf.Abs(y - (half - rOuter));
+                    float dWest  = Mathf.Abs(x - (half - rOuter)) + Mathf.Abs(y - half);
+                    float dEast  = Mathf.Abs(x - (half + rOuter)) + Mathf.Abs(y - half);
+                    float dPin = Mathf.Min(dSouth, Mathf.Min(dWest, dEast));
+                    if (dPin <= 6.2f)
+                    {
+                        float a = Mathf.Clamp01((6.2f - dPin) / 1.8f) * 0.94f;
+                        c = new Color(0.98f, 0.91f, 0.70f, Mathf.Max(c.a, a));
+                    }
+
+                    tex.SetPixel(x, y, c);
+                }
+            }
+            tex.Apply();
+            return Sprite.Create(tex, new Rect(0, 0, s, s), new Vector2(0.5f, 0.5f), 100f);
+        }
+
+        private static Sprite CreateJoystickRingSprite()
+        {
+            const int s = 192;
+            var tex = new Texture2D(s, s, TextureFormat.RGBA32, false) { filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp };
+            float half = (s - 1) * 0.5f;
+            float rOuter = half - 6f;
+            float rInner = half - 14f;
+            for (int y = 0; y < s; y++)
+            {
+                for (int x = 0; x < s; x++)
+                {
+                    float dx = x - half;
+                    float dy = y - half;
+                    float r = Mathf.Sqrt(dx * dx + dy * dy);
+                    Color c = Color.clear;
+                    if (r < rOuter)
+                    {
+                        // Soft obsidian radial tint inside ring
+                        float fillA = Mathf.Lerp(0.28f, 0.14f, r / rOuter);
+                        c = new Color(0.03f, 0.045f, 0.08f, fillA);
+                    }
+                    float dOut = Mathf.Abs(r - rOuter);
+                    if (dOut <= 2.2f)
+                    {
+                        float a = Mathf.Clamp01(1f - dOut / 2.0f) * 0.76f;
+                        c = Color.Lerp(c, new Color(0.94f, 0.83f, 0.58f, 1f), a);
+                        c.a = Mathf.Max(c.a, a);
+                    }
+                    float dIn = Mathf.Abs(r - rInner);
+                    if (dIn <= 1.4f)
+                    {
+                        float a = Mathf.Clamp01(1f - dIn / 1.3f) * 0.28f;
+                        c = Color.Lerp(c, new Color(0.94f, 0.83f, 0.58f, 1f), a);
+                        c.a = Mathf.Max(c.a, a);
+                    }
+                    // 4 tiny cardinal ticks on outer ring
+                    float dN = Mathf.Abs(dx) + Mathf.Abs(dy - rOuter);
+                    float dS = Mathf.Abs(dx) + Mathf.Abs(dy + rOuter);
+                    float dW = Mathf.Abs(dx + rOuter) + Mathf.Abs(dy);
+                    float dE = Mathf.Abs(dx - rOuter) + Mathf.Abs(dy);
+                    float dTick = Mathf.Min(Mathf.Min(dN, dS), Mathf.Min(dW, dE));
+                    if (dTick <= 5f)
+                    {
+                        float a = Mathf.Clamp01((5f - dTick) / 1.6f) * 0.86f;
+                        c = new Color(0.98f, 0.90f, 0.68f, Mathf.Max(c.a, a));
+                    }
+                    tex.SetPixel(x, y, c);
+                }
+            }
+            tex.Apply();
+            return Sprite.Create(tex, new Rect(0, 0, s, s), new Vector2(0.5f, 0.5f), 100f);
+        }
+
+        private static Sprite CreateJoystickKnobSprite()
+        {
+            const int s = 96;
+            var tex = new Texture2D(s, s, TextureFormat.RGBA32, false) { filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp };
+            float half = (s - 1) * 0.5f;
+            float rOuter = half - 4f;
+            for (int y = 0; y < s; y++)
+            {
+                for (int x = 0; x < s; x++)
+                {
+                    float dx = x - half;
+                    float dy = y - half;
+                    float r = Mathf.Sqrt(dx * dx + dy * dy);
+                    Color c = Color.clear;
+                    if (r <= rOuter)
+                    {
+                        float core = Mathf.Clamp01(1f - r / rOuter);
+                        c = new Color(0.92f, 0.80f, 0.52f, 0.24f + core * 0.28f);
+                    }
+                    float dRim = Mathf.Abs(r - rOuter);
+                    if (dRim <= 2.4f)
+                    {
+                        float a = Mathf.Clamp01(1f - dRim / 2.2f) * 0.92f;
+                        c = new Color(0.98f, 0.90f, 0.68f, Mathf.Max(c.a, a));
+                    }
+                    float manh = Mathf.Abs(dx) + Mathf.Abs(dy);
+                    if (manh <= 8.5f)
+                    {
+                        float a = Mathf.Clamp01((8.5f - manh) / 2.0f) * 0.95f;
+                        c = new Color(1f, 0.97f, 0.86f, Mathf.Max(c.a, a));
+                    }
+                    tex.SetPixel(x, y, c);
+                }
+            }
+            tex.Apply();
+            return Sprite.Create(tex, new Rect(0, 0, s, s), new Vector2(0.5f, 0.5f), 100f);
+        }
+
+        private static Sprite CreateSoftGoldDustSprite()
+        {
+            const int s = 32;
+            var tex = new Texture2D(s, s, TextureFormat.RGBA32, false) { filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp };
+            float half = (s - 1) * 0.5f;
+            for (int y = 0; y < s; y++)
+            {
+                for (int x = 0; x < s; x++)
+                {
+                    float r = Mathf.Sqrt((x - half) * (x - half) + (y - half) * (y - half)) / half;
+                    float a = r >= 1f ? 0f : Mathf.Pow(1f - r, 2.2f);
+                    tex.SetPixel(x, y, new Color(1f, 0.93f, 0.72f, a));
                 }
             }
             tex.Apply();

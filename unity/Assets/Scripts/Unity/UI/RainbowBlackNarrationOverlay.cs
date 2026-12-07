@@ -8,8 +8,8 @@ using UnityEngine.UI;
 namespace RainbowEngine.Unity.UI
 {
     /// <summary>
-    /// Full-screen cinema black narration overlay for ScriptYieldKind.BlackNarration (e.g. SC100..SC104 opening).
-    /// Supports typewriter reveal, click/Space/A advance, and optional Skip Cutscene button.
+    /// Full-screen cinema dark-ink narration overlay for ScriptYieldKind.BlackNarration (e.g. SC100..SC104 opening).
+    /// Issue #63: Upgraded to LXGWNeoZhiSong editorial typography, subtle gold framing hairlines, and borderless Skip prompt.
     /// </summary>
     public sealed class RainbowBlackNarrationOverlay : MonoBehaviour
     {
@@ -33,7 +33,8 @@ namespace RainbowEngine.Unity.UI
 
         public void Initialize(Transform parentCanvas, Font uiFont)
         {
-            _font = uiFont != null ? uiFont : JRPGUiArt.GameFont;
+            var editorial = JRPGUiArt.EditorialFont;
+            _font = editorial != null ? editorial : (uiFont != null ? uiFont : JRPGUiArt.GameFont);
             BuildUi(parentCanvas);
         }
 
@@ -96,6 +97,18 @@ namespace RainbowEngine.Unity.UI
             {
                 HD2DAudioManager.Instance?.PlayDialogBlip();
                 OnAdvanceRequested?.Invoke();
+                return;
+            }
+
+            if (_skipBtnGo != null && _skipBtnGo.activeSelf)
+            {
+                bool skipPress = (kb != null && kb.escapeKey.wasPressedThisFrame)
+                    || (pad != null && pad.startButton.wasPressedThisFrame);
+                if (skipPress)
+                {
+                    HD2DAudioManager.Instance?.PlayUiConfirm();
+                    OnSkipCutsceneRequested?.Invoke();
+                }
             }
         }
 
@@ -110,7 +123,7 @@ namespace RainbowEngine.Unity.UI
             rt.offsetMax = Vector2.zero;
 
             var bg = _root.AddComponent<Image>();
-            bg.color = new Color(0.01f, 0.015f, 0.04f, 1.0f);
+            bg.color = new Color(0.018f, 0.022f, 0.038f, 1.0f);
             var clickBtn = _root.AddComponent<Button>();
             clickBtn.transition = Selectable.Transition.None;
             clickBtn.onClick.AddListener(() =>
@@ -119,68 +132,114 @@ namespace RainbowEngine.Unity.UI
                 OnAdvanceRequested?.Invoke();
             });
 
+            var safeGo = new GameObject("NarrationSafeRoot");
+            safeGo.transform.SetParent(_root.transform, false);
+            var safeRt = safeGo.AddComponent<RectTransform>();
+            safeRt.anchorMin = Vector2.zero;
+            safeRt.anchorMax = Vector2.one;
+            safeRt.offsetMin = Vector2.zero;
+            safeRt.offsetMax = Vector2.zero;
+            safeGo.AddComponent<HD2DSafeAreaFitter>();
+
+            // Delicate top & bottom editorial champagne-gold hairlines framing the narration prose
+            var topRule = new GameObject("NarrationTopRule").AddComponent<Image>();
+            topRule.transform.SetParent(safeGo.transform, false);
+            topRule.sprite = JRPGUiArt.BattleHairlineCenter;
+            topRule.color = new Color(1f, 1f, 1f, 0.34f);
+            topRule.raycastTarget = false;
+            var trRt = topRule.rectTransform;
+            trRt.anchorMin = new Vector2(0.5f, 0.69f);
+            trRt.anchorMax = new Vector2(0.5f, 0.69f);
+            trRt.sizeDelta = new Vector2(560f, 1.4f);
+
+            var botRule = new GameObject("NarrationBotRule").AddComponent<Image>();
+            botRule.transform.SetParent(safeGo.transform, false);
+            botRule.sprite = JRPGUiArt.BattleHairlineCenter;
+            botRule.color = new Color(1f, 1f, 1f, 0.34f);
+            botRule.raycastTarget = false;
+            var brRt = botRule.rectTransform;
+            brRt.anchorMin = new Vector2(0.5f, 0.35f);
+            brRt.anchorMax = new Vector2(0.5f, 0.35f);
+            brRt.sizeDelta = new Vector2(560f, 1.4f);
+
             var txtGo = new GameObject("NarrationText");
-            txtGo.transform.SetParent(_root.transform, false);
+            txtGo.transform.SetParent(safeGo.transform, false);
             var tRt = txtGo.AddComponent<RectTransform>();
             tRt.anchorMin = new Vector2(0.5f, 0.52f);
             tRt.anchorMax = new Vector2(0.5f, 0.52f);
             tRt.pivot = new Vector2(0.5f, 0.5f);
-            tRt.sizeDelta = new Vector2(1380, 320);
+            tRt.sizeDelta = new Vector2(1320, 320);
             _bodyText = txtGo.AddComponent<Text>();
             _bodyText.font = _font;
-            _bodyText.fontSize = 40;
-            _bodyText.fontStyle = FontStyle.Bold;
-            _bodyText.color = new Color(0.98f, 0.95f, 0.84f);
+            _bodyText.fontSize = 38;
+            _bodyText.fontStyle = FontStyle.Normal;
+            _bodyText.color = new Color(0.98f, 0.96f, 0.90f, 1f);
             _bodyText.alignment = TextAnchor.MiddleCenter;
-            _bodyText.lineSpacing = 1.4f;
+            _bodyText.lineSpacing = 1.55f;
             _bodyText.raycastTarget = false;
+            var bodySh = txtGo.AddComponent<Shadow>();
+            bodySh.effectColor = new Color(0f, 0f, 0f, 0.85f);
+            bodySh.effectDistance = new Vector2(1.5f, -2.0f);
 
             var hintGo = new GameObject("NarrationHint");
-            hintGo.transform.SetParent(_root.transform, false);
+            hintGo.transform.SetParent(safeGo.transform, false);
             var hRt = hintGo.AddComponent<RectTransform>();
-            hRt.anchorMin = new Vector2(0.5f, 0.08f);
-            hRt.anchorMax = new Vector2(0.5f, 0.08f);
+            hRt.anchorMin = new Vector2(0.5f, 0.09f);
+            hRt.anchorMax = new Vector2(0.5f, 0.09f);
             hRt.pivot = new Vector2(0.5f, 0.5f);
-            hRt.sizeDelta = new Vector2(600, 40);
+            hRt.sizeDelta = new Vector2(520, 36);
             _hintText = hintGo.AddComponent<Text>();
             _hintText.font = _font;
-            _hintText.fontSize = 21;
-            _hintText.color = new Color(0.75f, 0.82f, 0.95f, 0.85f);
+            _hintText.fontSize = 16;
+            _hintText.color = new Color(0.92f, 0.84f, 0.64f, 0.78f);
             _hintText.alignment = TextAnchor.MiddleCenter;
-            _hintText.text = "点击画面 / Space / A 继续 ▶";
+            _hintText.text = "◆   点击画面或按空格继续";
             _hintText.raycastTarget = false;
 
-            // Optional Skip Cutscene button (top-right)
+            // Borderless top-right Skip Cutscene editorial link (ZERO blue box!)
             _skipBtnGo = new GameObject("BtnSkipCutscene");
-            _skipBtnGo.transform.SetParent(_root.transform, false);
+            _skipBtnGo.transform.SetParent(safeGo.transform, false);
             var sRt = _skipBtnGo.AddComponent<RectTransform>();
             sRt.anchorMin = new Vector2(1, 1);
             sRt.anchorMax = new Vector2(1, 1);
             sRt.pivot = new Vector2(1, 1);
-            sRt.anchoredPosition = new Vector2(-32, -28);
-            sRt.sizeDelta = new Vector2(210, 48);
-            var sImg = _skipBtnGo.AddComponent<Image>();
-            if (JRPGUiArt.ButtonFrame != null) { sImg.sprite = JRPGUiArt.ButtonFrame; sImg.type = Image.Type.Sliced; }
-            sImg.color = new Color(0.24f, 0.28f, 0.48f, 0.92f);
+            sRt.anchoredPosition = new Vector2(-76, -34);
+            sRt.sizeDelta = new Vector2(196, 42);
+            var sHit = _skipBtnGo.AddComponent<Image>();
+            sHit.color = new Color(0f, 0f, 0f, 0.004f);
             var sBtn = _skipBtnGo.AddComponent<Button>();
+            sBtn.transition = Selectable.Transition.None;
             sBtn.onClick.AddListener(() =>
             {
                 HD2DAudioManager.Instance?.PlayUiConfirm();
                 OnSkipCutsceneRequested?.Invoke();
             });
+
             var sLblGo = new GameObject("Lbl");
             sLblGo.transform.SetParent(_skipBtnGo.transform, false);
             var slRt = sLblGo.AddComponent<RectTransform>();
-            slRt.anchorMin = Vector2.zero; slRt.anchorMax = Vector2.one;
-            slRt.offsetMin = Vector2.zero; slRt.offsetMax = Vector2.zero;
+            slRt.anchorMin = Vector2.zero;
+            slRt.anchorMax = Vector2.one;
+            slRt.offsetMin = new Vector2(0, 8);
+            slRt.offsetMax = Vector2.zero;
             var sTxt = sLblGo.AddComponent<Text>();
             sTxt.font = _font;
-            sTxt.fontSize = 20;
-            sTxt.fontStyle = FontStyle.Bold;
-            sTxt.color = Color.white;
-            sTxt.alignment = TextAnchor.MiddleCenter;
-            sTxt.text = "跳过开场动画 ⏭";
+            sTxt.fontSize = 17;
+            sTxt.color = new Color(0.95f, 0.87f, 0.66f, 0.90f);
+            sTxt.alignment = TextAnchor.MiddleRight;
+            sTxt.text = "跳过开场剧情  [Esc]";
             sTxt.raycastTarget = false;
+
+            var sRule = new GameObject("SkipRule").AddComponent<Image>();
+            sRule.transform.SetParent(_skipBtnGo.transform, false);
+            sRule.sprite = JRPGUiArt.BattleHairlineFadeLeft;
+            sRule.color = new Color(1f, 1f, 1f, 0.72f);
+            sRule.raycastTarget = false;
+            var srRt = sRule.rectTransform;
+            srRt.anchorMin = new Vector2(0, 0);
+            srRt.anchorMax = new Vector2(1, 0);
+            srRt.offsetMin = new Vector2(24, 2);
+            srRt.offsetMax = new Vector2(0, 3.6f);
 
             _root.SetActive(false);
         }
