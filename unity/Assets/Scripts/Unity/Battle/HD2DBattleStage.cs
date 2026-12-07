@@ -902,8 +902,6 @@ namespace RainbowEngine.Unity.Battle
         private readonly List<AmbientButterflyEntry> _ambientButterflies = new();
         private readonly List<AmbientLightningEntry> _ambientLightnings = new();
         private Vector3 _arenaSunEuler = new Vector3(32f, -44f, 0f);
-        private bool _isCameraFocused;
-        private float _idleParallaxWeight = 1f;
 
         private void ClearAmbientMotion()
         {
@@ -1491,7 +1489,6 @@ namespace RainbowEngine.Unity.Battle
 
         public void FocusCameraOnAction(Vector3 attackerPos, Vector3 targetPos, bool isCrit)
         {
-            _isCameraFocused = true;
             _camDesiredPos = _defaultCamPos;
             _camDesiredLook = _defaultCamLook;
             _camDesiredFov = isCrit ? _critFov : _skillFov;
@@ -1502,7 +1499,6 @@ namespace RainbowEngine.Unity.Battle
         /// </summary>
         public void FocusCameraOnUltimate(Vector3 focusWorldPos)
         {
-            _isCameraFocused = true;
             Vector3 bias = new Vector3(Mathf.Clamp((focusWorldPos.x - StageOrigin.x) * 0.22f, -0.75f, 0.75f), 0.12f, 0f);
             _camDesiredPos = _defaultCamPos + new Vector3(bias.x * 0.65f, -0.18f, 0.72f);
             _camDesiredLook = _defaultCamLook + bias;
@@ -1519,7 +1515,6 @@ namespace RainbowEngine.Unity.Battle
 
         public void ResetCameraToWide()
         {
-            _isCameraFocused = false;
             _camDesiredPos = _defaultCamPos;
             _camDesiredLook = _defaultCamLook;
             _camDesiredFov = _defaultFov;
@@ -1634,19 +1629,9 @@ namespace RainbowEngine.Unity.Battle
                 p.Light.intensity = p.PeakIntensity * env;
             }
 
-            // Ultra-subtle cinema diorama idle parallax glide (activates 5-layer depth separation without ever feeling wobbly;
-            // smoothly suppressed to 0 during skill focus, ultimates, or hit shakes!)
-            float targetParallax = (_isCameraFocused || _shakeTimer > 0.001f || _dimTarget > 0.05f) ? 0f : 1f;
-            _idleParallaxWeight = Mathf.Lerp(_idleParallaxWeight, targetParallax, 1f - Mathf.Exp(-3.5f * dt));
-            float tIdle = Time.time;
-            Vector3 parallaxDrift = new Vector3(
-                Mathf.Sin(tIdle * 0.42f) * 0.11f,
-                Mathf.Sin(tIdle * 0.66f + 1.1f) * 0.032f,
-                0f) * _idleParallaxWeight;
-            Vector3 finalCamPos = _camBasePos + parallaxDrift;
-
+            // 100% rock-steady idle camera (ZERO sinusoidal swaying or bobbing; parallax only during deliberate skill/ultimate pushes!)
             // Compute clean base orientation BEFORE adding transient micro-shake (shake NEVER mutates base pose or twists rotation!)
-            Quaternion baseRot = Quaternion.LookRotation((_camBaseLook - finalCamPos).normalized, Vector3.up);
+            Quaternion baseRot = Quaternion.LookRotation((_camBaseLook - _camBasePos).normalized, Vector3.up);
 
             Vector3 shakeOffset = Vector3.zero;
             if (_shakeTimer > 0f)
@@ -1662,7 +1647,7 @@ namespace RainbowEngine.Unity.Battle
                 if (_shakeTimer <= 0f) _shakeIntensity = 0f;
             }
 
-            _mainCam.transform.position = finalCamPos + shakeOffset;
+            _mainCam.transform.position = _camBasePos + shakeOffset;
             _mainCam.transform.rotation = baseRot;
 
             float pulse = 1f + Mathf.Sin(Time.time * 4.5f) * 0.06f;
