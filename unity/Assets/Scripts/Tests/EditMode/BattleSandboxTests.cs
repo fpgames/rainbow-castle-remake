@@ -1,0 +1,108 @@
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using NUnit.Framework;
+using RainbowEngine.Core.Database;
+using RainbowEngine.Unity.Battle;
+using UnityEngine;
+
+namespace RainbowEngine.Core.Tests
+{
+    public sealed class BattleSandboxTests
+    {
+        private ContentDatabase _db;
+        private string _streamingPackDir;
+
+        [OneTimeSetUp]
+        public void Setup()
+        {
+            _streamingPackDir = Path.Combine(Application.streamingAssetsPath, "ContentPacks", "rc1");
+            _db = ContentDatabase.LoadFromDirectory(_streamingPackDir);
+        }
+
+        [Test]
+        public void BattleSandboxPresets_LoadCleanly_CoverAllArenasAndValidEntities()
+        {
+            string streamingPath = Path.Combine(_streamingPackDir, "battle_sandbox_presets.json");
+            Assert.IsTrue(File.Exists(streamingPath), "StreamingAssets battle_sandbox_presets.json must exist.");
+
+            string repoPath = Path.GetFullPath(Path.Combine(Application.dataPath, "..", "..", "content", "rc1", "battle_sandbox_presets.json"));
+            Assert.IsTrue(File.Exists(repoPath), "content/rc1/battle_sandbox_presets.json must exist.");
+            Assert.AreEqual(File.ReadAllText(repoPath), File.ReadAllText(streamingPath), "content/rc1 and StreamingAssets preset catalogs must stay byte-identical.");
+
+            var catalog = HD2DBattleSandboxBootstrap.LoadPresetsFromFile(streamingPath);
+            Assert.IsNotNull(catalog);
+            Assert.IsNotNull(catalog.Presets);
+            Assert.GreaterOrEqual(catalog.Presets.Count, 15, "Expected curated preset catalog covering arenas, bosses, formations, and QA.");
+
+            var validBgIds = new HashSet<int>(_db.BattleConfig.Arenas.Select(a => a.Id));
+            var coveredBgIds = new HashSet<int>();
+            var uniqueIds = new HashSet<string>();
+
+            foreach (var p in catalog.Presets)
+            {
+                Assert.IsNotEmpty(p.Id);
+                Assert.IsTrue(uniqueIds.Add(p.Id), $"Duplicate preset ID '{p.Id}'.");
+                Assert.IsNotEmpty(p.Label, $"Preset '{p.Id}' must have a display label.");
+                Assert.IsTrue(validBgIds.Contains(p.BgId), $"Preset '{p.Id}' references unknown arena bgId {p.BgId}.");
+                coveredBgIds.Add(p.BgId);
+
+                Assert.IsNotNull(p.HeroIds);
+                Assert.That(p.HeroIds.Count, Is.InRange(1, 4), $"Preset '{p.Id}' must have 1..4 heroes.");
+                foreach (int hid in p.HeroIds)
+                {
+                    var hDef = _db.GetActor(hid);
+                    Assert.IsNotNull(hDef, $"Preset '{p.Id}' references missing hero #{hid}.");
+                    Assert.IsTrue(hDef.IsPlayable, $"Preset '{p.Id}' hero #{hid} ({hDef.Name}) is not playable.");
+                }
+
+                Assert.IsNotNull(p.EnemyIds);
+                Assert.That(p.EnemyIds.Count, Is.InRange(1, 5), $"Preset '{p.Id}' must have 1..5 enemies.");
+                foreach (int eid in p.EnemyIds)
+                {
+                    var eDef = _db.GetActor(eid);
+                    Assert.IsNotNull(eDef, $"Preset '{p.Id}' references missing enemy #{eid}.");
+                    Assert.IsFalse(eDef.IsPlayable, $"Preset '{p.Id}' enemy #{eid} ({eDef.Name}) cannot be playable.");
+                }
+
+                Assert.That(p.HeroLevel, Is.InRange(1, _db.Rules.MaxLevel));
+                if (p.FallenHeroIndices != null)
+                {
+                    foreach (int fi in p.FallenHeroIndices)
+                        Assert.That(fi, Is.InRange(0, p.HeroIds.Count - 1), $"Preset '{p.Id}' fallenHeroIndex {fi} out of range.");
+                }
+                if (p.ExtraHeroSkills != null)
+                {
+                    foreach (var kv in p.ExtraHeroSkills)
+                    {
+                        Assert.IsTrue(int.TryParse(kv.Key, out int idx) && idx >= 0 && idx < p.HeroIds.Count, $"Preset '{p.Id}' extraHeroSkills key '{kv.Key}' out of range.");
+                        foreach (int sid in kv.Value)
+                            Assert.IsNotNull(_db.GetItem(sid), $"Preset '{p.Id}' extra skill #{sid} missing from items.json.");
+                    }
+                }
+            }
+
+            Assert.IsTrue(uniqueIds.Contains(catalog.DefaultPresetId), $"DefaultPresetId '{catalog.DefaultPresetId}' not found in presets.");
+            foreach (int bg in validBgIds)
+                Assert.IsTrue(coveredBgIds.Contains(bg), $"Arena bgId={bg} has no preset coverage in battle_sandbox_presets.json.");
+        }
+
+        [Test]
+        public void BattleSandboxSceneAsset_ExistsAndContainsBootstrap()
+        {
+            string scenePath = Path.Combine(Application.dataPath, "Scenes", "BattleSandbox.unity");
+            Assert.IsTrue(File.Exists(scenePath), "Assets/Scenes/BattleSandbox.unity must exist.");
+            string yaml = File.ReadAllText(scenePath);
+            Assert.IsTrue(yaml.Contains("BattleSandboxBootstrap"), "BattleSandbox.unity must contain BattleSandboxBootstrap GameObject.");
+        }
+
+        [Test]
+        public void BattleSandboxService_ListCatalog_ReturnsStructuredPresetsAndActors()
+        {
+            var res = HD2DBattleSandboxService.ListCatalog("rc1");
+            Assert.IsTrue((bool)res["ok"]);
+            Assert.GreaterOrEqual((int)res["presetCount"], 15);
+            Assert.GreaterOrEqual((int)res["enemyCount"], 60);
+        }
+    }
+}
