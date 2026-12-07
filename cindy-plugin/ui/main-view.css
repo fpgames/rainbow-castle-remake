@@ -101,9 +101,9 @@ html, body {
 }
 
 .rc-brand-emblem img {
-  width: 38px;
-  height: 38px;
-  object-fit: contain;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
 }
 
 .rc-title-row {
@@ -1857,8 +1857,8 @@ html, body {
     height: 36px;
   }
   .rc-brand-emblem img {
-    width: 30px;
-    height: 30px;
+    width: 100%;
+    height: 100%;
   }
   .rc-title-row h1 {
     font-size: 1.08rem;
