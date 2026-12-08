@@ -1536,10 +1536,11 @@ namespace RainbowEngine.Unity.UI
             int idleCol = walk.IdleCol;
             float uW = 1f / cols;
             float vH = 1f / rows;
-            float uX = idleCol * uW;
+            float uPad = (cols == 16 && rows == 4) ? (uW * 0.19f) : 0f;
+            float uX = idleCol * uW + uPad;
             float vY = 1f - (rowFromTop + 1) * vH;
             target.texture = tex;
-            target.uvRect = new Rect(uX, vY, uW, vH);
+            target.uvRect = new Rect(uX, vY, uW - uPad * 2f, vH);
             target.color = Color.white;
         }
 

@@ -16,8 +16,10 @@ namespace RainbowEngine.Unity.HD2D
         public int Direction = 2; // 0=Up, 1=Right, 2=Down, 3=Left (mapped to sheet rows)
         public bool IsWalking;
         public float WalkFrameRate = 6f;
+        public float Hero16WalkFrameRate = 7.8f; // ~128ms/frame calm normal RPG stroll across 8 walk frames
         public bool EnableIdleAnim = true;
-        public float OverworldIdleRate = 1f / 1.2f; // 1.2s per idle frame = 2.4s full breath cycle
+        public float OverworldIdleRate = 1f / 1.2f; // 1.2s per idle frame = 2.4s full breath cycle (4x4 sheets)
+        public float Hero16IdleFrameRate = 7.2f; // ~138ms/frame smooth belt-line breath + continuous 8f cape wave
         public bool BattleIdleAnim;
         public float IdleFrameRate = 1.25f;
         public float IdlePhaseOffset;
@@ -326,7 +328,8 @@ namespace RainbowEngine.Unity.HD2D
                 }
                 else
                 {
-                    _animTimer += Time.deltaTime * WalkFrameRate;
+                    float rate = (_cols == 16 && _rows == 4) ? Mathf.Max(0.5f, Hero16WalkFrameRate) : WalkFrameRate;
+                    _animTimer += Time.deltaTime * rate;
                 }
                 int step = Mathf.FloorToInt(_animTimer);
                 int f = ResolveWalkCol(step, _cols, _rows);
@@ -339,8 +342,9 @@ namespace RainbowEngine.Unity.HD2D
             else if (Application.isPlaying && BattleIdleAnim && _cols > 1)
             {
                 _wasWalking = false;
-                // Battle-ready idle cadence: 4x4 HD uses dedicated IdleA/IdleB breathing; 3x4 Retro cycles through Col 1
-                float beat = Time.time * Mathf.Max(0.1f, IdleFrameRate) + EffectiveIdlePhase;
+                // Battle-ready idle cadence: 16x4 HD uses 8f breath+cape wave; 4x4 HD uses IdleA/IdleB; 3x4 Retro cycles Col 1
+                float rate = (_cols == 16 && _rows == 4) ? Mathf.Max(0.5f, Hero16IdleFrameRate) : Mathf.Max(0.1f, IdleFrameRate);
+                float beat = Time.time * rate + EffectiveIdlePhase;
                 int step = Mathf.FloorToInt(beat);
                 int f = ResolveBattleIdleCol(step, _cols, _rows);
                 if (f != _currentFrame)
@@ -349,12 +353,22 @@ namespace RainbowEngine.Unity.HD2D
                     ApplyFrame(_currentFrame, MapDirToRow(Direction));
                 }
             }
-            else if (Application.isPlaying && !IsWalking && EnableIdleAnim && _cols == 4 && _rows == 4)
+            else if (Application.isPlaying && !IsWalking && EnableIdleAnim && (_cols == 16 || _cols == 4) && _rows == 4)
             {
                 _wasWalking = false;
-                // Calm overworld HD-2D breathing idle (Col 0 IdleA <-> Col 1 IdleB, 1.2s/frame = 2.4s cycle, feet planted)
-                float beat = Time.time * Mathf.Max(0.1f, OverworldIdleRate) + EffectiveIdlePhase;
-                int f = ((Mathf.FloorToInt(beat) % 2) + 2) % 2;
+                int f;
+                if (_cols == 16)
+                {
+                    // High-craft 16x4 hero idle: Col 0..7 smooth calm breathing + continuous flowing cape wave
+                    float beat = Time.time * Mathf.Max(0.5f, Hero16IdleFrameRate) + EffectiveIdlePhase;
+                    f = ((Mathf.FloorToInt(beat) % 8) + 8) % 8;
+                }
+                else
+                {
+                    // Calm overworld HD-2D breathing idle (Col 0 IdleA <-> Col 1 IdleB, 1.2s/frame = 2.4s cycle, feet planted)
+                    float beat = Time.time * Mathf.Max(0.1f, OverworldIdleRate) + EffectiveIdlePhase;
+                    f = ((Mathf.FloorToInt(beat) % 2) + 2) % 2;
+                }
                 if (f != _currentFrame)
                 {
                     _currentFrame = f;
@@ -374,12 +388,17 @@ namespace RainbowEngine.Unity.HD2D
 
         /// <summary>
         /// Walk cycle column for step index:
+        /// - 16x4 HD Hero: [8..15] 8-frame calm normal walk cycle
         /// - 4x4 HD: [2=StrideA, 0=IdleA, 3=StrideB, 0=IdleA] (responsive first step + grounded pass-through)
         /// - 3x4 Retro: [0=StrideA, 1=Stand, 2=StrideB, 1=Stand]
         /// - 2x4 / other: [0, 1, ...]
         /// </summary>
         public static int ResolveWalkCol(int step, int cols, int rows)
         {
+            if (cols == 16 && rows == 4)
+            {
+                return 8 + (((step % 8) + 8) % 8);
+            }
             if (cols == 4 && rows == 4)
             {
                 int mod = ((step % 4) + 4) % 4;
@@ -395,11 +414,16 @@ namespace RainbowEngine.Unity.HD2D
 
         /// <summary>
         /// Battle idle column for beat index:
+        /// - 16x4 HD Hero: [0..7] 8-frame calm breathing + continuous cape wave
         /// - 4x4 HD: dedicated breathing frames [0=IdleA, 1=IdleB]
         /// - 3x4 Retro: [1=Stand, 0=StrideA, 1=Stand, 2=StrideB]
         /// </summary>
         public static int ResolveBattleIdleCol(int step, int cols, int rows)
         {
+            if (cols == 16 && rows == 4)
+            {
+                return ((step % 8) + 8) % 8;
+            }
             if (cols == 4 && rows == 4)
             {
                 return ((step % 2) + 2) % 2;
@@ -447,10 +471,10 @@ namespace RainbowEngine.Unity.HD2D
                 if (_tex != null)
                 {
                     _tex.filterMode = FilterMode.Point;
-                    if (!usedCustom && walk.IsHd && walk.Cols == 4 && walk.Rows == 4)
+                    if (!usedCustom && walk.IsHd && (walk.Cols == 16 || walk.Cols == 4) && walk.Rows == 4)
                     {
-                        // Unified 4x4 HD Idle+Walk sheet always takes precedence over legacy 2/3-col animType hints
-                        _cols = 4;
+                        // Unified 16x4 / 4x4 HD Idle+Walk sheets always take precedence over legacy 2/3-col animType hints
+                        _cols = walk.Cols;
                         _rows = 4;
                     }
                     else if (_overrideCols > 0 && _overrideRows > 0)
@@ -466,9 +490,20 @@ namespace RainbowEngine.Unity.HD2D
                     }
                     else
                     {
-                        // Frame layout follows the loaded sheet grid (4x4 HD, 3x4 / 2x4 Retro, or special sprite)
+                        // Frame layout follows the loaded sheet grid (16x4 / 4x4 HD, 3x4 / 2x4 Retro, or special sprite)
                         _cols = Mathf.Max(1, walk.Cols);
                         _rows = Mathf.Max(1, walk.Rows);
+                    }
+
+                    // Keep pixel aspect strictly 1:1 across 16x4 wide-cell HD hero sheets and F8 Retro toggles
+                    if (!usedCustom && _rows == 4 && (_cols == 16 || _cols == 4 || _cols == 3 || _cols == 2))
+                    {
+                        float expectedW = WorldHeight * Mathf.Clamp(FrameAspect, 0.35f, 2.2f);
+                        if (Mathf.Abs(WorldWidth - expectedW) > 0.01f)
+                        {
+                            WorldWidth = expectedW;
+                            UpdateQuadVertices();
+                        }
                     }
                 }
 
@@ -668,7 +703,8 @@ namespace RainbowEngine.Unity.HD2D
             }
 
             _contactShadowTf.gameObject.SetActive(true);
-            float sx = Mathf.Clamp(WorldWidth * 0.88f, 0.52f, 1.15f);
+            float bodyW = (_cols == 16 && _rows == 4) ? (WorldHeight * (16f / 24f)) : WorldWidth;
+            float sx = Mathf.Clamp(bodyW * 0.88f, 0.52f, 1.15f);
             float sz = sx * 0.56f;
             _contactShadowTf.localScale = new Vector3(sx, sz, 1f);
             UpdateContactShadowPose();
