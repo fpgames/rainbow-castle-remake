@@ -22,6 +22,9 @@ Shader "RainbowEngine/NeoPixelSpriteLit"
         _ImpactFlashAmt ("Combat Impact Flash Amount", Range(0, 1)) = 0.0
         [HDR] _ActionRimColor ("Combat Action Rim Aura Color", Color) = (1.0, 0.88, 0.45, 1)
         _ActionRimAmt ("Combat Action Rim Aura Strength", Range(0, 2.5)) = 0.0
+        [HDR] _TurnOutlineColor ("Active Turn Silhouette Outline Color", Color) = (1.22, 1.02, 0.52, 1)
+        _TurnOutlineAmt ("Active Turn Silhouette Outline Strength", Range(0, 1.5)) = 0.0
+        _TurnOutlineGrid ("Active Turn Sprite Grid (Cols, Rows)", Vector) = (16, 4, 0, 0)
         _ImpactShear ("Combat Impact Horizontal Shear", Range(-0.35, 0.35)) = 0.0
         _DesaturateAmt ("Combat Desaturation (KO/Status)", Range(0, 1)) = 0.0
         _OcclusionSilhouette ("Enable Occlusion Silhouette (0/1)", Float) = 0.0
@@ -114,6 +117,7 @@ Shader "RainbowEngine/NeoPixelSpriteLit"
 
             CBUFFER_START(UnityPerMaterial)
                 float4 _BaseMap_ST;
+                float4 _BaseMap_TexelSize;
                 half4  _BaseColor;
                 half   _SpriteAlbedoScale;
                 half   _HasNormalMap;
@@ -132,6 +136,9 @@ Shader "RainbowEngine/NeoPixelSpriteLit"
                 half   _ImpactFlashAmt;
                 half4  _ActionRimColor;
                 half   _ActionRimAmt;
+                half4  _TurnOutlineColor;
+                half   _TurnOutlineAmt;
+                float4 _TurnOutlineGrid;
                 half   _ImpactShear;
                 half   _DesaturateAmt;
                 half   _OcclusionSilhouette;
@@ -236,7 +243,47 @@ Shader "RainbowEngine/NeoPixelSpriteLit"
             {
                 half4 tex = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, IN.uv);
                 half alpha = tex.a * _BaseColor.a;
-                clip(alpha - _Cutoff);
+                if (alpha < _Cutoff)
+                {
+                    // Optional 4-connected pixel-crisp luminous active-turn silhouette outline (zero overhead when _TurnOutlineAmt == 0)
+                    if (_TurnOutlineAmt > 0.001h && IN.heightRatio > 0.045)
+                    {
+                        float2 grid = max(_TurnOutlineGrid.xy, float2(1.0, 1.0));
+                        float2 cellIdx = floor(IN.uv * grid);
+                        float2 px = _BaseMap_TexelSize.xy;
+                        float2 cellMin = cellIdx / grid + px * 0.25;
+                        float2 cellMax = (cellIdx + 1.0) / grid - px * 0.25;
+
+                        // 4-connected cardinal pixel neighbors for authentic crisp HD-2D pixel-art contour (no bulky diagonal corners!)
+                        half maxA = 0.0h;
+                        float2 offs[4] = {
+                            float2( px.x,  0.0 ), float2(-px.x,  0.0 ), float2( 0.0 ,  px.y), float2( 0.0 , -px.y)
+                        };
+                        UNITY_UNROLL
+                        for (int k = 0; k < 4; k++)
+                        {
+                            float2 suv = IN.uv + offs[k];
+                            if (suv.x >= cellMin.x && suv.x <= cellMax.x && suv.y >= cellMin.y && suv.y <= cellMax.y)
+                            {
+                                half na = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, suv).a * _BaseColor.a;
+                                maxA = max(maxA, na);
+                            }
+                        }
+                        if (maxA >= _Cutoff)
+                        {
+                            // Rich royal antique-gold base -> radiant champagne-ivory crown, grounded cleanly above boots
+                            half hNorm = saturate((half)IN.heightRatio);
+                            half3 botGold = _TurnOutlineColor.rgb * half3(0.76h, 0.62h, 0.34h);
+                            half3 topGold = _TurnOutlineColor.rgb * half3(1.12h, 1.08h, 0.94h);
+                            half shimmer = 0.92h + 0.08h * (half)sin(_Time.y * 3.2 + IN.heightRatio * 5.0);
+                            half bootMask = smoothstep(0.045h, 0.16h, hNorm);
+                            half3 outCol = lerp(botGold, topGold, smoothstep(0.18h, 0.92h, hNorm)) * (shimmer * saturate(_TurnOutlineAmt) * lerp(0.58h, 1.0h, bootMask));
+                            outCol = MixFog(outCol, IN.fogFactor);
+                            return half4(outCol, 1.0h);
+                        }
+                    }
+                    clip(-1.0);
+                }
 
                 // Base sprite albedo headroom keeps sprite midtones cleanly below
                 // the Bloom threshold so characters stay crisp while lit bevels glow naturally!
@@ -460,6 +507,7 @@ Shader "RainbowEngine/NeoPixelSpriteLit"
 
             CBUFFER_START(UnityPerMaterial)
                 float4 _BaseMap_ST;
+                float4 _BaseMap_TexelSize;
                 half4  _BaseColor;
                 half   _SpriteAlbedoScale;
                 half   _HasNormalMap;
@@ -478,6 +526,9 @@ Shader "RainbowEngine/NeoPixelSpriteLit"
                 half   _ImpactFlashAmt;
                 half4  _ActionRimColor;
                 half   _ActionRimAmt;
+                half4  _TurnOutlineColor;
+                half   _TurnOutlineAmt;
+                float4 _TurnOutlineGrid;
                 half   _ImpactShear;
                 half   _DesaturateAmt;
                 half   _OcclusionSilhouette;
@@ -550,6 +601,7 @@ Shader "RainbowEngine/NeoPixelSpriteLit"
 
             CBUFFER_START(UnityPerMaterial)
                 float4 _BaseMap_ST;
+                float4 _BaseMap_TexelSize;
                 half4  _BaseColor;
                 half   _SpriteAlbedoScale;
                 half   _HasNormalMap;
@@ -568,6 +620,9 @@ Shader "RainbowEngine/NeoPixelSpriteLit"
                 half   _ImpactFlashAmt;
                 half4  _ActionRimColor;
                 half   _ActionRimAmt;
+                half4  _TurnOutlineColor;
+                half   _TurnOutlineAmt;
+                float4 _TurnOutlineGrid;
                 half   _ImpactShear;
                 half   _DesaturateAmt;
                 half   _OcclusionSilhouette;
@@ -640,6 +695,7 @@ Shader "RainbowEngine/NeoPixelSpriteLit"
 
             CBUFFER_START(UnityPerMaterial)
                 float4 _BaseMap_ST;
+                float4 _BaseMap_TexelSize;
                 half4  _BaseColor;
                 half   _SpriteAlbedoScale;
                 half   _HasNormalMap;
@@ -658,6 +714,9 @@ Shader "RainbowEngine/NeoPixelSpriteLit"
                 half   _ImpactFlashAmt;
                 half4  _ActionRimColor;
                 half   _ActionRimAmt;
+                half4  _TurnOutlineColor;
+                half   _TurnOutlineAmt;
+                float4 _TurnOutlineGrid;
                 half   _ImpactShear;
                 half   _DesaturateAmt;
                 half   _OcclusionSilhouette;

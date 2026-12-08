@@ -50,6 +50,9 @@ namespace RainbowEngine.Unity.Battle
         private static readonly int ImpactFlashAmtId   = Shader.PropertyToID("_ImpactFlashAmt");
         private static readonly int ActionRimColorId   = Shader.PropertyToID("_ActionRimColor");
         private static readonly int ActionRimAmtId     = Shader.PropertyToID("_ActionRimAmt");
+        private static readonly int TurnOutlineColorId = Shader.PropertyToID("_TurnOutlineColor");
+        private static readonly int TurnOutlineAmtId   = Shader.PropertyToID("_TurnOutlineAmt");
+        private static readonly int TurnOutlineGridId  = Shader.PropertyToID("_TurnOutlineGrid");
         private static readonly int ImpactShearId      = Shader.PropertyToID("_ImpactShear");
         private static readonly int DesaturateAmtId    = Shader.PropertyToID("_DesaturateAmt");
 
@@ -375,6 +378,7 @@ namespace RainbowEngine.Unity.Battle
             if (_instanceMat == null) return;
             if (_instanceMat.HasProperty(ImpactFlashAmtId)) _instanceMat.SetFloat(ImpactFlashAmtId, 0f);
             if (_instanceMat.HasProperty(ActionRimAmtId)) _instanceMat.SetFloat(ActionRimAmtId, 0f);
+            if (_instanceMat.HasProperty(TurnOutlineAmtId)) _instanceMat.SetFloat(TurnOutlineAmtId, 0f);
             if (_instanceMat.HasProperty(ImpactShearId)) _instanceMat.SetFloat(ImpactShearId, 0f);
             _instanceMat.SetColor("_BaseColor", _baseColor);
             if (_heroSprite != null) _heroSprite.BillboardRollDegrees = 0f;
@@ -489,6 +493,7 @@ namespace RainbowEngine.Unity.Battle
                     _instanceMat.SetFloat(DesaturateAmtId, hasDedicatedKo ? 0.26f : 0f);
                 if (_instanceMat.HasProperty(ImpactFlashAmtId)) _instanceMat.SetFloat(ImpactFlashAmtId, 0f);
                 if (_instanceMat.HasProperty(ActionRimAmtId)) _instanceMat.SetFloat(ActionRimAmtId, 0f);
+                if (_instanceMat.HasProperty(TurnOutlineAmtId)) _instanceMat.SetFloat(TurnOutlineAmtId, 0f);
                 if (_instanceMat.HasProperty(ImpactShearId)) _instanceMat.SetFloat(ImpactShearId, 0f);
             }
 
@@ -560,10 +565,35 @@ namespace RainbowEngine.Unity.Battle
 
                 if (_instanceMat != null && !_isActing)
                 {
-                    if (_isLowHp)
+                    if (_isActiveTurn)
+                    {
+                        float turnPulse = 0.5f + 0.5f * Mathf.Sin(t * 3.2f + _idlePhase);
+                        _instanceMat.SetColor("_BaseColor", _isLowHp
+                            ? Color.Lerp(_baseColor, new Color(1.12f, 0.86f, 0.78f, 1f), turnPulse * 0.28f)
+                            : _baseColor);
+                        if (_instanceMat.HasProperty(TurnOutlineColorId))
+                            _instanceMat.SetColor(TurnOutlineColorId, new Color(1.24f, 1.04f, 0.54f, 1f));
+                        if (_instanceMat.HasProperty(TurnOutlineAmtId))
+                            _instanceMat.SetFloat(TurnOutlineAmtId, 1.0f);
+                        if (_instanceMat.HasProperty(TurnOutlineGridId))
+                        {
+                            float cols = _heroSprite != null ? Mathf.Max(1, _heroSprite.Cols) : 1f;
+                            float rows = _heroSprite != null ? Mathf.Max(1, _heroSprite.Rows) : 1f;
+                            _instanceMat.SetVector(TurnOutlineGridId, new Vector4(cols, rows, 0f, 0f));
+                        }
+                        if (_instanceMat.HasProperty(ActionRimColorId))
+                            _instanceMat.SetColor(ActionRimColorId, _isLowHp
+                                ? new Color(1.30f, 0.52f, 0.30f, 1f)
+                                : new Color(1.26f, 1.06f, 0.58f, 1f));
+                        if (_instanceMat.HasProperty(ActionRimAmtId))
+                            _instanceMat.SetFloat(ActionRimAmtId, 0.44f + turnPulse * 0.16f);
+                    }
+                    else if (_isLowHp)
                     {
                         float pulse = 0.5f + 0.5f * Mathf.Sin(t * 3.8f + _idlePhase);
                         _instanceMat.SetColor("_BaseColor", Color.Lerp(_baseColor, new Color(1.14f, 0.80f, 0.74f, 1f), pulse * 0.36f));
+                        if (_instanceMat.HasProperty(TurnOutlineAmtId))
+                            _instanceMat.SetFloat(TurnOutlineAmtId, 0f);
                         if (_instanceMat.HasProperty(ActionRimColorId))
                             _instanceMat.SetColor(ActionRimColorId, new Color(1.35f, 0.24f, 0.18f, 1f));
                         if (_instanceMat.HasProperty(ActionRimAmtId))
@@ -572,6 +602,8 @@ namespace RainbowEngine.Unity.Battle
                     else
                     {
                         _instanceMat.SetColor("_BaseColor", _baseColor);
+                        if (_instanceMat.HasProperty(TurnOutlineAmtId))
+                            _instanceMat.SetFloat(TurnOutlineAmtId, 0f);
                         if (_instanceMat.HasProperty(ActionRimAmtId))
                             _instanceMat.SetFloat(ActionRimAmtId, 0f);
                     }
@@ -2307,7 +2339,7 @@ namespace RainbowEngine.Unity.Battle
         {
             // Sleek luminous golden double-ring floor target aura (controlled HDR to avoid Bloom blob)
             _targetRing = CreateRuneRing("TargetMagicRing", parent, new Color(1.38f, 1.08f, 0.40f, 0.84f));
-            _activeHeroRing = CreateRuneRing("ActiveHeroMagicRing", parent, new Color(0.42f, 1.08f, 1.48f, 0.52f));
+            _activeHeroRing = CreateRuneRing("ActiveHeroMagicRing", parent, new Color(1.26f, 1.06f, 0.54f, 0.58f));
         }
 
         private static GameObject CreateRuneRing(string name, Transform parent, Color hdrColor)

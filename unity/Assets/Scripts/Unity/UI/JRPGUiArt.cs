@@ -39,6 +39,7 @@ namespace RainbowEngine.Unity.UI
         private static Font _editorialFont;
         private static Font _cinzelFont;
         private static Material _featheredBustMat;
+        private static Material _featheredBustActiveMat;
         private static Material _featheredBustDownMat;
         private static Sprite _panelFrame;
         private static Sprite _activeHeroFrame;
@@ -117,6 +118,8 @@ namespace RainbowEngine.Unity.UI
         private static Sprite _heroAuraGold;
         private static Sprite _heroAuraDanger;
         private static Sprite _heroAuraTarget;
+        private static Sprite _activeCardHighlight;
+        private static Sprite _heroLiftShadow;
         private static Sprite _keyMicroOutline;
         private static Sprite _wireDiamondGold;
         private static Sprite _wireDiamondTarget;
@@ -244,7 +247,34 @@ namespace RainbowEngine.Unity.UI
                 _featheredBustMat.SetFloat("_UvMaxY", 1.00f);
                 _featheredBustMat.SetFloat("_FadeFraction", 0.16f);
                 _featheredBustMat.SetFloat("_Desaturate", 0f);
+                _featheredBustMat.SetFloat("_OutlineStrength", 0f);
                 return _featheredBustMat;
+            }
+        }
+
+        /// <summary>
+        /// Active-turn cel bust portrait material with silky champagne-gold silhouette outline,
+        /// ethereal outer golden halo, and delicate warm inner rim kiss (FF / Octopath HD-2D style).
+        /// </summary>
+        public static Material FeatheredBustActiveMaterial
+        {
+            get
+            {
+                if (_featheredBustActiveMat != null) return _featheredBustActiveMat;
+                var sh = Resources.Load<Shader>("Shaders/RainbowUiFeatheredBust");
+                if (sh == null) sh = Shader.Find("UI/RainbowFeatheredBust");
+                if (sh == null) return null;
+                _featheredBustActiveMat = new Material(sh);
+                _featheredBustActiveMat.SetFloat("_UvMinY", 0.08f);
+                _featheredBustActiveMat.SetFloat("_UvMaxY", 1.00f);
+                _featheredBustActiveMat.SetFloat("_FadeFraction", 0.16f);
+                _featheredBustActiveMat.SetFloat("_Desaturate", 0f);
+                _featheredBustActiveMat.SetFloat("_OutlineStrength", 1.0f);
+                _featheredBustActiveMat.SetColor("_OutlineColorTop", new Color(1.00f, 0.96f, 0.78f, 1f));
+                _featheredBustActiveMat.SetColor("_OutlineColorBot", new Color(0.96f, 0.73f, 0.28f, 1f));
+                _featheredBustActiveMat.SetFloat("_OutlineRadius", 0.0125f);
+                _featheredBustActiveMat.SetFloat("_GlowRadius", 0.025f);
+                return _featheredBustActiveMat;
             }
         }
 
@@ -261,6 +291,7 @@ namespace RainbowEngine.Unity.UI
                 _featheredBustDownMat.SetFloat("_UvMaxY", 1.00f);
                 _featheredBustDownMat.SetFloat("_FadeFraction", 0.16f);
                 _featheredBustDownMat.SetFloat("_Desaturate", 0.92f);
+                _featheredBustDownMat.SetFloat("_OutlineStrength", 0f);
                 return _featheredBustDownMat;
             }
         }
@@ -348,6 +379,8 @@ namespace RainbowEngine.Unity.UI
         public static Sprite BattleHeroAuraGold => _heroAuraGold != null ? _heroAuraGold : (_heroAuraGold = CreateColoredRadialAuraSprite(new Color(0.96f, 0.82f, 0.48f, 0.23f)));
         public static Sprite BattleHeroAuraDanger => _heroAuraDanger != null ? _heroAuraDanger : (_heroAuraDanger = CreateColoredRadialAuraSprite(new Color(0.92f, 0.28f, 0.27f, 0.24f)));
         public static Sprite BattleHeroAuraTarget => _heroAuraTarget != null ? _heroAuraTarget : (_heroAuraTarget = CreateColoredRadialAuraSprite(new Color(0.32f, 0.92f, 0.76f, 0.26f)));
+        public static Sprite BattleActiveCardHighlight => _activeCardHighlight != null ? _activeCardHighlight : (_activeCardHighlight = CreateActiveCardHighlightSprite());
+        public static Sprite BattleHeroLiftShadow => _heroLiftShadow != null ? _heroLiftShadow : (_heroLiftShadow = CreateHeroLiftShadowSprite());
         public static Sprite BattleKeyMicroOutline => _keyMicroOutline != null ? _keyMicroOutline : (_keyMicroOutline = CreateHairlineMicroBoxSprite());
         public static Sprite BattleWireDiamondGold => _wireDiamondGold != null ? _wireDiamondGold : (_wireDiamondGold = CreateWireDiamondFrame(new Color(0.96f, 0.85f, 0.58f, 1f), new Color(0.96f, 0.82f, 0.50f, 0.45f), 2.4f, true));
         public static Sprite BattleWireDiamondTarget => _wireDiamondTarget != null ? _wireDiamondTarget : (_wireDiamondTarget = CreateWireDiamondFrame(new Color(0.95f, 0.44f, 0.39f, 1f), new Color(0.94f, 0.36f, 0.32f, 0.52f), 2.4f, false));
@@ -1566,6 +1599,68 @@ namespace RainbowEngine.Unity.UI
                 }
                 Color c = new Color(0.018f, 0.026f, 0.044f, a);
                 for (int x = 0; x < w; x++) tex.SetPixel(x, y, c);
+            }
+            tex.Apply();
+            return Sprite.Create(tex, new Rect(0, 0, w, h), new Vector2(0.5f, 0.5f), 100f);
+        }
+
+        /// <summary>
+        /// FF / Octopath HD-2D borderless illuminated active hero card pedestal wash:
+        /// smoothly feathered left/right (zero hard rectangular side walls), luminous warm champagne-gold
+        /// sheen concentrated along the top and bottom edges while keeping a deep warm-obsidian interior
+        /// so adjacent Cinzel HP/MP typography stays razor-crisp.
+        /// </summary>
+        private static Sprite CreateActiveCardHighlightSprite()
+        {
+            const int w = 128;
+            const int h = 128;
+            var tex = new Texture2D(w, h, TextureFormat.RGBA32, false) { filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp };
+            for (int y = 0; y < h; y++)
+            {
+                float ny = (float)y / (h - 1); // 0=bottom, 1=top
+                float bottomGlow = Mathf.Pow(1f - Mathf.Clamp01(ny / 0.34f), 1.8f);
+                float topGlow = Mathf.Pow(Mathf.Clamp01((ny - 0.68f) / 0.32f), 1.8f);
+                float edgeGlow = Mathf.Clamp01(bottomGlow * 0.95f + topGlow * 0.78f);
+
+                // Warm velvet obsidian center transitioning into rich luminous champagne-gold edge wash
+                Color coreCol = new Color(0.085f, 0.070f, 0.045f, 0.68f);
+                Color goldCol = new Color(0.96f, 0.80f, 0.42f, 0.38f);
+                float r = Mathf.Lerp(coreCol.r, goldCol.r, edgeGlow * 0.52f);
+                float g = Mathf.Lerp(coreCol.g, goldCol.g, edgeGlow * 0.50f);
+                float b = Mathf.Lerp(coreCol.b, goldCol.b, edgeGlow * 0.42f);
+                float baseA = Mathf.Lerp(0.56f, 0.82f, edgeGlow);
+
+                for (int x = 0; x < w; x++)
+                {
+                    float nx = (float)x / (w - 1);
+                    float edgeX = Mathf.Min(nx, 1f - nx);
+                    float hMask = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(edgeX / 0.12f));
+                    tex.SetPixel(x, y, new Color(r, g, b, baseA * hMask));
+                }
+            }
+            tex.Apply();
+            return Sprite.Create(tex, new Rect(0, 0, w, h), new Vector2(0.5f, 0.5f), 100f);
+        }
+
+        /// <summary>
+        /// Soft dark grounding drop-shadow beneath an elevated active hero card so the +16px lift reads with crisp depth.
+        /// </summary>
+        private static Sprite CreateHeroLiftShadowSprite()
+        {
+            const int w = 64;
+            const int h = 24;
+            var tex = new Texture2D(w, h, TextureFormat.RGBA32, false) { filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp };
+            for (int y = 0; y < h; y++)
+            {
+                float ny = (float)y / (h - 1); // 0=bottom, 1=top (closest to card underside)
+                float vMask = Mathf.Pow(ny, 1.5f);
+                for (int x = 0; x < w; x++)
+                {
+                    float nx = (float)x / (w - 1);
+                    float edgeX = Mathf.Min(nx, 1f - nx);
+                    float hMask = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(edgeX / 0.16f));
+                    tex.SetPixel(x, y, new Color(0.005f, 0.008f, 0.016f, 0.72f * vMask * hMask));
+                }
             }
             tex.Apply();
             return Sprite.Create(tex, new Rect(0, 0, w, h), new Vector2(0.5f, 0.5f), 100f);

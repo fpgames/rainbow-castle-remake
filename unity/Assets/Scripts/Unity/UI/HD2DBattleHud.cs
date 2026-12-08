@@ -48,6 +48,9 @@ namespace RainbowEngine.Unity.UI
         private const float BottomAxisY = 38f;
         private const float PartyDockHeight = 166f;
         private const float PartyCardHeight = 164f;
+        private const float ActiveTurnLiftY = 16f;
+        private const float AllyFocusedLiftY = 12f;
+        private const float PortraitOutlinePadPx = 5f;
 
         private static float GetPartyCardBustSize(int heroCount) => heroCount >= 4 ? 136f : 140f;
         private static float GetPartyCardStatsLeft(int heroCount) => heroCount >= 4 ? 154f : 158f;
@@ -274,7 +277,11 @@ namespace RainbowEngine.Unity.UI
             public RectTransform RootRect;
             public RectTransform ShiftRect;
             public CanvasGroup CardCg;
+            public Image ActiveCardHighlight;
+            public Image LiftDropShadow;
             public Image TopBeam;
+            public Image TopFinial;
+            public Image BottomBeam;
             public Image RadialAura;
             public RawImage PortraitRaw;
             public GameObject ActiveStar;
@@ -2357,6 +2364,22 @@ namespace RainbowEngine.Unity.UI
                 cardBtn.onClick.AddListener(() => OnHeroCardClicked(heroIdx));
                 AttachPointerHover(shiftGo, () => OnHeroCardHovered(heroIdx), null);
 
+                // Soft dark elevation drop-shadow beneath the lifted active card (+16px floating depth!)
+                var liftShadow = new GameObject("LiftDropShadow").AddComponent<Image>();
+                liftShadow.transform.SetParent(shiftGo.transform, false);
+                liftShadow.sprite = JRPGUiArt.BattleHeroLiftShadow;
+                liftShadow.raycastTarget = false;
+                SetRect(liftShadow.rectTransform, 0, 0, 1, 0, -4, 4, 0, 16f, -15f, 0);
+                liftShadow.gameObject.SetActive(false);
+
+                // FF / Octopath HD-2D borderless illuminated active pedestal backdrop (feathered left/right, zero box walls!)
+                var cardHighlight = new GameObject("ActiveCardHighlight").AddComponent<Image>();
+                cardHighlight.transform.SetParent(shiftGo.transform, false);
+                cardHighlight.sprite = JRPGUiArt.BattleActiveCardHighlight;
+                cardHighlight.raycastTarget = false;
+                StretchFull(cardHighlight.rectTransform, -8, -8, 2, 1);
+                cardHighlight.gameObject.SetActive(false);
+
                 // Soft atmospheric radial aura cradling active / low-HP / ally-targeted hero's bust portrait
                 // (kept behind portrait rather than behind HP/MP text so typography keeps maximum contrast on dark ink!)
                 var auraImg = new GameObject("RadialAura").AddComponent<Image>();
@@ -2366,13 +2389,29 @@ namespace RainbowEngine.Unity.UI
                 SetRect(auraImg.rectTransform, 0, 0, 0, 1, -14, 0, bustSize + 44f, 0, 4, -4);
                 auraImg.gameObject.SetActive(false);
 
-                // Whisper-thin top champagne-gold hairline beam on active / ally-focused hero
+                // Luminous top champagne-gold crown beam + centered 4-point diamond finial on active / ally-focused hero
                 var topBeam = new GameObject("TopGoldBeam").AddComponent<Image>();
                 topBeam.transform.SetParent(shiftGo.transform, false);
                 topBeam.sprite = JRPGUiArt.BattleHairlineCenter;
                 topBeam.raycastTarget = false;
-                SetRect(topBeam.rectTransform, 0, 1, 1, 1, 6, -6, 0, 2.4f, 0, -2);
+                SetRect(topBeam.rectTransform, 0, 1, 1, 1, -2, 2, 0, 2.6f, 0, -1);
                 topBeam.gameObject.SetActive(false);
+
+                var topFinial = new GameObject("TopGoldFinial").AddComponent<Image>();
+                topFinial.transform.SetParent(shiftGo.transform, false);
+                topFinial.sprite = JRPGUiArt.BattleCursorStar4;
+                topFinial.color = GoldFocus;
+                topFinial.raycastTarget = false;
+                SetRect(topFinial.rectTransform, 0.5f, 1f, 0.5f, 1f, 0, 0, 14, 14, 0, 5);
+                topFinial.gameObject.SetActive(false);
+
+                // Luminous bottom champagne-gold plinth hairline that rises +16px with the active card
+                var botBeam = new GameObject("BottomGoldBeam").AddComponent<Image>();
+                botBeam.transform.SetParent(shiftGo.transform, false);
+                botBeam.sprite = JRPGUiArt.BattleHairlineCenter;
+                botBeam.raycastTarget = false;
+                SetRect(botBeam.rectTransform, 0, 0, 1, 0, -2, 2, 0, 2.4f, 0, 0);
+                botBeam.gameObject.SetActive(false);
 
                 // Overhead Astrolabe Needle for Ally Target Picker
                 var allyCur = new GameObject("AllyCursorArrow");
@@ -2385,15 +2424,23 @@ namespace RainbowEngine.Unity.UI
                 SetRect(acImg.rectTransform, 0.5f, 1f, 0.5f, 1f, 0, 0, 30, 50, 0, 36);
                 allyCur.SetActive(false);
 
-                // Floating 512x512 HD Cel Bust Portrait with GPU bottom alpha-feather (strict 1:1 aspect ratio, ZERO frame box!)
-                // Aligned to y=[10..146] (top=-18 from 164px card top) so portrait & adjacent Name/HP/MP share the exact same band!
+                // Floating 512x512 HD Cel Bust Portrait with GPU bottom alpha-feather + active golden silhouette outline
+                // Symmetric 5px transparent glow margin preserves strict 1:1 aspect ratio AND exact y=[10..146] alignment with Name/HP/MP
+                // while guaranteeing the golden crown outline & halo above hair never clip!
                 var raw = new GameObject("Portrait").AddComponent<RawImage>();
                 raw.transform.SetParent(shiftGo.transform, false);
                 raw.raycastTarget = false;
                 raw.texture = LoadHeroAvatar(h.ActorId, out Rect uvRect, headCrop: false);
-                raw.uvRect = JRPGUiArt.ComputeAspectPreservingUvRect(raw.texture, uvRect, bustSize, bustSize);
+                Rect baseBustUv = JRPGUiArt.ComputeAspectPreservingUvRect(raw.texture, uvRect, bustSize, bustSize);
+                float padUv = (PortraitOutlinePadPx / bustSize) * baseBustUv.width;
+                raw.uvRect = new Rect(
+                    baseBustUv.x - padUv,
+                    baseBustUv.y - padUv,
+                    baseBustUv.width + padUv * 2f,
+                    baseBustUv.height + padUv * 2f);
                 if (JRPGUiArt.FeatheredBustMaterial != null) raw.material = JRPGUiArt.FeatheredBustMaterial;
-                SetRect(raw.rectTransform, 0, 0, 0, 0, 4, 0, bustSize, bustSize, portraitBottom, 0);
+                float drawBustSize = bustSize + PortraitOutlinePadPx * 2f;
+                SetRect(raw.rectTransform, 0, 0, 0, 0, 4f - PortraitOutlinePadPx, 0, drawBustSize, drawBustSize, portraitBottom - PortraitOutlinePadPx, 0);
 
                 // Understated double-hairline crimson "阵 亡" editorial badge over downed bust (aligned to MP bar baseline)
                 var downGo = new GameObject("DownBadge");
@@ -2527,7 +2574,11 @@ namespace RainbowEngine.Unity.UI
                     RootRect = outerRt,
                     ShiftRect = shiftRt,
                     CardCg = cardCg,
+                    ActiveCardHighlight = cardHighlight,
+                    LiftDropShadow = liftShadow,
                     TopBeam = topBeam,
+                    TopFinial = topFinial,
+                    BottomBeam = botBeam,
                     RadialAura = auraImg,
                     PortraitRaw = raw,
                     ActiveStar = actStar,
@@ -2960,6 +3011,8 @@ namespace RainbowEngine.Unity.UI
             {
                 if (hc.IsDown && JRPGUiArt.FeatheredBustDownMaterial != null)
                     hc.PortraitRaw.material = JRPGUiArt.FeatheredBustDownMaterial;
+                else if (hc.IsActiveTurn && JRPGUiArt.FeatheredBustActiveMaterial != null)
+                    hc.PortraitRaw.material = JRPGUiArt.FeatheredBustActiveMaterial;
                 else if (JRPGUiArt.FeatheredBustMaterial != null)
                     hc.PortraitRaw.material = JRPGUiArt.FeatheredBustMaterial;
                 hc.PortraitRaw.color = hc.IsDown ? new Color(0.62f, 0.64f, 0.68f, 0.90f) : Color.white;
@@ -3019,11 +3072,27 @@ namespace RainbowEngine.Unity.UI
             if (_pickingAlly)
             {
                 hc.CardCg.alpha = hc.IsAllyEligible ? 1f : 0.45f;
-                hc.TargetLiftY = 0f;
+                hc.TargetLiftY = hc.IsAllyFocused ? AllyFocusedLiftY : 0f;
+                if (hc.ActiveCardHighlight != null)
+                {
+                    hc.ActiveCardHighlight.gameObject.SetActive(hc.IsAllyFocused);
+                    hc.ActiveCardHighlight.color = new Color(0.76f, 1.00f, 0.92f, 0.92f);
+                }
+                if (hc.LiftDropShadow != null) hc.LiftDropShadow.gameObject.SetActive(hc.IsAllyFocused);
                 if (hc.TopBeam != null)
                 {
                     hc.TopBeam.gameObject.SetActive(hc.IsAllyFocused);
                     hc.TopBeam.color = ExpJade;
+                }
+                if (hc.TopFinial != null)
+                {
+                    hc.TopFinial.gameObject.SetActive(hc.IsAllyFocused);
+                    hc.TopFinial.color = ExpJade;
+                }
+                if (hc.BottomBeam != null)
+                {
+                    hc.BottomBeam.gameObject.SetActive(hc.IsAllyFocused);
+                    hc.BottomBeam.color = ExpJade;
                 }
                 if (hc.RadialAura != null)
                 {
@@ -3037,10 +3106,14 @@ namespace RainbowEngine.Unity.UI
                     hc.TouchConfirmBadge.SetActive(ActiveInputMode == BattleInputMode.Touch && _touchPendingAllyIdx == hc.Index && hc.IsAllyEligible);
                 SetRect(hc.NameText.rectTransform, 0, 1, 1, 1, statsLeft, -62, 0, 30, 0, -18);
                 hc.NameText.color = hc.IsAllyFocused ? ExpJade : (hc.IsAllyEligible ? IvoryMain : SlateDown);
+                if (!Application.isPlaying && hc.ShiftRect != null)
+                {
+                    hc.CurrentLiftY = hc.TargetLiftY;
+                    hc.ShiftRect.anchoredPosition = new Vector2(0f, hc.CurrentLiftY);
+                }
                 return;
             }
 
-            hc.CardCg.alpha = 1f;
             if (hc.AllyCursorArrow != null) hc.AllyCursorArrow.SetActive(false);
             if (hc.TouchConfirmBadge != null) hc.TouchConfirmBadge.SetActive(false);
 
@@ -3048,17 +3121,34 @@ namespace RainbowEngine.Unity.UI
             if (hc.ActiveStar != null) hc.ActiveStar.SetActive(showStar);
             SetRect(hc.NameText.rectTransform, 0, 1, 1, 1, showStar ? statsLeft + 19f : statsLeft, -62, 0, 30, 0, -18);
 
-            // Keep ALL party cards locked onto one razor-straight horizontal rail (zero jagged vertical bounce!)
-            hc.TargetLiftY = 0f;
+            // FF / Octopath HD-2D active turn highlight:
+            // Active hero's aligned card smoothly rises +16px with illuminated champagne-gold pedestal & silhouette outline,
+            // while inactive heroes stay calmly anchored on the shared horizontal baseline.
             if (hc.IsDown)
             {
+                hc.CardCg.alpha = 0.90f;
+                hc.TargetLiftY = 0f;
+                if (hc.ActiveCardHighlight != null) hc.ActiveCardHighlight.gameObject.SetActive(false);
+                if (hc.LiftDropShadow != null) hc.LiftDropShadow.gameObject.SetActive(false);
                 if (hc.TopBeam != null) hc.TopBeam.gameObject.SetActive(false);
+                if (hc.TopFinial != null) hc.TopFinial.gameObject.SetActive(false);
+                if (hc.BottomBeam != null) hc.BottomBeam.gameObject.SetActive(false);
                 if (hc.RadialAura != null) hc.RadialAura.gameObject.SetActive(false);
                 hc.NameText.color = SlateDown;
             }
             else if (hc.IsActiveTurn)
             {
+                hc.CardCg.alpha = 1f;
+                hc.TargetLiftY = ActiveTurnLiftY;
+                if (hc.ActiveCardHighlight != null)
+                {
+                    hc.ActiveCardHighlight.gameObject.SetActive(true);
+                    hc.ActiveCardHighlight.color = Color.white;
+                }
+                if (hc.LiftDropShadow != null) hc.LiftDropShadow.gameObject.SetActive(true);
                 if (hc.TopBeam != null) { hc.TopBeam.gameObject.SetActive(true); hc.TopBeam.color = Color.white; }
+                if (hc.TopFinial != null) { hc.TopFinial.gameObject.SetActive(true); hc.TopFinial.color = GoldFocus; }
+                if (hc.BottomBeam != null) { hc.BottomBeam.gameObject.SetActive(true); hc.BottomBeam.color = Color.white; }
                 if (hc.RadialAura != null)
                 {
                     hc.RadialAura.gameObject.SetActive(true);
@@ -3069,7 +3159,13 @@ namespace RainbowEngine.Unity.UI
             }
             else if (hc.IsDanger)
             {
+                hc.CardCg.alpha = 0.94f;
+                hc.TargetLiftY = 0f;
+                if (hc.ActiveCardHighlight != null) hc.ActiveCardHighlight.gameObject.SetActive(false);
+                if (hc.LiftDropShadow != null) hc.LiftDropShadow.gameObject.SetActive(false);
                 if (hc.TopBeam != null) hc.TopBeam.gameObject.SetActive(false);
+                if (hc.TopFinial != null) hc.TopFinial.gameObject.SetActive(false);
+                if (hc.BottomBeam != null) hc.BottomBeam.gameObject.SetActive(false);
                 if (hc.RadialAura != null)
                 {
                     hc.RadialAura.gameObject.SetActive(true);
@@ -3079,9 +3175,21 @@ namespace RainbowEngine.Unity.UI
             }
             else
             {
+                hc.CardCg.alpha = 0.88f;
+                hc.TargetLiftY = 0f;
+                if (hc.ActiveCardHighlight != null) hc.ActiveCardHighlight.gameObject.SetActive(false);
+                if (hc.LiftDropShadow != null) hc.LiftDropShadow.gameObject.SetActive(false);
                 if (hc.TopBeam != null) hc.TopBeam.gameObject.SetActive(false);
+                if (hc.TopFinial != null) hc.TopFinial.gameObject.SetActive(false);
+                if (hc.BottomBeam != null) hc.BottomBeam.gameObject.SetActive(false);
                 if (hc.RadialAura != null) hc.RadialAura.gameObject.SetActive(false);
                 hc.NameText.color = IvoryMain;
+            }
+
+            if (!Application.isPlaying && hc.ShiftRect != null)
+            {
+                hc.CurrentLiftY = hc.TargetLiftY;
+                hc.ShiftRect.anchoredPosition = new Vector2(0f, hc.CurrentLiftY);
             }
         }
 

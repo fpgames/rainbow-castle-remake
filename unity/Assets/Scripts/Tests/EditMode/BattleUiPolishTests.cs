@@ -287,7 +287,7 @@ namespace RainbowEngine.Core.Tests
                     "Redundant bottom keyboard shortcut footer must remain hidden during battle!");
 
                 // 2. Party dock portraits: large, square, airy spacing, zero aspect-ratio distortion,
-                //    AND strict top/bottom vertical alignment between portrait & Name/HP/MP across all heroes!
+                //    strict internal portrait-vs-stats alignment, AND FF HD-2D active-turn card lift + golden outline!
                 var partyDock = root.Find("PartyStatusDock") as RectTransform;
                 Assert.IsNotNull(partyDock);
                 Assert.GreaterOrEqual(partyDock.sizeDelta.y, 160f, "PartyStatusDock height must be >= 160px for legibility!");
@@ -295,13 +295,26 @@ namespace RainbowEngine.Core.Tests
                 Assert.IsNotNull(partyRowLayout);
                 Assert.GreaterOrEqual(partyRowLayout.spacing, 14f, "Party cards must keep generous horizontal breathing room!");
 
+                Assert.IsNotNull(JRPGUiArt.BattleActiveCardHighlight, "Missing FF HD-2D active card highlight sprite!");
+                Assert.IsNotNull(JRPGUiArt.BattleHeroLiftShadow, "Missing lifted active card drop shadow sprite!");
+                Assert.IsNotNull(JRPGUiArt.FeatheredBustActiveMaterial, "Missing active hero golden outline portrait material!");
+                Assert.GreaterOrEqual(JRPGUiArt.FeatheredBustActiveMaterial.GetFloat("_OutlineStrength"), 0.8f);
+
                 float cardH = partyDock.sizeDelta.y - 2f;
+                const float outlinePadPx = 5f;
                 for (int i = 0; i < 4; i++)
                 {
                     var slot = root.Find($"PartyStatusDock/PartyRow/HeroSlot_{i}/CardBody") as RectTransform;
                     Assert.IsNotNull(slot, $"Missing HeroSlot_{i}");
-                    Assert.AreEqual(0f, slot.anchoredPosition.y, 0.5f,
-                        $"HeroSlot_{i} must remain flush on the shared horizontal baseline (zero active-turn stagger)!");
+
+                    var cardHighlight = slot.Find("ActiveCardHighlight")?.gameObject;
+                    var topBeam = slot.Find("TopGoldBeam")?.gameObject;
+                    var topFinial = slot.Find("TopGoldFinial")?.gameObject;
+                    var botBeam = slot.Find("BottomGoldBeam")?.gameObject;
+                    Assert.IsNotNull(cardHighlight);
+                    Assert.IsNotNull(topBeam);
+                    Assert.IsNotNull(topFinial);
+                    Assert.IsNotNull(botBeam);
 
                     var portrait = slot.Find("Portrait")?.GetComponent<RawImage>();
                     Assert.IsNotNull(portrait, $"Missing Portrait on HeroSlot_{i}");
@@ -309,6 +322,24 @@ namespace RainbowEngine.Core.Tests
                     Vector2 size = portrait.rectTransform.sizeDelta;
                     Assert.GreaterOrEqual(size.x, 130f, $"HeroSlot_{i} portrait width too small");
                     Assert.GreaterOrEqual(size.y, 130f, $"HeroSlot_{i} portrait height too small");
+
+                    if (i == 0)
+                    {
+                        Assert.GreaterOrEqual(slot.anchoredPosition.y, 14f,
+                            "Active hero card must lift noticeably (>= 14px) in FF HD-2D style!");
+                        Assert.IsTrue(cardHighlight.activeSelf && topBeam.activeSelf && topFinial.activeSelf && botBeam.activeSelf,
+                            "Active hero card must show illuminated pedestal highlight, top/bottom gold beams, and crown finial!");
+                        Assert.AreSame(JRPGUiArt.FeatheredBustActiveMaterial, portrait.material,
+                            "Active hero portrait must use FeatheredBustActiveMaterial with golden silhouette outline!");
+                    }
+                    else
+                    {
+                        Assert.AreEqual(0f, slot.anchoredPosition.y, 0.5f,
+                            $"Idle HeroSlot_{i} must remain flush on the shared horizontal baseline!");
+                        Assert.IsFalse(cardHighlight.activeSelf, $"Idle HeroSlot_{i} should not show active pedestal highlight!");
+                        Assert.AreSame(JRPGUiArt.FeatheredBustMaterial, portrait.material,
+                            $"Idle alive HeroSlot_{i} must use standard FeatheredBustMaterial without active outline!");
+                    }
 
                     float rectAspect = size.x / size.y;
                     float uvAspect = (portrait.uvRect.width * portrait.texture.width) / (portrait.uvRect.height * portrait.texture.height);
@@ -323,15 +354,15 @@ namespace RainbowEngine.Core.Tests
                     Assert.GreaterOrEqual(hpVal.fontSize, 19);
                     Assert.IsNotNull(mpTrack, $"Missing MpTrack on HeroSlot_{i}");
 
-                    // Portrait top vs Name top & Portrait visual base vs MP bar bottom must stay tightly aligned (zero staircase stagger)
-                    float portraitBottom = portrait.rectTransform.anchoredPosition.y;
-                    float portraitTop = portraitBottom + size.y;
+                    // Visual portrait bounds (inside 5px symmetric outline pad) vs Name top & MP bar bottom must stay flush!
+                    float visualPortraitBottom = portrait.rectTransform.anchoredPosition.y + outlinePadPx;
+                    float visualPortraitTop = portrait.rectTransform.anchoredPosition.y + size.y - outlinePadPx;
                     float nameTop = cardH + nameTxt.rectTransform.offsetMax.y;
                     float mpTrackBottom = cardH + mpTrack.offsetMin.y;
-                    Assert.LessOrEqual(Mathf.Abs(portraitTop - nameTop), 4f,
-                        $"HeroSlot_{i} portrait top ({portraitTop}) and Name top ({nameTop}) must align tightly!");
-                    Assert.LessOrEqual(Mathf.Abs((portraitBottom + 8f) - mpTrackBottom), 6f,
-                        $"HeroSlot_{i} portrait shoulder base ({portraitBottom + 8f}) and MP bar bottom ({mpTrackBottom}) must align tightly!");
+                    Assert.LessOrEqual(Mathf.Abs(visualPortraitTop - nameTop), 4f,
+                        $"HeroSlot_{i} portrait top ({visualPortraitTop}) and Name top ({nameTop}) must align tightly!");
+                    Assert.LessOrEqual(Mathf.Abs((visualPortraitBottom + 8f) - mpTrackBottom), 6f,
+                        $"HeroSlot_{i} portrait shoulder base ({visualPortraitBottom + 8f}) and MP bar bottom ({mpTrackBottom}) must align tightly!");
                 }
 
                 // Bottom ink veil must stay rich (>= 0.88 alpha) across the lower party-dock text band for terrain readability
