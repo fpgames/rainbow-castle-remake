@@ -923,6 +923,16 @@ namespace RainbowEngine.Unity.Battle
             public float Period;
         }
 
+        private sealed class ForegroundFramePropEntry
+        {
+            public Transform Transform;
+            public bool RightCorner;
+            public float SizeY;
+            public float InsetX;
+            public float InsetY;
+            public float ZStage;
+        }
+
         private readonly List<AmbientScrollLayer> _ambientScrollLayers = new();
         private readonly List<AmbientBirdEntry> _ambientBirds = new();
         private readonly List<AmbientSwayEntry> _ambientSways = new();
@@ -932,6 +942,7 @@ namespace RainbowEngine.Unity.Battle
         private readonly List<AmbientWaterDripEntry> _ambientWaterDrips = new();
         private readonly List<AmbientButterflyEntry> _ambientButterflies = new();
         private readonly List<AmbientLightningEntry> _ambientLightnings = new();
+        private readonly List<ForegroundFramePropEntry> _fgFrameProps = new();
         private Vector3 _arenaSunEuler = new Vector3(32f, -44f, 0f);
 
         private void ClearAmbientMotion()
@@ -945,6 +956,30 @@ namespace RainbowEngine.Unity.Battle
             _ambientWaterDrips.Clear();
             _ambientButterflies.Clear();
             _ambientLightnings.Clear();
+            _fgFrameProps.Clear();
+        }
+
+        private void OnEnable()
+        {
+            RenderPipelineManager.beginCameraRendering += OnBeginCameraRendering;
+        }
+
+        private void OnDisable()
+        {
+            RenderPipelineManager.beginCameraRendering -= OnBeginCameraRendering;
+        }
+
+        private void OnBeginCameraRendering(ScriptableRenderContext context, Camera cam)
+        {
+            if (!_active || _mainCam == null || cam != _mainCam || _fgFrameProps.Count == 0) return;
+            Vector3 lookDir = _camBaseLook - _camBasePos;
+            Quaternion baseRot = lookDir.sqrMagnitude > 0.0001f
+                ? Quaternion.LookRotation(lookDir.normalized, Vector3.up)
+                : cam.transform.rotation;
+            float aspect = cam.targetTexture != null && cam.targetTexture.height > 0
+                ? (float)cam.targetTexture.width / cam.targetTexture.height
+                : cam.aspect;
+            UpdateForegroundFramePropAnchors(_camBasePos, baseRot, cam.fieldOfView, aspect);
         }
 
         private sealed class VfxPulseLightEntry
@@ -1072,6 +1107,7 @@ namespace RainbowEngine.Unity.Battle
                 _mainCam.transform.position = _defaultCamPos + new Vector3(0f, 0.24f, -0.55f);
                 _mainCam.transform.LookAt(_defaultCamLook);
                 _mainCam.fieldOfView = _camDesiredFov + 1.6f;
+                UpdateForegroundFramePropAnchors(_mainCam.transform.position, _mainCam.transform.rotation, _mainCam.fieldOfView, _mainCam.aspect);
             }
 
             _savedSpriteDirectTint = Shader.GetGlobalVector(NeoPixelSpriteLightScope.DirectTintId);
@@ -1680,6 +1716,7 @@ namespace RainbowEngine.Unity.Battle
 
             _mainCam.transform.position = _camBasePos + shakeOffset;
             _mainCam.transform.rotation = baseRot;
+            UpdateForegroundFramePropAnchors(_camBasePos, baseRot, _mainCam.fieldOfView, _mainCam.aspect);
 
             float pulse = 1f + Mathf.Sin(Time.time * 4.5f) * 0.06f;
             if (_targetRing != null && _targetRing.activeSelf)
@@ -2742,12 +2779,70 @@ namespace RainbowEngine.Unity.Battle
         private static Mesh _fgTopLeftQuad;
         private static Mesh _fgTopRightQuad;
 
+        public static Quaternion ForegroundFramePropRotation => Quaternion.Euler(13f, 0f, 0f);
+
+        /// <summary>
+        /// Computes the stage-local corner position for a Layer 0 foreground framing quad at z = zStage so its outer
+        /// vertical edge (both top and bottom vertices) and top edge stay sealed outside the camera frustum across
+        /// any screen aspect ratio (4:3, 16:10, 16:9, 19.5:9 mobile, 21:9 ultrawide), FOV, or camera pan/reveal.
+        /// </summary>
+        public static Vector3 ComputeForegroundCornerLocalPosition(
+            Vector3 camPosLocal, Quaternion camRot, float fovDeg, float aspect,
+            bool rightCorner, float sizeY, float insetX, float insetY,
+            float zStage = -5.58f, float overscan = 0.035f)
+        {
+            float safeAspect = Mathf.Clamp(aspect > 0.01f ? aspect : (16f / 9f), 1.0f, 3.6f);
+            float safeFov = Mathf.Clamp(fovDeg > 1f ? fovDeg : 28f, 10f, 90f);
+            float tanHalfV = Mathf.Tan(safeFov * 0.5f * Mathf.Deg2Rad);
+            float tanHalfH = tanHalfV * safeAspect;
+
+            Vector3 IntersectPlaneZ(float vxNorm, float vyNorm, float targetZ)
+            {
+                float ndcX = vxNorm * 2f - 1f;
+                float ndcY = vyNorm * 2f - 1f;
+                Vector3 dir = camRot * new Vector3(ndcX * tanHalfH, ndcY * tanHalfV, 1f);
+                if (Mathf.Abs(dir.z) < 0.0001f)
+                    return new Vector3(rightCorner ? 3.52f : -3.52f, 4.08f, targetZ);
+                float t = (targetZ - camPosLocal.z) / dir.z;
+                return camPosLocal + dir * t;
+            }
+
+            float vxEdge = rightCorner ? (1f + overscan) : -overscan;
+            Vector3 hitTop = IntersectPlaneZ(vxEdge, 1f + overscan, zStage);
+
+            // Account for the quad's +13 deg X tilt so the bottom-outer vertex also stays sealed outside the viewport!
+            Vector3 botDelta = ForegroundFramePropRotation * new Vector3(0f, -Mathf.Max(0.1f, sizeY), 0f);
+            Vector3 hitBot = IntersectPlaneZ(vxEdge, 0.35f, zStage + botDelta.z);
+
+            float outwardX = Mathf.Min(0f, insetX);
+            float outwardY = Mathf.Min(0f, insetY);
+            float cornerX = rightCorner
+                ? Mathf.Max(hitTop.x, hitBot.x) - outwardX
+                : Mathf.Min(hitTop.x, hitBot.x) + outwardX;
+            float cornerY = hitTop.y - outwardY;
+            return new Vector3(cornerX, cornerY, zStage);
+        }
+
+        private void UpdateForegroundFramePropAnchors(Vector3 camPosWorld, Quaternion camRot, float fovDeg, float aspect)
+        {
+            if (_fgFrameProps.Count == 0) return;
+            Vector3 camPosLocal = camPosWorld - StageOrigin;
+            for (int i = 0; i < _fgFrameProps.Count; i++)
+            {
+                var entry = _fgFrameProps[i];
+                if (entry == null || entry.Transform == null) continue;
+                entry.Transform.localPosition = ComputeForegroundCornerLocalPosition(
+                    camPosLocal, camRot, fovDeg, aspect,
+                    entry.RightCorner, entry.SizeY, entry.InsetX, entry.InsetY, entry.ZStage);
+            }
+        }
+
         /// <summary>
         /// Spawns a Layer 0 Foreground Bokeh Framing silhouette prop anchored cleanly into the upper-left or upper-right
         /// corner in front of the focal plane (z ≈ -5.55), writing to depth (AlphaTest, ShadowCastingMode.Off) so URP Bokeh DOF
-        /// softens it authentically and camera micro-parallax glides smoothly past it without ever touching HUD or fighters!
+        /// softens it authentically and dynamically tracks the camera frustum edge across all aspect ratios without ever showing a seam!
         /// </summary>
-        private static void SpawnForegroundFrameProp(
+        private void SpawnForegroundFrameProp(
             Transform parent, string name, string resourcePath,
             bool rightCorner, float sizeX, float sizeY,
             float insetX = 0f, float insetY = 0f, float zStage = -5.58f)
@@ -2811,16 +2906,28 @@ namespace RainbowEngine.Unity.Battle
                 };
             }
 
-            // Camera sits at (0, 3.85, -13.20) looking toward (0, 0.72, 0.35), FOV 28 deg, 16:9:
-            // At zStage = -5.58 (d ≈ 7.45m), screen corners project cleanly to (±3.42, 4.08)
-            float cornerX = rightCorner ? (3.52f - insetX) : (-3.52f + insetX);
-            float cornerY = 4.08f - insetY;
+            Vector3 initCamLocal = new Vector3(0f, 3.85f, -13.20f);
+            Quaternion initCamRot = Quaternion.LookRotation((new Vector3(0f, 0.72f, 0.35f) - initCamLocal).normalized, Vector3.up);
+            float initFov = _mainCam != null && _mainCam.fieldOfView > 5f ? _mainCam.fieldOfView : 28f;
+            float initAspect = _mainCam != null && _mainCam.aspect > 0.1f ? _mainCam.aspect : (16f / 9f);
+            Vector3 initialPos = ComputeForegroundCornerLocalPosition(
+                initCamLocal, initCamRot, initFov, initAspect, rightCorner, sizeY, insetX, insetY, zStage);
 
             var go = new GameObject(name);
             go.transform.SetParent(parent, false);
-            go.transform.localPosition = new Vector3(cornerX, cornerY, zStage);
-            go.transform.localRotation = Quaternion.Euler(13f, 0f, 0f);
+            go.transform.localPosition = initialPos;
+            go.transform.localRotation = ForegroundFramePropRotation;
             go.transform.localScale = new Vector3(sizeX, sizeY, 1f);
+
+            _fgFrameProps.Add(new ForegroundFramePropEntry
+            {
+                Transform = go.transform,
+                RightCorner = rightCorner,
+                SizeY = sizeY,
+                InsetX = insetX,
+                InsetY = insetY,
+                ZStage = zStage,
+            });
 
             var mf = go.AddComponent<MeshFilter>();
             mf.sharedMesh = rightCorner ? _fgTopRightQuad : _fgTopLeftQuad;
