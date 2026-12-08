@@ -286,18 +286,22 @@ namespace RainbowEngine.Core.Tests
                 Assert.IsTrue(hintBar == null || !hintBar.gameObject.activeSelf,
                     "Redundant bottom keyboard shortcut footer must remain hidden during battle!");
 
-                // 2. Party dock portraits: large, square, airy spacing, and zero aspect-ratio distortion
+                // 2. Party dock portraits: large, square, airy spacing, zero aspect-ratio distortion,
+                //    AND strict top/bottom vertical alignment between portrait & Name/HP/MP across all heroes!
                 var partyDock = root.Find("PartyStatusDock") as RectTransform;
                 Assert.IsNotNull(partyDock);
-                Assert.GreaterOrEqual(partyDock.sizeDelta.y, 190f, "PartyStatusDock height must be >= 190px for legibility!");
+                Assert.GreaterOrEqual(partyDock.sizeDelta.y, 160f, "PartyStatusDock height must be >= 160px for legibility!");
                 var partyRowLayout = partyDock.Find("PartyRow")?.GetComponent<HorizontalLayoutGroup>();
                 Assert.IsNotNull(partyRowLayout);
                 Assert.GreaterOrEqual(partyRowLayout.spacing, 14f, "Party cards must keep generous horizontal breathing room!");
 
+                float cardH = partyDock.sizeDelta.y - 2f;
                 for (int i = 0; i < 4; i++)
                 {
-                    var slot = root.Find($"PartyStatusDock/PartyRow/HeroSlot_{i}/CardBody");
+                    var slot = root.Find($"PartyStatusDock/PartyRow/HeroSlot_{i}/CardBody") as RectTransform;
                     Assert.IsNotNull(slot, $"Missing HeroSlot_{i}");
+                    Assert.AreEqual(0f, slot.anchoredPosition.y, 0.5f,
+                        $"HeroSlot_{i} must remain flush on the shared horizontal baseline (zero active-turn stagger)!");
 
                     var portrait = slot.Find("Portrait")?.GetComponent<RawImage>();
                     Assert.IsNotNull(portrait, $"Missing Portrait on HeroSlot_{i}");
@@ -313,10 +317,29 @@ namespace RainbowEngine.Core.Tests
                     var nameTxt = slot.Find("Name")?.GetComponent<Text>();
                     var hpKey = slot.Find("HpKey")?.GetComponent<Text>();
                     var hpVal = slot.Find("HpVal")?.GetComponent<Text>();
+                    var mpTrack = slot.Find("MpTrack") as RectTransform;
                     Assert.GreaterOrEqual(nameTxt.fontSize, 22);
                     Assert.GreaterOrEqual(hpKey.fontSize, 14);
                     Assert.GreaterOrEqual(hpVal.fontSize, 19);
+                    Assert.IsNotNull(mpTrack, $"Missing MpTrack on HeroSlot_{i}");
+
+                    // Portrait top vs Name top & Portrait visual base vs MP bar bottom must stay tightly aligned (zero staircase stagger)
+                    float portraitBottom = portrait.rectTransform.anchoredPosition.y;
+                    float portraitTop = portraitBottom + size.y;
+                    float nameTop = cardH + nameTxt.rectTransform.offsetMax.y;
+                    float mpTrackBottom = cardH + mpTrack.offsetMin.y;
+                    Assert.LessOrEqual(Mathf.Abs(portraitTop - nameTop), 4f,
+                        $"HeroSlot_{i} portrait top ({portraitTop}) and Name top ({nameTop}) must align tightly!");
+                    Assert.LessOrEqual(Mathf.Abs((portraitBottom + 8f) - mpTrackBottom), 6f,
+                        $"HeroSlot_{i} portrait shoulder base ({portraitBottom + 8f}) and MP bar bottom ({mpTrackBottom}) must align tightly!");
                 }
+
+                // Bottom ink veil must stay rich (>= 0.88 alpha) across the lower party-dock text band for terrain readability
+                var botVeilTex = JRPGUiArt.BattleVeilBottomStrip.texture;
+                Assert.IsNotNull(botVeilTex);
+                float veilAlphaAtPartyTop = botVeilTex.GetPixel(botVeilTex.width / 2, Mathf.RoundToInt(botVeilTex.height * 0.42f)).a;
+                Assert.GreaterOrEqual(veilAlphaAtPartyTop, 0.88f,
+                    $"BattleVeilBottomStrip alpha at party-dock top ({veilAlphaAtPartyTop:F2}) is too faint over bright ground!");
 
                 // 3. Turn-order diamond icons: larger & zero aspect-ratio distortion
                 var firstDiamond = root.Find("DiamondTurnStripHost/DiamondTurnStrip/DiamondTurn_0") as RectTransform;

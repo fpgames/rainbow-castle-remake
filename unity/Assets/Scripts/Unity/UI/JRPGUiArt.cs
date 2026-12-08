@@ -226,7 +226,7 @@ namespace RainbowEngine.Unity.UI
                 _featheredBustMat = new Material(sh);
                 _featheredBustMat.SetFloat("_UvMinY", 0.08f);
                 _featheredBustMat.SetFloat("_UvMaxY", 1.00f);
-                _featheredBustMat.SetFloat("_FadeFraction", 0.24f);
+                _featheredBustMat.SetFloat("_FadeFraction", 0.16f);
                 _featheredBustMat.SetFloat("_Desaturate", 0f);
                 return _featheredBustMat;
             }
@@ -243,7 +243,7 @@ namespace RainbowEngine.Unity.UI
                 _featheredBustDownMat = new Material(sh);
                 _featheredBustDownMat.SetFloat("_UvMinY", 0.08f);
                 _featheredBustDownMat.SetFloat("_UvMaxY", 1.00f);
-                _featheredBustDownMat.SetFloat("_FadeFraction", 0.24f);
+                _featheredBustDownMat.SetFloat("_FadeFraction", 0.16f);
                 _featheredBustDownMat.SetFloat("_Desaturate", 0.92f);
                 return _featheredBustDownMat;
             }
@@ -313,7 +313,7 @@ namespace RainbowEngine.Unity.UI
         // Borderless Editorial Battle UI Accessors
         public static Sprite BattleVeilCornerTL => _veilCornerTL != null ? _veilCornerTL : (_veilCornerTL = CreateRadialVeilSprite(256, 128, 0.16f, 1.00f, 0.94f, 0.94f, 0.91f));
         public static Sprite BattleVeilCornerTR => _veilCornerTR != null ? _veilCornerTR : (_veilCornerTR = CreateRadialVeilSprite(224, 112, 0.90f, 0.96f, 0.90f, 0.92f, 0.90f));
-        public static Sprite BattleVeilCornerBL => _veilCornerBL != null ? _veilCornerBL : (_veilCornerBL = CreateRadialVeilSprite(256, 192, 0.16f, 0.08f, 0.90f, 0.86f, 0.88f));
+        public static Sprite BattleVeilCornerBL => _veilCornerBL != null ? _veilCornerBL : (_veilCornerBL = CreateRadialVeilSprite(256, 192, 0.16f, 0.08f, 0.92f, 0.88f, 0.93f));
         public static Sprite BattleVeilBottomStrip => _veilBottomStrip != null ? _veilBottomStrip : (_veilBottomStrip = CreateBottomInkStripSprite());
         public static Sprite BattleVeilLocalMist => _veilLocalMist != null ? _veilLocalMist : (_veilLocalMist = CreateRadialVeilSprite(160, 72, 0.50f, 0.48f, 0.49f, 0.48f, 0.88f));
         public static Sprite BattleVeilVictoryBand => _veilVictoryBand != null ? _veilVictoryBand : (_veilVictoryBand = CreateVictoryLetterboxVeilSprite());
@@ -329,7 +329,7 @@ namespace RainbowEngine.Unity.UI
         public static Sprite BattleBuffDiamondDef => _buffDiamondDef != null ? _buffDiamondDef : (_buffDiamondDef = CreateEtchedBuffDiamondSprite(new Color(0.50f, 0.74f, 0.94f, 0.92f)));
         public static Sprite BattleBuffDiamondSpd => _buffDiamondSpd != null ? _buffDiamondSpd : (_buffDiamondSpd = CreateEtchedBuffDiamondSprite(new Color(0.46f, 0.88f, 0.72f, 0.92f)));
         public static Sprite BattleVictoryOrnament => _victoryOrnament != null ? _victoryOrnament : (_victoryOrnament = CreateVictoryOrnamentSprite());
-        public static Sprite BattleHeroAuraGold => _heroAuraGold != null ? _heroAuraGold : (_heroAuraGold = CreateColoredRadialAuraSprite(new Color(0.95f, 0.81f, 0.48f, 0.19f)));
+        public static Sprite BattleHeroAuraGold => _heroAuraGold != null ? _heroAuraGold : (_heroAuraGold = CreateColoredRadialAuraSprite(new Color(0.96f, 0.82f, 0.48f, 0.23f)));
         public static Sprite BattleHeroAuraDanger => _heroAuraDanger != null ? _heroAuraDanger : (_heroAuraDanger = CreateColoredRadialAuraSprite(new Color(0.92f, 0.28f, 0.27f, 0.24f)));
         public static Sprite BattleHeroAuraTarget => _heroAuraTarget != null ? _heroAuraTarget : (_heroAuraTarget = CreateColoredRadialAuraSprite(new Color(0.32f, 0.92f, 0.76f, 0.26f)));
         public static Sprite BattleKeyMicroOutline => _keyMicroOutline != null ? _keyMicroOutline : (_keyMicroOutline = CreateHairlineMicroBoxSprite());
@@ -1528,16 +1528,27 @@ namespace RainbowEngine.Unity.UI
         private static Sprite CreateBottomInkStripSprite()
         {
             const int w = 8;
-            const int h = 160;
+            const int h = 256;
             var tex = new Texture2D(w, h, TextureFormat.RGBA32, false) { filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp };
             for (int y = 0; y < h; y++)
             {
                 float ny = (float)y / (h - 1); // 0=bottom, 1=top
                 float a;
-                if (ny < 0.42f) a = Mathf.Lerp(0.93f, 0.78f, ny / 0.42f);
-                else if (ny < 0.74f) a = Mathf.Lerp(0.78f, 0.34f, (ny - 0.42f) / 0.32f);
-                else a = Mathf.Lerp(0.34f, 0f, Mathf.Pow((ny - 0.74f) / 0.26f, 1.2f));
-                Color c = new Color(0.024f, 0.036f, 0.056f, a);
+                if (ny < 0.45f)
+                {
+                    a = Mathf.Lerp(0.96f, 0.90f, ny / 0.45f);
+                }
+                else if (ny < 0.72f)
+                {
+                    float t = Mathf.SmoothStep(0f, 1f, (ny - 0.45f) / 0.27f);
+                    a = Mathf.Lerp(0.90f, 0.46f, t);
+                }
+                else
+                {
+                    float t = (ny - 0.72f) / 0.28f;
+                    a = Mathf.Lerp(0.46f, 0f, Mathf.Pow(t, 1.35f));
+                }
+                Color c = new Color(0.018f, 0.026f, 0.044f, a);
                 for (int x = 0; x < w; x++) tex.SetPixel(x, y, c);
             }
             tex.Apply();

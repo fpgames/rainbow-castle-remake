@@ -30,25 +30,27 @@ namespace RainbowEngine.Unity.UI
     /// </summary>
     public sealed class HD2DBattleHud : MonoBehaviour
     {
-        private static readonly Color IvoryMain = new Color(0.96f, 0.94f, 0.89f, 1.00f);
-        private static readonly Color IvoryIdle = new Color(0.93f, 0.91f, 0.85f, 0.74f);
-        private static readonly Color IvoryMuted = new Color(0.84f, 0.81f, 0.75f, 0.62f);
-        private static readonly Color GoldFocus = new Color(0.99f, 0.90f, 0.68f, 1.00f);
-        private static readonly Color GoldSub = new Color(0.87f, 0.78f, 0.58f, 0.80f);
-        private static readonly Color HpGold = new Color(0.93f, 0.82f, 0.48f, 1.00f);
-        private static readonly Color HpDanger = new Color(0.94f, 0.42f, 0.38f, 1.00f);
+        private static readonly Color IvoryMain = new Color(0.98f, 0.96f, 0.92f, 1.00f);
+        private static readonly Color IvoryIdle = new Color(0.94f, 0.92f, 0.87f, 0.88f);
+        private static readonly Color IvoryMuted = new Color(0.88f, 0.85f, 0.79f, 0.84f);
+        private static readonly Color GoldFocus = new Color(1.00f, 0.91f, 0.68f, 1.00f);
+        private static readonly Color GoldSub = new Color(0.94f, 0.85f, 0.64f, 0.92f);
+        private static readonly Color HpGold = new Color(0.95f, 0.84f, 0.50f, 1.00f);
+        private static readonly Color HpDanger = new Color(0.95f, 0.44f, 0.40f, 1.00f);
         private static readonly Color HpEnemyRed = new Color(0.91f, 0.38f, 0.35f, 1.00f);
-        private static readonly Color MpCerulean = new Color(0.54f, 0.80f, 0.93f, 1.00f);
+        private static readonly Color MpCerulean = new Color(0.58f, 0.84f, 0.96f, 1.00f);
         private static readonly Color ExpJade = new Color(0.56f, 0.88f, 0.74f, 1.00f);
-        private static readonly Color CoralDisabled = new Color(0.88f, 0.46f, 0.42f, 0.84f);
-        private static readonly Color SlateDown = new Color(0.68f, 0.70f, 0.74f, 0.56f);
+        private static readonly Color CoralDisabled = new Color(0.92f, 0.50f, 0.46f, 0.90f);
+        private static readonly Color SlateDown = new Color(0.76f, 0.78f, 0.83f, 0.84f);
 
         private const float LeftAxisX = 56f;
         private const float RightMarginX = 44f;
-        private const float BottomAxisY = 44f;
+        private const float BottomAxisY = 38f;
+        private const float PartyDockHeight = 166f;
+        private const float PartyCardHeight = 164f;
 
-        private static float GetPartyCardBustSize(int heroCount) => heroCount >= 4 ? 136f : 146f;
-        private static float GetPartyCardStatsLeft(int heroCount) => heroCount >= 4 ? 154f : 164f;
+        private static float GetPartyCardBustSize(int heroCount) => heroCount >= 4 ? 136f : 140f;
+        private static float GetPartyCardStatsLeft(int heroCount) => heroCount >= 4 ? 154f : 158f;
         private static float GetDesiredPartyDockWidth(int heroCount)
             => heroCount <= 1 ? 330f : (heroCount == 2 ? 680f : (heroCount == 3 ? 1016f : 1340f));
 
@@ -1305,7 +1307,7 @@ namespace RainbowEngine.Unity.UI
                 if (hc.AllyCursorArrow != null && hc.AllyCursorArrow.activeSelf)
                 {
                     var rt = hc.AllyCursorArrow.GetComponent<RectTransform>();
-                    if (rt != null) rt.anchoredPosition = new Vector2(0f, 14f + cursorBob);
+                    if (rt != null) rt.anchoredPosition = new Vector2(0f, 36f + cursorBob);
                 }
             }
 
@@ -1791,13 +1793,14 @@ namespace RainbowEngine.Unity.UI
             if (_partyDockRect != null)
             {
                 float panelW = GetDesiredPartyDockWidth(hCount);
-                SetRect(_partyDockRect, 1, 0, 1, 0, -RightMarginX, 0, panelW, 198, BottomAxisY, 0);
+                SetRect(_partyDockRect, 1, 0, 1, 0, -RightMarginX, 0, panelW, PartyDockHeight, BottomAxisY, 0);
             }
             if (_partyRowLayout != null)
                 _partyRowLayout.spacing = hCount <= 1 ? 0f : 22f;
 
             float bustSize = GetPartyCardBustSize(hCount);
             float statsLeft = GetPartyCardStatsLeft(hCount);
+            float portraitBottom = bustSize > 136f ? 8f : 10f;
 
             for (int i = 0; i < hCount; i++)
             {
@@ -1805,15 +1808,19 @@ namespace RainbowEngine.Unity.UI
                 {
                     var vDiv = new GameObject($"HeroDivider_{i}");
                     vDiv.transform.SetParent(_partyContainer, false);
-                    var vdImg = vDiv.AddComponent<Image>();
-                    vdImg.sprite = JRPGUiArt.BattleHairlineVertical;
-                    vdImg.color = new Color(1f, 1f, 1f, 0.30f);
-                    vdImg.raycastTarget = false;
+                    vDiv.AddComponent<RectTransform>();
                     var vdLe = vDiv.AddComponent<LayoutElement>();
                     vdLe.minWidth = 1.5f;
                     vdLe.preferredWidth = 1.5f;
                     vdLe.flexibleWidth = 0f;
-                    vdLe.preferredHeight = 104f;
+                    vdLe.preferredHeight = PartyCardHeight;
+
+                    var vdLine = new GameObject("Line").AddComponent<Image>();
+                    vdLine.transform.SetParent(vDiv.transform, false);
+                    vdLine.sprite = JRPGUiArt.BattleHairlineVertical;
+                    vdLine.color = new Color(1f, 1f, 1f, 0.34f);
+                    vdLine.raycastTarget = false;
+                    StretchFull(vdLine.rectTransform, 0, 0, 18, 18);
                 }
 
                 int heroIdx = i;
@@ -1825,7 +1832,7 @@ namespace RainbowEngine.Unity.UI
                 var le = slotOuter.AddComponent<LayoutElement>();
                 le.flexibleWidth = 1f;
                 le.minWidth = 0f;
-                le.preferredHeight = 194f;
+                le.preferredHeight = PartyCardHeight;
 
                 var shiftGo = new GameObject("CardBody");
                 shiftGo.transform.SetParent(slotOuter.transform, false);
@@ -1841,12 +1848,13 @@ namespace RainbowEngine.Unity.UI
                 cardBtn.onClick.AddListener(() => OnHeroCardClicked(heroIdx));
                 AttachPointerHover(shiftGo, () => OnHeroCardHovered(heroIdx), null);
 
-                // Soft atmospheric radial aura behind active / low-HP / ally-targeted hero (zero border!)
+                // Soft atmospheric radial aura cradling active / low-HP / ally-targeted hero's bust portrait
+                // (kept behind portrait rather than behind HP/MP text so typography keeps maximum contrast on dark ink!)
                 var auraImg = new GameObject("RadialAura").AddComponent<Image>();
                 auraImg.transform.SetParent(shiftGo.transform, false);
                 auraImg.sprite = JRPGUiArt.BattleHeroAuraGold;
                 auraImg.raycastTarget = false;
-                StretchFull(auraImg.rectTransform, 4, 4, 8, 2);
+                SetRect(auraImg.rectTransform, 0, 0, 0, 1, -14, 0, bustSize + 44f, 0, 4, -4);
                 auraImg.gameObject.SetActive(false);
 
                 // Whisper-thin top champagne-gold hairline beam on active / ally-focused hero
@@ -1854,7 +1862,7 @@ namespace RainbowEngine.Unity.UI
                 topBeam.transform.SetParent(shiftGo.transform, false);
                 topBeam.sprite = JRPGUiArt.BattleHairlineCenter;
                 topBeam.raycastTarget = false;
-                SetRect(topBeam.rectTransform, 0, 1, 1, 1, 10, -10, 0, 2.2f, 0, -6);
+                SetRect(topBeam.rectTransform, 0, 1, 1, 1, 6, -6, 0, 2.4f, 0, -2);
                 topBeam.gameObject.SetActive(false);
 
                 // Overhead Astrolabe Needle for Ally Target Picker
@@ -1865,33 +1873,34 @@ namespace RainbowEngine.Unity.UI
                 acImg.color = ExpJade;
                 acImg.preserveAspect = true;
                 acImg.raycastTarget = false;
-                SetRect(acImg.rectTransform, 0.5f, 1f, 0.5f, 1f, 0, 0, 30, 50, 0, 18);
+                SetRect(acImg.rectTransform, 0.5f, 1f, 0.5f, 1f, 0, 0, 30, 50, 0, 36);
                 allyCur.SetActive(false);
 
                 // Floating 512x512 HD Cel Bust Portrait with GPU bottom alpha-feather (strict 1:1 aspect ratio, ZERO frame box!)
+                // Aligned to y=[10..146] (top=-18 from 164px card top) so portrait & adjacent Name/HP/MP share the exact same band!
                 var raw = new GameObject("Portrait").AddComponent<RawImage>();
                 raw.transform.SetParent(shiftGo.transform, false);
                 raw.raycastTarget = false;
                 raw.texture = LoadHeroAvatar(h.ActorId, out Rect uvRect, headCrop: false);
                 raw.uvRect = JRPGUiArt.ComputeAspectPreservingUvRect(raw.texture, uvRect, bustSize, bustSize);
                 if (JRPGUiArt.FeatheredBustMaterial != null) raw.material = JRPGUiArt.FeatheredBustMaterial;
-                SetRect(raw.rectTransform, 0, 0, 0, 0, 4, 0, bustSize, bustSize, 8, 0);
+                SetRect(raw.rectTransform, 0, 0, 0, 0, 4, 0, bustSize, bustSize, portraitBottom, 0);
 
-                // Understated double-hairline crimson "阵 亡" editorial badge over downed bust
+                // Understated double-hairline crimson "阵 亡" editorial badge over downed bust (aligned to MP bar baseline)
                 var downGo = new GameObject("DownBadge");
                 downGo.transform.SetParent(shiftGo.transform, false);
                 var dBg = downGo.AddComponent<Image>();
-                dBg.color = new Color(0.06f, 0.03f, 0.04f, 0.80f);
+                dBg.color = new Color(0.06f, 0.03f, 0.04f, 0.86f);
                 dBg.raycastTarget = false;
-                SetRect(dBg.rectTransform, 0, 0, 0, 0, Mathf.Round((bustSize - 84f) * 0.5f) + 4f, 0, 84, 28, 16, 0);
+                SetRect(dBg.rectTransform, 0, 0, 0, 0, Mathf.Round((bustSize - 88f) * 0.5f) + 4f, 0, 88, 28, 18, 0);
                 var dTop = new GameObject("TopRule").AddComponent<Image>();
                 dTop.transform.SetParent(downGo.transform, false);
-                dTop.color = new Color(0.88f, 0.42f, 0.38f, 0.84f);
+                dTop.color = new Color(0.88f, 0.42f, 0.38f, 0.88f);
                 dTop.raycastTarget = false;
                 SetRect(dTop.rectTransform, 0, 1, 1, 1, 0, 0, 0, 1.2f, 0, 0);
                 var dBot = new GameObject("BotRule").AddComponent<Image>();
                 dBot.transform.SetParent(downGo.transform, false);
-                dBot.color = new Color(0.88f, 0.42f, 0.38f, 0.84f);
+                dBot.color = new Color(0.88f, 0.42f, 0.38f, 0.88f);
                 dBot.raycastTarget = false;
                 SetRect(dBot.rectTransform, 0, 0, 1, 0, 0, 0, 0, 1.2f, 0, 0);
                 var dTxt = MakeText("Lbl", downGo.transform, "阵 亡", 16, TextAnchor.MiddleCenter, new Color(0.98f, 0.68f, 0.64f, 1f), false);
@@ -1904,42 +1913,45 @@ namespace RainbowEngine.Unity.UI
                 var tcBg = touchConfirm.AddComponent<Image>();
                 tcBg.color = new Color(0.05f, 0.14f, 0.12f, 0.90f);
                 tcBg.raycastTarget = false;
-                SetRect(tcBg.rectTransform, 0.5f, 1, 0.5f, 1, 0, 0, 96, 26, 0, 12);
+                SetRect(tcBg.rectTransform, 0.5f, 1, 0.5f, 1, 0, 0, 96, 26, 0, 26);
                 var tcTxt = MakeText("Lbl", touchConfirm.transform, "再点确认", 15, TextAnchor.MiddleCenter, ExpJade, false);
                 StretchFull(tcTxt.rectTransform, 4, 4, 0, 0);
                 touchConfirm.SetActive(false);
 
-                // Right Stats Column — strict uniform architectural baseline with generous editorial breathing room!
+                // Right Stats Column — pixel-flush with Portrait band (top=-18 -> y=146 down to MP track bottom y=18)!
                 var actStar = new GameObject("ActiveStar");
                 actStar.transform.SetParent(shiftGo.transform, false);
                 var asImg = actStar.AddComponent<Image>();
                 asImg.sprite = JRPGUiArt.BattleCursorStar4;
                 asImg.raycastTarget = false;
-                SetRect(asImg.rectTransform, 0, 1, 0, 1, statsLeft - 1f, 0, 15, 15, 0, -28);
+                SetRect(asImg.rectTransform, 0, 1, 0, 1, statsLeft - 1f, 0, 16, 16, 0, -25);
                 actStar.SetActive(false);
 
-                var nameTxt = MakeText("Name", shiftGo.transform, h.Name, 23, TextAnchor.MiddleLeft, IvoryMain, false, bestFit: true, minBestFit: 18);
+                var nameTxt = MakeText("Name", shiftGo.transform, h.Name, 24, TextAnchor.MiddleLeft, IvoryMain, false, bestFit: true, minBestFit: 18);
                 AddShadow(nameTxt.gameObject);
-                SetRect(nameTxt.rectTransform, 0, 1, 1, 1, statsLeft, -62, 0, 32, 0, -18);
+                SetRect(nameTxt.rectTransform, 0, 1, 1, 1, statsLeft, -62, 0, 30, 0, -18);
 
                 int lv = h.SourceHero != null ? h.SourceHero.Level : 1;
-                var lvTxt = MakeText("Lv", shiftGo.transform, $"Lv.{lv}", 15, TextAnchor.MiddleRight, new Color(0.94f, 0.85f, 0.63f, 0.92f), false);
+                var lvTxt = MakeText("Lv", shiftGo.transform, $"Lv.{lv}", 16, TextAnchor.MiddleRight, GoldSub, false);
                 AddShadow(lvTxt.gameObject);
-                SetRect(lvTxt.rectTransform, 1, 1, 1, 1, -12, 0, 52, 24, 0, -22);
+                SetRect(lvTxt.rectTransform, 1, 1, 1, 1, -12, 0, 56, 24, 0, -21);
 
-                // HP Row (crisp 5px bar + diamond endcap!)
-                var hpKey = MakeText("HpKey", shiftGo.transform, "HP", 14, TextAnchor.MiddleLeft, new Color(0.95f, 0.86f, 0.62f, 0.96f), false);
+                // HP Row (recessed dark-ink trough + crisp 6px bar + diamond endcap!)
+                var hpKey = MakeText("HpKey", shiftGo.transform, "HP", 15, TextAnchor.MiddleLeft, new Color(0.98f, 0.89f, 0.64f, 1f), false);
                 AddShadow(hpKey.gameObject);
-                SetRect(hpKey.rectTransform, 0, 1, 0, 1, statsLeft, 0, 28, 22, 0, -59);
-                var hpVal = MakeText("HpVal", shiftGo.transform, $"{h.Hp}/{h.MaxHp}", 19, TextAnchor.MiddleRight, IvoryMain, false, bestFit: true, minBestFit: 16);
+                SetRect(hpKey.rectTransform, 0, 1, 0, 1, statsLeft, 0, 30, 24, 0, -60);
+                var hpVal = MakeText("HpVal", shiftGo.transform, $"{h.Hp}/{h.MaxHp}", 20, TextAnchor.MiddleRight, IvoryMain, false, bestFit: true, minBestFit: 16);
                 AddShadow(hpVal.gameObject);
-                SetRect(hpVal.rectTransform, 0, 1, 1, 1, statsLeft + 26f, -14, 0, 25, 0, -57);
+                SetRect(hpVal.rectTransform, 0, 1, 1, 1, statsLeft + 28f, -12, 0, 26, 0, -59);
 
                 var hpTrack = new GameObject("HpTrack").AddComponent<Image>();
                 hpTrack.transform.SetParent(shiftGo.transform, false);
-                hpTrack.color = new Color(0.96f, 0.94f, 0.89f, 0.20f);
+                hpTrack.color = new Color(0.03f, 0.05f, 0.09f, 0.86f);
                 hpTrack.raycastTarget = false;
-                SetRect(hpTrack.rectTransform, 0, 1, 1, 1, statsLeft, -14, 0, 5f, 0, -88);
+                var hpTrackRim = hpTrack.gameObject.AddComponent<Outline>();
+                hpTrackRim.effectColor = new Color(0.96f, 0.94f, 0.89f, 0.28f);
+                hpTrackRim.effectDistance = new Vector2(1f, -1f);
+                SetRect(hpTrack.rectTransform, 0, 1, 1, 1, statsLeft, -12, 0, 6f, 0, -90);
 
                 var hpTrail = new GameObject("HpTrail").AddComponent<Image>();
                 hpTrail.transform.SetParent(hpTrack.transform, false);
@@ -1958,21 +1970,24 @@ namespace RainbowEngine.Unity.UI
                 hpCap.sprite = JRPGUiArt.BattleHairlineDiamond;
                 hpCap.color = new Color(1f, 0.97f, 0.88f, 1f);
                 hpCap.raycastTarget = false;
-                SetRect(hpCap.rectTransform, 1, 0.5f, 1, 0.5f, 0, 0, 8, 8, 0, 0);
+                SetRect(hpCap.rectTransform, 1, 0.5f, 1, 0.5f, 0, 0, 9, 9, 0, 0);
 
-                // MP Row (crisp 5px cerulean bar with generous vertical breathing space below HP!)
-                var mpKey = MakeText("MpKey", shiftGo.transform, "MP", 14, TextAnchor.MiddleLeft, new Color(0.66f, 0.88f, 0.98f, 0.96f), false);
+                // MP Row (recessed dark-ink trough + crisp 6px bar aligned flush with portrait shoulder base at y=18!)
+                var mpKey = MakeText("MpKey", shiftGo.transform, "MP", 15, TextAnchor.MiddleLeft, new Color(0.72f, 0.91f, 1.00f, 1f), false);
                 AddShadow(mpKey.gameObject);
-                SetRect(mpKey.rectTransform, 0, 1, 0, 1, statsLeft, 0, 28, 22, 0, -106);
-                var mpVal = MakeText("MpVal", shiftGo.transform, $"{h.Mp}/{h.MaxMp}", 19, TextAnchor.MiddleRight, IvoryMain, false, bestFit: true, minBestFit: 16);
+                SetRect(mpKey.rectTransform, 0, 1, 0, 1, statsLeft, 0, 30, 24, 0, -110);
+                var mpVal = MakeText("MpVal", shiftGo.transform, $"{h.Mp}/{h.MaxMp}", 20, TextAnchor.MiddleRight, IvoryMain, false, bestFit: true, minBestFit: 16);
                 AddShadow(mpVal.gameObject);
-                SetRect(mpVal.rectTransform, 0, 1, 1, 1, statsLeft + 26f, -14, 0, 25, 0, -104);
+                SetRect(mpVal.rectTransform, 0, 1, 1, 1, statsLeft + 28f, -12, 0, 26, 0, -109);
 
                 var mpTrack = new GameObject("MpTrack").AddComponent<Image>();
                 mpTrack.transform.SetParent(shiftGo.transform, false);
-                mpTrack.color = new Color(0.96f, 0.94f, 0.89f, 0.20f);
+                mpTrack.color = new Color(0.03f, 0.05f, 0.09f, 0.86f);
                 mpTrack.raycastTarget = false;
-                SetRect(mpTrack.rectTransform, 0, 1, 1, 1, statsLeft, -14, 0, 5f, 0, -135);
+                var mpTrackRim = mpTrack.gameObject.AddComponent<Outline>();
+                mpTrackRim.effectColor = new Color(0.96f, 0.94f, 0.89f, 0.28f);
+                mpTrackRim.effectDistance = new Vector2(1f, -1f);
+                SetRect(mpTrack.rectTransform, 0, 1, 1, 1, statsLeft, -12, 0, 6f, 0, -140);
 
                 var mpFill = new GameObject("MpFill").AddComponent<Image>();
                 mpFill.transform.SetParent(mpTrack.transform, false);
@@ -1980,10 +1995,10 @@ namespace RainbowEngine.Unity.UI
                 mpFill.raycastTarget = false;
                 StretchFull(mpFill.rectTransform, 0, 0, 0, 0);
 
-                // Etched Diamond Buff Micro-Emblems Row
+                // Etched Diamond Buff Micro-Emblems Row (floats neatly above card top only when buffs are active, never disrupting the portrait/stats rail!)
                 var buffRow = new GameObject("BuffRow");
                 buffRow.transform.SetParent(shiftGo.transform, false);
-                SetRect(buffRow.AddComponent<RectTransform>(), 0, 0, 1, 0, statsLeft, -10, 0, 28, 6, 0);
+                SetRect(buffRow.AddComponent<RectTransform>(), 0, 1, 1, 1, statsLeft, -10, 0, 26, 0, 28);
                 var brL = buffRow.AddComponent<HorizontalLayoutGroup>();
                 brL.spacing = 12;
                 brL.childAlignment = TextAnchor.MiddleLeft;
@@ -2493,8 +2508,8 @@ namespace RainbowEngine.Unity.UI
             float statsLeft = GetPartyCardStatsLeft(_heroCards.Count);
             if (_pickingAlly)
             {
-                hc.CardCg.alpha = hc.IsAllyEligible ? 1f : 0.40f;
-                hc.TargetLiftY = hc.IsAllyFocused ? 12f : (hc.IsAllyEligible ? 3f : 0f);
+                hc.CardCg.alpha = hc.IsAllyEligible ? 1f : 0.45f;
+                hc.TargetLiftY = 0f;
                 if (hc.TopBeam != null)
                 {
                     hc.TopBeam.gameObject.SetActive(hc.IsAllyFocused);
@@ -2510,7 +2525,7 @@ namespace RainbowEngine.Unity.UI
                 if (hc.AllyCursorArrow != null) hc.AllyCursorArrow.SetActive(hc.IsAllyFocused);
                 if (hc.TouchConfirmBadge != null)
                     hc.TouchConfirmBadge.SetActive(ActiveInputMode == BattleInputMode.Touch && _touchPendingAllyIdx == hc.Index && hc.IsAllyEligible);
-                SetRect(hc.NameText.rectTransform, 0, 1, 1, 1, statsLeft, -62, 0, 32, 0, -18);
+                SetRect(hc.NameText.rectTransform, 0, 1, 1, 1, statsLeft, -62, 0, 30, 0, -18);
                 hc.NameText.color = hc.IsAllyFocused ? ExpJade : (hc.IsAllyEligible ? IvoryMain : SlateDown);
                 return;
             }
@@ -2521,18 +2536,18 @@ namespace RainbowEngine.Unity.UI
 
             bool showStar = hc.IsActiveTurn && !hc.IsDown;
             if (hc.ActiveStar != null) hc.ActiveStar.SetActive(showStar);
-            SetRect(hc.NameText.rectTransform, 0, 1, 1, 1, showStar ? statsLeft + 18f : statsLeft, -62, 0, 32, 0, -18);
+            SetRect(hc.NameText.rectTransform, 0, 1, 1, 1, showStar ? statsLeft + 19f : statsLeft, -62, 0, 30, 0, -18);
 
+            // Keep ALL party cards locked onto one razor-straight horizontal rail (zero jagged vertical bounce!)
+            hc.TargetLiftY = 0f;
             if (hc.IsDown)
             {
-                hc.TargetLiftY = 0f;
                 if (hc.TopBeam != null) hc.TopBeam.gameObject.SetActive(false);
                 if (hc.RadialAura != null) hc.RadialAura.gameObject.SetActive(false);
                 hc.NameText.color = SlateDown;
             }
             else if (hc.IsActiveTurn)
             {
-                hc.TargetLiftY = 7f;
                 if (hc.TopBeam != null) { hc.TopBeam.gameObject.SetActive(true); hc.TopBeam.color = Color.white; }
                 if (hc.RadialAura != null)
                 {
@@ -2544,7 +2559,6 @@ namespace RainbowEngine.Unity.UI
             }
             else if (hc.IsDanger)
             {
-                hc.TargetLiftY = 0f;
                 if (hc.TopBeam != null) hc.TopBeam.gameObject.SetActive(false);
                 if (hc.RadialAura != null)
                 {
@@ -2555,7 +2569,6 @@ namespace RainbowEngine.Unity.UI
             }
             else
             {
-                hc.TargetLiftY = 0f;
                 if (hc.TopBeam != null) hc.TopBeam.gameObject.SetActive(false);
                 if (hc.RadialAura != null) hc.RadialAura.gameObject.SetActive(false);
                 hc.NameText.color = IvoryMain;
@@ -2639,7 +2652,7 @@ namespace RainbowEngine.Unity.UI
         private void SetLeftVeilExpanded(bool expanded)
         {
             if (_veilBLRect != null)
-                SetRect(_veilBLRect, 0, 0, 0, 0, 0, 0, expanded ? 1040f : 680f, expanded ? 580f : 520f, 0, 0);
+                SetRect(_veilBLRect, 0, 0, 0, 0, 0, 0, expanded ? 1080f : 740f, expanded ? 600f : 540f, 0, 0);
             UpdateResponsivePartyDockWidth();
         }
 
@@ -2795,14 +2808,14 @@ namespace RainbowEngine.Unity.UI
             vBot.transform.SetParent(_veilsRoot.transform, false);
             vBot.sprite = JRPGUiArt.BattleVeilBottomStrip;
             vBot.raycastTarget = false;
-            SetRect(vBot.rectTransform, 0, 0, 1, 0, 0, 0, 0, 420, 0, 0);
+            SetRect(vBot.rectTransform, 0, 0, 1, 0, 0, 0, 0, 480, 0, 0);
 
             var vBL = new GameObject("VeilBL").AddComponent<Image>();
             vBL.transform.SetParent(_veilsRoot.transform, false);
             vBL.sprite = JRPGUiArt.BattleVeilCornerBL;
             vBL.raycastTarget = false;
             _veilBLRect = vBL.rectTransform;
-            SetRect(_veilBLRect, 0, 0, 0, 0, 0, 0, 680, 520, 0, 0);
+            SetRect(_veilBLRect, 0, 0, 0, 0, 0, 0, 740, 540, 0, 0);
 
             // 1. World-Tracked Overlay Layer (full-canvas for 1:1 screen-space projection)
             var ovGo = new GameObject("WorldOverlayLayer");
@@ -2931,7 +2944,7 @@ namespace RainbowEngine.Unity.UI
             var partyDock = new GameObject("PartyStatusDock");
             partyDock.transform.SetParent(_root.transform, false);
             _partyDockRect = partyDock.AddComponent<RectTransform>();
-            SetRect(_partyDockRect, 1, 0, 1, 0, -RightMarginX, 0, 1340, 198, BottomAxisY, 0);
+            SetRect(_partyDockRect, 1, 0, 1, 0, -RightMarginX, 0, 1340, PartyDockHeight, BottomAxisY, 0);
 
             var partyRow = new GameObject("PartyRow");
             partyRow.transform.SetParent(partyDock.transform, false);
@@ -2949,7 +2962,7 @@ namespace RainbowEngine.Unity.UI
             _partyBaseline = new GameObject("PartyBaseline").AddComponent<Image>();
             _partyBaseline.transform.SetParent(partyDock.transform, false);
             _partyBaseline.sprite = JRPGUiArt.BattleHairlineCenter;
-            _partyBaseline.color = new Color(1f, 1f, 1f, 0.68f);
+            _partyBaseline.color = new Color(1f, 1f, 1f, 0.78f);
             _partyBaseline.raycastTarget = false;
             SetRect(_partyBaseline.rectTransform, 0, 0, 1, 0, -10, 0, 0, 1.8f, 0, 0);
 
@@ -3492,9 +3505,13 @@ namespace RainbowEngine.Unity.UI
 
         private static void AddShadow(GameObject go)
         {
+            var o = go.AddComponent<Outline>();
+            o.effectColor = new Color(0.01f, 0.015f, 0.03f, 0.84f);
+            o.effectDistance = new Vector2(0.95f, -0.95f);
+
             var s = go.AddComponent<Shadow>();
-            s.effectColor = new Color(0.01f, 0.015f, 0.03f, 0.94f);
-            s.effectDistance = new Vector2(1.2f, -1.4f);
+            s.effectColor = new Color(0.005f, 0.01f, 0.02f, 0.95f);
+            s.effectDistance = new Vector2(0f, -1.8f);
         }
 
         private static void AddOutline(GameObject go)
