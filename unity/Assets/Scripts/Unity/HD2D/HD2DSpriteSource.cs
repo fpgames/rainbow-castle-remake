@@ -164,6 +164,27 @@ namespace RainbowEngine.Unity.HD2D
             return tex;
         }
 
+        /// <summary>
+        /// Load dedicated HD-2D battle KO / fallen sprite (Resources/HD/sprite/ko_{spriteId}) and its baked NeoPixel normal map.
+        /// Returns an empty Sheet in Original Retro mode (UseHDAssets == false) so callers cleanly fall back to the tilted retro pose.
+        /// </summary>
+        public static Sheet LoadHeroKoSheet(int spriteId)
+        {
+            if (!UseHDAssets || spriteId <= 0) return default;
+            string path = $"HD/sprite/ko_{spriteId}";
+            var tex = Load(path);
+            if (tex == null) return default;
+            return new Sheet
+            {
+                Texture = tex,
+                NormalMap = LoadNormal(path, false),
+                Cols = 1,
+                Rows = 1,
+                PixelScale = tex.height > 0 ? (float)tex.height / RetroFrameH : 2f,
+                IsHd = true,
+            };
+        }
+
         /// <summary>Walking / overworld sprite sheet for a sprite id; honors UseHDAssets toggle.</summary>
         public static Sheet LoadWalkSheet(int spriteId, string explicitPath = null)
         {

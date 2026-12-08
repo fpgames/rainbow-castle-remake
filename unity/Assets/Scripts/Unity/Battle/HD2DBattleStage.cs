@@ -43,6 +43,17 @@ namespace RainbowEngine.Unity.Battle
         private bool _isLowHp;
         private bool _isFlying;
         private float _activeStepOffset;
+        private bool _lastKoVisualApplied;
+        private readonly List<GameObject> _activeGhosts = new List<GameObject>();
+
+        private static readonly int ImpactFlashColorId = Shader.PropertyToID("_ImpactFlashColor");
+        private static readonly int ImpactFlashAmtId   = Shader.PropertyToID("_ImpactFlashAmt");
+        private static readonly int ActionRimColorId   = Shader.PropertyToID("_ActionRimColor");
+        private static readonly int ActionRimAmtId     = Shader.PropertyToID("_ActionRimAmt");
+        private static readonly int ImpactShearId      = Shader.PropertyToID("_ImpactShear");
+        private static readonly int DesaturateAmtId    = Shader.PropertyToID("_DesaturateAmt");
+
+        public bool IsUsingDedicatedKoSprite => IsPlayer && !_isAlive && _heroSprite != null && _heroSprite.HasLoadedBattleKoTexture;
 
         public Vector3 FootWorldPos => transform.position + new Vector3(0f, 0.04f, 0f);
         public Vector3 CenterWorldPos => transform.position + new Vector3(0f, BillboardHeight * 0.52f, 0f);
@@ -342,12 +353,158 @@ namespace RainbowEngine.Unity.Battle
                 Destroy(_castShadow.gameObject);
                 _castShadow = null;
             }
+            for (int i = 0; i < _activeGhosts.Count; i++)
+            {
+                if (_activeGhosts[i] != null) Destroy(_activeGhosts[i]);
+            }
+            _activeGhosts.Clear();
+        }
+
+        private void SetCombatMaterialFx(Color flashCol, float flashAmt, Color rimCol, float rimAmt, float shear)
+        {
+            if (_instanceMat == null) return;
+            if (_instanceMat.HasProperty(ImpactFlashColorId)) _instanceMat.SetColor(ImpactFlashColorId, flashCol);
+            if (_instanceMat.HasProperty(ImpactFlashAmtId)) _instanceMat.SetFloat(ImpactFlashAmtId, Mathf.Clamp01(flashAmt));
+            if (_instanceMat.HasProperty(ActionRimColorId)) _instanceMat.SetColor(ActionRimColorId, rimCol);
+            if (_instanceMat.HasProperty(ActionRimAmtId)) _instanceMat.SetFloat(ActionRimAmtId, Mathf.Max(0f, rimAmt));
+            if (_instanceMat.HasProperty(ImpactShearId)) _instanceMat.SetFloat(ImpactShearId, Mathf.Clamp(shear, -0.35f, 0.35f));
+        }
+
+        public void ResetCombatMaterialFx()
+        {
+            if (_instanceMat == null) return;
+            if (_instanceMat.HasProperty(ImpactFlashAmtId)) _instanceMat.SetFloat(ImpactFlashAmtId, 0f);
+            if (_instanceMat.HasProperty(ActionRimAmtId)) _instanceMat.SetFloat(ActionRimAmtId, 0f);
+            if (_instanceMat.HasProperty(ImpactShearId)) _instanceMat.SetFloat(ImpactShearId, 0f);
+            _instanceMat.SetColor("_BaseColor", _baseColor);
+            if (_heroSprite != null) _heroSprite.BillboardRollDegrees = 0f;
+            else if (_isAlive) transform.rotation = Quaternion.Euler(14f, 0f, 0f);
+        }
+
+        private void SyncContactShadowAltitude(float altitude)
+        {
+            if (_contactShadow == null) return;
+            float lift = Mathf.Max(0f, altitude);
+            _contactShadow.localPosition = new Vector3(0f, 0.032f - lift, 0.04f);
+            float scaleF = Mathf.Clamp(1f - lift * 0.42f, 0.52f, 1f);
+            Vector3 baseScale = (IsPlayer && !_isAlive && _heroSprite != null && _heroSprite.HasLoadedBattleKoTexture)
+                ? new Vector3(_contactShadowBaseScale.x * 1.50f, _contactShadowBaseScale.y * 0.92f, 1f)
+                : _contactShadowBaseScale;
+            _contactShadow.localScale = new Vector3(baseScale.x * scaleF, baseScale.y * scaleF, 1f);
+        }
+
+        private void SpawnAfterimageGhost(Color tint, float lifetime = 0.19f, float shear = 0f, float initialAlpha = 0.54f)
+        {
+            if (!Application.isPlaying || _instanceMat == null) return;
+            Texture tex = _heroSprite != null ? _heroSprite.ActiveTexture : _instanceMat.GetTexture("_BaseMap");
+            Mesh srcMesh = _heroSprite != null ? _heroSprite.ActiveQuadMesh : GetComponent<MeshFilter>()?.sharedMesh;
+            if (tex == null || srcMesh == null) return;
+
+            var go = new GameObject($"{gameObject.name}_Afterimage");
+            go.transform.SetParent(transform.parent, false);
+            go.transform.position = transform.position + new Vector3(0f, 0f, 0.03f);
+            go.transform.rotation = transform.rotation;
+            go.transform.localScale = transform.localScale;
+
+            var mesh = new Mesh { name = "BattleAfterimageQuad" };
+            var verts = srcMesh.vertices;
+            if (Mathf.Abs(shear) > 0.001f)
+            {
+                for (int i = 0; i < verts.Length; i++)
+                {
+                    verts[i].x += shear * verts[i].y;
+                }
+            }
+            mesh.vertices = verts;
+            mesh.uv = srcMesh.uv;
+            mesh.triangles = srcMesh.triangles;
+            mesh.RecalculateNormals();
+
+            var mf = go.AddComponent<MeshFilter>();
+            mf.sharedMesh = mesh;
+            var mr = go.AddComponent<MeshRenderer>();
+            var shader = Shader.Find("RainbowEngine/HD2DVfxBillboard")
+                ?? Resources.Load<Shader>("Shaders/HD2DVfxBillboard")
+                ?? Shader.Find("Universal Render Pipeline/Unlit")
+                ?? Shader.Find("Sprites/Default");
+            var mat = new Material(shader) { name = "BattleAfterimageMat" };
+            mat.SetTexture("_BaseMap", tex);
+            Color ghostRgb = Color.Lerp(tint, new Color(0.28f, 0.62f, 1.0f, 1f), 0.35f) * 1.15f;
+            mat.SetColor("_BaseColor", new Color(ghostRgb.r, ghostRgb.g, ghostRgb.b, initialAlpha));
+            mat.SetFloat("_SrcBlend", (float)BlendMode.SrcAlpha);
+            mat.SetFloat("_DstBlend", (float)BlendMode.OneMinusSrcAlpha);
+            if (mat.HasProperty("_ZTest")) mat.SetFloat("_ZTest", (float)CompareFunction.LessEqual);
+            if (mat.HasProperty("_Surface")) mat.SetFloat("_Surface", 1f);
+            if (mat.HasProperty("_ZWrite")) mat.SetFloat("_ZWrite", 0f);
+            mat.SetFloat("_Cull", 0f);
+            mat.renderQueue = (int)RenderQueue.Transparent + 6;
+            mr.sharedMaterial = mat;
+            mr.shadowCastingMode = ShadowCastingMode.Off;
+            mr.receiveShadows = false;
+
+            _activeGhosts.Add(go);
+            StartCoroutine(FadeAndDestroyGhost(go, mesh, mat, ghostRgb, initialAlpha, Mathf.Max(0.06f, lifetime)));
+        }
+
+        private IEnumerator FadeAndDestroyGhost(GameObject go, Mesh mesh, Material mat, Color rgb, float startAlpha, float duration)
+        {
+            float t = 0f;
+            while (t < duration && go != null && mat != null)
+            {
+                float u = t / duration;
+                float a = startAlpha * (1f - u) * (1f - u);
+                mat.SetColor("_BaseColor", new Color(rgb.r, rgb.g, rgb.b, a));
+                t += Time.deltaTime;
+                yield return null;
+            }
+            _activeGhosts.Remove(go);
+            if (go != null) Destroy(go);
+            if (mesh != null) Destroy(mesh);
+            if (mat != null) Destroy(mat);
+        }
+
+        private void ApplyHeroKoVisualState()
+        {
+            bool hasDedicatedKo = _heroSprite != null && _heroSprite.HasLoadedBattleKoTexture;
+            _lastKoVisualApplied = hasDedicatedKo;
+
+            if (_heroSprite != null)
+            {
+                _heroSprite.BattleIdleAnim = false;
+                _heroSprite.IsWalking = false;
+                float frameAspect = Mathf.Clamp(_heroSprite.FrameAspect, 0.35f, 2.2f);
+                BillboardWidth = BillboardHeight * frameAspect;
+                _heroSprite.SetWorldSize(BillboardWidth, BillboardHeight);
+                _heroSprite.BillboardTiltDegrees = hasDedicatedKo ? 14f : 58f;
+                _heroSprite.BillboardRollDegrees = 0f;
+            }
+
+            if (_instanceMat != null)
+            {
+                _baseColor = hasDedicatedKo
+                    ? new Color(0.92f, 0.92f, 0.96f, 1f)
+                    : new Color(0.42f, 0.44f, 0.52f, 1f);
+                _instanceMat.SetColor("_BaseColor", _baseColor);
+                if (_instanceMat.HasProperty(DesaturateAmtId))
+                    _instanceMat.SetFloat(DesaturateAmtId, hasDedicatedKo ? 0.26f : 0f);
+                if (_instanceMat.HasProperty(ImpactFlashAmtId)) _instanceMat.SetFloat(ImpactFlashAmtId, 0f);
+                if (_instanceMat.HasProperty(ActionRimAmtId)) _instanceMat.SetFloat(ActionRimAmtId, 0f);
+                if (_instanceMat.HasProperty(ImpactShearId)) _instanceMat.SetFloat(ImpactShearId, 0f);
+            }
+
+            transform.rotation = Quaternion.Euler(hasDedicatedKo ? 14f : 58f, 0f, 0f);
+            SyncContactShadowAltitude(0f);
         }
 
         private void Update()
         {
             if (!_isAlive)
             {
+                if (IsPlayer && _heroSprite != null && _heroSprite.HasLoadedBattleKoTexture != _lastKoVisualApplied)
+                {
+                    // Live F8 HD <-> Retro swap while a hero is KO'd!
+                    ApplyHeroKoVisualState();
+                }
                 SyncDirectionalCastShadow();
                 return;
             }
@@ -364,10 +521,9 @@ namespace RainbowEngine.Unity.Battle
                     _heroSprite.BattleIdleAnim = !_isActing;
                     _heroSprite.Hero16IdleFrameRate = _isActiveTurn ? 8.4f : (_isLowHp ? 5.2f : 7.2f);
                     _heroSprite.BillboardTiltDegrees = _isLowHp ? 20f : 14f;
-                    _heroSprite.BillboardRollDegrees = 0f;
-
                     if (!_isActing)
                     {
+                        _heroSprite.BillboardRollDegrees = 0f;
                         float targetStep = _isActiveTurn ? -0.18f : 0f;
                         _activeStepOffset = Mathf.Lerp(_activeStepOffset, targetStep, 1f - Mathf.Exp(-9f * Time.deltaTime));
                         transform.position = HomePosition + new Vector3(_activeStepOffset, 0f, 0f);
@@ -389,7 +545,8 @@ namespace RainbowEngine.Unity.Battle
                         _heroSprite.IdleFrameRate = _isActiveTurn ? 1.80f : (_isLowHp ? 0.75f : 1.25f);
                         _heroSprite.BillboardTiltDegrees = _isLowHp ? 22f : 14f;
                         float swayAmp = _isLowHp ? 2.4f : (_isActiveTurn ? 1.9f : 1.3f);
-                        _heroSprite.BillboardRollDegrees = _isActing ? 0f : Mathf.Sin(t * 1.55f + _idlePhase) * swayAmp;
+                        if (!_isActing)
+                            _heroSprite.BillboardRollDegrees = Mathf.Sin(t * 1.55f + _idlePhase) * swayAmp;
                     }
 
                     if (!_isActing)
@@ -406,14 +563,22 @@ namespace RainbowEngine.Unity.Battle
                     if (_isLowHp)
                     {
                         float pulse = 0.5f + 0.5f * Mathf.Sin(t * 3.8f + _idlePhase);
-                        _instanceMat.SetColor("_BaseColor", Color.Lerp(_baseColor, new Color(1.16f, 0.78f, 0.72f, 1f), pulse * 0.42f));
+                        _instanceMat.SetColor("_BaseColor", Color.Lerp(_baseColor, new Color(1.14f, 0.80f, 0.74f, 1f), pulse * 0.36f));
+                        if (_instanceMat.HasProperty(ActionRimColorId))
+                            _instanceMat.SetColor(ActionRimColorId, new Color(1.35f, 0.24f, 0.18f, 1f));
+                        if (_instanceMat.HasProperty(ActionRimAmtId))
+                            _instanceMat.SetFloat(ActionRimAmtId, 0.25f + pulse * 0.42f);
                     }
                     else
                     {
                         _instanceMat.SetColor("_BaseColor", _baseColor);
+                        if (_instanceMat.HasProperty(ActionRimAmtId))
+                            _instanceMat.SetFloat(ActionRimAmtId, 0f);
                     }
                 }
-                SyncDirectionalCastShadow(Mathf.Max(0f, transform.position.y - HomePosition.y));
+                float heroAlt = Mathf.Max(0f, transform.position.y - HomePosition.y);
+                SyncContactShadowAltitude(heroAlt);
+                SyncDirectionalCastShadow(heroAlt);
                 return;
             }
 
@@ -455,9 +620,11 @@ namespace RainbowEngine.Unity.Battle
             _isAlive = alive;
             if (!alive)
             {
+                _isActing = false;
                 if (_castShadow != null) _castShadow.gameObject.SetActive(false);
                 if (!IsPlayer)
                 {
+                    ResetCombatMaterialFx();
                     gameObject.SetActive(false);
                 }
                 else
@@ -468,73 +635,209 @@ namespace RainbowEngine.Unity.Battle
                     transform.position = HomePosition;
                     if (_heroSprite != null)
                     {
-                        _heroSprite.BattleIdleAnim = false;
-                        _heroSprite.IsWalking = false;
-                        _heroSprite.BillboardTiltDegrees = 58f;
-                        _heroSprite.BillboardRollDegrees = 0f;
+                        _heroSprite.SetBattleKo(true);
                     }
-                    if (_instanceMat != null)
-                    {
-                        _baseColor = new Color(0.42f, 0.44f, 0.52f, 1f);
-                        _instanceMat.SetColor("_BaseColor", _baseColor);
-                    }
-                    transform.rotation = Quaternion.Euler(58f, 0f, 0f);
+                    ApplyHeroKoVisualState();
                 }
             }
             else
             {
+                _isActing = false;
                 gameObject.SetActive(true);
                 _baseColor = new Color(1.06f, 1.05f, 1.02f, 1f);
-                if (_instanceMat != null) _instanceMat.SetColor("_BaseColor", _baseColor);
                 if (_heroSprite != null)
                 {
+                    _heroSprite.SetBattleKo(false);
+                    _lastKoVisualApplied = false;
+                    float frameAspect = Mathf.Clamp(_heroSprite.FrameAspect, 0.35f, 2.2f);
+                    BillboardWidth = BillboardHeight * frameAspect;
+                    _heroSprite.SetWorldSize(BillboardWidth, BillboardHeight);
                     _heroSprite.BattleIdleAnim = true;
-                    _heroSprite.BillboardTiltDegrees = _isLowHp ? 22f : 14f;
+                    _heroSprite.BillboardTiltDegrees = _isLowHp ? 20f : 14f;
                     _heroSprite.BillboardRollDegrees = 0f;
                 }
+                if (_instanceMat != null)
+                {
+                    if (_instanceMat.HasProperty(DesaturateAmtId)) _instanceMat.SetFloat(DesaturateAmtId, 0f);
+                }
+                ResetCombatMaterialFx();
+                transform.position = HomePosition;
                 transform.rotation = Quaternion.Euler(14f, 0f, 0f);
+                SyncContactShadowAltitude(0f);
             }
         }
 
         public IEnumerator DashToStrikePos(Vector3 targetPos, bool isJumpSlam, float speedScale)
         {
+            return DashToStrikePos(targetPos, isJumpSlam, speedScale, null);
+        }
+
+        public IEnumerator DashToStrikePos(Vector3 targetPos, bool isJumpSlam, float speedScale, Color? accentColor)
+        {
             _isActing = true;
+            float fwdX = IsPlayer ? -1f : 1f;
+            Color rimCol = accentColor ?? new Color(1.0f, 0.90f, 0.54f, 1f);
             Vector3 startPos = transform.position;
+            Vector3 windupPos = startPos + new Vector3(-fwdX * (isJumpSlam ? 0.28f : 0.20f), 0f, 0f);
             Vector3 strikePos = Vector3.Lerp(HomePosition, targetPos, 0.72f);
             strikePos.y = HomePosition.y;
 
-            if (_heroSprite != null) _heroSprite.IsWalking = true;
-            float dashTime = (isJumpSlam ? 0.22f : 0.16f) / speedScale;
-            float arcHeight = isJumpSlam ? 0.78f : 0.26f;
+            // Phase 1: Anticipation pullback (coiled spring + crisp outer combat rim gleam)
+            float windupDur = (isJumpSlam ? 0.115f : 0.090f) / speedScale;
             float t = 0f;
+            while (t < windupDur)
+            {
+                float u = Mathf.Clamp01(t / windupDur);
+                float ease = 1f - (1f - u) * (1f - u);
+                transform.position = Vector3.Lerp(startPos, windupPos, ease);
+                SetCombatMaterialFx(Color.white, 0f, rimCol, ease * (isJumpSlam ? 1.15f : 0.80f), -fwdX * 0.12f * ease);
+                t += Time.deltaTime;
+                yield return null;
+            }
+
+            // Phase 2: Explosive ease-out dash with 3 crisp tinted pixel afterimages
+            if (_heroSprite != null) _heroSprite.IsWalking = true;
+            float dashTime = (isJumpSlam ? 0.225f : 0.165f) / speedScale;
+            float arcHeight = isJumpSlam ? 0.86f : 0.24f;
+            bool g1 = false, g2 = false, g3 = false;
+            t = 0f;
             while (t < dashTime)
             {
-                float u = Mathf.SmoothStep(0f, 1f, t / dashTime);
-                Vector3 p = Vector3.Lerp(startPos, strikePos, u);
-                p.y = HomePosition.y + Mathf.Sin(u * Mathf.PI) * arcHeight;
+                float u = Mathf.Clamp01(t / dashTime);
+                float easeOut = 1f - (1f - u) * (1f - u) * (1f - u);
+                Vector3 p = Vector3.Lerp(windupPos, strikePos, easeOut);
+                float lift = Mathf.Sin(u * Mathf.PI) * arcHeight;
+                p.y = HomePosition.y + lift;
                 transform.position = p;
+
+                float dashShear = fwdX * (isJumpSlam ? 0.19f : 0.16f) * Mathf.Sin(Mathf.Clamp01(u * 0.85f + 0.15f) * Mathf.PI * 0.5f);
+                SetCombatMaterialFx(Color.white, 0f, rimCol, isJumpSlam ? 1.25f : 0.90f, dashShear);
+                SyncContactShadowAltitude(lift);
+                SyncDirectionalCastShadow(lift);
+
+                if (!g1 && u >= 0.16f) { g1 = true; SpawnAfterimageGhost(rimCol, 0.22f / speedScale, dashShear, 0.56f); }
+                if (!g2 && u >= 0.42f) { g2 = true; SpawnAfterimageGhost(rimCol, 0.22f / speedScale, dashShear, 0.62f); }
+                if (!g3 && u >= 0.68f) { g3 = true; SpawnAfterimageGhost(rimCol, 0.22f / speedScale, dashShear, 0.66f); }
+
                 t += Time.deltaTime;
                 yield return null;
             }
             transform.position = strikePos;
+            SyncContactShadowAltitude(0f);
+            SyncDirectionalCastShadow(0f);
             if (_heroSprite != null) _heroSprite.IsWalking = false;
+        }
+
+        /// <summary>
+        /// Synchronized melee collision punch at HitTime: attacker rams forward into contact,
+        /// locks in hitstop alongside the target's white flash, then springs back on collision recoil!
+        /// </summary>
+        public IEnumerator PlayCollisionImpactThrust(Vector3 targetPos, Color accentCol, bool isCrit, float hitstop, float speedScale)
+        {
+            if (!_isAlive) yield break;
+            float fwdX = IsPlayer ? -1f : 1f;
+            Vector3 contactBase = transform.position;
+            Vector3 ramPos = contactBase + new Vector3(fwdX * (isCrit ? 0.34f : 0.24f), isCrit ? 0.04f : 0f, 0f);
+            float ramShear = fwdX * (isCrit ? 0.24f : 0.18f);
+
+            // Instant kinetic ram into target
+            SpawnAfterimageGhost(accentCol, 0.15f / speedScale, ramShear, isCrit ? 0.62f : 0.48f);
+            transform.position = ramPos;
+            SetCombatMaterialFx(
+                Color.Lerp(accentCol, Color.white, 0.75f) * 1.9f,
+                isCrit ? 0.40f : 0.20f,
+                accentCol * 1.35f,
+                isCrit ? 2.0f : 1.45f,
+                ramShear);
+
+            // Synchronized hitstop freeze with target!
+            float freezeDur = Mathf.Max(isCrit ? 0.068f : 0.036f, hitstop) / speedScale;
+            yield return new WaitForSeconds(freezeDur);
+
+            // Elastic collision recoil bounce-back
+            Vector3 bouncePos = contactBase + new Vector3(-fwdX * (isCrit ? 0.18f : 0.12f), 0f, 0f);
+            float recoilDur = (isCrit ? 0.12f : 0.09f) / speedScale;
+            float t = 0f;
+            while (t < recoilDur)
+            {
+                float u = Mathf.Clamp01(t / recoilDur);
+                float ease = 1f - (1f - u) * (1f - u);
+                transform.position = Vector3.Lerp(ramPos, bouncePos, ease);
+                SetCombatMaterialFx(
+                    Color.white,
+                    Mathf.Lerp(isCrit ? 0.22f : 0.08f, 0f, u),
+                    accentCol,
+                    Mathf.Lerp(1.35f, 0.15f, u),
+                    Mathf.Lerp(ramShear * 0.5f, -fwdX * 0.05f, ease));
+                t += Time.deltaTime;
+                yield return null;
+            }
+            transform.position = bouncePos;
+            SetCombatMaterialFx(Color.white, 0f, accentCol, 0f, 0f);
         }
 
         public IEnumerator StepForwardCast(float speedScale)
         {
+            return StepForwardCast(speedScale, null, false);
+        }
+
+        public IEnumerator StepForwardCast(float speedScale, Color? accentColor, bool isUltimate)
+        {
             _isActing = true;
+            float fwdX = IsPlayer ? -1f : 1f;
+            Color rimCol = accentColor ?? new Color(0.55f, 0.88f, 1.0f, 1f);
             Vector3 startPos = transform.position;
-            Vector3 castPos = HomePosition + new Vector3(IsPlayer ? -0.62f : 0.62f, 0f, 0f);
-            float dur = 0.14f / speedScale;
+            Vector3 castPos = HomePosition + new Vector3(fwdX * 0.68f, isUltimate ? 0.09f : 0.04f, 0f);
+            float dur = (isUltimate ? 0.18f : 0.14f) / speedScale;
+            bool spawnedGhost = false;
             float t = 0f;
             while (t < dur)
             {
-                float u = Mathf.SmoothStep(0f, 1f, t / dur);
-                transform.position = Vector3.Lerp(startPos, castPos, u);
+                float u = Mathf.Clamp01(t / dur);
+                float ease = Mathf.SmoothStep(0f, 1f, u);
+                Vector3 p = Vector3.Lerp(startPos, castPos, ease);
+                transform.position = p;
+                float rimAmt = Mathf.Lerp(0.25f, isUltimate ? 2.05f : 1.45f, ease);
+                float shear = fwdX * 0.06f * ease;
+                SetCombatMaterialFx(rimCol * 1.5f, ease * (isUltimate ? 0.18f : 0.08f), rimCol * 1.25f, rimAmt, shear);
+                float lift = Mathf.Max(0f, p.y - HomePosition.y);
+                SyncContactShadowAltitude(lift);
+                SyncDirectionalCastShadow(lift);
+                if (!spawnedGhost && u >= 0.45f)
+                {
+                    spawnedGhost = true;
+                    SpawnAfterimageGhost(rimCol, 0.18f / speedScale, shear, 0.44f);
+                }
                 t += Time.deltaTime;
                 yield return null;
             }
             transform.position = castPos;
+        }
+
+        /// <summary>
+        /// Elemental release surge + subtle kinetic recoil when unleashing a spell/skill/ultimate.
+        /// </summary>
+        public IEnumerator PlayCastReleasePulse(Color accentCol, bool isUltimate, float speedScale)
+        {
+            if (!_isAlive) yield break;
+            float fwdX = IsPlayer ? -1f : 1f;
+            Vector3 basePos = transform.position;
+            Vector3 kickPos = basePos + new Vector3(-fwdX * (isUltimate ? 0.18f : 0.11f), 0f, 0f);
+            float dur = (isUltimate ? 0.22f : 0.16f) / speedScale;
+            float t = 0f;
+            while (t < dur)
+            {
+                float u = Mathf.Clamp01(t / dur);
+                float kick = Mathf.Sin(u * Mathf.PI);
+                transform.position = Vector3.Lerp(basePos, kickPos, kick);
+                float flash = Mathf.Lerp(isUltimate ? 0.44f : 0.26f, 0f, u);
+                float rim = Mathf.Lerp(isUltimate ? 2.2f : 1.5f, 0.25f, u);
+                SetCombatMaterialFx(Color.Lerp(accentCol, Color.white, 0.55f) * 2.0f, flash, accentCol * 1.3f, rim, -fwdX * 0.09f * kick);
+                t += Time.deltaTime;
+                yield return null;
+            }
+            transform.position = basePos;
+            SetCombatMaterialFx(Color.white, 0f, accentCol, 0.2f, 0f);
         }
 
         public IEnumerator ReturnHome(float speedScale)
@@ -543,6 +846,9 @@ namespace RainbowEngine.Unity.Battle
             if (Vector3.SqrMagnitude(startPos - HomePosition) < 0.0004f)
             {
                 transform.position = HomePosition;
+                ResetCombatMaterialFx();
+                SyncContactShadowAltitude(0f);
+                SyncDirectionalCastShadow(0f);
                 _isActing = false;
                 yield break;
             }
@@ -550,17 +856,25 @@ namespace RainbowEngine.Unity.Battle
             float dist = Vector3.Distance(startPos, HomePosition);
             float retTime = (dist > 1.2f ? 0.18f : 0.14f) / speedScale;
             float arcHeight = dist > 1.2f ? 0.20f : 0.0f;
+            float fwdX = IsPlayer ? -1f : 1f;
             float t = 0f;
             while (t < retTime)
             {
                 float u = Mathf.SmoothStep(0f, 1f, t / retTime);
                 Vector3 p = Vector3.Lerp(startPos, HomePosition, u);
-                p.y = HomePosition.y + Mathf.Sin(u * Mathf.PI) * arcHeight;
+                float lift = Mathf.Sin(u * Mathf.PI) * arcHeight;
+                p.y = HomePosition.y + lift;
                 transform.position = p;
+                SetCombatMaterialFx(Color.white, 0f, Color.white, 0f, -fwdX * 0.06f * (1f - u));
+                SyncContactShadowAltitude(lift);
+                SyncDirectionalCastShadow(lift);
                 t += Time.deltaTime;
                 yield return null;
             }
             transform.position = HomePosition;
+            ResetCombatMaterialFx();
+            SyncContactShadowAltitude(0f);
+            SyncDirectionalCastShadow(0f);
             _isActing = false;
         }
 
@@ -580,40 +894,192 @@ namespace RainbowEngine.Unity.Battle
             yield return ReturnHome(speedScale);
         }
 
-        public IEnumerator PlayHitFlashAndKnockback(bool isCrit, float speedScale, float hitstop = 0f)
+        public IEnumerator PlayHitFlashAndKnockback(bool isCrit, float speedScale, float hitstop = 0f, Color? impactAccent = null)
         {
             if (_instanceMat == null) yield break;
             bool wasActing = _isActing;
             _isActing = true;
             float knockDir = IsPlayer ? 1f : -1f;
-            float knockAmt = isCrit ? 0.42f : 0.24f;
-            float dur = (isCrit ? 0.28f : 0.20f) / speedScale;
+            float knockAmt = isCrit ? 0.44f : 0.25f;
+            float hopH = isCrit ? 0.12f : 0.045f;
+            float peakShear = knockDir * (isCrit ? 0.22f : 0.15f);
+            float peakRoll = -knockDir * (isCrit ? 12.5f : 7.5f);
+            float dur = (isCrit ? 0.30f : 0.21f) / speedScale;
 
-            _instanceMat.SetColor("_BaseColor", new Color(3.2f, 3.2f, 3.2f, 1f));
-            transform.position = HomePosition + new Vector3(knockDir * knockAmt * 0.65f, 0f, 0f);
+            Color elemRim = impactAccent ?? new Color(1.0f, 0.34f, 0.24f, 1f);
+            Color peakFlashCol = isCrit ? new Color(2.5f, 2.25f, 1.45f, 1f) : new Color(2.25f, 2.25f, 2.25f, 1f);
+            Color tailFlashCol = Color.Lerp(elemRim, new Color(1.55f, 0.32f, 0.26f, 1f), 0.42f);
 
-            // Crisp Hitstop freeze on peak impact flash before knockback recoil snaps back!
-            if (hitstop > 0.004f)
-            {
-                yield return new WaitForSeconds(hitstop / speedScale);
-            }
+            // Peak Hitstop frame: blinding white-gold silhouette + directional whiplash shear & stagger tilt!
+            SetCombatMaterialFx(peakFlashCol, isCrit ? 0.96f : 0.88f, elemRim * 1.45f, isCrit ? 1.85f : 1.25f, peakShear);
+            if (_heroSprite != null) _heroSprite.BillboardRollDegrees = peakRoll;
+            else transform.rotation = Quaternion.Euler(14f, 0f, peakRoll);
+            transform.position = HomePosition + new Vector3(knockDir * knockAmt * 0.72f, hopH, 0f);
+            SyncContactShadowAltitude(hopH);
+            SyncDirectionalCastShadow(hopH);
+
+            // Guaranteed tactile hitstop freeze even on standard attacks!
+            float effectiveHitstop = Mathf.Max(isCrit ? 0.068f : 0.036f, hitstop);
+            yield return new WaitForSeconds(effectiveHitstop / speedScale);
 
             float t = 0f;
             while (t < dur)
             {
-                float u = t / dur;
-                float shake = Mathf.Sin(u * Mathf.PI * 5f) * (1f - u) * knockAmt;
-                transform.position = HomePosition + new Vector3(knockDir * knockAmt * (1f - u) + shake * 0.4f, 0f, 0f);
-                if (u > 0.35f)
+                float u = Mathf.Clamp01(t / dur);
+                float damp = 1f - u;
+                float shake = Mathf.Sin(u * Mathf.PI * (isCrit ? 6f : 5f)) * damp * knockAmt;
+                float lift = Mathf.Sin(Mathf.Clamp01(u * 1.35f) * Mathf.PI) * hopH * damp;
+                transform.position = HomePosition + new Vector3(knockDir * knockAmt * damp + shake * 0.42f, lift, 0f);
+                SyncContactShadowAltitude(lift);
+                SyncDirectionalCastShadow(lift);
+
+                // Two-stage material flash: crisp white hitstop -> brief elemental/crimson scorch tail -> true albedo
+                if (u < 0.24f)
                 {
-                    _instanceMat.SetColor("_BaseColor", Color.Lerp(new Color(2.2f, 0.85f, 0.85f, 1f), _baseColor, (u - 0.35f) / 0.65f));
+                    float w = 1f - (u / 0.24f);
+                    SetCombatMaterialFx(
+                        Color.Lerp(tailFlashCol, peakFlashCol, w),
+                        Mathf.Lerp(0.42f, isCrit ? 0.94f : 0.84f, w),
+                        elemRim * 1.35f,
+                        Mathf.Lerp(1.30f, isCrit ? 1.80f : 1.25f, w),
+                        peakShear * damp);
                 }
+                else
+                {
+                    float tailU = (u - 0.24f) / 0.76f;
+                    float tailDecay = (1f - tailU) * (1f - tailU);
+                    SetCombatMaterialFx(
+                        tailFlashCol,
+                        0.38f * tailDecay,
+                        elemRim * 1.20f,
+                        1.15f * tailDecay,
+                        peakShear * damp * 0.75f);
+                }
+
+                float roll = peakRoll * damp * Mathf.Cos(u * Mathf.PI * 1.5f);
+                if (_heroSprite != null) _heroSprite.BillboardRollDegrees = roll;
+                else transform.rotation = Quaternion.Euler(14f, 0f, roll);
+
                 t += Time.deltaTime;
                 yield return null;
             }
             transform.position = HomePosition;
-            _instanceMat.SetColor("_BaseColor", _baseColor);
+            SyncContactShadowAltitude(0f);
+            SyncDirectionalCastShadow(0f);
+            ResetCombatMaterialFx();
             _isActing = wasActing;
+        }
+
+        /// <summary>
+        /// Crisp evade sidestep with translucent cool afterimage when an attack misses.
+        /// </summary>
+        public IEnumerator PlayEvadeSidestep(float speedScale)
+        {
+            if (!_isAlive) yield break;
+            bool wasActing = _isActing;
+            _isActing = true;
+            float backDir = IsPlayer ? 1f : -1f;
+            Vector3 evadePos = HomePosition + new Vector3(backDir * 0.36f, 0.04f, 0.14f);
+            Color evadeTint = new Color(0.60f, 0.88f, 1.0f, 1f);
+            SpawnAfterimageGhost(evadeTint, 0.20f / speedScale, backDir * 0.12f, 0.50f);
+
+            float outDur = 0.09f / speedScale;
+            float t = 0f;
+            while (t < outDur)
+            {
+                float u = Mathf.Clamp01(t / outDur);
+                float ease = 1f - (1f - u) * (1f - u);
+                transform.position = Vector3.Lerp(HomePosition, evadePos, ease);
+                SetCombatMaterialFx(Color.white, 0f, evadeTint, 0.75f * (1f - u * 0.5f), backDir * 0.14f * ease);
+                t += Time.deltaTime;
+                yield return null;
+            }
+            yield return new WaitForSeconds(0.09f / speedScale);
+
+            float backDur = 0.12f / speedScale;
+            t = 0f;
+            while (t < backDur)
+            {
+                float u = Mathf.SmoothStep(0f, 1f, t / backDur);
+                transform.position = Vector3.Lerp(evadePos, HomePosition, u);
+                SetCombatMaterialFx(Color.white, 0f, evadeTint, 0.35f * (1f - u), backDir * 0.14f * (1f - u));
+                t += Time.deltaTime;
+                yield return null;
+            }
+            transform.position = HomePosition;
+            ResetCombatMaterialFx();
+            _isActing = wasActing;
+        }
+
+        /// <summary>
+        /// Warm emerald / golden silhouette rim shimmer + subtle buoyant hop on Heal / Buff / Revive.
+        /// </summary>
+        public IEnumerator PlaySupportShimmer(Color shimmerCol, float speedScale)
+        {
+            if (!_isAlive || _instanceMat == null) yield break;
+            bool wasActing = _isActing;
+            _isActing = true;
+            float dur = 0.28f / speedScale;
+            float t = 0f;
+            while (t < dur)
+            {
+                float u = Mathf.Clamp01(t / dur);
+                float wave = Mathf.Sin(u * Mathf.PI);
+                float lift = wave * 0.075f;
+                transform.position = HomePosition + new Vector3(_activeStepOffset, lift, 0f);
+                SetCombatMaterialFx(Color.Lerp(shimmerCol, Color.white, 0.5f) * 1.4f, wave * 0.26f, shimmerCol * 1.35f, wave * 1.55f, 0f);
+                SyncContactShadowAltitude(lift);
+                SyncDirectionalCastShadow(lift);
+                t += Time.deltaTime;
+                yield return null;
+            }
+            transform.position = HomePosition + new Vector3(_activeStepOffset, 0f, 0f);
+            SyncContactShadowAltitude(0f);
+            SyncDirectionalCastShadow(0f);
+            ResetCombatMaterialFx();
+            _isActing = wasActing;
+        }
+
+        /// <summary>
+        /// Fatal collapse transition into the dedicated HD-2D KO sprite (heroes) or defeat dissolve (enemies).
+        /// </summary>
+        public IEnumerator PlayDefeatCollapse(float speedScale, System.Action onLanded = null)
+        {
+            _isActing = true;
+            float knockDir = IsPlayer ? 1f : -1f;
+            float slumpDur = 0.13f / speedScale;
+            float t = 0f;
+            while (t < slumpDur)
+            {
+                float u = Mathf.Clamp01(t / slumpDur);
+                float ease = u * u;
+                transform.position = HomePosition + new Vector3(knockDir * 0.14f * ease, 0f, 0f);
+                SetCombatMaterialFx(new Color(1.6f, 0.45f, 0.40f, 1f), (1f - u) * 0.40f, new Color(1.0f, 0.30f, 0.24f, 1f), (1f - u) * 0.90f, knockDir * 0.22f * ease);
+                float roll = -knockDir * 16f * ease;
+                if (_heroSprite != null) _heroSprite.BillboardRollDegrees = roll;
+                else transform.rotation = Quaternion.Euler(14f, 0f, roll);
+                t += Time.deltaTime;
+                yield return null;
+            }
+
+            SetAlive(false);
+            onLanded?.Invoke();
+
+            // Subtle floor-thud settle bounce on the newly swapped HD-2D fallen hero sprite!
+            if (IsPlayer && IsUsingDedicatedKoSprite)
+            {
+                float settleDur = 0.085f / speedScale;
+                t = 0f;
+                while (t < settleDur)
+                {
+                    float u = Mathf.Clamp01(t / settleDur);
+                    float thudY = Mathf.Sin(u * Mathf.PI) * 0.055f;
+                    transform.position = HomePosition + new Vector3(0f, thudY, 0f);
+                    t += Time.deltaTime;
+                    yield return null;
+                }
+                transform.position = HomePosition;
+            }
         }
 
         private static Mesh BuildQuadMesh(float w, float h)

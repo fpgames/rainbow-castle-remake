@@ -854,17 +854,22 @@ namespace RainbowEngine.Unity.HD2D
                 style = "SelfAura";
             }
 
+            bool isMeleeStrike = string.Equals(style, "MeleeLunge", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(style, "JumpSlam", StringComparison.OrdinalIgnoreCase);
+
             if (string.Equals(style, "MeleeLunge", StringComparison.OrdinalIgnoreCase))
             {
-                yield return StartCoroutine(actorView.DashToStrikePos(primaryTargetView.HomePosition, false, speedScale));
+                _vfx.SpawnFloorDustPuff(actorView.FootWorldPos, 0.90f, primary.ActorIsPlayer);
+                yield return StartCoroutine(actorView.DashToStrikePos(primaryTargetView.HomePosition, false, speedScale, accentCol));
             }
             else if (string.Equals(style, "JumpSlam", StringComparison.OrdinalIgnoreCase))
             {
-                yield return StartCoroutine(actorView.DashToStrikePos(primaryTargetView.HomePosition, true, speedScale));
+                _vfx.SpawnFloorDustPuff(actorView.FootWorldPos, 1.20f, primary.ActorIsPlayer);
+                yield return StartCoroutine(actorView.DashToStrikePos(primaryTargetView.HomePosition, true, speedScale, accentCol));
             }
             else if (string.Equals(style, "StepCast", StringComparison.OrdinalIgnoreCase))
             {
-                yield return StartCoroutine(actorView.StepForwardCast(speedScale));
+                yield return StartCoroutine(actorView.StepForwardCast(speedScale, accentCol, isUltimate));
             }
             else
             {
@@ -883,6 +888,14 @@ namespace RainbowEngine.Unity.HD2D
             float vfxScale = pres.VfxScale > 0.05f ? pres.VfxScale : 1.0f;
 
             HD2DAudioManager.Instance?.PlaySkillSfx(pres.VfxKey, anyCrit, treatAsHealPresentation);
+
+            var activeCoroutines = new List<Coroutine>();
+            Coroutine attackerActionCoroutine = null;
+            if (!isMeleeStrike && (isMagicOrSkill || isUltimate))
+            {
+                attackerActionCoroutine = StartCoroutine(actorView.PlayCastReleasePulse(accentCol, isUltimate, speedScale));
+                activeCoroutines.Add(attackerActionCoroutine);
+            }
 
             for (int k = 0; k < group.Count; k++)
             {
@@ -911,8 +924,8 @@ namespace RainbowEngine.Unity.HD2D
             }
 
             // 5. Simultaneous Impact Beat across ALL targets in the group!
-            var activeCoroutines = new List<Coroutine>();
             bool triggeredShake = false;
+            bool triggeredAttackerRam = false;
 
             for (int k = 0; k < group.Count; k++)
             {
@@ -922,60 +935,111 @@ namespace RainbowEngine.Unity.HD2D
                 if (entry.IsBuff)
                 {
                     string tag = string.IsNullOrEmpty(entry.BuffTag) ? "强化" : entry.BuffTag;
-                    _hud.SpawnDamagePopup(tv.TopWorldPos, tag, new Color(1.0f, 0.88f, 0.36f), false);
+                    _hud.SpawnCombatNumberPopup(tv.TopWorldPos, tag, HD2DBattleHud.BattlePopupStyle.Buff, entry.TargetIsPlayer);
+                    activeCoroutines.Add(StartCoroutine(tv.PlaySupportShimmer(new Color(1.0f, 0.86f, 0.34f, 1f), speedScale)));
                 }
                 else if (entry.Missed)
                 {
-                    _hud.SpawnDamagePopup(tv.TopWorldPos, "MISS", new Color(0.75f, 0.78f, 0.86f), false);
+                    _hud.SpawnCombatNumberPopup(tv.TopWorldPos, "MISS", HD2DBattleHud.BattlePopupStyle.Miss, entry.TargetIsPlayer);
+                    activeCoroutines.Add(StartCoroutine(tv.PlayEvadeSidestep(speedScale)));
                 }
                 else if (entry.IsRevive)
                 {
                     tv.SetAlive(true);
-                    _hud.SpawnDamagePopup(tv.TopWorldPos, $"复活 +{entry.Value}", new Color(1.0f, 0.94f, 0.45f), true);
+                    _hud.SpawnCombatNumberPopup(
+                        tv.TopWorldPos,
+                        $"+{entry.Value}",
+                        HD2DBattleHud.BattlePopupStyle.Revive,
+                        entry.TargetIsPlayer,
+                        topBadge: "复活",
+                        rightSuffix: "HP");
                     _hud.UpdateCombatantHpMp(entry.TargetIsPlayer, entry.TargetIndex, entry.TargetHpAfter, entry.TargetMpAfter);
+                    activeCoroutines.Add(StartCoroutine(tv.PlaySupportShimmer(new Color(1.0f, 0.94f, 0.45f, 1f), speedScale)));
                 }
                 else if (entry.IsHeal || entry.IsItem)
                 {
                     if (entry.Value > 0)
-                        _hud.SpawnDamagePopup(tv.TopWorldPos, $"+{entry.Value} HP", new Color(0.32f, 1.0f, 0.56f), false);
+                    {
+                        _hud.SpawnCombatNumberPopup(
+                            tv.TopWorldPos,
+                            $"+{entry.Value}",
+                            HD2DBattleHud.BattlePopupStyle.HealHp,
+                            entry.TargetIsPlayer,
+                            rightSuffix: "HP");
+                    }
                     if (entry.MpValue > 0)
-                        _hud.SpawnDamagePopup(tv.TopWorldPos + new Vector3(0f, 0.25f, 0f), $"+{entry.MpValue} MP", new Color(0.36f, 0.82f, 1.0f), false);
+                    {
+                        _hud.SpawnCombatNumberPopup(
+                            tv.TopWorldPos + new Vector3(0f, entry.Value > 0 ? 0.36f : 0f, 0f),
+                            $"+{entry.MpValue}",
+                            HD2DBattleHud.BattlePopupStyle.HealMp,
+                            entry.TargetIsPlayer,
+                            rightSuffix: "MP");
+                    }
                     _hud.UpdateCombatantHpMp(entry.TargetIsPlayer, entry.TargetIndex, entry.TargetHpAfter, entry.TargetMpAfter);
+                    activeCoroutines.Add(StartCoroutine(tv.PlaySupportShimmer(new Color(0.34f, 1.0f, 0.62f, 1f), speedScale)));
                 }
                 else
                 {
+                    float hitstop = entry.IsCrit ? Mathf.Max(pres.Hitstop, 0.068f) : Mathf.Max(pres.Hitstop, 0.036f);
+
+                    if (!triggeredAttackerRam && isMeleeStrike)
+                    {
+                        triggeredAttackerRam = true;
+                        attackerActionCoroutine = StartCoroutine(actorView.PlayCollisionImpactThrust(
+                            primaryTargetView.HomePosition, accentCol, anyCrit, hitstop, speedScale));
+                        activeCoroutines.Add(attackerActionCoroutine);
+                        if (string.Equals(style, "JumpSlam", StringComparison.OrdinalIgnoreCase))
+                        {
+                            _vfx.SpawnFloorDustPuff(primaryTargetView.FootWorldPos, 1.35f, !primary.ActorIsPlayer);
+                        }
+                    }
+
                     if (!triggeredShake)
                     {
-                        float shakeAmp = isUltimate ? Mathf.Max(pres.ShakeAmp, 0.088f) : (anyCrit ? Mathf.Max(pres.ShakeAmp, 0.062f) : pres.ShakeAmp);
-                        float shakeDur = isUltimate ? Mathf.Max(pres.ShakeDur, 0.20f) : (anyCrit ? Mathf.Max(pres.ShakeDur, 0.13f) : pres.ShakeDur);
+                        float shakeAmp = isUltimate ? Mathf.Max(pres.ShakeAmp, 0.088f) : (anyCrit ? Mathf.Max(pres.ShakeAmp, 0.064f) : Mathf.Max(pres.ShakeAmp, 0.028f));
+                        float shakeDur = isUltimate ? Mathf.Max(pres.ShakeDur, 0.20f) : (anyCrit ? Mathf.Max(pres.ShakeDur, 0.14f) : Mathf.Max(pres.ShakeDur, 0.085f));
                         if (shakeAmp > 0.001f) _stage.TriggerCameraShake(shakeAmp, Mathf.Max(0.05f, shakeDur));
                         if (isUltimate || anyCrit)
                             _hud.TriggerImpactFlash(Color.Lerp(accentCol, Color.white, 0.62f), isUltimate ? 0.19f : 0.11f);
                         triggeredShake = true;
                     }
 
-                    float hitstop = entry.IsCrit ? Mathf.Max(pres.Hitstop, 0.060f) : pres.Hitstop;
-                    activeCoroutines.Add(StartCoroutine(tv.PlayHitFlashAndKnockback(entry.IsCrit, speedScale, hitstop)));
+                    _vfx.SpawnHitImpactSparks(tv.CenterWorldPos, accentCol, entry.IsCrit, entry.TargetIsPlayer);
+                    activeCoroutines.Add(StartCoroutine(tv.PlayHitFlashAndKnockback(entry.IsCrit, speedScale, hitstop, accentCol)));
 
-                    string dmgTxt = entry.IsCrit ? $"暴击 {entry.Value}!" : $"{entry.Value}";
-                    Color dmgCol = entry.IsCrit ? new Color(1.0f, 0.86f, 0.25f) : Color.white;
-                    _hud.SpawnDamagePopup(tv.TopWorldPos, dmgTxt, dmgCol, entry.IsCrit);
+                    var dmgStyle = entry.IsCrit
+                        ? HD2DBattleHud.BattlePopupStyle.Crit
+                        : (entry.TargetIsPlayer ? HD2DBattleHud.BattlePopupStyle.AllyDamage : HD2DBattleHud.BattlePopupStyle.EnemyNormal);
+                    string numStr = entry.IsCrit ? $"{entry.Value}!" : $"{entry.Value}";
+                    _hud.SpawnCombatNumberPopup(
+                        tv.TopWorldPos,
+                        numStr,
+                        dmgStyle,
+                        pushRight: entry.TargetIsPlayer,
+                        topBadge: entry.IsCrit ? "暴击" : null);
                     _hud.UpdateCombatantHpMp(entry.TargetIsPlayer, entry.TargetIndex, entry.TargetHpAfter);
 
                     if (entry.TargetHpAfter <= 0)
                     {
-                        activeCoroutines.Add(StartCoroutine(DelayedDefeatVisual(tv, 0.26f / speedScale)));
+                        activeCoroutines.Add(StartCoroutine(DelayedDefeatCollapse(tv, _vfx, 0.22f / speedScale, speedScale)));
                     }
                 }
             }
 
-            // 6. Follow-through hold + smooth attacker return while VFX completes its main body
+            // 6. Follow-through hold + wait for attacker collision/cast recoil before smooth return
             float followHold = (string.Equals(style, "StepCast", StringComparison.OrdinalIgnoreCase) ? 0.22f : 0.14f) / speedScale;
             float holdEnd = vfxElapsed + followHold;
             while (vfxElapsed < holdEnd)
             {
                 vfxElapsed += Time.deltaTime;
                 yield return null;
+            }
+            if (attackerActionCoroutine != null)
+            {
+                float waitStart = Time.time;
+                yield return attackerActionCoroutine;
+                vfxElapsed += Mathf.Max(0f, Time.time - waitStart);
             }
 
             float retStart = Time.time;
@@ -1004,10 +1068,17 @@ namespace RainbowEngine.Unity.HD2D
             }
         }
 
-        private static IEnumerator DelayedDefeatVisual(HD2DBattleActorView view, float delay)
+        private static IEnumerator DelayedDefeatCollapse(HD2DBattleActorView view, HD2DBattleVfxSystem vfx, float delay, float speedScale)
         {
             yield return new WaitForSeconds(delay);
-            if (view != null) view.SetAlive(false);
+            if (view != null)
+            {
+                yield return view.PlayDefeatCollapse(speedScale, () =>
+                {
+                    if (vfx != null && view != null)
+                        vfx.SpawnFloorDustPuff(view.FootWorldPos, 1.15f, view.IsPlayer);
+                });
+            }
         }
 
         private void ShowOutcomeModal()
