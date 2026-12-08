@@ -240,6 +240,7 @@ namespace RainbowEngine.Unity.UI
             // 3. Formal M4 Overlays (4-tab Pause Menu, Shop, Black Narration, Dark KV Title Screen)
             PauseMenuOverlay = gameObject.AddComponent<RainbowPauseMenuOverlay>();
             PauseMenuOverlay.Initialize(canvasGo.transform, UiFont, _saveDir);
+            PauseMenuOverlay.OnVisibilityChanged += _ => SyncFieldChromeVisibility();
             PauseMenuOverlay.OnStateChanged += () =>
             {
                 RefreshPartyHud();
@@ -249,6 +250,7 @@ namespace RainbowEngine.Unity.UI
 
             ShopOverlay = gameObject.AddComponent<RainbowShopOverlay>();
             ShopOverlay.Initialize(canvasGo.transform, UiFont);
+            ShopOverlay.OnVisibilityChanged += _ => SyncFieldChromeVisibility();
 
             BlackNarrationOverlay = gameObject.AddComponent<RainbowBlackNarrationOverlay>();
             BlackNarrationOverlay.Initialize(canvasGo.transform, UiFont);
@@ -845,7 +847,7 @@ namespace RainbowEngine.Unity.UI
 
         private void SyncFieldChromeVisibility()
         {
-            bool hideAllFieldChrome = IsTitleVisible || _filmBarsActive || IsEndingVisible || (BlackNarrationOverlay != null && BlackNarrationOverlay.IsVisible);
+            bool hideAllFieldChrome = IsTitleVisible || IsPauseMenuOpen || IsShopOpen || _filmBarsActive || IsEndingVisible || (BlackNarrationOverlay != null && BlackNarrationOverlay.IsVisible);
             bool showField = !hideAllFieldChrome;
             bool showParty = showField && !IsDialogueVisible && !IsShopOpen && !IsPauseMenuOpen;
 

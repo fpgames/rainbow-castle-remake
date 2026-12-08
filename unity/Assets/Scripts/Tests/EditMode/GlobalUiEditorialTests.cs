@@ -89,5 +89,98 @@ namespace RainbowEngine.Core.Tests
                 Object.DestroyImmediate(host);
             }
         }
+
+        [Test]
+        public void PauseMenuAndShopOverlays_InstantiateAndOperateCleanly_WithEditorialFontAndHighClarityControls()
+        {
+            string packDir = Path.Combine(Application.streamingAssetsPath, "ContentPacks", "rc1");
+            var db = ContentDatabase.LoadFromDirectory(packDir);
+            var state = new GameState("rc1", db.Manifest.FlagCount)
+            {
+                CurrentSceneId = 1003,
+                Gold = 1200,
+            };
+            var akai = db.GetActor(1);
+            Assert.IsNotNull(akai);
+            state.Party.Add(PartyMemberState.FromActorDef(akai));
+            state.AddItem(75, 1); // 铁剑
+            state.AddItem(30, 3); // 生命药草
+
+            var host = new GameObject("TestMenuShopHost");
+            try
+            {
+                var ui = host.AddComponent<RainbowUIManager>();
+                ui.Initialize(db, state, Path.Combine(Path.GetTempPath(), "rc_ui_test_saves"));
+                var scene = db.GetScene(1003);
+
+                // 1. Pause Menu across all 4 tabs
+                Assert.IsNotNull(ui.PauseMenuOverlay);
+                ui.SetScene(scene, db.GetMap(scene.MapId));
+                for (int tab = 0; tab < 4; tab++)
+                {
+                    ui.PauseMenuOverlay.Open(tab);
+                    Assert.IsTrue(ui.PauseMenuOverlay.IsOpen);
+                }
+                var menuRoot = host.transform.Find("RainbowHUD_Canvas/RainbowPauseMenuOverlay");
+                Assert.IsNotNull(menuRoot);
+                var locRibbon = host.transform.Find("RainbowHUD_Canvas/SafeAreaRoot/LocationRibbon");
+                Assert.IsNotNull(locRibbon);
+                Assert.IsFalse(locRibbon.gameObject.activeSelf, "Field HUD must hide while PauseMenu is open!");
+                var menuBody = menuRoot.Find("MenuSafeRoot/MenuBodyRoot");
+                Assert.IsNotNull(menuBody);
+                Assert.Greater(menuBody.childCount, 0, "PauseMenu body must render active tab columns!");
+                Assert.IsNotNull(menuRoot.Find("MenuSafeRoot/TopEditorialNav/TopRightMeta/BtnCloseMenu"),
+                    "Pause menu must provide explicit clickable '返回游戏 [Esc]' CTA!");
+                foreach (var txt in menuRoot.GetComponentsInChildren<Text>(true))
+                {
+                    Assert.AreEqual("LXGWNeoZhiSong", txt.font.name,
+                        $"PauseMenu text '{txt.name}' must use unified LXGWNeoZhiSong font!");
+                }
+                ui.PauseMenuOverlay.Close();
+                Assert.IsFalse(ui.PauseMenuOverlay.IsOpen);
+                Assert.IsTrue(locRibbon.gameObject.activeSelf, "Field HUD must restore after closing PauseMenu!");
+
+                // 2. High-Clarity Adventurer Shop: Buy & Sell + Playtest API
+                Assert.IsNotNull(ui.ShopOverlay);
+                int[] weaponGoods = { 75, 76, 77 }; // 铁剑(100), 钢剑(500), 紫光剑(1800)
+                bool closedCalled = false;
+                ui.ShopOverlay.Open(db, state, 0, weaponGoods, () => closedCalled = true);
+                Assert.IsTrue(ui.ShopOverlay.IsOpen);
+                Assert.AreEqual(0, ui.ShopOverlay.CurrentMode);
+                Assert.IsFalse(locRibbon.gameObject.activeSelf, "Field HUD must hide while ShopOverlay is open!");
+
+                var shopRoot = host.transform.Find("RainbowHUD_Canvas/RainbowShopOverlay");
+                Assert.IsNotNull(shopRoot);
+                Assert.IsNotNull(shopRoot.Find("ShopSafeRoot/ShopTopHeader/TopRightCluster/BtnExitShop"),
+                    "Shop header must expose explicit clickable '离开商铺 [Esc]' button!");
+                Assert.IsNotNull(shopRoot.Find("ShopSafeRoot/ShopBody/RightDetailCol/DetailDynamicRoot/ShopPrimaryCta"),
+                    "Shop right column must expose luminous double-hairline Primary CTA bar!");
+                foreach (var txt in shopRoot.GetComponentsInChildren<Text>(true))
+                {
+                    Assert.AreEqual("LXGWNeoZhiSong", txt.font.name,
+                        $"Shop text '{txt.name}' must use unified LXGWNeoZhiSong font!");
+                }
+
+                // Buy 钢剑 (500G) via playtest API
+                Assert.IsTrue(ui.ShopOverlay.TryBuyFromPlaytest(76, out string buyMsg), buyMsg);
+                Assert.AreEqual(700, state.Gold);
+                Assert.AreEqual(1, state.GetItemCount(76));
+
+                // Sell 铁剑 (50G) via playtest API in Sell mode
+                ui.ShopOverlay.Close();
+                Assert.IsTrue(closedCalled);
+                ui.ShopOverlay.Open(db, state, 1, weaponGoods, null);
+                Assert.AreEqual(1, ui.ShopOverlay.CurrentMode);
+                Assert.IsTrue(ui.ShopOverlay.TrySellFromPlaytest(75, out string sellMsg), sellMsg);
+                Assert.AreEqual(750, state.Gold);
+                Assert.AreEqual(0, state.GetItemCount(75));
+                ui.ShopOverlay.Close();
+                Assert.IsFalse(ui.ShopOverlay.IsOpen);
+            }
+            finally
+            {
+                Object.DestroyImmediate(host);
+            }
+        }
     }
 }
