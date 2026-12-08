@@ -547,9 +547,9 @@ namespace RainbowEngine.Unity.UI
             AddCinemaShadow(hdrTitle.gameObject, 1.6f, -2.0f, 0.95f);
             SetRect(hdrTitle.rectTransform, 0, 1, 1, 1, 0, -120, 0, 34, 0, 0);
 
-            var hdrSub = MakeText("DrawerSub", _slotDrawer.transform, "按回车读取", 13, TextAnchor.LowerRight, GoldSub, false);
+            var hdrSub = MakeText("DrawerSub", _slotDrawer.transform, "按回车读取", 14, TextAnchor.LowerRight, GoldSub, false);
             AddCinemaShadow(hdrSub.gameObject, 1.2f, -1.5f, 0.92f);
-            SetRect(hdrSub.rectTransform, 1, 1, 1, 1, -120, 0, 120, 32, 0, -2);
+            SetRect(hdrSub.rectTransform, 1, 1, 1, 1, 0, 0, 140, 32, 0, -2);
 
             var hRule = new GameObject("DrawerRule").AddComponent<Image>();
             hRule.transform.SetParent(_slotDrawer.transform, false);
@@ -586,7 +586,7 @@ namespace RainbowEngine.Unity.UI
                 HD2DAudioManager.Instance?.PlayUiCancel();
                 CloseSaveSlotDrawer();
             });
-            var backTxt = MakeText("Lbl", backGo.transform, "←  返回标题", 16, TextAnchor.MiddleLeft, GoldSub, false);
+            var backTxt = MakeText("Lbl", backGo.transform, "←  返回标题 [Esc]", 16, TextAnchor.MiddleLeft, GoldSub, false);
             AddCinemaShadow(backTxt.gameObject, 1.2f, -1.6f, 0.92f);
             StretchFull(backTxt.rectTransform, 0, 0, 0, 0);
 
@@ -597,7 +597,11 @@ namespace RainbowEngine.Unity.UI
         {
             if (_slotDrawer == null || _slotContainer == null) return;
             for (int i = _slotContainer.childCount - 1; i >= 0; i--)
-                Destroy(_slotContainer.GetChild(i).gameObject);
+            {
+                var ch = _slotContainer.GetChild(i).gameObject;
+                if (Application.isPlaying) Destroy(ch);
+                else DestroyImmediate(ch);
+            }
             _slotRows.Clear();
 
             List<SaveSlotSummary> slots = SaveSystem.ListSlots(_saveDir);

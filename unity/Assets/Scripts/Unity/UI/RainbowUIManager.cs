@@ -157,7 +157,7 @@ namespace RainbowEngine.Unity.UI
             if (string.IsNullOrWhiteSpace(rawName)) return "彩虹城堡";
             string s = rawName.Trim();
             s = Regex.Replace(s, @"^SC\d+\s*[·•:\-：]?\s*", "", RegexOptions.IgnoreCase);
-            s = Regex.Replace(s, @"[（(][^）)]*(核心枢纽|通道|1层|2层|3层|入口|测试|副本)[^）)]*[）)]", "");
+            s = Regex.Replace(s, @"[（(][^）)]*(核心枢纽|通道|1层|2层|3层|入口|测试|副本|boss|首领|剧情)[^）)]*[）)]", "", RegexOptions.IgnoreCase);
             s = Regex.Replace(s, @"\s*·\s*", " · ");
             s = s.Trim();
             return string.IsNullOrEmpty(s) ? "彩虹城堡" : s;
@@ -240,6 +240,7 @@ namespace RainbowEngine.Unity.UI
             // 3. Formal M4 Overlays (4-tab Pause Menu, Shop, Black Narration, Dark KV Title Screen)
             PauseMenuOverlay = gameObject.AddComponent<RainbowPauseMenuOverlay>();
             PauseMenuOverlay.Initialize(canvasGo.transform, UiFont, _saveDir);
+            PauseMenuOverlay.OnVisibilityChanged += _ => SyncFieldChromeVisibility();
             PauseMenuOverlay.OnStateChanged += () =>
             {
                 RefreshPartyHud();
@@ -249,6 +250,7 @@ namespace RainbowEngine.Unity.UI
 
             ShopOverlay = gameObject.AddComponent<RainbowShopOverlay>();
             ShopOverlay.Initialize(canvasGo.transform, UiFont);
+            ShopOverlay.OnVisibilityChanged += _ => SyncFieldChromeVisibility();
 
             BlackNarrationOverlay = gameObject.AddComponent<RainbowBlackNarrationOverlay>();
             BlackNarrationOverlay.Initialize(canvasGo.transform, UiFont);
@@ -845,7 +847,7 @@ namespace RainbowEngine.Unity.UI
 
         private void SyncFieldChromeVisibility()
         {
-            bool hideAllFieldChrome = IsTitleVisible || _filmBarsActive || IsEndingVisible || (BlackNarrationOverlay != null && BlackNarrationOverlay.IsVisible);
+            bool hideAllFieldChrome = IsTitleVisible || IsPauseMenuOpen || IsShopOpen || _filmBarsActive || IsEndingVisible || (BlackNarrationOverlay != null && BlackNarrationOverlay.IsVisible);
             bool showField = !hideAllFieldChrome;
             bool showParty = showField && !IsDialogueVisible && !IsShopOpen && !IsPauseMenuOpen;
 

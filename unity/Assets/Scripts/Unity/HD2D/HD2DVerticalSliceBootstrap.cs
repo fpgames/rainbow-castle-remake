@@ -376,7 +376,7 @@ namespace RainbowEngine.Unity.HD2D
                 }
             }
 
-            if (_ui.IsTitleVisible || _ui.IsShopOpen || _ui.IsEndingVisible) return;
+            if (_ui.IsTitleVisible || _ui.IsShopOpen || (_ui.ShopOverlay != null && _ui.ShopOverlay.WasClosedThisFrame) || _ui.IsEndingVisible) return;
             if (_cutsceneDirector != null && _cutsceneDirector.IsBlockingCutscene) return;
 
             var kb = Keyboard.current;
