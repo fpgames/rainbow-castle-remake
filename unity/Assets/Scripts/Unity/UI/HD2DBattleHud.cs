@@ -59,6 +59,7 @@ namespace RainbowEngine.Unity.UI
         public event Action OnUiCancelFeedback;
 
         private Font _font;
+        private Font _cinzelFont;
         private ContentDatabase _db;
         private GameState _state;
         private BattleSession _session;
@@ -397,6 +398,7 @@ namespace RainbowEngine.Unity.UI
             // Always prioritize the approved classical book Songti font (霞鹜新致宋 LXGWNeoZhiSong.ttf)
             var editorial = JRPGUiArt.EditorialFont;
             _font = editorial != null ? editorial : (uiFont != null ? uiFont : JRPGUiArt.GameFont);
+            _cinzelFont = JRPGUiArt.CinzelFont != null ? JRPGUiArt.CinzelFont : _font;
             BuildCanvasShell();
             Hide();
         }
@@ -1138,7 +1140,7 @@ namespace RainbowEngine.Unity.UI
                     suffixGroup = sGo.AddComponent<CanvasGroup>();
                     suffixGroup.alpha = 0f;
                     var sLbl = sGo.AddComponent<Text>();
-                    sLbl.font = _font;
+                    sLbl.font = IsAsciiOnly(rightSuffix) && _cinzelFont != null ? _cinzelFont : _font;
                     sLbl.text = rightSuffix;
                     sLbl.fontSize = 23;
                     sLbl.fontStyle = FontStyle.Bold;
@@ -2167,7 +2169,7 @@ namespace RainbowEngine.Unity.UI
                 AddOutline(nameLbl.gameObject);
                 SetRect(nameLbl.rectTransform, 0, 1, 1, 1, nameLeft, -8, 0, 22, 0, -2);
 
-                var hpLbl = MakeText("HpLbl", footGo.transform, $"{e.Hp} / {e.MaxHp}", 13, TextAnchor.MiddleRight, IvoryMain, false, bestFit: true, minBestFit: 11);
+                var hpLbl = MakeText("HpLbl", footGo.transform, $"{e.Hp} / {e.MaxHp}", 13, TextAnchor.MiddleRight, IvoryMain, true, bestFit: true, minBestFit: 11, fontOverride: _cinzelFont);
                 AddOutline(hpLbl.gameObject);
                 SetRect(hpLbl.rectTransform, 1, 1, 1, 1, -10, 0, 102, 22, 0, -2);
 
@@ -2410,11 +2412,12 @@ namespace RainbowEngine.Unity.UI
                 SetRect(lvTxt.rectTransform, 1, 1, 1, 1, -14, 0, 52, 22, 0, -24);
 
                 // HP Row (razor-thin 3.5px bar + diamond endcap!)
-                var hpKey = MakeText("HpKey", shiftGo.transform, "HP", 11, TextAnchor.MiddleLeft, GoldSub, false);
-                SetRect(hpKey.rectTransform, 0, 1, 0, 1, statsLeft, 0, 28, 18, 0, -54);
-                var hpVal = MakeText("HpVal", shiftGo.transform, $"{h.Hp} / {h.MaxHp}", 15, TextAnchor.MiddleRight, IvoryMain, false, bestFit: true, minBestFit: 12);
+                var hpKey = MakeText("HpKey", shiftGo.transform, "HP", 12, TextAnchor.MiddleLeft, GoldSub, true, fontOverride: _cinzelFont);
+                AddShadow(hpKey.gameObject);
+                SetRect(hpKey.rectTransform, 0, 1, 0, 1, statsLeft, 0, 30, 18, 0, -54);
+                var hpVal = MakeText("HpVal", shiftGo.transform, $"{h.Hp} / {h.MaxHp}", 15, TextAnchor.MiddleRight, IvoryMain, true, bestFit: true, minBestFit: 12, fontOverride: _cinzelFont);
                 AddShadow(hpVal.gameObject);
-                SetRect(hpVal.rectTransform, 0, 1, 1, 1, statsLeft + 24f, -14, 0, 19, 0, -53);
+                SetRect(hpVal.rectTransform, 0, 1, 1, 1, statsLeft + 26f, -14, 0, 19, 0, -53);
 
                 var hpTrack = new GameObject("HpTrack").AddComponent<Image>();
                 hpTrack.transform.SetParent(shiftGo.transform, false);
@@ -2442,11 +2445,12 @@ namespace RainbowEngine.Unity.UI
                 SetRect(hpCap.rectTransform, 1, 0.5f, 1, 0.5f, 0, 0, 6, 6, 0, 0);
 
                 // MP Row (razor-thin 3.5px cerulean bar!)
-                var mpKey = MakeText("MpKey", shiftGo.transform, "MP", 11, TextAnchor.MiddleLeft, new Color(0.56f, 0.78f, 0.89f, 0.82f), false);
-                SetRect(mpKey.rectTransform, 0, 1, 0, 1, statsLeft, 0, 28, 18, 0, -88);
-                var mpVal = MakeText("MpVal", shiftGo.transform, $"{h.Mp} / {h.MaxMp}", 15, TextAnchor.MiddleRight, IvoryMain, false, bestFit: true, minBestFit: 12);
+                var mpKey = MakeText("MpKey", shiftGo.transform, "MP", 12, TextAnchor.MiddleLeft, new Color(0.56f, 0.78f, 0.89f, 0.88f), true, fontOverride: _cinzelFont);
+                AddShadow(mpKey.gameObject);
+                SetRect(mpKey.rectTransform, 0, 1, 0, 1, statsLeft, 0, 30, 18, 0, -88);
+                var mpVal = MakeText("MpVal", shiftGo.transform, $"{h.Mp} / {h.MaxMp}", 15, TextAnchor.MiddleRight, IvoryMain, true, bestFit: true, minBestFit: 12, fontOverride: _cinzelFont);
                 AddShadow(mpVal.gameObject);
-                SetRect(mpVal.rectTransform, 0, 1, 1, 1, statsLeft + 24f, -14, 0, 19, 0, -87);
+                SetRect(mpVal.rectTransform, 0, 1, 1, 1, statsLeft + 26f, -14, 0, 19, 0, -87);
 
                 var mpTrack = new GameObject("MpTrack").AddComponent<Image>();
                 mpTrack.transform.SetParent(shiftGo.transform, false);
@@ -2711,8 +2715,9 @@ namespace RainbowEngine.Unity.UI
             AddShadow(lbl.gameObject);
             StretchFull(lbl.rectTransform, 26, 78, 0, 2);
 
+            bool useCinzelMeta = isSkill && IsAsciiOnly(rightMeta);
             var metaTxt = MakeText("RightMeta", go.transform, rightMeta, 14, TextAnchor.MiddleRight,
-                enabled ? (isSkill ? MpCerulean : GoldSub) : CoralDisabled, false);
+                enabled ? (isSkill ? MpCerulean : GoldSub) : CoralDisabled, useCinzelMeta, fontOverride: useCinzelMeta ? _cinzelFont : null);
             AddShadow(metaTxt.gameObject);
             SetRect(metaTxt.rectTransform, 1, 0.5f, 1, 0.5f, 0, 0, 76, 24, 0, 0);
 
@@ -3957,12 +3962,22 @@ namespace RainbowEngine.Unity.UI
             }
         }
 
-        private Text MakeText(string name, Transform parent, string txt, int fontSize, TextAnchor align, Color color, bool bold, bool bestFit = false, int minBestFit = 12)
+        private static bool IsAsciiOnly(string s)
+        {
+            if (string.IsNullOrEmpty(s)) return false;
+            for (int i = 0; i < s.Length; i++)
+            {
+                if (s[i] >= 128) return false;
+            }
+            return true;
+        }
+
+        private Text MakeText(string name, Transform parent, string txt, int fontSize, TextAnchor align, Color color, bool bold, bool bestFit = false, int minBestFit = 12, Font fontOverride = null)
         {
             var go = new GameObject(name);
             go.transform.SetParent(parent, false);
             var t = go.AddComponent<Text>();
-            t.font = _font != null ? _font : JRPGUiArt.EditorialFont;
+            t.font = fontOverride != null ? fontOverride : (_font != null ? _font : JRPGUiArt.EditorialFont);
             t.text = txt;
             t.fontSize = fontSize;
             t.alignment = align;

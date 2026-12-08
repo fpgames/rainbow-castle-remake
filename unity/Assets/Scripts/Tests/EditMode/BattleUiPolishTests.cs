@@ -4,9 +4,11 @@ using NUnit.Framework;
 using RainbowEngine.Core.Combat;
 using RainbowEngine.Core.Database;
 using RainbowEngine.Core.Models;
+using RainbowEngine.Core.State;
 using RainbowEngine.Unity.HD2D;
 using RainbowEngine.Unity.UI;
 using UnityEngine;
+using UnityEngine.UI;
 
 namespace RainbowEngine.Core.Tests
 {
@@ -190,6 +192,63 @@ namespace RainbowEngine.Core.Tests
                     "Formal battle HUD must NOT contain the debug BtnVfxPack button!");
                 Assert.IsNotNull(go.transform.Find("RainbowBattleHUD_Canvas/BattleHudRoot/BtnSpeed"),
                     "Formal battle HUD must keep the clean 1x/2x speed pill!");
+            }
+            finally
+            {
+                Object.DestroyImmediate(go);
+            }
+        }
+
+        [Test]
+        public void BattleHud_HpMpLabelsAndValues_UseCinzelFont()
+        {
+            var db = LoadRc1Database();
+            Assert.IsNotNull(db);
+            Assert.IsNotNull(JRPGUiArt.CinzelFont, "JRPGUiArt.CinzelFont must load bundled Fonts/Cinzel.ttf");
+            Assert.AreEqual("Cinzel", JRPGUiArt.CinzelFont.name);
+
+            var state = new GameState("rc1", db.Manifest.FlagCount);
+            state.Party.Add(PartyMemberState.FromActorDef(db.GetActor(1)));
+            state.Party.Add(PartyMemberState.FromActorDef(db.GetActor(2)));
+            var session = new BattleSession(db, state, new[] { 11 }, canRun: true, loseIsGameOver: false, rng: new SeededRandomSource(7));
+
+            var go = new GameObject("TestBattleHudCinzelHost");
+            try
+            {
+                var hud = go.AddComponent<HD2DBattleHud>();
+                hud.Initialize(JRPGUiArt.GameFont);
+                hud.BindBattle(db, state, session, stage: null, doubleSpeed: false);
+                hud.SpawnCombatNumberPopup(Vector3.zero, "+85", HD2DBattleHud.BattlePopupStyle.HealHp, rightSuffix: "HP");
+                hud.SpawnCombatNumberPopup(Vector3.zero, "+30", HD2DBattleHud.BattlePopupStyle.HealMp, rightSuffix: "MP");
+
+                var allTexts = go.GetComponentsInChildren<Text>(includeInactive: true);
+                var hpKeys = allTexts.Where(t => t.name == "HpKey").ToList();
+                var hpVals = allTexts.Where(t => t.name == "HpVal").ToList();
+                var mpKeys = allTexts.Where(t => t.name == "MpKey").ToList();
+                var mpVals = allTexts.Where(t => t.name == "MpVal").ToList();
+                var enemyHps = allTexts.Where(t => t.name == "HpLbl").ToList();
+                var suffixes = allTexts.Where(t => t.name == "Suffix").ToList();
+                var zhNames = allTexts.Where(t => t.name == "Name" || t.name == "NameLbl").ToList();
+
+                Assert.Greater(hpKeys.Count, 0, "Expected hero HpKey texts");
+                Assert.Greater(hpVals.Count, 0, "Expected hero HpVal texts");
+                Assert.Greater(mpKeys.Count, 0, "Expected hero MpKey texts");
+                Assert.Greater(mpVals.Count, 0, "Expected hero MpVal texts");
+                Assert.Greater(enemyHps.Count, 0, "Expected enemy HpLbl texts");
+                Assert.AreEqual(2, suffixes.Count, "Expected HP and MP popup suffix texts");
+                Assert.Greater(zhNames.Count, 0, "Expected Chinese hero/enemy name texts");
+
+                foreach (var t in hpKeys.Concat(hpVals).Concat(mpKeys).Concat(mpVals).Concat(enemyHps).Concat(suffixes))
+                {
+                    Assert.IsNotNull(t.font, $"{t.name} font must not be null");
+                    Assert.AreEqual("Cinzel", t.font.name, $"Battle HP/MP text '{t.name}' ('{t.text}') must use Cinzel font!");
+                }
+
+                foreach (var t in zhNames)
+                {
+                    Assert.IsNotNull(t.font, $"{t.name} font must not be null");
+                    Assert.AreEqual("LXGWNeoZhiSong", t.font.name, $"Chinese battle name '{t.name}' ('{t.text}') must keep LXGWNeoZhiSong!");
+                }
             }
             finally
             {
