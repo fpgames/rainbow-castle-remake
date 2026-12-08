@@ -172,6 +172,49 @@ namespace RainbowEngine.Unity.UI
             }
         }
 
+        /// <summary>
+        /// Standard 1:1 HD cel bust UV crop (vMax = 1.00 preserves full hair/helmet plumes with zero top clipping).
+        /// </summary>
+        public static readonly Rect DefaultBustPortraitUv = new Rect(0.04f, 0.08f, 0.92f, 0.92f);
+
+        /// <summary>
+        /// Standard 1:1 square head-focus UV crop for diamond turn-order icons.
+        /// </summary>
+        public static readonly Rect DefaultHeadCropUv = new Rect(0.18f, 0.36f, 0.64f, 0.64f);
+
+        /// <summary>
+        /// Adjusts a normalized UV crop rectangle so the sampled pixel aspect ratio matches the target
+        /// RawImage rect aspect ratio (rectWidth / rectHeight) with zero horizontal/vertical distortion.
+        /// Horizontal excess is centered; vertical excess stays top-biased to preserve heads/faces.
+        /// </summary>
+        public static Rect ComputeAspectPreservingUvRect(Texture tex, Rect baseUv, float rectWidth, float rectHeight, float verticalBias = 0.85f)
+        {
+            if (tex == null || tex.width <= 0 || tex.height <= 0 || rectWidth <= 0.01f || rectHeight <= 0.01f)
+                return baseUv;
+            if (baseUv.width <= 0.0001f || baseUv.height <= 0.0001f)
+                return baseUv;
+
+            float texW = tex.width;
+            float texH = tex.height;
+            float cropAspect = (baseUv.width * texW) / (baseUv.height * texH);
+            float rectAspect = rectWidth / rectHeight;
+            if (Mathf.Abs(cropAspect - rectAspect) <= 0.001f)
+                return baseUv;
+
+            if (cropAspect > rectAspect)
+            {
+                float newW = Mathf.Min(baseUv.width, baseUv.height * (texH / texW) * rectAspect);
+                float newX = baseUv.x + (baseUv.width - newW) * 0.5f;
+                return new Rect(newX, baseUv.y, newW, baseUv.height);
+            }
+            else
+            {
+                float newH = Mathf.Min(baseUv.height, baseUv.width * (texW / texH) / rectAspect);
+                float newY = baseUv.y + (baseUv.height - newH) * Mathf.Clamp01(verticalBias);
+                return new Rect(baseUv.x, newY, baseUv.width, newH);
+            }
+        }
+
         public static Material FeatheredBustMaterial
         {
             get
@@ -181,9 +224,9 @@ namespace RainbowEngine.Unity.UI
                 if (sh == null) sh = Shader.Find("UI/RainbowFeatheredBust");
                 if (sh == null) return null;
                 _featheredBustMat = new Material(sh);
-                _featheredBustMat.SetFloat("_UvMinY", 0.14f);
-                _featheredBustMat.SetFloat("_UvMaxY", 0.98f);
-                _featheredBustMat.SetFloat("_FadeFraction", 0.30f);
+                _featheredBustMat.SetFloat("_UvMinY", 0.08f);
+                _featheredBustMat.SetFloat("_UvMaxY", 1.00f);
+                _featheredBustMat.SetFloat("_FadeFraction", 0.24f);
                 _featheredBustMat.SetFloat("_Desaturate", 0f);
                 return _featheredBustMat;
             }
@@ -198,9 +241,9 @@ namespace RainbowEngine.Unity.UI
                 if (sh == null) sh = Shader.Find("UI/RainbowFeatheredBust");
                 if (sh == null) return null;
                 _featheredBustDownMat = new Material(sh);
-                _featheredBustDownMat.SetFloat("_UvMinY", 0.14f);
-                _featheredBustDownMat.SetFloat("_UvMaxY", 0.98f);
-                _featheredBustDownMat.SetFloat("_FadeFraction", 0.30f);
+                _featheredBustDownMat.SetFloat("_UvMinY", 0.08f);
+                _featheredBustDownMat.SetFloat("_UvMaxY", 1.00f);
+                _featheredBustDownMat.SetFloat("_FadeFraction", 0.24f);
                 _featheredBustDownMat.SetFloat("_Desaturate", 0.92f);
                 return _featheredBustDownMat;
             }
@@ -268,8 +311,8 @@ namespace RainbowEngine.Unity.UI
         public static Sprite IconSparkleStar => _iconSparkleStar != null ? _iconSparkleStar : (_iconSparkleStar = CreatePixelIconSparkleStar());
 
         // Borderless Editorial Battle UI Accessors
-        public static Sprite BattleVeilCornerTL => _veilCornerTL != null ? _veilCornerTL : (_veilCornerTL = CreateRadialVeilSprite(256, 128, 0.14f, 1.00f, 0.92f, 0.92f, 0.84f));
-        public static Sprite BattleVeilCornerTR => _veilCornerTR != null ? _veilCornerTR : (_veilCornerTR = CreateRadialVeilSprite(224, 112, 0.90f, 0.96f, 0.90f, 0.92f, 0.88f));
+        public static Sprite BattleVeilCornerTL => _veilCornerTL != null ? _veilCornerTL : (_veilCornerTL = CreateRadialVeilSprite(256, 128, 0.16f, 1.00f, 0.94f, 0.94f, 0.91f));
+        public static Sprite BattleVeilCornerTR => _veilCornerTR != null ? _veilCornerTR : (_veilCornerTR = CreateRadialVeilSprite(224, 112, 0.90f, 0.96f, 0.90f, 0.92f, 0.90f));
         public static Sprite BattleVeilCornerBL => _veilCornerBL != null ? _veilCornerBL : (_veilCornerBL = CreateRadialVeilSprite(256, 192, 0.16f, 0.08f, 0.90f, 0.86f, 0.88f));
         public static Sprite BattleVeilBottomStrip => _veilBottomStrip != null ? _veilBottomStrip : (_veilBottomStrip = CreateBottomInkStripSprite());
         public static Sprite BattleVeilLocalMist => _veilLocalMist != null ? _veilLocalMist : (_veilLocalMist = CreateRadialVeilSprite(160, 72, 0.50f, 0.48f, 0.49f, 0.48f, 0.88f));
@@ -1491,9 +1534,9 @@ namespace RainbowEngine.Unity.UI
             {
                 float ny = (float)y / (h - 1); // 0=bottom, 1=top
                 float a;
-                if (ny < 0.36f) a = Mathf.Lerp(0.91f, 0.72f, ny / 0.36f);
-                else if (ny < 0.68f) a = Mathf.Lerp(0.72f, 0.30f, (ny - 0.36f) / 0.32f);
-                else a = Mathf.Lerp(0.30f, 0f, Mathf.Pow((ny - 0.68f) / 0.32f, 1.2f));
+                if (ny < 0.42f) a = Mathf.Lerp(0.93f, 0.78f, ny / 0.42f);
+                else if (ny < 0.74f) a = Mathf.Lerp(0.78f, 0.34f, (ny - 0.42f) / 0.32f);
+                else a = Mathf.Lerp(0.34f, 0f, Mathf.Pow((ny - 0.74f) / 0.26f, 1.2f));
                 Color c = new Color(0.024f, 0.036f, 0.056f, a);
                 for (int x = 0; x < w; x++) tex.SetPixel(x, y, c);
             }

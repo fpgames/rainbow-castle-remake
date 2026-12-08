@@ -4,9 +4,11 @@ using NUnit.Framework;
 using RainbowEngine.Core.Combat;
 using RainbowEngine.Core.Database;
 using RainbowEngine.Core.Models;
+using RainbowEngine.Core.State;
 using RainbowEngine.Unity.HD2D;
 using RainbowEngine.Unity.UI;
 using UnityEngine;
+using UnityEngine.UI;
 
 namespace RainbowEngine.Core.Tests
 {
@@ -193,6 +195,149 @@ namespace RainbowEngine.Core.Tests
             }
             finally
             {
+                Object.DestroyImmediate(go);
+            }
+        }
+
+        [Test]
+        public void PortraitAspectRatio_HelperAndDefaults_EnforceZeroDistortion()
+        {
+            Assert.AreEqual(1f, JRPGUiArt.DefaultBustPortraitUv.width / JRPGUiArt.DefaultBustPortraitUv.height, 0.001f,
+                "DefaultBustPortraitUv must be strictly 1:1!");
+            Assert.AreEqual(1f, JRPGUiArt.DefaultBustPortraitUv.yMax, 0.001f,
+                "DefaultBustPortraitUv must reach v=1.00 so top hair/helmet plumes are never clipped!");
+            Assert.AreEqual(1f, JRPGUiArt.DefaultHeadCropUv.width / JRPGUiArt.DefaultHeadCropUv.height, 0.001f,
+                "DefaultHeadCropUv must be strictly 1:1!");
+            Assert.AreEqual(JRPGUiArt.DefaultBustPortraitUv.yMin, JRPGUiArt.FeatheredBustMaterial.GetFloat("_UvMinY"), 0.001f,
+                "FeatheredBustMaterial _UvMinY must align with DefaultBustPortraitUv.yMin!");
+
+            var tex = new Texture2D(512, 512, TextureFormat.RGBA32, false);
+            try
+            {
+                // Square rect keeps exact base UV
+                var sqUv = JRPGUiArt.ComputeAspectPreservingUvRect(tex, JRPGUiArt.DefaultBustPortraitUv, 144f, 144f);
+                Assert.AreEqual(JRPGUiArt.DefaultBustPortraitUv, sqUv);
+
+                // Tall rect cover-crops horizontally instead of stretching vertically
+                var tallUv = JRPGUiArt.ComputeAspectPreservingUvRect(tex, JRPGUiArt.DefaultBustPortraitUv, 104f, 134f);
+                float tallPixelAspect = (tallUv.width * tex.width) / (tallUv.height * tex.height);
+                Assert.AreEqual(104f / 134f, tallPixelAspect, 0.002f, "Tall portrait rect must preserve exact pixel aspect ratio!");
+
+                // Wide rect cover-crops vertically with top bias so face/head stays intact
+                var wideUv = JRPGUiArt.ComputeAspectPreservingUvRect(tex, JRPGUiArt.DefaultBustPortraitUv, 160f, 120f);
+                float widePixelAspect = (wideUv.width * tex.width) / (wideUv.height * tex.height);
+                Assert.AreEqual(160f / 120f, widePixelAspect, 0.002f, "Wide portrait rect must preserve exact pixel aspect ratio!");
+                Assert.Greater(wideUv.yMax, 0.90f, "Wide crop must stay top-biased to keep hero head visible!");
+            }
+            finally
+            {
+                Object.DestroyImmediate(tex);
+            }
+        }
+
+        [Test]
+        public void BattleHud_FourHeroLayout_HasReadableScaleZeroPortraitDistortionAndNoDrawerOverlap()
+        {
+            var db = LoadRc1Database();
+            bool prevHd = HD2DSpriteSource.UseHDAssets;
+            var go = new GameObject("TestBattleHudScaleHost");
+            try
+            {
+                HD2DSpriteSource.SetUseHDAssets(true, notify: false);
+
+                var state = new GameState("rc1", db.Manifest.FlagCount);
+                for (int id = 1; id <= 4; id++)
+                {
+                    var def = db.GetActor(id);
+                    state.Party.Add(new PartyMemberState
+                    {
+                        ActorId = id,
+                        Name = def.Name,
+                        Level = 18,
+                        BaseMaxHp = 192,
+                        CurrentHp = 192,
+                        BaseMaxMp = 87,
+                        CurrentMp = 87,
+                        BaseAtk = 55,
+                        BaseDef = 42,
+                        BaseSpd = 60 - id * 5,
+                    });
+                }
+
+                var session = new BattleSession(db, state, new[] { 14 }, canRun: true, loseIsGameOver: false, rng: new SeededRandomSource(7));
+                var hud = go.AddComponent<HD2DBattleHud>();
+                hud.Initialize(JRPGUiArt.EditorialFont);
+                hud.BindBattle(db, state, session, stage: null, doubleSpeed: false);
+                hud.ShowCommandDeckForHero(0, 0, canRun: true);
+
+                var root = go.transform.Find("RainbowBattleHUD_Canvas/BattleHudRoot");
+                Assert.IsNotNull(root);
+
+                // 1. Readable typography floors on 1920x1080 reference canvas
+                var turnBadge = root.Find("TurnHeader/TurnBadge")?.GetComponent<Text>();
+                Assert.IsNotNull(turnBadge);
+                Assert.GreaterOrEqual(turnBadge.fontSize, 30, "Turn badge font must be >= 30px at 1080p!");
+
+                var atkLbl = root.Find("CommandPanel/MainDeck/MainCmdList/BtnAttack/Label")?.GetComponent<Text>();
+                Assert.IsNotNull(atkLbl);
+                Assert.GreaterOrEqual(atkLbl.fontSize, 26, "Main command font must be >= 26px at 1080p!");
+
+                var hintTxt = root.Find("InputHintFooter/HintTxt")?.GetComponent<Text>();
+                Assert.IsNotNull(hintTxt);
+                Assert.GreaterOrEqual(hintTxt.fontSize, 16, "Input hint footer font must be >= 16px at 1080p!");
+
+                // 2. Party dock portraits: large, square, and zero aspect-ratio distortion
+                var partyDock = root.Find("PartyStatusDock") as RectTransform;
+                Assert.IsNotNull(partyDock);
+                Assert.GreaterOrEqual(partyDock.sizeDelta.y, 190f, "PartyStatusDock height must be >= 190px for legibility!");
+
+                for (int i = 0; i < 4; i++)
+                {
+                    var slot = root.Find($"PartyStatusDock/PartyRow/HeroSlot_{i}/CardBody");
+                    Assert.IsNotNull(slot, $"Missing HeroSlot_{i}");
+
+                    var portrait = slot.Find("Portrait")?.GetComponent<RawImage>();
+                    Assert.IsNotNull(portrait, $"Missing Portrait on HeroSlot_{i}");
+                    Assert.IsNotNull(portrait.texture, $"Missing texture on HeroSlot_{i}");
+                    Vector2 size = portrait.rectTransform.sizeDelta;
+                    Assert.GreaterOrEqual(size.x, 140f, $"HeroSlot_{i} portrait width too small");
+                    Assert.GreaterOrEqual(size.y, 140f, $"HeroSlot_{i} portrait height too small");
+
+                    float rectAspect = size.x / size.y;
+                    float uvAspect = (portrait.uvRect.width * portrait.texture.width) / (portrait.uvRect.height * portrait.texture.height);
+                    Assert.AreEqual(rectAspect, uvAspect, 0.01f, $"HeroSlot_{i} portrait is distorted (rect={rectAspect:F3} vs uv={uvAspect:F3})!");
+
+                    var nameTxt = slot.Find("Name")?.GetComponent<Text>();
+                    var hpKey = slot.Find("HpKey")?.GetComponent<Text>();
+                    var hpVal = slot.Find("HpVal")?.GetComponent<Text>();
+                    Assert.GreaterOrEqual(nameTxt.fontSize, 22);
+                    Assert.GreaterOrEqual(hpKey.fontSize, 14);
+                    Assert.GreaterOrEqual(hpVal.fontSize, 19);
+                }
+
+                // 3. Turn-order diamond icons: larger & zero aspect-ratio distortion
+                var firstDiamond = root.Find("DiamondTurnStripHost/DiamondTurnStrip/DiamondTurn_0") as RectTransform;
+                Assert.IsNotNull(firstDiamond);
+                Assert.GreaterOrEqual(firstDiamond.sizeDelta.x, 68f, "Active turn-order diamond must be >= 68px!");
+                var firstIcon = firstDiamond.Find("DiamondMask/Icon")?.GetComponent<RawImage>();
+                Assert.IsNotNull(firstIcon);
+                Assert.IsNotNull(firstIcon.texture);
+                float iconUvAspect = (firstIcon.uvRect.width * firstIcon.texture.width) / (firstIcon.uvRect.height * firstIcon.texture.height);
+                Assert.AreEqual(1f, iconUvAspect, 0.01f, "Turn-order diamond hero icon UV must be strictly 1:1!");
+
+                // 4. Open DualColumnDrawer must never collide horizontally with 4-hero PartyStatusDock at 1920px width
+                var cmdPanel = root.Find("CommandPanel") as RectTransform;
+                var drawer = root.Find("CommandPanel/DualColumnDrawer") as RectTransform;
+                Assert.IsNotNull(cmdPanel);
+                Assert.IsNotNull(drawer);
+                float drawerRightEdge = cmdPanel.anchoredPosition.x + drawer.sizeDelta.x;
+                float partyLeftEdge = 1920f + partyDock.anchoredPosition.x - partyDock.sizeDelta.x;
+                Assert.LessOrEqual(drawerRightEdge + 12f, partyLeftEdge,
+                    $"Open DualColumnDrawer right edge ({drawerRightEdge}) overlaps 4-hero PartyStatusDock left edge ({partyLeftEdge})!");
+            }
+            finally
+            {
+                HD2DSpriteSource.SetUseHDAssets(prevHd, notify: false);
                 Object.DestroyImmediate(go);
             }
         }

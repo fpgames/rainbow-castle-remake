@@ -561,17 +561,17 @@ namespace RainbowEngine.Unity.UI
                 bool canEquip = item.IsEquipment && m.CanEquip(item);
                 // Keep hero rows 100% borderless (no rectangle box!) so floating cel busts merge into obsidian space.
 
-                // Floating GPU-feathered cel portrait bust (zero border!)
-                BuildHeroPortraitRaw(cardGo.transform, m.ActorId, 4f, 74f, 84f);
+                // Floating GPU-feathered cel portrait bust (strict 1:1 square, zero border!)
+                BuildHeroPortraitRaw(cardGo.transform, m.ActorId, 4f, 84f, 84f);
 
                 // Name + Level
                 var nm = MakeText("Nm", cardGo.transform, m.Name, 20, TextAnchor.MiddleLeft,
                     item.IsEquipment && !canEquip ? IvorySub : IvoryBright, false);
                 AddShadow(nm.gameObject);
-                SetRect(nm.rectTransform, 0, 1, 0, 1, 90, 0, 160, 28, 0, -14);
+                SetRect(nm.rectTransform, 0, 1, 0, 1, 98, 0, 110, 28, 0, -14);
 
                 var lv = MakeText("Lv", cardGo.transform, $"Lv.{m.Level}", 14, TextAnchor.MiddleLeft, GoldSub, false);
-                SetRect(lv.rectTransform, 0, 1, 0, 1, 90, 0, 80, 22, 0, -48);
+                SetRect(lv.rectTransform, 0, 1, 0, 1, 98, 0, 80, 22, 0, -48);
 
                 if (item.IsEquipment)
                 {
@@ -989,7 +989,7 @@ namespace RainbowEngine.Unity.UI
             if (hdPort != null)
             {
                 raw.texture = hdPort;
-                raw.uvRect = new Rect(0.08f, 0.14f, 0.84f, 0.84f);
+                raw.uvRect = JRPGUiArt.ComputeAspectPreservingUvRect(hdPort, JRPGUiArt.DefaultBustPortraitUv, width, height);
                 if (JRPGUiArt.FeatheredBustMaterial != null) raw.material = JRPGUiArt.FeatheredBustMaterial;
             }
             else
