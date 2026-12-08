@@ -66,6 +66,7 @@ namespace RainbowEngine.Unity.UI
         public event Action OnUiCancelFeedback;
 
         private Font _font;
+        private Font _cinzelFont;
         private ContentDatabase _db;
         private GameState _state;
         private BattleSession _session;
@@ -337,16 +338,56 @@ namespace RainbowEngine.Unity.UI
             public RectTransform Rect;
         }
 
+        public enum BattlePopupStyle
+        {
+            EnemyNormal = 0,
+            Crit        = 1,
+            AllyDamage  = 2,
+            HealHp      = 3,
+            HealMp      = 4,
+            Revive      = 5,
+            Miss        = 6,
+            Buff        = 7,
+        }
+
         private sealed class FloatingPopup
         {
             public RectTransform Rect;
+            public CanvasGroup Group;
+            public RectTransform ContentRect;
+            public RectTransform[] DigitRects;
+            public Image[] DigitImages;
+            public Vector2[] DigitHomePos;
+            public RectTransform TopBadgeRect;
+            public CanvasGroup TopBadgeGroup;
+            public Vector2 TopBadgeHomePos;
+            public RectTransform SuffixRect;
+            public CanvasGroup SuffixGroup;
+            public Vector2 SuffixHomePos;
+            public RectTransform FlareRect;
+            public Image FlareImage;
+            public Color FlareColor;
+            public float FlareDuration;
             public Text Label;
             public Vector3 WorldAnchor;
             public float Age;
             public float Lifetime;
             public float BaseScale;
             public Color BaseColor;
+            public BattlePopupStyle Style;
+            public float PushDirX;
         }
+
+        // Cached bespoke Final Fantasy / HD-2D tall upright chiseled battle numeral atlas (13 cols x 5 rows, 80x96/cell)
+        private const string DigitGlyphOrder = "0123456789+-!";
+        private const int DigitAtlasCols = 13;
+        private const int DigitAtlasRows = 5;
+        private const int DigitCellW = 80;
+        private const int DigitCellH = 96;
+        private static readonly float[] DigitTightAdvance = { 42f, 26f, 40f, 37f, 44f, 36f, 40f, 38f, 40f, 40f, 29f, 26f, 16f };
+        private static Sprite[,] _digitSprites;
+        private static Sprite _damageFlareSprite;
+        private static bool _digitAtlasLoaded;
 
         private sealed class VictoryHeroAnimRow
         {
@@ -365,6 +406,7 @@ namespace RainbowEngine.Unity.UI
             // Always prioritize the approved classical book Songti font (霞鹜新致宋 LXGWNeoZhiSong.ttf)
             var editorial = JRPGUiArt.EditorialFont;
             _font = editorial != null ? editorial : (uiFont != null ? uiFont : JRPGUiArt.GameFont);
+            _cinzelFont = JRPGUiArt.CinzelFont != null ? JRPGUiArt.CinzelFont : _font;
             BuildCanvasShell();
             Hide();
         }
@@ -928,37 +970,320 @@ namespace RainbowEngine.Unity.UI
 
         public void SetLogLines(IEnumerable<string> lines) { }
 
+        private static void EnsureDamageDigitAtlas()
+        {
+            if (_digitAtlasLoaded && _digitSprites != null && _digitSprites[0, 0] != null) return;
+            _digitAtlasLoaded = true;
+
+            var atlasTex = Resources.Load<Texture2D>("HD/ui/battle_damage_digits");
+            if (atlasTex != null && atlasTex.width >= DigitAtlasCols * DigitCellW && atlasTex.height >= DigitAtlasRows * DigitCellH)
+            {
+                atlasTex.filterMode = FilterMode.Bilinear;
+                atlasTex.wrapMode = TextureWrapMode.Clamp;
+                _digitSprites = new Sprite[DigitAtlasRows, DigitAtlasCols];
+                for (int r = 0; r < DigitAtlasRows; r++)
+                {
+                    int py = (DigitAtlasRows - 1 - r) * DigitCellH;
+                    for (int c = 0; c < DigitAtlasCols; c++)
+                    {
+                        var rect = new Rect(c * DigitCellW, py, DigitCellW, DigitCellH);
+                        _digitSprites[r, c] = Sprite.Create(atlasTex, rect, new Vector2(0.5f, 0.5f), 100f);
+                    }
+                }
+            }
+
+            var flareTex = Resources.Load<Texture2D>("HD/ui/battle_damage_flare");
+            if (flareTex != null)
+            {
+                flareTex.filterMode = FilterMode.Bilinear;
+                flareTex.wrapMode = TextureWrapMode.Clamp;
+                _damageFlareSprite = Sprite.Create(flareTex, new Rect(0, 0, flareTex.width, flareTex.height), new Vector2(0.5f, 0.5f), 100f);
+            }
+        }
+
         public void SpawnDamagePopup(Vector3 worldPos, string text, Color color, bool isBig)
         {
+            BattlePopupStyle inferred = isBig ? BattlePopupStyle.Crit : BattlePopupStyle.EnemyNormal;
+            if (!string.IsNullOrEmpty(text))
+            {
+                if (string.Equals(text, "MISS", StringComparison.OrdinalIgnoreCase)) inferred = BattlePopupStyle.Miss;
+                else if (text.Contains("HP")) inferred = BattlePopupStyle.HealHp;
+                else if (text.Contains("MP")) inferred = BattlePopupStyle.HealMp;
+                else if (text.Contains("复活")) inferred = BattlePopupStyle.Revive;
+            }
+            SpawnCombatNumberPopup(worldPos, text, inferred, pushRight: false);
+        }
+
+        /// <summary>
+        /// Tactical HD-2D floating battle number & callout popup:
+        /// - Bespoke bold italic-serif metallic numeral atlas (0-9, +, -, !) with radiant outer glow
+        /// - Horizontal luminous impact light-flare behind peak stamp
+        /// - Anisotropic squash-and-stretch Crit slam + 45ms Normal stamp-and-tremor + steady readable hold!
+        /// </summary>
+        public void SpawnCombatNumberPopup(
+            Vector3 worldPos,
+            string primaryText,
+            BattlePopupStyle style,
+            bool pushRight = false,
+            string topBadge = null,
+            string rightSuffix = null)
+        {
             if (_overlayLayer == null) return;
-            var go = new GameObject("DmgPopup");
-            go.transform.SetParent(_overlayLayer, false);
-            var rt = go.AddComponent<RectTransform>();
-            rt.sizeDelta = new Vector2(280, 68);
+            EnsureDamageDigitAtlas();
 
-            var lbl = go.AddComponent<Text>();
-            lbl.font = _font;
-            lbl.text = text;
-            lbl.fontSize = isBig ? 46 : 34;
-            lbl.fontStyle = FontStyle.Bold;
-            lbl.alignment = TextAnchor.MiddleCenter;
-            lbl.color = color;
-            lbl.raycastTarget = false;
+            var rootGo = new GameObject($"DmgPopup_{style}");
+            rootGo.transform.SetParent(_overlayLayer, false);
+            var rootRt = rootGo.AddComponent<RectTransform>();
+            rootRt.sizeDelta = new Vector2(360f, 120f);
+            var group = rootGo.AddComponent<CanvasGroup>();
+            group.interactable = false;
+            group.blocksRaycasts = false;
+            group.alpha = 0f;
 
-            var outline = go.AddComponent<Outline>();
-            outline.effectColor = new Color(0.02f, 0.02f, 0.05f, 0.96f);
-            outline.effectDistance = new Vector2(2.4f, -2.4f);
+            // 1. Crisp impact glint ONLY on Crit / Revive / Buff (keeps Normal / Ally / Heal jewel-clean classic FF style!)
+            RectTransform flareRt = null;
+            Image flareImg = null;
+            Color flareCol = Color.clear;
+            float flareDur = 0.34f;
+            bool useFlare = _damageFlareSprite != null
+                && (style == BattlePopupStyle.Crit || style == BattlePopupStyle.Revive || style == BattlePopupStyle.Buff);
+            if (useFlare)
+            {
+                var flareGo = new GameObject("ImpactLightFlare");
+                flareGo.transform.SetParent(rootGo.transform, false);
+                flareRt = flareGo.AddComponent<RectTransform>();
+                flareImg = flareGo.AddComponent<Image>();
+                flareImg.sprite = _damageFlareSprite;
+                flareImg.raycastTarget = false;
+                if (style == BattlePopupStyle.Crit)
+                {
+                    flareCol = new Color(1.0f, 0.86f, 0.38f, 0.90f);
+                    flareRt.sizeDelta = new Vector2(270f, 54f);
+                    flareDur = 0.38f;
+                }
+                else
+                {
+                    flareCol = new Color(1.0f, 0.92f, 0.50f, 0.78f);
+                    flareRt.sizeDelta = new Vector2(205f, 40f);
+                    flareDur = 0.36f;
+                }
+                flareImg.color = new Color(flareCol.r, flareCol.g, flareCol.b, 0f);
+            }
+
+            // 2. Main content container holding individually animated FF/HD-2D bouncing digit glyphs
+            var contentGo = new GameObject("Content");
+            contentGo.transform.SetParent(rootGo.transform, false);
+            var contentRt = contentGo.AddComponent<RectTransform>();
+            contentRt.sizeDelta = new Vector2(420f, 160f);
+
+            int atlasRow = ResolveDigitAtlasRow(style);
+            bool canRenderAtlasDigits = atlasRow >= 0 && _digitSprites != null && IsPureDigitString(primaryText);
+            Text fallbackLabel = null;
+            RectTransform[] digitRects = null;
+            Image[] digitImages = null;
+            Vector2[] digitHomePos = null;
+            RectTransform topBadgeRt = null;
+            CanvasGroup topBadgeGroup = null;
+            Vector2 topBadgeHome = Vector2.zero;
+            RectTransform suffixRt = null;
+            CanvasGroup suffixGroup = null;
+            Vector2 suffixHome = Vector2.zero;
+
+            if (canRenderAtlasDigits)
+            {
+                // Tall crisp FF/HD-2D numerals (visible ink ~54..72px at 1080p!)
+                float glyphH = style == BattlePopupStyle.Crit ? 104f
+                    : (style == BattlePopupStyle.HealHp || style == BattlePopupStyle.HealMp ? 78f : 86f);
+                float scaleFactor = glyphH / DigitCellH;
+                float glyphW = DigitCellW * scaleFactor;
+                float kerningTight = 0.96f;
+
+                var validIndices = new List<int>(primaryText.Length);
+                var advs = new List<float>(primaryText.Length);
+                float totalW = 0f;
+                for (int i = 0; i < primaryText.Length; i++)
+                {
+                    int gIdx = DigitGlyphOrder.IndexOf(primaryText[i]);
+                    if (gIdx < 0) continue;
+                    validIndices.Add(gIdx);
+                    float adv = DigitTightAdvance[gIdx] * scaleFactor * kerningTight;
+                    advs.Add(adv);
+                    totalW += adv;
+                }
+
+                int count = validIndices.Count;
+                digitRects = new RectTransform[count];
+                digitImages = new Image[count];
+                digitHomePos = new Vector2[count];
+
+                float cursorX = -totalW * 0.5f;
+                for (int i = 0; i < count; i++)
+                {
+                    var dGo = new GameObject($"D_{i}");
+                    dGo.transform.SetParent(contentGo.transform, false);
+                    var dRt = dGo.AddComponent<RectTransform>();
+                    dRt.sizeDelta = new Vector2(glyphW, glyphH);
+                    var home = new Vector2(cursorX + advs[i] * 0.5f, 0f);
+                    dRt.anchoredPosition = home;
+                    var dImg = dGo.AddComponent<Image>();
+                    dImg.sprite = _digitSprites[atlasRow, validIndices[i]];
+                    dImg.raycastTarget = false;
+                    dImg.preserveAspect = true;
+                    dImg.color = new Color(1f, 1f, 1f, 0f); // revealed sequentially by FF stagger cascade!
+                    digitRects[i] = dRt;
+                    digitImages[i] = dImg;
+                    digitHomePos[i] = home;
+                    cursorX += advs[i];
+                }
+
+                // Optional crisp micro-suffix (e.g. "HP" / "MP") riding the tail beat of the digit wave
+                if (!string.IsNullOrEmpty(rightSuffix))
+                {
+                    var sGo = new GameObject("Suffix");
+                    sGo.transform.SetParent(contentGo.transform, false);
+                    suffixRt = sGo.AddComponent<RectTransform>();
+                    suffixRt.sizeDelta = new Vector2(72f, 34f);
+                    suffixHome = new Vector2(totalW * 0.5f + 26f, -12f);
+                    suffixRt.anchoredPosition = suffixHome;
+                    suffixGroup = sGo.AddComponent<CanvasGroup>();
+                    suffixGroup.alpha = 0f;
+                    var sLbl = sGo.AddComponent<Text>();
+                    sLbl.font = IsAsciiOnly(rightSuffix) && _cinzelFont != null ? _cinzelFont : _font;
+                    sLbl.text = rightSuffix;
+                    sLbl.fontSize = 23;
+                    sLbl.fontStyle = FontStyle.Bold;
+                    sLbl.alignment = TextAnchor.MiddleLeft;
+                    sLbl.color = style == BattlePopupStyle.HealMp
+                        ? new Color(0.62f, 0.92f, 1.0f, 1f)
+                        : new Color(0.58f, 1.0f, 0.72f, 1f);
+                    sLbl.raycastTarget = false;
+                    var sOut = sGo.AddComponent<Outline>();
+                    sOut.effectColor = new Color(0.03f, 0.06f, 0.08f, 0.96f);
+                    sOut.effectDistance = new Vector2(1.8f, -1.8f);
+                }
+
+                // Optional crisp top badge floating cleanly ABOVE the bouncing golden numerals (e.g. "暴击" / "复活")
+                if (!string.IsNullOrEmpty(topBadge))
+                {
+                    var bGo = new GameObject("TopBadge");
+                    bGo.transform.SetParent(contentGo.transform, false);
+                    topBadgeRt = bGo.AddComponent<RectTransform>();
+                    topBadgeRt.sizeDelta = new Vector2(210f, 40f);
+                    topBadgeHome = new Vector2(0f, glyphH * 0.44f + 12f);
+                    topBadgeRt.anchoredPosition = topBadgeHome;
+                    topBadgeGroup = bGo.AddComponent<CanvasGroup>();
+                    topBadgeGroup.alpha = 0f;
+                    var bLbl = bGo.AddComponent<Text>();
+                    bLbl.font = _font;
+                    bLbl.text = topBadge;
+                    bLbl.fontSize = style == BattlePopupStyle.Crit ? 26 : 23;
+                    bLbl.fontStyle = FontStyle.Bold;
+                    bLbl.alignment = TextAnchor.MiddleCenter;
+                    bLbl.color = style == BattlePopupStyle.Crit
+                        ? new Color(1.0f, 0.93f, 0.50f, 1f)
+                        : new Color(1.0f, 0.96f, 0.68f, 1f);
+                    bLbl.raycastTarget = false;
+                    var bOut = bGo.AddComponent<Outline>();
+                    bOut.effectColor = style == BattlePopupStyle.Crit
+                        ? new Color(0.22f, 0.05f, 0.02f, 0.98f)
+                        : new Color(0.08f, 0.08f, 0.14f, 0.96f);
+                    bOut.effectDistance = new Vector2(2.0f, -2.0f);
+                }
+            }
+            else
+            {
+                // Crisp upright editorial text callout (MISS / Buff tag / Status)
+                var lblGo = new GameObject("CalloutLabel");
+                lblGo.transform.SetParent(contentGo.transform, false);
+                var lblRt = lblGo.AddComponent<RectTransform>();
+                lblRt.sizeDelta = new Vector2(300f, 72f);
+                var lbl = lblGo.AddComponent<Text>();
+                lbl.font = _font;
+                lbl.text = primaryText ?? "";
+                lbl.fontSize = style == BattlePopupStyle.Miss ? 34 : 32;
+                lbl.fontStyle = FontStyle.Bold;
+                lbl.alignment = TextAnchor.MiddleCenter;
+                lbl.color = ResolveCalloutColor(style);
+                lbl.raycastTarget = false;
+                var outline = lblGo.AddComponent<Outline>();
+                outline.effectColor = new Color(0.04f, 0.04f, 0.08f, 0.98f);
+                outline.effectDistance = new Vector2(2.2f, -2.2f);
+                fallbackLabel = lbl;
+            }
+
+            int digitCount = digitRects != null ? digitRects.Length : 0;
+            float cascadeExtra = Mathf.Max(0, digitCount - 1) * 0.040f;
+            float lifetime = (style == BattlePopupStyle.Crit ? 1.24f
+                : (style == BattlePopupStyle.HealHp || style == BattlePopupStyle.HealMp || style == BattlePopupStyle.Revive ? 1.12f : 1.04f)) + cascadeExtra;
+
+            float jitterX = (UnityEngine.Random.value - 0.5f) * 0.18f;
+            Vector3 anchor = worldPos + new Vector3(jitterX, style == BattlePopupStyle.Crit ? 0.18f : 0.10f, 0f);
 
             _popups.Add(new FloatingPopup
             {
-                Rect = rt,
-                Label = lbl,
-                WorldAnchor = worldPos + new Vector3((UnityEngine.Random.value - 0.5f) * 0.30f, 0.15f, 0f),
+                Rect = rootRt,
+                Group = group,
+                ContentRect = contentRt,
+                DigitRects = digitRects,
+                DigitImages = digitImages,
+                DigitHomePos = digitHomePos,
+                TopBadgeRect = topBadgeRt,
+                TopBadgeGroup = topBadgeGroup,
+                TopBadgeHomePos = topBadgeHome,
+                SuffixRect = suffixRt,
+                SuffixGroup = suffixGroup,
+                SuffixHomePos = suffixHome,
+                FlareRect = flareRt,
+                FlareImage = flareImg,
+                FlareColor = flareCol,
+                FlareDuration = flareDur,
+                Label = fallbackLabel,
+                WorldAnchor = anchor,
                 Age = 0f,
-                Lifetime = isBig ? 1.15f : 0.92f,
-                BaseScale = isBig ? 1.24f : 1.0f,
-                BaseColor = color,
+                Lifetime = lifetime,
+                BaseScale = 1.0f,
+                BaseColor = Color.white,
+                Style = style,
+                PushDirX = pushRight ? 1f : -1f,
             });
+        }
+
+        private static int ResolveDigitAtlasRow(BattlePopupStyle style)
+        {
+            switch (style)
+            {
+                case BattlePopupStyle.EnemyNormal: return 0;
+                case BattlePopupStyle.Crit:        return 1;
+                case BattlePopupStyle.AllyDamage:  return 2;
+                case BattlePopupStyle.HealHp:      return 3;
+                case BattlePopupStyle.HealMp:      return 4;
+                case BattlePopupStyle.Revive:      return 1; // luminous golden numbers for Revive!
+                default: return -1;
+            }
+        }
+
+        private static bool IsPureDigitString(string s)
+        {
+            if (string.IsNullOrEmpty(s)) return false;
+            for (int i = 0; i < s.Length; i++)
+            {
+                if (DigitGlyphOrder.IndexOf(s[i]) < 0) return false;
+            }
+            return true;
+        }
+
+        private static Color ResolveCalloutColor(BattlePopupStyle style)
+        {
+            switch (style)
+            {
+                case BattlePopupStyle.Miss: return new Color(0.84f, 0.88f, 0.96f, 1f);
+                case BattlePopupStyle.Buff: return new Color(1.0f, 0.90f, 0.44f, 1f);
+                case BattlePopupStyle.Crit: return new Color(1.0f, 0.86f, 0.30f, 1f);
+                case BattlePopupStyle.AllyDamage: return new Color(1.0f, 0.42f, 0.38f, 1f);
+                case BattlePopupStyle.HealHp: return new Color(0.42f, 1.0f, 0.64f, 1f);
+                case BattlePopupStyle.HealMp: return new Color(0.42f, 0.86f, 1.0f, 1f);
+                default: return Color.white;
+            }
         }
 
         private void SetTopBattleChromeVisible(bool visible)
@@ -1450,19 +1775,203 @@ namespace RainbowEngine.Unity.UI
                 p.Age += dt;
                 if (p.Age >= p.Lifetime)
                 {
-                    SafeDestroy(p.Rect.gameObject);
+                    if (p.Rect != null) SafeDestroy(p.Rect.gameObject);
                     _popups.RemoveAt(i);
                     continue;
                 }
-                float u = p.Age / p.Lifetime;
-                float bounceY = Mathf.Sin(Mathf.Clamp01(u * 2.2f) * Mathf.PI) * 0.45f + u * 0.85f;
-                if (WorldToCanvasPoint(cam, p.WorldAnchor + new Vector3(0f, bounceY, 0f), out Vector2 pt))
-                    p.Rect.anchoredPosition = pt;
-                float scale = u < 0.16f ? Mathf.Lerp(0.45f, p.BaseScale * 1.18f, u / 0.16f) : Mathf.Lerp(p.BaseScale * 1.18f, p.BaseScale, (u - 0.16f) * 2.2f);
-                p.Rect.localScale = Vector3.one * scale;
-                Color c = p.BaseColor;
-                c.a = u > 0.68f ? Mathf.Clamp01(1f - (u - 0.68f) / 0.32f) : 1f;
-                p.Label.color = c;
+
+                float age = p.Age;
+                float fadeDur = 0.22f;
+                float fadeStartAge = Mathf.Max(0.25f, p.Lifetime - fadeDur);
+                float rootAlpha = age > fadeStartAge
+                    ? Mathf.Clamp01(1f - (age - fadeStartAge) / fadeDur)
+                    : 1f;
+
+                if (p.Group != null) p.Group.alpha = rootAlpha;
+
+                float rootOffsetX = 0f;
+                float rootOffsetY = age > fadeStartAge ? ((age - fadeStartAge) / fadeDur) * 8f : 0f;
+
+                if (p.DigitRects != null && p.DigitRects.Length > 0)
+                {
+                    // Classic Final Fantasy / SE HD-2D per-digit staggered double-bounce gravity wave!
+                    bool isCrit = p.Style == BattlePopupStyle.Crit;
+                    bool isHeal = p.Style == BattlePopupStyle.HealHp || p.Style == BattlePopupStyle.HealMp || p.Style == BattlePopupStyle.Revive;
+
+                    float stagger = isCrit ? 0.042f : (isHeal ? 0.036f : 0.038f);
+                    float b1Dur   = isCrit ? 0.26f  : (isHeal ? 0.25f  : 0.23f);
+                    float b2Dur   = isCrit ? 0.14f  : (isHeal ? 0.11f  : 0.125f);
+                    float peak1   = isCrit ? 54f    : (isHeal ? 22f    : 38f);
+                    float peak2   = isCrit ? 17f    : (isHeal ? 6f     : 12f);
+
+                    for (int d = 0; d < p.DigitRects.Length; d++)
+                    {
+                        var dRt = p.DigitRects[d];
+                        var dImg = p.DigitImages[d];
+                        if (dRt == null || dImg == null) continue;
+
+                        float dAge = age - d * stagger;
+                        if (dAge < 0f)
+                        {
+                            dImg.color = new Color(1f, 1f, 1f, 0f);
+                            continue;
+                        }
+
+                        float dAlpha = Mathf.Clamp01(dAge / 0.025f);
+                        dImg.color = new Color(1f, 1f, 1f, dAlpha);
+
+                        float dy = 0f;
+                        float dsx = 1f, dsy = 1f;
+                        if (dAge < b1Dur)
+                        {
+                            // Bounce 1: crisp parabolic gravity arc!
+                            float u1 = dAge / b1Dur;
+                            dy = 4f * peak1 * u1 * (1f - u1);
+                            if (isCrit)
+                            {
+                                if (dAge < 0.048f)
+                                {
+                                    float k = dAge / 0.048f;
+                                    dsx = Mathf.Lerp(1.68f, 1.08f, k);
+                                    dsy = Mathf.Lerp(1.76f, 1.12f, k);
+                                }
+                                else
+                                {
+                                    float k = Mathf.Clamp01((dAge - 0.048f) / 0.08f);
+                                    dsx = Mathf.Lerp(1.08f, 1f, k);
+                                    dsy = Mathf.Lerp(1.12f, 1f, k);
+                                }
+                            }
+                            else if (!isHeal)
+                            {
+                                if (dAge < 0.042f)
+                                {
+                                    float k = dAge / 0.042f;
+                                    float s = Mathf.Lerp(0.72f, 1.24f, k);
+                                    dsx = s; dsy = s;
+                                }
+                                else
+                                {
+                                    float k = Mathf.Clamp01((dAge - 0.042f) / 0.075f);
+                                    float s = Mathf.Lerp(1.24f, 1f, k);
+                                    dsx = s; dsy = s;
+                                }
+                            }
+                            else
+                            {
+                                float k = Mathf.Clamp01(dAge / 0.09f);
+                                float s = Mathf.Lerp(0.80f, 1.0f, k);
+                                dsx = s; dsy = s;
+                            }
+                        }
+                        else if (dAge < b1Dur + b2Dur)
+                        {
+                            // Bounce 2: tactile floor-contact micro-squash + crisp secondary hop!
+                            float u2 = (dAge - b1Dur) / b2Dur;
+                            dy = 4f * peak2 * u2 * (1f - u2);
+                            if (!isHeal && u2 < 0.24f)
+                            {
+                                float sq = 1f - (u2 / 0.24f);
+                                dsx = 1f + 0.11f * sq;
+                                dsy = 1f - 0.11f * sq;
+                            }
+                        }
+
+                        dRt.anchoredPosition = p.DigitHomePos[d] + new Vector2(0f, dy);
+                        dRt.localScale = new Vector3(dsx, dsy, 1f);
+                    }
+
+                    // Subtle micro impact tremor on Crit launch (0.00..0.16s)
+                    if (isCrit && age < 0.16f)
+                    {
+                        float tr = 1f - (age / 0.16f);
+                        rootOffsetX += Mathf.Sin(age * 92f) * 3.5f * tr;
+                    }
+
+                    // Stacked TopBadge ("暴击" / "复活") pops cleanly right above the bouncing digits
+                    if (p.TopBadgeRect != null && p.TopBadgeGroup != null)
+                    {
+                        float bAge = age - 0.035f;
+                        if (bAge < 0f)
+                        {
+                            p.TopBadgeGroup.alpha = 0f;
+                        }
+                        else
+                        {
+                            p.TopBadgeGroup.alpha = Mathf.Clamp01(bAge / 0.04f);
+                            float pop = bAge < 0.07f
+                                ? Mathf.Lerp(0.68f, 1.22f, bAge / 0.07f)
+                                : Mathf.Lerp(1.22f, 1.00f, Mathf.Clamp01((bAge - 0.07f) / 0.10f));
+                            float lift = bAge < 0.14f ? Mathf.Lerp(-8f, 4f, bAge / 0.14f) : 4f;
+                            p.TopBadgeRect.anchoredPosition = p.TopBadgeHomePos + new Vector2(0f, lift);
+                            p.TopBadgeRect.localScale = Vector3.one * pop;
+                        }
+                    }
+
+                    // Micro-Suffix ("HP" / "MP") rides the final beat of the staggered wave
+                    if (p.SuffixRect != null && p.SuffixGroup != null)
+                    {
+                        float sAge = age - p.DigitRects.Length * stagger;
+                        if (sAge < 0f)
+                        {
+                            p.SuffixGroup.alpha = 0f;
+                        }
+                        else
+                        {
+                            p.SuffixGroup.alpha = Mathf.Clamp01(sAge / 0.04f);
+                            float uS = Mathf.Clamp01(sAge / 0.18f);
+                            float hop = 4f * 10f * uS * (1f - uS);
+                            p.SuffixRect.anchoredPosition = p.SuffixHomePos + new Vector2(0f, hop);
+                        }
+                    }
+
+                    if (p.ContentRect != null) p.ContentRect.localScale = Vector3.one * p.BaseScale;
+                }
+                else
+                {
+                    // Editorial non-numeric callout ("MISS" / Buff tag)
+                    float cAlpha = Mathf.Clamp01(age / 0.04f);
+                    if (p.Group != null) p.Group.alpha = rootAlpha * cAlpha;
+                    if (p.Style == BattlePopupStyle.Miss)
+                    {
+                        float slide = 1f - Mathf.Pow(1f - Mathf.Clamp01(age / 0.22f), 3f);
+                        rootOffsetX += p.PushDirX * (26f * slide);
+                        float hop = age < 0.20f ? 4f * 14f * (age / 0.20f) * (1f - age / 0.20f) : 0f;
+                        rootOffsetY += hop;
+                    }
+                    else
+                    {
+                        float lift = 1f - Mathf.Pow(1f - Mathf.Clamp01(age / 0.35f), 2.2f);
+                        rootOffsetY += Mathf.Lerp(-8f, 14f, lift);
+                    }
+                    if (p.ContentRect != null)
+                    {
+                        float s = age < 0.08f
+                            ? Mathf.Lerp(0.76f, 1.16f, age / 0.08f)
+                            : Mathf.Lerp(1.16f, 1.00f, Mathf.Clamp01((age - 0.08f) / 0.12f));
+                        p.ContentRect.localScale = Vector3.one * (s * p.BaseScale);
+                    }
+                }
+
+                // Crisp horizontal impact glint (Crit / Revive / Buff only)
+                if (p.FlareRect != null && p.FlareImage != null)
+                {
+                    float fu = Mathf.Clamp01(age / Mathf.Max(0.08f, p.FlareDuration));
+                    float flareScaleX = fu < 0.28f
+                        ? Mathf.Lerp(0.55f, 1.42f, fu / 0.28f)
+                        : Mathf.Lerp(1.42f, 0.85f, (fu - 0.28f) / 0.72f);
+                    float flareAlpha = fu < 0.16f
+                        ? Mathf.Lerp(0f, p.FlareColor.a, fu / 0.16f)
+                        : p.FlareColor.a * Mathf.Pow(1f - (fu - 0.16f) / 0.84f, 1.8f);
+                    p.FlareRect.localScale = new Vector3(flareScaleX, 1f, 1f);
+                    p.FlareRect.anchoredPosition = new Vector2(Mathf.Lerp(-12f, 12f, fu) * p.PushDirX, 6f);
+                    p.FlareImage.color = new Color(p.FlareColor.r, p.FlareColor.g, p.FlareColor.b, flareAlpha);
+                }
+
+                if (WorldToCanvasPoint(cam, p.WorldAnchor, out Vector2 pt))
+                {
+                    p.Rect.anchoredPosition = pt + new Vector2(rootOffsetX, rootOffsetY);
+                }
             }
         }
 
@@ -1685,7 +2194,7 @@ namespace RainbowEngine.Unity.UI
                 AddOutline(nameLbl.gameObject);
                 SetRect(nameLbl.rectTransform, 0, 1, 1, 1, nameLeft, -8, 0, 26, 0, -2);
 
-                var hpLbl = MakeText("HpLbl", footGo.transform, $"{e.Hp} / {e.MaxHp}", 17, TextAnchor.MiddleRight, IvoryMain, false, bestFit: true, minBestFit: 13);
+                var hpLbl = MakeText("HpLbl", footGo.transform, $"{e.Hp} / {e.MaxHp}", 17, TextAnchor.MiddleRight, IvoryMain, true, bestFit: true, minBestFit: 13, fontOverride: _cinzelFont);
                 AddOutline(hpLbl.gameObject);
                 SetRect(hpLbl.rectTransform, 1, 1, 1, 1, -10, 0, 118, 26, 0, -2);
 
@@ -1936,13 +2445,13 @@ namespace RainbowEngine.Unity.UI
                 AddShadow(lvTxt.gameObject);
                 SetRect(lvTxt.rectTransform, 1, 1, 1, 1, -12, 0, 56, 24, 0, -21);
 
-                // HP Row (recessed dark-ink trough + crisp 6px bar + diamond endcap!)
-                var hpKey = MakeText("HpKey", shiftGo.transform, "HP", 15, TextAnchor.MiddleLeft, new Color(0.98f, 0.89f, 0.64f, 1f), false);
+                // HP Row (recessed dark-ink trough + crisp 6px bar + diamond endcap + Cinzel Bold readouts!)
+                var hpKey = MakeText("HpKey", shiftGo.transform, "HP", 15, TextAnchor.MiddleLeft, new Color(0.98f, 0.89f, 0.64f, 1f), true, fontOverride: _cinzelFont);
                 AddShadow(hpKey.gameObject);
-                SetRect(hpKey.rectTransform, 0, 1, 0, 1, statsLeft, 0, 30, 24, 0, -60);
-                var hpVal = MakeText("HpVal", shiftGo.transform, $"{h.Hp}/{h.MaxHp}", 20, TextAnchor.MiddleRight, IvoryMain, false, bestFit: true, minBestFit: 16);
+                SetRect(hpKey.rectTransform, 0, 1, 0, 1, statsLeft, 0, 32, 24, 0, -60);
+                var hpVal = MakeText("HpVal", shiftGo.transform, $"{h.Hp}/{h.MaxHp}", 20, TextAnchor.MiddleRight, IvoryMain, true, bestFit: true, minBestFit: 16, fontOverride: _cinzelFont);
                 AddShadow(hpVal.gameObject);
-                SetRect(hpVal.rectTransform, 0, 1, 1, 1, statsLeft + 28f, -12, 0, 26, 0, -59);
+                SetRect(hpVal.rectTransform, 0, 1, 1, 1, statsLeft + 30f, -12, 0, 26, 0, -59);
 
                 var hpTrack = new GameObject("HpTrack").AddComponent<Image>();
                 hpTrack.transform.SetParent(shiftGo.transform, false);
@@ -1973,12 +2482,12 @@ namespace RainbowEngine.Unity.UI
                 SetRect(hpCap.rectTransform, 1, 0.5f, 1, 0.5f, 0, 0, 9, 9, 0, 0);
 
                 // MP Row (recessed dark-ink trough + crisp 6px bar aligned flush with portrait shoulder base at y=18!)
-                var mpKey = MakeText("MpKey", shiftGo.transform, "MP", 15, TextAnchor.MiddleLeft, new Color(0.72f, 0.91f, 1.00f, 1f), false);
+                var mpKey = MakeText("MpKey", shiftGo.transform, "MP", 15, TextAnchor.MiddleLeft, new Color(0.72f, 0.91f, 1.00f, 1f), true, fontOverride: _cinzelFont);
                 AddShadow(mpKey.gameObject);
-                SetRect(mpKey.rectTransform, 0, 1, 0, 1, statsLeft, 0, 30, 24, 0, -110);
-                var mpVal = MakeText("MpVal", shiftGo.transform, $"{h.Mp}/{h.MaxMp}", 20, TextAnchor.MiddleRight, IvoryMain, false, bestFit: true, minBestFit: 16);
+                SetRect(mpKey.rectTransform, 0, 1, 0, 1, statsLeft, 0, 32, 24, 0, -110);
+                var mpVal = MakeText("MpVal", shiftGo.transform, $"{h.Mp}/{h.MaxMp}", 20, TextAnchor.MiddleRight, IvoryMain, true, bestFit: true, minBestFit: 16, fontOverride: _cinzelFont);
                 AddShadow(mpVal.gameObject);
-                SetRect(mpVal.rectTransform, 0, 1, 1, 1, statsLeft + 28f, -12, 0, 26, 0, -109);
+                SetRect(mpVal.rectTransform, 0, 1, 1, 1, statsLeft + 30f, -12, 0, 26, 0, -109);
 
                 var mpTrack = new GameObject("MpTrack").AddComponent<Image>();
                 mpTrack.transform.SetParent(shiftGo.transform, false);
@@ -2246,8 +2755,9 @@ namespace RainbowEngine.Unity.UI
             AddShadow(lbl.gameObject);
             StretchFull(lbl.rectTransform, 30, 88, 0, 2);
 
+            bool useCinzelMeta = isSkill && IsAsciiOnly(rightMeta);
             var metaTxt = MakeText("RightMeta", go.transform, rightMeta, 17, TextAnchor.MiddleRight,
-                enabled ? (isSkill ? MpCerulean : GoldSub) : CoralDisabled, false);
+                enabled ? (isSkill ? MpCerulean : GoldSub) : CoralDisabled, useCinzelMeta, fontOverride: useCinzelMeta ? _cinzelFont : null);
             AddShadow(metaTxt.gameObject);
             SetRect(metaTxt.rectTransform, 1, 0.5f, 1, 0.5f, 0, 0, 86, 28, 0, 0);
 
@@ -3475,12 +3985,22 @@ namespace RainbowEngine.Unity.UI
             }
         }
 
-        private Text MakeText(string name, Transform parent, string txt, int fontSize, TextAnchor align, Color color, bool bold, bool bestFit = false, int minBestFit = 12)
+        private static bool IsAsciiOnly(string s)
+        {
+            if (string.IsNullOrEmpty(s)) return false;
+            for (int i = 0; i < s.Length; i++)
+            {
+                if (s[i] >= 128) return false;
+            }
+            return true;
+        }
+
+        private Text MakeText(string name, Transform parent, string txt, int fontSize, TextAnchor align, Color color, bool bold, bool bestFit = false, int minBestFit = 12, Font fontOverride = null)
         {
             var go = new GameObject(name);
             go.transform.SetParent(parent, false);
             var t = go.AddComponent<Text>();
-            t.font = _font != null ? _font : JRPGUiArt.EditorialFont;
+            t.font = fontOverride != null ? fontOverride : (_font != null ? _font : JRPGUiArt.EditorialFont);
             t.text = txt;
             t.fontSize = fontSize;
             t.alignment = align;

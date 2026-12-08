@@ -37,6 +37,7 @@ namespace RainbowEngine.Unity.UI
 
         private static Font _gameFont;
         private static Font _editorialFont;
+        private static Font _cinzelFont;
         private static Material _featheredBustMat;
         private static Material _featheredBustDownMat;
         private static Sprite _panelFrame;
@@ -169,6 +170,21 @@ namespace RainbowEngine.Unity.UI
                 _editorialFont = Resources.Load<Font>("Fonts/LXGWNeoZhiSong");
                 if (_editorialFont == null) _editorialFont = GameFont;
                 return _editorialFont;
+            }
+        }
+
+        /// <summary>
+        /// Chiseled Roman Serif numeral & battle HUD font (Cinzel, SIL OFL 1.1),
+        /// matching Square Enix Final Fantasy / HD-2D display typography for battle HP/MP labels & readouts.
+        /// </summary>
+        public static Font CinzelFont
+        {
+            get
+            {
+                if (_cinzelFont != null) return _cinzelFont;
+                _cinzelFont = Resources.Load<Font>("Fonts/Cinzel");
+                if (_cinzelFont == null) _cinzelFont = EditorialFont;
+                return _cinzelFont;
             }
         }
 

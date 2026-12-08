@@ -42,6 +42,7 @@ namespace RainbowEngine.Unity.HD2D
         private Mesh _quadMesh;
         private Material _mat;
         private Texture2D _tex;
+        private Texture2D _loadedNormalMap;
         private int _loadedSpriteId = -1;
         private string _customTexturePath;
         private int _overrideCols;
@@ -51,6 +52,8 @@ namespace RainbowEngine.Unity.HD2D
         private int _currentFrame;
         private float _animTimer;
         private bool _wasWalking;
+        private bool _isBattleKo;
+        private bool _hasLoadedBattleKoTexture;
         private float _autoIdlePhase;
         private int _lastAppliedCol = -1;
         private int _lastAppliedRow = -1;
@@ -58,6 +61,10 @@ namespace RainbowEngine.Unity.HD2D
         public int Cols => _cols;
         public int Rows => _rows;
         public int CurrentCol => _currentFrame;
+        public bool IsBattleKo => _isBattleKo;
+        public bool HasLoadedBattleKoTexture => _hasLoadedBattleKoTexture;
+        public Texture2D ActiveTexture => _tex;
+        public Mesh ActiveQuadMesh => _quadMesh;
 
         public float FrameAspect
         {
@@ -447,6 +454,27 @@ namespace RainbowEngine.Unity.HD2D
             ApplyFrame(_currentFrame, MapDirToRow(Direction));
         }
 
+        /// <summary>
+        /// Switch a battle hero billboard between its live standing/walk sheet and its dedicated
+        /// HD-2D KO / fallen sprite (Resources/HD/sprite/ko_{SpriteId}), preserving 1:1 square pixels
+        /// and automatic F8 Retro fallback.
+        /// </summary>
+        public void SetBattleKo(bool isKo)
+        {
+            if (_isBattleKo == isKo && _tex != null) return;
+            _isBattleKo = isKo;
+            if (isKo)
+            {
+                BattleIdleAnim = false;
+                IsWalking = false;
+            }
+            EnsureVisuals(forceReloadTexture: true);
+            _currentFrame = _hasLoadedBattleKoTexture ? 0 : IdleCol;
+            _lastAppliedCol = -1;
+            _lastAppliedRow = -1;
+            ApplyFrame(_currentFrame, _hasLoadedBattleKoTexture ? 0 : MapDirToRow(Direction));
+        }
+
         private void EnsureVisuals(bool forceReloadTexture = false)
         {
             if (_mf == null) _mf = GetComponent<MeshFilter>();
@@ -456,22 +484,51 @@ namespace RainbowEngine.Unity.HD2D
 
             if (forceReloadTexture || _tex == null || _loadedSpriteId != SpriteId)
             {
-                Texture2D loaded = !string.IsNullOrEmpty(_customTexturePath)
-                    ? Resources.Load<Texture2D>(_customTexturePath)
-                    : null;
-                bool usedCustom = loaded != null;
-                // Walking sheet: HD remaster (Resources/HD/sprite/walk_{id}) when published, else the original.
-                var walk = usedCustom ? default : HD2DSpriteSource.LoadWalkSheet(SpriteId);
-                Texture2D loadedNrm = usedCustom
-                    ? HD2DSpriteSource.LoadNormal(_customTexturePath, false)
-                    : walk.NormalMap;
-                if (loaded == null) loaded = walk.Texture;
+                _hasLoadedBattleKoTexture = false;
+                Texture2D loaded = null;
+                Texture2D loadedNrm = null;
+                bool usedCustom = false;
+                bool usedKo = false;
+                HD2DSpriteSource.Sheet walk = default;
+
+                if (_isBattleKo && string.IsNullOrEmpty(_customTexturePath))
+                {
+                    var koSheet = HD2DSpriteSource.LoadHeroKoSheet(SpriteId);
+                    if (koSheet.Texture != null)
+                    {
+                        loaded = koSheet.Texture;
+                        loadedNrm = koSheet.NormalMap;
+                        usedKo = true;
+                        _hasLoadedBattleKoTexture = true;
+                    }
+                }
+
+                if (!usedKo)
+                {
+                    loaded = !string.IsNullOrEmpty(_customTexturePath)
+                        ? Resources.Load<Texture2D>(_customTexturePath)
+                        : null;
+                    usedCustom = loaded != null;
+                    // Walking sheet: HD remaster (Resources/HD/sprite/{id}) when published, else the original.
+                    walk = usedCustom ? default : HD2DSpriteSource.LoadWalkSheet(SpriteId);
+                    loadedNrm = usedCustom
+                        ? HD2DSpriteSource.LoadNormal(_customTexturePath, false)
+                        : walk.NormalMap;
+                    if (loaded == null) loaded = walk.Texture;
+                }
+
                 _tex = loaded;
+                _loadedNormalMap = loadedNrm;
                 _loadedSpriteId = SpriteId;
                 if (_tex != null)
                 {
                     _tex.filterMode = FilterMode.Point;
-                    if (!usedCustom && walk.IsHd && (walk.Cols == 16 || walk.Cols == 4) && walk.Rows == 4)
+                    if (usedKo)
+                    {
+                        _cols = 1;
+                        _rows = 1;
+                    }
+                    else if (!usedCustom && walk.IsHd && (walk.Cols == 16 || walk.Cols == 4) && walk.Rows == 4)
                     {
                         // Unified 16x4 / 4x4 HD Idle+Walk sheets always take precedence over legacy 2/3-col animType hints
                         _cols = walk.Cols;
@@ -495,8 +552,8 @@ namespace RainbowEngine.Unity.HD2D
                         _rows = Mathf.Max(1, walk.Rows);
                     }
 
-                    // Keep pixel aspect strictly 1:1 across 16x4 wide-cell HD hero sheets and F8 Retro toggles
-                    if (!usedCustom && _rows == 4 && (_cols == 16 || _cols == 4 || _cols == 3 || _cols == 2))
+                    // Keep pixel aspect strictly 1:1 across 16x4 wide-cell HD hero sheets, 80x56 KO sprites, and F8 Retro toggles
+                    if (usedKo || (!usedCustom && _rows == 4 && (_cols == 16 || _cols == 4 || _cols == 3 || _cols == 2)))
                     {
                         float expectedW = WorldHeight * Mathf.Clamp(FrameAspect, 0.35f, 2.2f);
                         if (Mathf.Abs(WorldWidth - expectedW) > 0.01f)
@@ -566,9 +623,9 @@ namespace RainbowEngine.Unity.HD2D
                     ?? Shader.Find("Standard");
                 _mat = new Material(shader) { name = $"NeoPixel_SpriteMat_{SpriteId}" };
                 if (_tex != null) _mat.SetTexture("_BaseMap", _tex);
-                var initNrm = !string.IsNullOrEmpty(_customTexturePath)
+                var initNrm = _loadedNormalMap ?? (!string.IsNullOrEmpty(_customTexturePath)
                     ? HD2DSpriteSource.LoadNormal(_customTexturePath, false)
-                    : HD2DSpriteSource.LoadWalkSheet(SpriteId).NormalMap;
+                    : HD2DSpriteSource.LoadWalkSheet(SpriteId).NormalMap);
                 if (_mat.HasProperty("_HasNormalMap"))
                 {
                     if (initNrm != null)

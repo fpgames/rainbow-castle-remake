@@ -371,6 +371,10 @@ function resolveSpriteGrid(hdPath) {
   if (SPECIAL_SPRITE_SPECS[base]) {
     return SPECIAL_SPRITE_SPECS[base];
   }
+  // Single-frame hero battle KO / fallen sprites (80x56 1x1)
+  if (/^ko_\d+\.png$/i.test(base)) {
+    return { cols: 1, rows: 1, strength: 1.85, isLargeProp: false };
+  }
   const hdBuf = fs.readFileSync(hdPath);
   const w = hdBuf.readUInt32BE(16);
   const h = hdBuf.readUInt32BE(20);
