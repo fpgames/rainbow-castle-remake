@@ -968,6 +968,72 @@ namespace RainbowEngine.Core.Tests
         }
 
         [Test]
+        public void BattleStage_ForegroundFrameProps_StaySealedOutsideViewportAcrossAllAspectsAndRevealFov()
+        {
+            var camGo = new UnityEngine.GameObject("TestBattleFgAnchorCam");
+            try
+            {
+                var cam = camGo.AddComponent<UnityEngine.Camera>();
+                cam.nearClipPlane = 0.1f;
+                cam.farClipPlane = 100f;
+
+                Vector3 lookLocal = new Vector3(0f, 0.72f, 0.35f);
+                var cases = new (string label, Vector3 camLocal, float fov, float aspect)[]
+                {
+                    ("4:3",            new Vector3(0f, 3.85f, -13.20f),    28.0f, 4f / 3f),
+                    ("16:10",          new Vector3(0f, 3.85f, -13.20f),    28.0f, 16f / 10f),
+                    ("16:9",           new Vector3(0f, 3.85f, -13.20f),    28.0f, 16f / 9f),
+                    ("16:9 reveal",    new Vector3(0f, 4.09f, -13.75f),    29.6f, 16f / 9f),
+                    ("16:9 pan left",  new Vector3(-0.45f, 3.85f, -13.20f),28.0f, 16f / 9f),
+                    ("16:9 pan right", new Vector3( 0.45f, 3.85f, -13.20f),28.0f, 16f / 9f),
+                    ("2.05:1 wide",    new Vector3(0f, 3.85f, -13.20f),    28.0f, 1708f / 835f),
+                    ("19.5:9 mobile",  new Vector3(0f, 3.85f, -13.20f),    28.0f, 19.5f / 9f),
+                    ("21:9 ultrawide", new Vector3(0f, 3.85f, -13.20f),    28.0f, 21f / 9f),
+                };
+
+                const float sizeY = 2.24f;
+                Vector3 botDelta = HD2DBattleStage.ForegroundFramePropRotation * new Vector3(0f, -sizeY, 0f);
+
+                foreach (var c in cases)
+                {
+                    cam.transform.position = HD2DBattleStage.StageOrigin + c.camLocal;
+                    cam.transform.LookAt(HD2DBattleStage.StageOrigin + lookLocal);
+                    cam.fieldOfView = c.fov;
+                    cam.aspect = c.aspect;
+
+                    for (int side = 0; side < 2; side++)
+                    {
+                        bool rightCorner = side == 1;
+                        Vector3 localPos = HD2DBattleStage.ComputeForegroundCornerLocalPosition(
+                            c.camLocal, cam.transform.rotation, c.fov, c.aspect,
+                            rightCorner, sizeY, rightCorner ? -0.04f : -0.06f, -0.08f, -5.58f);
+
+                        Vector3 worldTop = HD2DBattleStage.StageOrigin + localPos;
+                        Vector3 worldBot = worldTop + botDelta;
+                        Vector3 vpTop = cam.WorldToViewportPoint(worldTop);
+                        Vector3 vpBot = cam.WorldToViewportPoint(worldBot);
+
+                        Assert.GreaterOrEqual(vpTop.y, 1.005f, $"{c.label} right={rightCorner}: top edge detached below top of viewport ({vpTop.y:F3})!");
+                        if (rightCorner)
+                        {
+                            Assert.GreaterOrEqual(vpTop.x, 1.005f, $"{c.label} right: top-right edge detached inside viewport ({vpTop.x:F3})!");
+                            Assert.GreaterOrEqual(vpBot.x, 1.005f, $"{c.label} right: bottom-right edge detached inside viewport ({vpBot.x:F3})!");
+                        }
+                        else
+                        {
+                            Assert.LessOrEqual(vpTop.x, -0.005f, $"{c.label} left: top-left edge detached inside viewport ({vpTop.x:F3})!");
+                            Assert.LessOrEqual(vpBot.x, -0.005f, $"{c.label} left: bottom-left edge detached inside viewport ({vpBot.x:F3})!");
+                        }
+                    }
+                }
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(camGo);
+            }
+        }
+
+        [Test]
         public void HD2DMapBuilder_NpcOcclusionSilhouette_DisabledWhileHeroEnabled()
         {
             var built = HD2DMapBuilder.BuildScene(_db, 1003);
