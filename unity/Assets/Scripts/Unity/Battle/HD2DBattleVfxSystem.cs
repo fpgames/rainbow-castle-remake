@@ -182,6 +182,105 @@ namespace RainbowEngine.Unity.Battle
         }
 
         /// <summary>
+        /// Directional HDR pixel spark burst sprayed away from physical/elemental impact on HitTime.
+        /// Adds crisp arcade impact punch even on basic strikes without cluttering character readability.
+        /// </summary>
+        public void SpawnHitImpactSparks(Vector3 centerWorldPos, Color accentCol, bool isCrit, bool pushRight)
+        {
+            EnsureSharedResources();
+            var go = new GameObject("BattleImpactSparks");
+            go.transform.SetParent(transform, false);
+            go.transform.position = centerWorldPos + new Vector3(0f, 0.04f, -0.18f);
+
+            var ps = go.AddComponent<ParticleSystem>();
+            ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+            var main = ps.main;
+            main.duration = 0.25f;
+            main.loop = false;
+            main.startLifetime = new ParticleSystem.MinMaxCurve(isCrit ? 0.22f : 0.16f, isCrit ? 0.38f : 0.26f);
+            main.startSpeed = new ParticleSystem.MinMaxCurve(isCrit ? 2.8f : 1.9f, isCrit ? 5.6f : 3.9f);
+            main.startSize = new ParticleSystem.MinMaxCurve(isCrit ? 0.068f : 0.052f, isCrit ? 0.140f : 0.105f);
+            main.gravityModifier = 0.65f;
+            main.simulationSpace = ParticleSystemSimulationSpace.World;
+            Color hdrSpark = Color.Lerp(accentCol, new Color(1.0f, 0.96f, 0.78f), isCrit ? 0.62f : 0.44f);
+            main.startColor = new ParticleSystem.MinMaxGradient(
+                new Color(hdrSpark.r * 2.35f, hdrSpark.g * 2.35f, hdrSpark.b * 2.35f, 1f),
+                new Color(2.6f, 2.5f, 2.2f, 1f));
+            main.maxParticles = isCrit ? 28 : 16;
+
+            var emission = ps.emission;
+            emission.rateOverTime = 0f;
+            emission.SetBursts(new[] { new ParticleSystem.Burst(0f, (short)(isCrit ? 24 : 14)) });
+
+            var shape = ps.shape;
+            shape.shapeType = ParticleSystemShapeType.Cone;
+            shape.angle = isCrit ? 48f : 36f;
+            shape.radius = 0.10f;
+            // Spray away from the incoming blow direction!
+            go.transform.rotation = Quaternion.Euler(-16f, pushRight ? 90f : -90f, 0f);
+
+            var sizeOverLife = ps.sizeOverLifetime;
+            sizeOverLife.enabled = true;
+            sizeOverLife.size = new ParticleSystem.MinMaxCurve(1f, AnimationCurve.EaseInOut(0f, 1f, 1f, 0f));
+
+            var psr = go.GetComponent<ParticleSystemRenderer>();
+            psr.renderMode = ParticleSystemRenderMode.Billboard;
+            psr.sharedMaterial = _particleMat;
+            psr.shadowCastingMode = ShadowCastingMode.Off;
+
+            ps.Play();
+            Destroy(go, 0.55f);
+        }
+
+        /// <summary>
+        /// Subtle warm-sandstone pixel floor dust kick on melee dash launch, jump-slam landing, or KO collapse.
+        /// </summary>
+        public void SpawnFloorDustPuff(Vector3 footWorldPos, float scale = 1f, bool kickRight = true)
+        {
+            EnsureSharedResources();
+            var go = new GameObject("BattleFloorDust");
+            go.transform.SetParent(transform, false);
+            go.transform.position = footWorldPos + new Vector3(0f, 0.05f, -0.06f);
+
+            var ps = go.AddComponent<ParticleSystem>();
+            ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+            var main = ps.main;
+            main.duration = 0.22f;
+            main.loop = false;
+            main.startLifetime = new ParticleSystem.MinMaxCurve(0.22f, 0.36f);
+            main.startSpeed = new ParticleSystem.MinMaxCurve(0.65f * scale, 1.45f * scale);
+            main.startSize = new ParticleSystem.MinMaxCurve(0.055f * scale, 0.105f * scale);
+            main.gravityModifier = -0.08f;
+            main.simulationSpace = ParticleSystemSimulationSpace.World;
+            main.startColor = new ParticleSystem.MinMaxGradient(
+                new Color(0.92f, 0.86f, 0.74f, 0.65f),
+                new Color(0.76f, 0.72f, 0.64f, 0.45f));
+            main.maxParticles = 12;
+
+            var emission = ps.emission;
+            emission.rateOverTime = 0f;
+            emission.SetBursts(new[] { new ParticleSystem.Burst(0f, (short)Mathf.Clamp(Mathf.RoundToInt(7 * scale), 4, 12)) });
+
+            var shape = ps.shape;
+            shape.shapeType = ParticleSystemShapeType.Cone;
+            shape.angle = 52f;
+            shape.radius = 0.14f * scale;
+            go.transform.rotation = Quaternion.Euler(-24f, kickRight ? 90f : -90f, 0f);
+
+            var sizeOverLife = ps.sizeOverLifetime;
+            sizeOverLife.enabled = true;
+            sizeOverLife.size = new ParticleSystem.MinMaxCurve(1f, AnimationCurve.EaseInOut(0f, 0.75f, 1f, 0f));
+
+            var psr = go.GetComponent<ParticleSystemRenderer>();
+            psr.renderMode = ParticleSystemRenderMode.Billboard;
+            psr.sharedMaterial = _particleMat;
+            psr.shadowCastingMode = ShadowCastingMode.Off;
+
+            ps.Play();
+            Destroy(go, 0.55f);
+        }
+
+        /// <summary>
         /// Universal target-body-size adaptation formula shared identically by 3D Battle Stage & Editor Studio Preview.
         /// </summary>
         public static float ComputeTargetFitMultiplier(

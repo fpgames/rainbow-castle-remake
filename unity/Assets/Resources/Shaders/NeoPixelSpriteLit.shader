@@ -18,6 +18,12 @@ Shader "RainbowEngine/NeoPixelSpriteLit"
         _SpecStrength ("Pixel Specular Strength (Legacy Compat)", Range(0, 1.0)) = 0.0
         _AmbientLift ("Face Shadow Protection Lift", Range(0, 0.6)) = 0.0
         [HDR] _EmissionColor ("Emission / Flash", Color) = (0, 0, 0, 1)
+        [HDR] _ImpactFlashColor ("Combat Impact Flash Color", Color) = (1.0, 1.0, 1.0, 1)
+        _ImpactFlashAmt ("Combat Impact Flash Amount", Range(0, 1)) = 0.0
+        [HDR] _ActionRimColor ("Combat Action Rim Aura Color", Color) = (1.0, 0.88, 0.45, 1)
+        _ActionRimAmt ("Combat Action Rim Aura Strength", Range(0, 2.5)) = 0.0
+        _ImpactShear ("Combat Impact Horizontal Shear", Range(-0.35, 0.35)) = 0.0
+        _DesaturateAmt ("Combat Desaturation (KO/Status)", Range(0, 1)) = 0.0
         _OcclusionSilhouette ("Enable Occlusion Silhouette (0/1)", Float) = 0.0
         _SilhouetteTint ("Occlusion Silhouette Tint & Opacity", Color) = (0.84, 0.88, 0.96, 0.92)
         _SilhouetteSat ("Occlusion Silhouette Saturation", Range(0, 1)) = 0.80
@@ -122,6 +128,12 @@ Shader "RainbowEngine/NeoPixelSpriteLit"
                 half   _SpecStrength;
                 half   _AmbientLift;
                 half4  _EmissionColor;
+                half4  _ImpactFlashColor;
+                half   _ImpactFlashAmt;
+                half4  _ActionRimColor;
+                half   _ActionRimAmt;
+                half   _ImpactShear;
+                half   _DesaturateAmt;
                 half   _OcclusionSilhouette;
                 half4  _SilhouetteTint;
                 half   _SilhouetteSat;
@@ -131,7 +143,13 @@ Shader "RainbowEngine/NeoPixelSpriteLit"
             Varyings vert(Attributes IN)
             {
                 Varyings OUT;
-                float3 posWS = TransformObjectToWorld(IN.positionOS.xyz);
+                float3 localPos = IN.positionOS.xyz;
+                if (abs(_ImpactShear) > 0.0001)
+                {
+                    // Base-anchored kinetic shear: feet stay locked on floor while upper torso lunges or recoils!
+                    localPos.x += (float)_ImpactShear * localPos.y;
+                }
+                float3 posWS = TransformObjectToWorld(localPos);
                 OUT.positionWS = posWS;
                 OUT.positionCS = TransformWorldToHClip(posWS);
 
@@ -347,6 +365,28 @@ Shader "RainbowEngine/NeoPixelSpriteLit"
 
                 half3 lit = (albedo * (indirectLit + directLit) + specAccum + rimGlow) * vertGrad + _EmissionColor.rgb;
 
+                // Combat material feedback channels (0 in exploration & idle -> zero overhead/alteration):
+                // 1) Razor-thin NeoPixel SDF outer silhouette energy rim (preserves crisp hair/armor albedo inside!)
+                if (_ActionRimAmt > 0.001h)
+                {
+                    half actionRimMask = (_HasNormalMap > 0.5h)
+                        ? pow(smoothstep(0.64h, 0.94h, rawEdgeLen), 1.65h)
+                        : 0.22h;
+                    half sweep = lerp(0.72h, 1.18h, (half)IN.heightRatio);
+                    lit += _ActionRimColor.rgb * (actionRimMask * _ActionRimAmt * sweep);
+                }
+                // 2) Subtle cool desaturation (KO unconscious mood without muddying pixel details)
+                if (_DesaturateAmt > 0.001h)
+                {
+                    half gLum = dot(lit, half3(0.299h, 0.587h, 0.114h));
+                    lit = lerp(lit, gLum.xxx * half3(0.88h, 0.90h, 0.98h), saturate(_DesaturateAmt));
+                }
+                // 3) True silhouette-level HDR impact flash (turns dark armor/outlines crisp white-gold on hitstop!)
+                if (_ImpactFlashAmt > 0.001h)
+                {
+                    lit = lerp(lit, _ImpactFlashColor.rgb, saturate(_ImpactFlashAmt));
+                }
+
                 // Battle-only spatial depth layers (NEVER touches exploration!)
                 float3 stagePos = IN.positionWS - _BattleStageOrigin.xyz;
                 if (_BattleStageFxEnabled > 0.5h)
@@ -434,6 +474,12 @@ Shader "RainbowEngine/NeoPixelSpriteLit"
                 half   _SpecStrength;
                 half   _AmbientLift;
                 half4  _EmissionColor;
+                half4  _ImpactFlashColor;
+                half   _ImpactFlashAmt;
+                half4  _ActionRimColor;
+                half   _ActionRimAmt;
+                half   _ImpactShear;
+                half   _DesaturateAmt;
                 half   _OcclusionSilhouette;
                 half4  _SilhouetteTint;
                 half   _SilhouetteSat;
@@ -518,6 +564,12 @@ Shader "RainbowEngine/NeoPixelSpriteLit"
                 half   _SpecStrength;
                 half   _AmbientLift;
                 half4  _EmissionColor;
+                half4  _ImpactFlashColor;
+                half   _ImpactFlashAmt;
+                half4  _ActionRimColor;
+                half   _ActionRimAmt;
+                half   _ImpactShear;
+                half   _DesaturateAmt;
                 half   _OcclusionSilhouette;
                 half4  _SilhouetteTint;
                 half   _SilhouetteSat;
@@ -529,7 +581,12 @@ Shader "RainbowEngine/NeoPixelSpriteLit"
             Varyings ShadowVert(Attributes IN)
             {
                 Varyings OUT;
-                float3 posWS = TransformObjectToWorld(IN.positionOS.xyz);
+                float3 localPos = IN.positionOS.xyz;
+                if (abs(_ImpactShear) > 0.0001)
+                {
+                    localPos.x += (float)_ImpactShear * localPos.y;
+                }
+                float3 posWS = TransformObjectToWorld(localPos);
                 float3 nrmWS = TransformObjectToWorldNormal(IN.normalOS);
                 posWS = ApplyShadowBias(posWS, nrmWS, _LightDirection);
                 OUT.positionCS = TransformWorldToHClip(posWS);
@@ -597,6 +654,12 @@ Shader "RainbowEngine/NeoPixelSpriteLit"
                 half   _SpecStrength;
                 half   _AmbientLift;
                 half4  _EmissionColor;
+                half4  _ImpactFlashColor;
+                half   _ImpactFlashAmt;
+                half4  _ActionRimColor;
+                half   _ActionRimAmt;
+                half   _ImpactShear;
+                half   _DesaturateAmt;
                 half   _OcclusionSilhouette;
                 half4  _SilhouetteTint;
                 half   _SilhouetteSat;
@@ -606,7 +669,12 @@ Shader "RainbowEngine/NeoPixelSpriteLit"
             Varyings DepthVert(Attributes IN)
             {
                 Varyings OUT;
-                OUT.positionCS = TransformObjectToHClip(IN.positionOS.xyz);
+                float3 localPos = IN.positionOS.xyz;
+                if (abs(_ImpactShear) > 0.0001)
+                {
+                    localPos.x += (float)_ImpactShear * localPos.y;
+                }
+                OUT.positionCS = TransformObjectToHClip(localPos);
                 OUT.uv = TRANSFORM_TEX(IN.uv, _BaseMap);
                 return OUT;
             }

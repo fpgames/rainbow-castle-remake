@@ -1406,6 +1406,106 @@ namespace RainbowEngine.Core.Tests
         }
 
         [Test]
+        public void HD2D_HeroKoSpritesAndCombatMaterialFx_Valid()
+        {
+            // 1. NeoPixelSpriteLit must expose all Batch 2 combat material FX properties (default 0 -> zero exploration impact)
+            var spriteSh = Resources.Load<Shader>("Shaders/NeoPixelSpriteLit");
+            Assert.IsNotNull(spriteSh, "NeoPixelSpriteLit shader missing");
+            Assert.IsTrue(spriteSh.isSupported, "NeoPixelSpriteLit shader must compile cleanly with combat FX channels");
+            var mat = new Material(spriteSh);
+            try
+            {
+                Assert.IsTrue(mat.HasProperty("_ImpactFlashColor"), "Missing _ImpactFlashColor");
+                Assert.IsTrue(mat.HasProperty("_ImpactFlashAmt"), "Missing _ImpactFlashAmt");
+                Assert.IsTrue(mat.HasProperty("_ActionRimColor"), "Missing _ActionRimColor");
+                Assert.IsTrue(mat.HasProperty("_ActionRimAmt"), "Missing _ActionRimAmt");
+                Assert.IsTrue(mat.HasProperty("_ImpactShear"), "Missing _ImpactShear");
+                Assert.IsTrue(mat.HasProperty("_DesaturateAmt"), "Missing _DesaturateAmt");
+                Assert.AreEqual(0f, mat.GetFloat("_ImpactFlashAmt"), 0.001f);
+                Assert.AreEqual(0f, mat.GetFloat("_ActionRimAmt"), 0.001f);
+                Assert.AreEqual(0f, mat.GetFloat("_ImpactShear"), 0.001f);
+                Assert.AreEqual(0f, mat.GetFloat("_DesaturateAmt"), 0.001f);
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(mat);
+            }
+
+            // 2. All 5 playable heroes must load 80x56 1x1 HD KO sprites + matching 80x56 NeoPixel normals, with clean F8 Retro fallback
+            bool prevHd = HD2DSpriteSource.UseHDAssets;
+            try
+            {
+                HD2DSpriteSource.ClearCache();
+                HD2DSpriteSource.SetUseHDAssets(true, notify: false);
+                for (int hid = 1; hid <= 5; hid++)
+                {
+                    var ko = HD2DSpriteSource.LoadHeroKoSheet(hid);
+                    Assert.IsNotNull(ko.Texture, $"Hero #{hid} HD/sprite/ko_{hid}.png missing");
+                    Assert.AreEqual(80, ko.Texture.width, $"Hero #{hid} KO width must be 80");
+                    Assert.AreEqual(56, ko.Texture.height, $"Hero #{hid} KO height must be 56");
+                    Assert.AreEqual(1, ko.Cols);
+                    Assert.AreEqual(1, ko.Rows);
+                    Assert.IsNotNull(ko.NormalMap, $"Hero #{hid} NeoPixelNormals/HD/sprite/ko_{hid}_nrm.png missing");
+                    Assert.AreEqual(80, ko.NormalMap.width, $"Hero #{hid} KO normal width mismatch");
+                    Assert.AreEqual(56, ko.NormalMap.height, $"Hero #{hid} KO normal height mismatch");
+                }
+
+                // Verify HD2DBillboardSprite swaps seamlessly between 16x4 standing and 80x56 KO while keeping 1:1 pixel aspect
+                var go = new GameObject("TestHeroKoSwap");
+                try
+                {
+                    var bb = go.AddComponent<HD2DBillboardSprite>();
+                    bb.WorldHeight = 0.86f;
+                    bb.Initialize(1, 3, "BattleHero_Akai");
+                    Assert.AreEqual(16, bb.Cols);
+                    Assert.AreEqual(4, bb.Rows);
+                    Assert.IsFalse(bb.IsBattleKo);
+                    Assert.IsFalse(bb.HasLoadedBattleKoTexture);
+
+                    bb.SetBattleKo(true);
+                    Assert.IsTrue(bb.IsBattleKo);
+                    Assert.IsTrue(bb.HasLoadedBattleKoTexture);
+                    Assert.AreEqual(1, bb.Cols);
+                    Assert.AreEqual(1, bb.Rows);
+                    Assert.AreEqual(80f / 56f, bb.FrameAspect, 0.005f, "KO sprite must preserve 80:56 square-pixel aspect");
+                    Assert.AreEqual(0.86f * (80f / 56f), bb.WorldWidth, 0.015f, "KO quad WorldWidth must match 1:1 pixel density");
+
+                    bb.SetBattleKo(false);
+                    Assert.IsFalse(bb.IsBattleKo);
+                    Assert.IsFalse(bb.HasLoadedBattleKoTexture);
+                    Assert.AreEqual(16, bb.Cols);
+                    Assert.AreEqual(4, bb.Rows);
+                }
+                finally
+                {
+                    UnityEngine.Object.DestroyImmediate(go);
+                }
+
+                // Retro F8 mode must return null KO texture so battle falls back cleanly to classic tilted Retro defeat
+                HD2DSpriteSource.SetUseHDAssets(false, notify: false);
+                for (int hid = 1; hid <= 5; hid++)
+                {
+                    var retroKo = HD2DSpriteSource.LoadHeroKoSheet(hid);
+                    Assert.IsNull(retroKo.Texture, $"Hero #{hid} must not load HD KO texture in Retro mode");
+                }
+            }
+            finally
+            {
+                HD2DSpriteSource.SetUseHDAssets(prevHd, notify: false);
+                HD2DSpriteSource.ClearCache();
+            }
+            // 3. Tactical HD-2D floating battle damage numeral atlas & horizontal impact flare must exist at full crisp resolution
+            var digitAtlas = Resources.Load<Texture2D>("HD/ui/battle_damage_digits");
+            Assert.IsNotNull(digitAtlas, "Missing HD/ui/battle_damage_digits.png");
+            Assert.AreEqual(1040, digitAtlas.width, "battle_damage_digits width must be 1040 (13 cols x 80px)");
+            Assert.AreEqual(480, digitAtlas.height, "battle_damage_digits height must be 480 (5 rows x 96px)");
+            var flareTex = Resources.Load<Texture2D>("HD/ui/battle_damage_flare");
+            Assert.IsNotNull(flareTex, "Missing HD/ui/battle_damage_flare.png");
+            Assert.AreEqual(256, flareTex.width, "battle_damage_flare width must be 256");
+            Assert.AreEqual(64, flareTex.height, "battle_damage_flare height must be 64");
+        }
+
+        [Test]
         public void HD2D_AllTilesets_BillboardPropsAndCutoutAssets_Valid()
         {
             // 1. Overworld (mappic 1): trees, bushes, cacti, snow mountains, towers must be billboard props (zero extruded boxes!)
