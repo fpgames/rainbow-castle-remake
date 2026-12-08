@@ -380,6 +380,10 @@ function resolveSpriteGrid(hdPath) {
     const rw = buf.readUInt32BE(16);
     const rh = buf.readUInt32BE(20);
     const rows = Math.max(1, Math.floor(rh / 24));
+    // Recognize high-craft 16x4 wide-cell hero sheets (1024x224 or 1024x256, 8f Idle + 8f Walk)
+    if (rows === 4 && w === 1024 && (h === 224 || h === 256)) {
+      return { cols: 16, rows: 4, strength: 1.85, isLargeProp: false };
+    }
     const scale = rh > 0 ? h / rh : 2;
     // Derive columns from actual HD sheet width only when HD expanded columns beyond Retro (e.g., 4-col 128x192 Idle+Walk)
     const hdFrameW = 16 * scale;

@@ -1270,14 +1270,18 @@ namespace RainbowEngine.Core.Tests
                     var s = HD2DSpriteSource.LoadWalkSheet(sid);
                     Assert.IsTrue(s.IsHd, $"Sprite #{sid} should load HD sheet");
                     Assert.IsNotNull(s.Texture, $"Sprite #{sid} HD texture missing");
-                    Assert.AreEqual(4, s.Cols, $"Sprite #{sid} HD sheet must resolve 4 columns (IdleA, IdleB, StrideA, StrideB)");
                     Assert.AreEqual(4, s.Rows, $"Sprite #{sid} HD sheet must resolve 4 direction rows");
                     Assert.AreEqual(0, s.IdleCol, $"Sprite #{sid} HD IdleCol must be 0 (first frame is Idle)");
-                    Assert.AreEqual(128, s.Texture.width, $"Sprite #{sid} HD texture width must be 128");
-                    Assert.AreEqual(192, s.Texture.height, $"Sprite #{sid} HD texture height must be 192");
+                    bool isPlayableHero = sid >= 1 && sid <= 5;
+                    int expectedCols = isPlayableHero ? 16 : 4;
+                    int expectedW = isPlayableHero ? 1024 : 128;
+                    int expectedH = isPlayableHero ? 224 : 192;
+                    Assert.AreEqual(expectedCols, s.Cols, $"Sprite #{sid} HD sheet column count mismatch");
+                    Assert.AreEqual(expectedW, s.Texture.width, $"Sprite #{sid} HD texture width mismatch");
+                    Assert.AreEqual(expectedH, s.Texture.height, $"Sprite #{sid} HD texture height mismatch");
                     Assert.IsNotNull(s.NormalMap, $"Sprite #{sid} NeoPixel normal map missing");
-                    Assert.AreEqual(128, s.NormalMap.width, $"Sprite #{sid} normal map width must match 128");
-                    Assert.AreEqual(192, s.NormalMap.height, $"Sprite #{sid} normal map height must match 192");
+                    Assert.AreEqual(expectedW, s.NormalMap.width, $"Sprite #{sid} normal map width mismatch");
+                    Assert.AreEqual(expectedH, s.NormalMap.height, $"Sprite #{sid} normal map height mismatch");
                 }
 
                 // Retro mode preserves 2006 grammar (3-col heroes stand on Col 1; 2-col NPCs stand on Col 0)
@@ -1293,7 +1297,12 @@ namespace RainbowEngine.Core.Tests
                 Assert.AreEqual(4, retroGuard.Rows);
                 Assert.AreEqual(0, retroGuard.IdleCol);
 
-                // Verify 4x4 walk & battle-idle frame resolvers
+                // Verify 16x4 and 4x4 walk & battle-idle frame resolvers
+                Assert.AreEqual(8, HD2DBillboardSprite.ResolveWalkCol(0, 16, 4));
+                Assert.AreEqual(15, HD2DBillboardSprite.ResolveWalkCol(7, 16, 4));
+                Assert.AreEqual(8, HD2DBillboardSprite.ResolveWalkCol(8, 16, 4));
+                Assert.AreEqual(0, HD2DBillboardSprite.ResolveBattleIdleCol(0, 16, 4));
+                Assert.AreEqual(7, HD2DBillboardSprite.ResolveBattleIdleCol(7, 16, 4));
                 Assert.AreEqual(2, HD2DBillboardSprite.ResolveWalkCol(0, 4, 4));
                 Assert.AreEqual(0, HD2DBillboardSprite.ResolveWalkCol(1, 4, 4));
                 Assert.AreEqual(3, HD2DBillboardSprite.ResolveWalkCol(2, 4, 4));
@@ -1301,7 +1310,7 @@ namespace RainbowEngine.Core.Tests
                 Assert.AreEqual(0, HD2DBillboardSprite.ResolveBattleIdleCol(0, 4, 4));
                 Assert.AreEqual(1, HD2DBillboardSprite.ResolveBattleIdleCol(1, 4, 4));
 
-                // Verify HD billboard initializes cleanly onto Col 0 (IdleA) for both Hero #1 and NPC #13
+                // Verify HD billboard initializes cleanly onto Col 0 for Hero #1 (16x4) and NPC #13 (4x4)
                 HD2DSpriteSource.SetUseHDAssets(true, notify: false);
                 var go = new UnityEngine.GameObject("TestBillboard4ColIdle");
                 try
@@ -1309,6 +1318,12 @@ namespace RainbowEngine.Core.Tests
                     var bb = go.AddComponent<HD2DBillboardSprite>();
                     bb.Initialize(13, 2, "NPC_13");
                     Assert.AreEqual(4, bb.Cols);
+                    Assert.AreEqual(4, bb.Rows);
+                    Assert.AreEqual(0, bb.IdleCol);
+                    Assert.AreEqual(0, bb.CurrentCol);
+
+                    bb.Initialize(1, 2, "Hero_1");
+                    Assert.AreEqual(16, bb.Cols);
                     Assert.AreEqual(4, bb.Rows);
                     Assert.AreEqual(0, bb.IdleCol);
                     Assert.AreEqual(0, bb.CurrentCol);

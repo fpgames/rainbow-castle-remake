@@ -89,7 +89,10 @@ namespace RainbowEngine.Unity.Battle
                     _instanceMat.SetFloat("_CombatantColorPreserve", 1f);
             }
 
-            AttachContactShadow(Mathf.Clamp(BillboardWidth * 1.16f, 0.65f, 1.15f));
+            float shadowBodyW = (_heroSprite.Cols == 16 && _heroSprite.Rows == 4)
+                ? BillboardHeight * (16f / 24f)
+                : BillboardWidth;
+            AttachContactShadow(Mathf.Clamp(shadowBodyW * 1.16f, 0.65f, 1.15f));
         }
 
         private ActorDef _enemyDef;
@@ -274,7 +277,10 @@ namespace RainbowEngine.Unity.Battle
             float pitchRad = Mathf.Clamp(Mathf.Abs(sunEuler.x) * Mathf.Deg2Rad, 0.28f, 1.25f);
             float stretch = Mathf.Clamp(1.0f / Mathf.Tan(pitchRad), 0.72f, 2.35f);
             float shadowLen = Mathf.Clamp(BillboardHeight * stretch * 0.72f, 0.68f, 3.05f);
-            float shadowWid = Mathf.Clamp(BillboardWidth * 0.74f, 0.56f, 1.55f);
+            float bodyWidthForShadow = (IsPlayer && _heroSprite != null && _heroSprite.Cols == 16 && _heroSprite.Rows == 4)
+                ? BillboardHeight * (16f / 24f)
+                : BillboardWidth;
+            float shadowWid = Mathf.Clamp(bodyWidthForShadow * 0.74f, 0.56f, 1.55f);
 
             var go = new GameObject($"{gameObject.name}_DirCastShadow");
             go.transform.SetParent(transform.parent, false);
@@ -349,29 +355,50 @@ namespace RainbowEngine.Unity.Battle
             float t = Time.time;
             if (IsPlayer)
             {
-                // Hero combat-ready idle: volume-preserving breathing + stance sway + active-turn forward step + low-HP exhaustion
-                float breathSpeed = _isActiveTurn ? 3.8f : (_isLowHp ? 1.9f : 2.8f);
-                float ampY = _isActiveTurn ? 0.036f : (_isLowHp ? 0.042f : 0.028f);
-                float breath = Mathf.Sin(t * breathSpeed + _idlePhase);
-                float scaleY = 1f + breath * ampY;
-                float scaleX = 1f - breath * (ampY * 0.48f);
-                transform.localScale = new Vector3(scaleX, scaleY, 1f);
-
-                if (_heroSprite != null)
+                bool hasHero16Sheet = _heroSprite != null && _heroSprite.Cols == 16 && _heroSprite.Rows == 4;
+                if (hasHero16Sheet)
                 {
+                    // 16x4 HD heroes already have pixel-locked belt-line breath + continuous 8f cape/drape idle baked in:
+                    // keep transform scale 1:1 and feet planted (zero rubber squash/stretch or floating boots!)
+                    transform.localScale = Vector3.one;
                     _heroSprite.BattleIdleAnim = !_isActing;
-                    _heroSprite.IdleFrameRate = _isActiveTurn ? 1.80f : (_isLowHp ? 0.75f : 1.25f);
-                    _heroSprite.BillboardTiltDegrees = _isLowHp ? 22f : 14f;
-                    float swayAmp = _isLowHp ? 2.4f : (_isActiveTurn ? 1.9f : 1.3f);
-                    _heroSprite.BillboardRollDegrees = _isActing ? 0f : Mathf.Sin(t * 1.55f + _idlePhase) * swayAmp;
-                }
+                    _heroSprite.Hero16IdleFrameRate = _isActiveTurn ? 8.4f : (_isLowHp ? 5.2f : 7.2f);
+                    _heroSprite.BillboardTiltDegrees = _isLowHp ? 20f : 14f;
+                    _heroSprite.BillboardRollDegrees = 0f;
 
-                if (!_isActing)
+                    if (!_isActing)
+                    {
+                        float targetStep = _isActiveTurn ? -0.18f : 0f;
+                        _activeStepOffset = Mathf.Lerp(_activeStepOffset, targetStep, 1f - Mathf.Exp(-9f * Time.deltaTime));
+                        transform.position = HomePosition + new Vector3(_activeStepOffset, 0f, 0f);
+                    }
+                }
+                else
                 {
-                    float targetStep = _isActiveTurn ? -0.18f : 0f;
-                    _activeStepOffset = Mathf.Lerp(_activeStepOffset, targetStep, 1f - Mathf.Exp(-9f * Time.deltaTime));
-                    float bobY = Mathf.Max(0f, breath) * (_isActiveTurn ? 0.030f : 0.014f);
-                    transform.position = HomePosition + new Vector3(_activeStepOffset, bobY, 0f);
+                    // Legacy 4x4 / Retro 3x4 hero combat-ready idle: volume-preserving breathing + stance sway
+                    float breathSpeed = _isActiveTurn ? 3.8f : (_isLowHp ? 1.9f : 2.8f);
+                    float ampY = _isActiveTurn ? 0.036f : (_isLowHp ? 0.042f : 0.028f);
+                    float breath = Mathf.Sin(t * breathSpeed + _idlePhase);
+                    float scaleY = 1f + breath * ampY;
+                    float scaleX = 1f - breath * (ampY * 0.48f);
+                    transform.localScale = new Vector3(scaleX, scaleY, 1f);
+
+                    if (_heroSprite != null)
+                    {
+                        _heroSprite.BattleIdleAnim = !_isActing;
+                        _heroSprite.IdleFrameRate = _isActiveTurn ? 1.80f : (_isLowHp ? 0.75f : 1.25f);
+                        _heroSprite.BillboardTiltDegrees = _isLowHp ? 22f : 14f;
+                        float swayAmp = _isLowHp ? 2.4f : (_isActiveTurn ? 1.9f : 1.3f);
+                        _heroSprite.BillboardRollDegrees = _isActing ? 0f : Mathf.Sin(t * 1.55f + _idlePhase) * swayAmp;
+                    }
+
+                    if (!_isActing)
+                    {
+                        float targetStep = _isActiveTurn ? -0.18f : 0f;
+                        _activeStepOffset = Mathf.Lerp(_activeStepOffset, targetStep, 1f - Mathf.Exp(-9f * Time.deltaTime));
+                        float bobY = Mathf.Max(0f, breath) * (_isActiveTurn ? 0.030f : 0.014f);
+                        transform.position = HomePosition + new Vector3(_activeStepOffset, bobY, 0f);
+                    }
                 }
 
                 if (_instanceMat != null && !_isActing)

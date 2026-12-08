@@ -204,13 +204,21 @@ namespace RainbowEngine.Unity.HD2D
                 if (hd != null && retro.height > 0)
                 {
                     sheet.PixelScale = (float)hd.height / retro.height;
-                    // Derive column count from actual HD texture width when HD expanded columns beyond Retro
-                    // (e.g. unified 4-col 128x192 HD Idle+Walk sheets over 2/3-col Retro).
-                    float hdFrameW = RetroFrameW * sheet.PixelScale;
-                    bool expandedCols = Mathf.Abs(hd.width - retro.width * sheet.PixelScale) > 1f;
-                    sheet.Cols = (expandedCols && hdFrameW > 0.5f)
-                        ? Mathf.Max(1, Mathf.RoundToInt(hd.width / hdFrameW))
-                        : Mathf.Max(1, retro.width / RetroFrameW);
+                    // Recognize high-craft 16x4 wide-cell hero sheets (1024x224 or 1024x256: 8f Idle + 8f Walk)
+                    if (sheet.Rows == 4 && hd.width == 1024 && (hd.height == 224 || hd.height == 256))
+                    {
+                        sheet.Cols = 16;
+                    }
+                    else
+                    {
+                        // Derive column count from actual HD texture width when HD expanded columns beyond Retro
+                        // (e.g. unified 4-col 128x192 HD Idle+Walk sheets over 2/3-col Retro).
+                        float hdFrameW = RetroFrameW * sheet.PixelScale;
+                        bool expandedCols = Mathf.Abs(hd.width - retro.width * sheet.PixelScale) > 1f;
+                        sheet.Cols = (expandedCols && hdFrameW > 0.5f)
+                            ? Mathf.Max(1, Mathf.RoundToInt(hd.width / hdFrameW))
+                            : Mathf.Max(1, retro.width / RetroFrameW);
+                    }
                 }
                 else
                 {
