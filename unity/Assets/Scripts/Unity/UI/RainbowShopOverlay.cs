@@ -27,6 +27,7 @@ namespace RainbowEngine.Unity.UI
         public bool IsOpen => _root != null && _root.activeSelf;
         public int CurrentMode => _mode;
         public int[] CurrentGoods => _goods;
+        public bool WasClosedThisFrame => _closedFrame == Time.frameCount;
         public event Action<bool> OnVisibilityChanged;
 
         private static readonly string[] SlotNames = { "武器", "头盔", "铠甲", "盾牌", "饰品" };
@@ -83,6 +84,7 @@ namespace RainbowEngine.Unity.UI
         private readonly List<ShelfEntry> _entries = new List<ShelfEntry>();
         private int _selectedIndex;
         private int _openedFrame = -1;
+        private int _closedFrame = -1;
 
         public void Initialize(Transform parentCanvas, Font uiFont)
         {
@@ -102,13 +104,14 @@ namespace RainbowEngine.Unity.UI
 
             if (_root != null) _root.SetActive(true);
             OnVisibilityChanged?.Invoke(true);
-            SetToast(_mode == 0 ? "挑选货架装备可实时对比全队属性，按回车或点击确认购入。" : "挑选背包物品按原价 50% 寄售，剧情道具受保护不可出售。", true, neutral: true);
+            SetToast(_mode == 0 ? "挑选商品可预览属性与队伍状态，按回车或点击确认购入。" : "挑选背包物品按原价 50% 寄售，剧情道具受保护不可出售。", true, neutral: true);
             RefreshAll();
         }
 
         public void Close()
         {
             if (!IsOpen) return;
+            _closedFrame = Time.frameCount;
             HD2DAudioManager.Instance?.PlayUiCancel();
             _root.SetActive(false);
             OnVisibilityChanged?.Invoke(false);
@@ -192,12 +195,14 @@ namespace RainbowEngine.Unity.UI
                 _selectedIndex = (_selectedIndex - 1 + _entries.Count) % _entries.Count;
                 HD2DAudioManager.Instance?.PlayUiCursor();
                 RefreshAll();
+                ScrollSelectionIntoView(_shelfScroll, _selectedIndex, _entries.Count);
             }
             else if (down && _entries.Count > 0)
             {
                 _selectedIndex = (_selectedIndex + 1) % _entries.Count;
                 HD2DAudioManager.Instance?.PlayUiCursor();
                 RefreshAll();
+                ScrollSelectionIntoView(_shelfScroll, _selectedIndex, _entries.Count);
             }
 
             bool confirm = (kb != null && (kb.enterKey.wasPressedThisFrame || kb.numpadEnterKey.wasPressedThisFrame || kb.spaceKey.wasPressedThisFrame))
@@ -1292,6 +1297,14 @@ namespace RainbowEngine.Unity.UI
             var entry = new EventTrigger.Entry { eventID = EventTriggerType.PointerEnter };
             entry.callback.AddListener(_ => onEnter());
             trigger.triggers.Add(entry);
+        }
+
+        private static void ScrollSelectionIntoView(ScrollRect sr, int idx, int count)
+        {
+            if (sr == null || count <= 1) return;
+            Canvas.ForceUpdateCanvases();
+            float norm = 1f - Mathf.Clamp01((float)idx / (count - 1));
+            sr.verticalNormalizedPosition = norm;
         }
 
         private static void ClearChildren(Transform t)

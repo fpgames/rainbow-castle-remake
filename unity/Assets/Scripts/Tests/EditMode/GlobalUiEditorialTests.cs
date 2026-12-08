@@ -37,6 +37,7 @@ namespace RainbowEngine.Core.Tests
         {
             Assert.AreEqual("彩虹城堡 · 主城与王宫", RainbowUIManager.SanitizeDisplayLocation("SC1003 · 彩虹城堡·主城与王宫（核心枢纽）"));
             Assert.AreEqual("第一章 · 迷雾森林入口", RainbowUIManager.SanitizeDisplayLocation("SC1008 · 第一章·迷雾森林入口（1层）"));
+            Assert.AreEqual("第一章 · 女巫森林深处", RainbowUIManager.SanitizeDisplayLocation("SC1023 · 第一章·女巫森林深处（女巫Boss）"));
             Assert.AreEqual("彩虹城堡 · 阿凯的家", RainbowUIManager.SanitizeDisplayLocation("彩虹城堡·阿凯的家"));
             Assert.AreEqual("彩虹城堡", RainbowUIManager.SanitizeDisplayLocation(""));
         }
@@ -169,6 +170,8 @@ namespace RainbowEngine.Core.Tests
                 // Sell 铁剑 (50G) via playtest API in Sell mode
                 ui.ShopOverlay.Close();
                 Assert.IsTrue(closedCalled);
+                Assert.IsTrue(ui.ShopOverlay.WasClosedThisFrame,
+                    "ShopOverlay.WasClosedThisFrame must be true immediately after Close() so Esc never double-triggers PauseMenu!");
                 ui.ShopOverlay.Open(db, state, 1, weaponGoods, null);
                 Assert.AreEqual(1, ui.ShopOverlay.CurrentMode);
                 Assert.IsTrue(ui.ShopOverlay.TrySellFromPlaytest(75, out string sellMsg), sellMsg);

@@ -157,7 +157,7 @@ namespace RainbowEngine.Unity.UI
             if (string.IsNullOrWhiteSpace(rawName)) return "彩虹城堡";
             string s = rawName.Trim();
             s = Regex.Replace(s, @"^SC\d+\s*[·•:\-：]?\s*", "", RegexOptions.IgnoreCase);
-            s = Regex.Replace(s, @"[（(][^）)]*(核心枢纽|通道|1层|2层|3层|入口|测试|副本)[^）)]*[）)]", "");
+            s = Regex.Replace(s, @"[（(][^）)]*(核心枢纽|通道|1层|2层|3层|入口|测试|副本|boss|首领|剧情)[^）)]*[）)]", "", RegexOptions.IgnoreCase);
             s = Regex.Replace(s, @"\s*·\s*", " · ");
             s = s.Trim();
             return string.IsNullOrEmpty(s) ? "彩虹城堡" : s;

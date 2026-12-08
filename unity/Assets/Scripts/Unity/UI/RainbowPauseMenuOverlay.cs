@@ -81,6 +81,7 @@ namespace RainbowEngine.Unity.UI
         private int _selectedEquipBagIdx;
         private int _selectedConsumableIdx;
         private float _navCooldown;
+        private bool _pendingScrollIntoView;
 
         private readonly List<TabHeaderUi> _tabHeaders = new List<TabHeaderUi>();
         private readonly List<Action> _currentRightActions = new List<Action>();
@@ -181,6 +182,7 @@ namespace RainbowEngine.Unity.UI
                             _selectedEquipBagIdx = (_selectedEquipBagIdx + delta + _currentRightActions.Count) % _currentRightActions.Count;
                         else
                             _selectedConsumableIdx = (_selectedConsumableIdx + delta + _currentRightActions.Count) % _currentRightActions.Count;
+                        _pendingScrollIntoView = true;
                         HD2DAudioManager.Instance?.PlayUiCursor();
                         Refresh();
                     }
@@ -390,7 +392,7 @@ namespace RainbowEngine.Unity.UI
                 return;
             }
 
-            var listContent = CreateBorderlessScroll(col3, "EquipBagScroll", 58f, 344f);
+            var listContent = CreateBorderlessScroll(col3, "EquipBagScroll", 58f, 344f, out var eqScroll);
             for (int i = 0; i < equips.Count; i++)
             {
                 int rowIdx = i;
@@ -472,6 +474,7 @@ namespace RainbowEngine.Unity.UI
                 AddShadow(bTxt.gameObject);
                 SetRect(bTxt.rectTransform, 1, 0, 1, 1, -138, 0, 134, 0, 0, 0);
             }
+            ApplyPendingScroll(eqScroll, _selectedEquipBagIdx, equips.Count);
 
             // Bottom Detail + High-Clarity Luminous Double-Hairline CTA
             if (previewItem != null)
@@ -543,7 +546,7 @@ namespace RainbowEngine.Unity.UI
             }
             else
             {
-                var listContent = CreateBorderlessScroll(col2, "ConsScroll", 58f, 118f);
+                var listContent = CreateBorderlessScroll(col2, "ConsScroll", 58f, 118f, out var consScroll);
                 for (int i = 0; i < consumables.Count; i++)
                 {
                     int rowIdx = i;
@@ -614,6 +617,7 @@ namespace RainbowEngine.Unity.UI
                     AddShadow(qt.gameObject);
                     SetRect(qt.rectTransform, 1, 0, 1, 1, -82, 0, 74, 0, 0, 0);
                 }
+                ApplyPendingScroll(consScroll, _selectedConsumableIdx, consumables.Count);
 
                 var selItem = consumables[_selectedConsumableIdx].item;
                 BuildEditorialPrimaryCta(col2, $"对【{targetHero?.Name ?? "队友"}】使用 {selItem.Name}", "回车", true, () =>
@@ -1320,6 +1324,9 @@ namespace RainbowEngine.Unity.UI
         }
 
         private Transform CreateBorderlessScroll(Transform parent, string name, float topInset, float bottomInset)
+            => CreateBorderlessScroll(parent, name, topInset, bottomInset, out _);
+
+        private Transform CreateBorderlessScroll(Transform parent, string name, float topInset, float bottomInset, out ScrollRect scrollRect)
         {
             var svGo = new GameObject(name);
             svGo.transform.SetParent(parent, false);
@@ -1351,7 +1358,17 @@ namespace RainbowEngine.Unity.UI
             sr.horizontal = false;
             sr.vertical = true;
             sr.scrollSensitivity = 36f;
+            scrollRect = sr;
             return cGo.transform;
+        }
+
+        private void ApplyPendingScroll(ScrollRect sr, int idx, int count)
+        {
+            if (!_pendingScrollIntoView) return;
+            _pendingScrollIntoView = false;
+            if (sr == null || count <= 1) return;
+            Canvas.ForceUpdateCanvases();
+            sr.verticalNormalizedPosition = 1f - Mathf.Clamp01((float)idx / (count - 1));
         }
 
         private void BuildMicroKeycap(Transform parent, string label, float leftX, float yOff, float width)
