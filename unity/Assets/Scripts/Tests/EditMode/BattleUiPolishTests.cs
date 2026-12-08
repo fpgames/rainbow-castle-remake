@@ -282,14 +282,17 @@ namespace RainbowEngine.Core.Tests
                 Assert.IsNotNull(atkLbl);
                 Assert.GreaterOrEqual(atkLbl.fontSize, 26, "Main command font must be >= 26px at 1080p!");
 
-                var hintTxt = root.Find("InputHintFooter/HintTxt")?.GetComponent<Text>();
-                Assert.IsNotNull(hintTxt);
-                Assert.GreaterOrEqual(hintTxt.fontSize, 16, "Input hint footer font must be >= 16px at 1080p!");
+                var hintBar = root.Find("InputHintFooter");
+                Assert.IsTrue(hintBar == null || !hintBar.gameObject.activeSelf,
+                    "Redundant bottom keyboard shortcut footer must remain hidden during battle!");
 
-                // 2. Party dock portraits: large, square, and zero aspect-ratio distortion
+                // 2. Party dock portraits: large, square, airy spacing, and zero aspect-ratio distortion
                 var partyDock = root.Find("PartyStatusDock") as RectTransform;
                 Assert.IsNotNull(partyDock);
                 Assert.GreaterOrEqual(partyDock.sizeDelta.y, 190f, "PartyStatusDock height must be >= 190px for legibility!");
+                var partyRowLayout = partyDock.Find("PartyRow")?.GetComponent<HorizontalLayoutGroup>();
+                Assert.IsNotNull(partyRowLayout);
+                Assert.GreaterOrEqual(partyRowLayout.spacing, 14f, "Party cards must keep generous horizontal breathing room!");
 
                 for (int i = 0; i < 4; i++)
                 {
@@ -300,8 +303,8 @@ namespace RainbowEngine.Core.Tests
                     Assert.IsNotNull(portrait, $"Missing Portrait on HeroSlot_{i}");
                     Assert.IsNotNull(portrait.texture, $"Missing texture on HeroSlot_{i}");
                     Vector2 size = portrait.rectTransform.sizeDelta;
-                    Assert.GreaterOrEqual(size.x, 140f, $"HeroSlot_{i} portrait width too small");
-                    Assert.GreaterOrEqual(size.y, 140f, $"HeroSlot_{i} portrait height too small");
+                    Assert.GreaterOrEqual(size.x, 130f, $"HeroSlot_{i} portrait width too small");
+                    Assert.GreaterOrEqual(size.y, 130f, $"HeroSlot_{i} portrait height too small");
 
                     float rectAspect = size.x / size.y;
                     float uvAspect = (portrait.uvRect.width * portrait.texture.width) / (portrait.uvRect.height * portrait.texture.height);
@@ -325,15 +328,17 @@ namespace RainbowEngine.Core.Tests
                 float iconUvAspect = (firstIcon.uvRect.width * firstIcon.texture.width) / (firstIcon.uvRect.height * firstIcon.texture.height);
                 Assert.AreEqual(1f, iconUvAspect, 0.01f, "Turn-order diamond hero icon UV must be strictly 1:1!");
 
-                // 4. Open DualColumnDrawer must never collide horizontally with 4-hero PartyStatusDock at 1920px width
+                // 4. Open DualColumnDrawer must never collide horizontally with 4-hero PartyStatusDock
                 var cmdPanel = root.Find("CommandPanel") as RectTransform;
                 var drawer = root.Find("CommandPanel/DualColumnDrawer") as RectTransform;
                 Assert.IsNotNull(cmdPanel);
                 Assert.IsNotNull(drawer);
+                hud.OpenSkillDrawer();
+                float canvasW = root is RectTransform rootRt && rootRt.rect.width >= 960f ? rootRt.rect.width : 1920f;
                 float drawerRightEdge = cmdPanel.anchoredPosition.x + drawer.sizeDelta.x;
-                float partyLeftEdge = 1920f + partyDock.anchoredPosition.x - partyDock.sizeDelta.x;
+                float partyLeftEdge = canvasW + partyDock.anchoredPosition.x - partyDock.sizeDelta.x;
                 Assert.LessOrEqual(drawerRightEdge + 12f, partyLeftEdge,
-                    $"Open DualColumnDrawer right edge ({drawerRightEdge}) overlaps 4-hero PartyStatusDock left edge ({partyLeftEdge})!");
+                    $"Open DualColumnDrawer right edge ({drawerRightEdge}) overlaps 4-hero PartyStatusDock left edge ({partyLeftEdge}) on canvasW={canvasW}!");
             }
             finally
             {
