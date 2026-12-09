@@ -229,6 +229,9 @@ namespace RainbowEngine.Core.Tests
 
             string sampleSceneFull = Path.Combine(Application.dataPath, "Scenes", "SampleScene.unity");
             Assert.IsFalse(File.Exists(sampleSceneFull), "Obsolete empty SampleScene.unity must be removed!");
+
+            string legacySliceFull = Path.Combine(Application.dataPath, "Scenes", "VerticalSlice_SC1003.unity");
+            Assert.IsFalse(File.Exists(legacySliceFull), "Obsolete 3.2MB VerticalSlice_SC1003.unity must be removed!");
         }
     }
 }
