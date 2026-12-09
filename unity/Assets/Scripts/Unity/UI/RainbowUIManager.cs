@@ -338,7 +338,7 @@ namespace RainbowEngine.Unity.UI
             centerGo.transform.SetParent(bgGo.transform, false);
             SetRect(centerGo.AddComponent<RectTransform>(), 0.5f, 0.5f, 0.5f, 0.5f, 0, 0, 1020, 400, 0, 0);
 
-            _endingTitleText = MakeText("EndingTitle", centerGo.transform, "游  戏  通  关", JRPGUiArt.FontDisplay, TextAnchor.MiddleCenter, IvoryBright, false);
+            _endingTitleText = MakeText("EndingTitle", centerGo.transform, "游  戏  通  关", JRPGUiArt.FontDisplay, TextAnchor.MiddleCenter, IvoryBright, true);
             AddShadow(_endingTitleText.gameObject);
             SetRect(_endingTitleText.rectTransform, 0, 1, 1, 1, 0, 0, 0, 64, 0, -24);
 
@@ -355,7 +355,7 @@ namespace RainbowEngine.Unity.UI
             AddShadow(_endingSubText.gameObject);
             SetRect(_endingSubText.rectTransform, 0, 0, 1, 1, 40, -40, 0, 0, 112, -144);
 
-            var ctaMain = MakeText("EndingCta", centerGo.transform, "✦   返回标题画面   ✦", JRPGUiArt.FontBody, TextAnchor.MiddleCenter, GoldFocus, false);
+            var ctaMain = MakeText("EndingCta", centerGo.transform, "✦   返回标题画面   ✦", JRPGUiArt.FontBody, TextAnchor.MiddleCenter, GoldFocus, true);
             AddShadow(ctaMain.gameObject);
             SetRect(ctaMain.rectTransform, 0, 0, 1, 0, 0, 0, 0, 34, 52, 0);
 
@@ -374,11 +374,11 @@ namespace RainbowEngine.Unity.UI
             SetRect(locGo.AddComponent<RectTransform>(), 0, 1, 0, 1, LeftAxisX, 0, 524, 92, 0, -26);
             _locationRibbonRoot = locGo;
 
-            _locationText = MakeText("LocationText", locGo.transform, "彩虹城堡", JRPGUiArt.FontBody, TextAnchor.LowerLeft, IvoryBright, false, bestFit: true, minBestFit: 19);
+            _locationText = MakeText("LocationText", locGo.transform, "彩虹城堡", JRPGUiArt.FontBody, TextAnchor.LowerLeft, IvoryBright, true, bestFit: true, minBestFit: 19);
             AddShadow(_locationText.gameObject);
             SetRect(_locationText.rectTransform, 0, 1, 1, 1, 0, -166, 0, 34, 0, 0);
 
-            _goldText = MakeText("GoldText", locGo.transform, "银币 0", JRPGUiArt.FontLabel, TextAnchor.LowerRight, GoldFocus, false);
+            _goldText = MakeText("GoldText", locGo.transform, "银币 0", JRPGUiArt.FontLabel, TextAnchor.LowerRight, GoldFocus, true);
             AddShadow(_goldText.gameObject);
             SetRect(_goldText.rectTransform, 1, 1, 1, 1, 0, 0, 160, 30, 0, -3);
 
@@ -499,7 +499,7 @@ namespace RainbowEngine.Unity.UI
             nImg.color = new Color(0.025f, 0.036f, 0.062f, 0.92f);
             nImg.raycastTarget = false;
             SetRect(nImg.rectTransform, 0.5f, 1, 0.5f, 1, 0, 0, 30, 24, 0, 8);
-            var nTxt = MakeText("N", northBg.transform, "北", JRPGUiArt.FontLabel, TextAnchor.MiddleCenter, GoldFocus, false);
+            var nTxt = MakeText("N", northBg.transform, "北", JRPGUiArt.FontLabel, TextAnchor.MiddleCenter, GoldFocus, true);
             StretchFull(nTxt.rectTransform, 0, 0, 0, 0);
 
             RefreshHdModeLabels();
@@ -669,7 +669,7 @@ namespace RainbowEngine.Unity.UI
             _dlgHeaderRt = hdrGo.AddComponent<RectTransform>();
             SetRect(_dlgHeaderRt, 0, 1, 0, 1, 0, 0, 420, 42, 0, 0);
 
-            _dlgNameText = MakeText("SpeakerName", hdrGo.transform, "丽 莎", JRPGUiArt.FontTitle, TextAnchor.LowerLeft, GoldFocus, false);
+            _dlgNameText = MakeText("SpeakerName", hdrGo.transform, "丽 莎", JRPGUiArt.FontTitle, TextAnchor.LowerLeft, GoldFocus, true);
             AddShadow(_dlgNameText.gameObject);
             SetRect(_dlgNameText.rectTransform, 0, 0, 1, 1, 0, 0, 0, 0, 10, 0);
 
@@ -1162,7 +1162,7 @@ namespace RainbowEngine.Unity.UI
                     SetRect(raw.rectTransform, 0, 0, 0, 0, 8, 0, 52, 78, 12, 0);
                 }
 
-                var nm = MakeText("Name", slot.transform, member.Name, JRPGUiArt.FontLabel, TextAnchor.MiddleLeft, IvoryBright, false, bestFit: true, minBestFit: 16);
+                var nm = MakeText("Name", slot.transform, member.Name, JRPGUiArt.FontLabel, TextAnchor.MiddleLeft, IvoryBright, true, bestFit: true, minBestFit: 16);
                 AddShadow(nm.gameObject);
                 SetRect(nm.rectTransform, 0, 1, 1, 1, statsLeft, -56, 0, 26, 0, -12);
 
@@ -1486,7 +1486,11 @@ namespace RainbowEngine.Unity.UI
                     c.Backing.color = sel ? new Color(0.055f, 0.080f, 0.145f, 0.90f) : new Color(0.025f, 0.038f, 0.072f, 0.70f);
                 if (c.StarCursor != null) c.StarCursor.gameObject.SetActive(sel);
                 if (c.ActiveRule != null) c.ActiveRule.gameObject.SetActive(sel);
-                if (c.Label != null) c.Label.color = sel ? IvoryBright : new Color(0.95f, 0.92f, 0.87f, 0.86f);
+                if (c.Label != null)
+                {
+                    c.Label.color = sel ? IvoryBright : new Color(0.95f, 0.92f, 0.87f, 0.86f);
+                    c.Label.fontStyle = sel ? FontStyle.Bold : FontStyle.Normal;
+                }
             }
         }
 
