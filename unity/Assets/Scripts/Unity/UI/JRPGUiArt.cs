@@ -127,9 +127,23 @@ namespace RainbowEngine.Unity.UI
         private static Sprite _wireDiamondEnemy;
         private static Sprite _wireDiamondNext;
 
-        // Global Editorial UI Kit (Issue #63: Title Dark KV, Field Dialogue Veil, Octagon Gold Minimap, Touch Joystick)
+        // Unified 5-Tier Editorial Chinese Typography Scale (1920x1080 Reference, LXGWNeoZhiSong) + Cinzel Numerals (Issue #85)
+        public const int FontHero         = 74; // T0: Title screen monumental logo ONLY
+        public const int FontDisplay      = 40; // T1: Victory / Ending / Black narration / Ultimate banner
+        public const int FontTitle        = 28; // T2: Main menu items / Speaker name / Overlay headers / Turn badge / Main commands
+        public const int FontBody         = 24; // T3: Dialogue prose / Location / Tabs / Save titles / Hero names / List item names
+        public const int FontLabel        = 19; // T4: Hard floor for ALL Chinese secondary/quest/meta/hint/footer labels (zero muddy <19px Chinese)
+        public const int FontNumeral      = 20; // Cinzel Bold: HP/MP/Gold values & Save slot numbers
+        public const int FontNumeralSmall = 14; // Cinzel Bold: HP/MP/Lv tags & Keycaps ([Esc], [M], [Q/E], [F9])
+
+        // Global Editorial UI Kit (Issue #63 / #85: Title Dark KV, Save Drawer Veil & Cards, Field Dialogue Veil, Octagon Gold Minimap, Touch Joystick)
         private static Texture2D _titleDarkCastleKvTex;
         private static Sprite _titleLeftInkVeil;
+        private static Sprite _titleSaveDrawerVeil;
+        private static Sprite _saveCardSelectedFrame;
+        private static Sprite _saveCardIdleFrame;
+        private static Sprite _saveCardEmptyFrame;
+        private static Sprite _saveCardSelectedSheen;
         private static Sprite _fieldCornerVeilTL;
         private static Sprite _fieldCornerVeilTR;
         private static Sprite _fieldDialogueVeil;
@@ -139,17 +153,17 @@ namespace RainbowEngine.Unity.UI
         private static Sprite _softGoldDustSprite;
 
         /// <summary>
-        /// Unified game-wide default Chinese UI font: Source Han Serif SC SemiBold (思源宋体 SemiBold, SIL OFL 1.1),
-        /// chosen for crisp anti-glare legibility over sunlit HD-2D pixel maps and harmonious weight pairing with Cinzel Bold.
+        /// Unified game-wide default Chinese UI font: LXGW Neo ZhiSong (霞鹜新致宋, IPA Font License 1.0,
+        /// 100% RC1 glyph coverage), chosen for slender classical HD-2D JRPG editorial beauty paired with Cinzel Bold.
         /// </summary>
         public static Font GameFont
         {
             get
             {
                 if (_gameFont != null) return _gameFont;
-                _gameFont = Resources.Load<Font>("Fonts/SourceHanSerifSC-SemiBold");
+                _gameFont = Resources.Load<Font>("Fonts/LXGWNeoZhiSong");
                 if (_gameFont == null)
-                    _gameFont = Resources.Load<Font>("Fonts/LXGWNeoZhiSong");
+                    _gameFont = Resources.Load<Font>("Fonts/SourceHanSerifSC-SemiBold");
                 if (_gameFont == null)
                 {
                     _gameFont = Font.CreateDynamicFontFromOSFont(
@@ -162,15 +176,15 @@ namespace RainbowEngine.Unity.UI
         }
 
         /// <summary>
-        /// Editorial Chinese Serif Font (思源宋体 SemiBold — SourceHanSerifSC-SemiBold.otf, SIL OFL 1.1,
-        /// 100% RC1 glyph coverage): sturdy high-clarity Songti strokes matching commercial HD-2D JRPG typography.
+        /// Editorial Chinese Serif Font (霞鹜新致宋 — LXGWNeoZhiSong.ttf, IPA Font License 1.0,
+        /// 100% RC1 glyph coverage): slender refined Songti typography matching commercial HD-2D JRPG aesthetics.
         /// </summary>
         public static Font EditorialFont
         {
             get
             {
                 if (_editorialFont != null) return _editorialFont;
-                _editorialFont = Resources.Load<Font>("Fonts/SourceHanSerifSC-SemiBold");
+                _editorialFont = Resources.Load<Font>("Fonts/LXGWNeoZhiSong");
                 if (_editorialFont == null) _editorialFont = GameFont;
                 return _editorialFont;
             }
@@ -399,6 +413,11 @@ namespace RainbowEngine.Unity.UI
             }
         }
         public static Sprite TitleLeftInkVeil => _titleLeftInkVeil != null ? _titleLeftInkVeil : (_titleLeftInkVeil = CreateTitleLeftInkVeilSprite());
+        public static Sprite TitleSaveDrawerVeil => _titleSaveDrawerVeil != null ? _titleSaveDrawerVeil : (_titleSaveDrawerVeil = CreateTitleSaveDrawerVeilSprite());
+        public static Sprite SaveCardSelectedFrame => _saveCardSelectedFrame != null ? _saveCardSelectedFrame : (_saveCardSelectedFrame = CreateSaveCardFrameSprite(selected: true, empty: false));
+        public static Sprite SaveCardIdleFrame => _saveCardIdleFrame != null ? _saveCardIdleFrame : (_saveCardIdleFrame = CreateSaveCardFrameSprite(selected: false, empty: false));
+        public static Sprite SaveCardEmptyFrame => _saveCardEmptyFrame != null ? _saveCardEmptyFrame : (_saveCardEmptyFrame = CreateSaveCardFrameSprite(selected: false, empty: true));
+        public static Sprite SaveCardSelectedSheen => _saveCardSelectedSheen != null ? _saveCardSelectedSheen : (_saveCardSelectedSheen = CreateSaveCardSelectedSheenSprite());
         public static Sprite FieldCornerVeilTL => _fieldCornerVeilTL != null ? _fieldCornerVeilTL : (_fieldCornerVeilTL = CreateFieldCornerVeilSprite(isRight: false));
         public static Sprite FieldCornerVeilTR => _fieldCornerVeilTR != null ? _fieldCornerVeilTR : (_fieldCornerVeilTR = CreateFieldCornerVeilSprite(isRight: true));
         public static Sprite FieldDialogueVeil => _fieldDialogueVeil != null ? _fieldDialogueVeil : (_fieldDialogueVeil = CreateFieldDialogueVeilSprite());
@@ -2386,6 +2405,90 @@ namespace RainbowEngine.Unity.UI
             }
             tex.Apply();
             return Sprite.Create(tex, new Rect(0, 0, s, s), new Vector2(0.5f, 0.5f), 100f);
+        }
+
+        private static Sprite CreateTitleSaveDrawerVeilSprite()
+        {
+            const int w = 256;
+            const int h = 144;
+            var tex = new Texture2D(w, h, TextureFormat.RGBA32, false) { filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp };
+            for (int y = 0; y < h; y++)
+            {
+                float ny = (float)y / (h - 1); // 0=bottom, 1=top
+                float botA = ny < 0.18f ? 0.72f * Mathf.Pow((0.18f - ny) / 0.18f, 1.4f) : 0f;
+                for (int x = 0; x < w; x++)
+                {
+                    float nx = (float)x / (w - 1);
+                    float leftA;
+                    if (nx <= 0.425f) leftA = Mathf.Lerp(0.89f, 0.85f, nx / 0.425f);
+                    else if (nx <= 0.63f) leftA = Mathf.Lerp(0.85f, 0f, Mathf.SmoothStep(0f, 1f, (nx - 0.425f) / 0.205f));
+                    else leftA = 0f;
+
+                    float a = 1f - (1f - leftA) * (1f - botA);
+                    tex.SetPixel(x, y, new Color(0.039f, 0.035f, 0.078f, a));
+                }
+            }
+            tex.Apply();
+            return Sprite.Create(tex, new Rect(0, 0, w, h), new Vector2(0.5f, 0.5f), 100f);
+        }
+
+        private static Sprite CreateSaveCardFrameSprite(bool selected, bool empty)
+        {
+            const int s = 64;
+            const int border = 12;
+            var tex = new Texture2D(s, s, TextureFormat.RGBA32, false) { filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp };
+
+            Color fill = selected
+                ? new Color(0.102f, 0.114f, 0.188f, 0.78f)
+                : (empty ? new Color(0.039f, 0.047f, 0.094f, 0.36f) : new Color(0.055f, 0.063f, 0.118f, 0.56f));
+            Color edge = selected
+                ? new Color(0.972f, 0.933f, 0.808f, 0.92f)
+                : (empty ? new Color(0.573f, 0.588f, 0.675f, 0.18f) : new Color(0.753f, 0.690f, 0.541f, 0.30f));
+            Color outerGlow = new Color(0.910f, 0.839f, 0.659f, selected ? 0.28f : 0f);
+            Color leftAccent = new Color(0.965f, 0.855f, 0.549f, 1.0f);
+
+            int pad = selected ? 2 : 1;
+            for (int y = 0; y < s; y++)
+            {
+                for (int x = 0; x < s; x++)
+                {
+                    bool outside = x < pad || x >= s - pad || y < pad || y >= s - pad;
+                    if (outside)
+                    {
+                        bool isGlow = selected && (x == pad - 1 || x == s - pad || y == pad - 1 || y == s - pad)
+                                      && x >= pad - 1 && x <= s - pad && y >= pad - 1 && y <= s - pad;
+                        tex.SetPixel(x, y, isGlow ? outerGlow : Color.clear);
+                        continue;
+                    }
+
+                    bool isBorder = x == pad || x == s - pad - 1 || y == pad || y == s - pad - 1;
+                    bool isLeftAccent = selected && x >= pad && x <= pad + 2 && y > pad && y < s - pad - 1;
+                    if (isLeftAccent)
+                        tex.SetPixel(x, y, leftAccent);
+                    else if (isBorder)
+                        tex.SetPixel(x, y, edge);
+                    else
+                        tex.SetPixel(x, y, fill);
+                }
+            }
+            tex.Apply();
+            return Sprite.Create(tex, new Rect(0, 0, s, s), new Vector2(0.5f, 0.5f), 100f, 0, SpriteMeshType.FullRect, new Vector4(border, border, border, border));
+        }
+
+        private static Sprite CreateSaveCardSelectedSheenSprite()
+        {
+            const int w = 128;
+            const int h = 4;
+            var tex = new Texture2D(w, h, TextureFormat.RGBA32, false) { filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp };
+            for (int x = 0; x < w; x++)
+            {
+                float t = (float)x / (w - 1);
+                float a = 0.135f * Mathf.Pow(1f - t, 2.2f);
+                var c = new Color(0.973f, 0.878f, 0.596f, a);
+                for (int y = 0; y < h; y++) tex.SetPixel(x, y, c);
+            }
+            tex.Apply();
+            return Sprite.Create(tex, new Rect(0, 0, w, h), new Vector2(0.5f, 0.5f), 100f);
         }
     }
 }

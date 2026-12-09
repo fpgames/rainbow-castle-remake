@@ -123,10 +123,10 @@ namespace RainbowEngine.Core.Tests
             Assert.IsNotNull(JRPGUiArt.IconBossCrown);
             Assert.IsNotNull(JRPGUiArt.IconSparkleStar);
 
-            // Verify Borderless Editorial Battle UI v2 kit (SourceHanSerifSC-SemiBold font, feathered bust shader, ink veils & 4-point star)
+            // Verify Borderless Editorial Battle UI v2 kit (LXGWNeoZhiSong font, feathered bust shader, ink veils & 4-point star)
             Assert.IsNotNull(JRPGUiArt.EditorialFont);
-            Assert.AreEqual("SourceHanSerifSC-SemiBold", JRPGUiArt.EditorialFont.name,
-                "Battle HUD EditorialFont must load bundled SourceHanSerifSC-SemiBold.otf!");
+            Assert.AreEqual("LXGWNeoZhiSong", JRPGUiArt.EditorialFont.name,
+                "Battle HUD EditorialFont must load bundled LXGWNeoZhiSong.ttf!");
             Assert.IsNotNull(JRPGUiArt.FeatheredBustMaterial);
             Assert.IsNotNull(JRPGUiArt.FeatheredBustDownMaterial);
             Assert.IsNotNull(JRPGUiArt.BattleVeilCornerTL);
@@ -273,14 +273,14 @@ namespace RainbowEngine.Core.Tests
                 var root = go.transform.Find("RainbowBattleHUD_Canvas/BattleHudRoot");
                 Assert.IsNotNull(root);
 
-                // 1. Readable typography floors on 1920x1080 reference canvas
+                // 1. Unified 5-tier typography scale on 1920x1080 reference canvas (T2=28px for TurnBadge & Main Commands)
                 var turnBadge = root.Find("TurnHeader/TurnBadge")?.GetComponent<Text>();
                 Assert.IsNotNull(turnBadge);
-                Assert.GreaterOrEqual(turnBadge.fontSize, 30, "Turn badge font must be >= 30px at 1080p!");
+                Assert.AreEqual(JRPGUiArt.FontTitle, turnBadge.fontSize, "Turn badge font must match T2 FontTitle (28px)!");
 
                 var atkLbl = root.Find("CommandPanel/MainDeck/MainCmdList/BtnAttack/Label")?.GetComponent<Text>();
                 Assert.IsNotNull(atkLbl);
-                Assert.GreaterOrEqual(atkLbl.fontSize, 26, "Main command font must be >= 26px at 1080p!");
+                Assert.AreEqual(JRPGUiArt.FontTitle, atkLbl.fontSize, "Main command font must match T2 FontTitle (28px)!");
 
                 var hintBar = root.Find("InputHintFooter");
                 Assert.IsTrue(hintBar == null || !hintBar.gameObject.activeSelf,
@@ -488,7 +488,7 @@ namespace RainbowEngine.Core.Tests
                 foreach (var t in zhNames)
                 {
                     Assert.IsNotNull(t.font, $"{t.name} font must not be null");
-                    Assert.AreEqual("SourceHanSerifSC-SemiBold", t.font.name, $"Chinese battle name '{t.name}' ('{t.text}') must use SourceHanSerifSC-SemiBold!");
+                    Assert.AreEqual("LXGWNeoZhiSong", t.font.name, $"Chinese battle name '{t.name}' ('{t.text}') must use LXGWNeoZhiSong!");
                 }
             }
             finally

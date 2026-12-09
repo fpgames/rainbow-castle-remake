@@ -171,15 +171,15 @@ namespace RainbowEngine.Unity.UI
             tRt.sizeDelta = new Vector2(1380, 340);
             _bodyText = txtGo.AddComponent<Text>();
             _bodyText.font = _font;
-            _bodyText.fontSize = 44;
+            _bodyText.fontSize = JRPGUiArt.FontDisplay;
             _bodyText.fontStyle = FontStyle.Normal;
             _bodyText.color = new Color(0.98f, 0.96f, 0.90f, 1f);
             _bodyText.alignment = TextAnchor.MiddleCenter;
-            _bodyText.lineSpacing = 1.52f;
+            _bodyText.lineSpacing = 1.56f;
             _bodyText.raycastTarget = false;
             var bodySh = txtGo.AddComponent<Shadow>();
             bodySh.effectColor = new Color(0f, 0f, 0f, 0.90f);
-            bodySh.effectDistance = new Vector2(1.8f, -2.4f);
+            bodySh.effectDistance = new Vector2(1.5f, -2.0f);
 
             var hintGo = new GameObject("NarrationHint");
             hintGo.transform.SetParent(safeGo.transform, false);
@@ -187,14 +187,17 @@ namespace RainbowEngine.Unity.UI
             hRt.anchorMin = new Vector2(0.5f, 0.09f);
             hRt.anchorMax = new Vector2(0.5f, 0.09f);
             hRt.pivot = new Vector2(0.5f, 0.5f);
-            hRt.sizeDelta = new Vector2(560, 42);
+            hRt.sizeDelta = new Vector2(560, 36);
             _hintText = hintGo.AddComponent<Text>();
             _hintText.font = _font;
-            _hintText.fontSize = 20;
-            _hintText.color = new Color(0.95f, 0.87f, 0.66f, 0.92f);
+            _hintText.fontSize = JRPGUiArt.FontLabel;
+            _hintText.color = new Color(0.97f, 0.91f, 0.74f, 0.95f);
             _hintText.alignment = TextAnchor.MiddleCenter;
             _hintText.text = "◆   点击画面或按空格继续";
             _hintText.raycastTarget = false;
+            var hintSh = hintGo.AddComponent<Shadow>();
+            hintSh.effectColor = new Color(0f, 0f, 0f, 0.90f);
+            hintSh.effectDistance = new Vector2(1.2f, -1.5f);
 
             // Borderless top-right Skip Cutscene editorial link (ZERO blue box!)
             _skipBtnGo = new GameObject("BtnSkipCutscene");
@@ -204,7 +207,7 @@ namespace RainbowEngine.Unity.UI
             sRt.anchorMax = new Vector2(1, 1);
             sRt.pivot = new Vector2(1, 1);
             sRt.anchoredPosition = new Vector2(-76, -34);
-            sRt.sizeDelta = new Vector2(236, 46);
+            sRt.sizeDelta = new Vector2(240, 42);
             var sHit = _skipBtnGo.AddComponent<Image>();
             sHit.color = new Color(0f, 0f, 0f, 0.004f);
             var sBtn = _skipBtnGo.AddComponent<Button>();
@@ -224,7 +227,7 @@ namespace RainbowEngine.Unity.UI
             slRt.offsetMax = Vector2.zero;
             var sTxt = sLblGo.AddComponent<Text>();
             sTxt.font = _font;
-            sTxt.fontSize = 20;
+            sTxt.fontSize = JRPGUiArt.FontLabel;
             sTxt.color = new Color(0.96f, 0.88f, 0.68f, 0.96f);
             sTxt.alignment = TextAnchor.MiddleRight;
             sTxt.text = "跳过开场剧情  [Esc]";

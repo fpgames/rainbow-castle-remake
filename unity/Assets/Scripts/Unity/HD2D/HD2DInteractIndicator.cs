@@ -36,7 +36,7 @@ namespace RainbowEngine.Unity.HD2D
             _bubbleRt.anchorMin = Vector2.zero;
             _bubbleRt.anchorMax = Vector2.zero;
             _bubbleRt.pivot = new Vector2(0.5f, 0f);
-            _bubbleRt.sizeDelta = new Vector2(216f, 44f);
+            _bubbleRt.sizeDelta = new Vector2(196f, 40f);
 
             // Unified Borderless Editorial obsidian veil + delicate 1px champagne-gold hairline frame
             var img = bgGo.AddComponent<Image>();
@@ -53,7 +53,7 @@ namespace RainbowEngine.Unity.HD2D
             var bImg = borderGo.AddComponent<Image>();
             bImg.sprite = RainbowEngine.Unity.UI.JRPGUiArt.BattleKeyMicroOutline;
             bImg.type = Image.Type.Sliced;
-            bImg.color = new Color(0.96f, 0.86f, 0.60f, 0.88f);
+            bImg.color = new Color(0.96f, 0.86f, 0.60f, 0.85f);
             bImg.raycastTarget = false;
 
             var txtGo = new GameObject("Label");
@@ -61,16 +61,16 @@ namespace RainbowEngine.Unity.HD2D
             var txtRt = txtGo.AddComponent<RectTransform>();
             txtRt.anchorMin = Vector2.zero;
             txtRt.anchorMax = Vector2.one;
-            txtRt.offsetMin = new Vector2(12, 2);
-            txtRt.offsetMax = new Vector2(-12, -2);
+            txtRt.offsetMin = new Vector2(10, 2);
+            txtRt.offsetMax = new Vector2(-10, -2);
 
             _label = txtGo.AddComponent<Text>();
             _label.font = uiFont != null ? uiFont : RainbowEngine.Unity.UI.JRPGUiArt.EditorialFont;
-            _label.fontSize = 21;
+            _label.fontSize = RainbowEngine.Unity.UI.JRPGUiArt.FontLabel;
             _label.fontStyle = FontStyle.Normal;
             _label.resizeTextForBestFit = true;
             _label.resizeTextMinSize = 15;
-            _label.resizeTextMaxSize = 21;
+            _label.resizeTextMaxSize = RainbowEngine.Unity.UI.JRPGUiArt.FontLabel;
             _label.alignment = TextAnchor.MiddleCenter;
             _label.color = new Color(0.98f, 0.94f, 0.80f, 1f);
             _label.raycastTarget = false;

@@ -15,10 +15,10 @@ namespace RainbowEngine.Core.Tests
         public void GlobalEditorialKit_DarkCastleKvAndSprites_LoadCleanly()
         {
             Assert.IsNotNull(JRPGUiArt.EditorialFont);
-            Assert.AreEqual("SourceHanSerifSC-SemiBold", JRPGUiArt.EditorialFont.name);
+            Assert.AreEqual("LXGWNeoZhiSong", JRPGUiArt.EditorialFont.name);
             Assert.IsNotNull(JRPGUiArt.GameFont);
-            Assert.AreEqual("SourceHanSerifSC-SemiBold", JRPGUiArt.GameFont.name,
-                "All global Chinese UIs sharing JRPGUiArt.GameFont must unify on SourceHanSerifSC-SemiBold.otf!");
+            Assert.AreEqual("LXGWNeoZhiSong", JRPGUiArt.GameFont.name,
+                "All global Chinese UIs sharing JRPGUiArt.GameFont must unify on LXGWNeoZhiSong.ttf!");
 
             var kv = JRPGUiArt.TitleDarkCastleKvTex;
             Assert.IsNotNull(kv, "Missing UI/Title/title_dark_castle_kv.png in Resources!");
@@ -45,6 +45,11 @@ namespace RainbowEngine.Core.Tests
             }
 
             Assert.IsNotNull(JRPGUiArt.TitleLeftInkVeil);
+            Assert.IsNotNull(JRPGUiArt.TitleSaveDrawerVeil);
+            Assert.IsNotNull(JRPGUiArt.SaveCardSelectedFrame);
+            Assert.IsNotNull(JRPGUiArt.SaveCardIdleFrame);
+            Assert.IsNotNull(JRPGUiArt.SaveCardEmptyFrame);
+            Assert.IsNotNull(JRPGUiArt.SaveCardSelectedSheen);
             Assert.IsNotNull(JRPGUiArt.FieldDialogueVeil);
             Assert.IsNotNull(JRPGUiArt.OctagonGoldBezel);
             Assert.IsNotNull(JRPGUiArt.VirtualJoystickRing);
@@ -156,9 +161,14 @@ namespace RainbowEngine.Core.Tests
                 {
                     bool isCinzelNumOrKey = txt.name == "Lv" || txt.name == "HPK" || txt.name == "HPV" || txt.name == "MPK" || txt.name == "MPV"
                         || txt.name == "经验值V" || (txt.name == "K" && (txt.text == "Q" || txt.text == "E" || txt.text == "F8" || txt.text == "F9"));
-                    string expectedFont = isCinzelNumOrKey ? "Cinzel" : "SourceHanSerifSC-SemiBold";
+                    string expectedFont = isCinzelNumOrKey ? "Cinzel" : "LXGWNeoZhiSong";
                     Assert.AreEqual(expectedFont, txt.font.name,
                         $"PauseMenu text '{txt.name}' ('{txt.text}') must use unified {expectedFont} font!");
+                    if (!isCinzelNumOrKey)
+                    {
+                        Assert.GreaterOrEqual(txt.fontSize, JRPGUiArt.FontLabel,
+                            $"PauseMenu Chinese text '{txt.name}' ('{txt.text}') must respect T4 floor (>= {JRPGUiArt.FontLabel}px)!");
+                    }
                 }
                 ui.PauseMenuOverlay.Close();
                 Assert.IsFalse(ui.PauseMenuOverlay.IsOpen);
@@ -183,9 +193,14 @@ namespace RainbowEngine.Core.Tests
                 {
                     bool isCinzelNumOrKey = txt.name == "Lv" || txt.name == "StatK" || txt.name == "StatV"
                         || (txt.name == "K" && (txt.text == "Q" || txt.text == "E"));
-                    string expectedFont = isCinzelNumOrKey ? "Cinzel" : "SourceHanSerifSC-SemiBold";
+                    string expectedFont = isCinzelNumOrKey ? "Cinzel" : "LXGWNeoZhiSong";
                     Assert.AreEqual(expectedFont, txt.font.name,
                         $"Shop text '{txt.name}' ('{txt.text}') must use unified {expectedFont} font!");
+                    if (!isCinzelNumOrKey)
+                    {
+                        Assert.GreaterOrEqual(txt.fontSize, JRPGUiArt.FontLabel,
+                            $"Shop Chinese text '{txt.name}' ('{txt.text}') must respect T4 floor (>= {JRPGUiArt.FontLabel}px)!");
+                    }
                 }
 
                 // Buy 钢剑 (500G) via playtest API
@@ -260,7 +275,7 @@ namespace RainbowEngine.Core.Tests
                 ui.SetScene(scene, db.GetMap(scene.MapId));
                 ui.RefreshPartyHud();
 
-                // 1. Field HUD legible font sizes + Cinzel party numerals
+                // 1. Field HUD strict 5-tier LXGWNeoZhiSong scale (74/40/28/24/19) + Cinzel party numerals
                 var locTxt = host.transform.Find("RainbowHUD_Canvas/SafeAreaRoot/LocationRibbon/LocationText")?.GetComponent<Text>();
                 var goldTxt = host.transform.Find("RainbowHUD_Canvas/SafeAreaRoot/LocationRibbon/GoldText")?.GetComponent<Text>();
                 var questTxt = host.transform.Find("RainbowHUD_Canvas/SafeAreaRoot/LocationRibbon/QuestObjective")?.GetComponent<Text>();
@@ -269,36 +284,60 @@ namespace RainbowEngine.Core.Tests
                 Assert.IsNotNull(goldTxt);
                 Assert.IsNotNull(questTxt);
                 Assert.IsNotNull(sprintTxt);
-                Assert.GreaterOrEqual(locTxt.fontSize, 28, "LocationText must stay comfortably legible under bright lighting");
-                Assert.GreaterOrEqual(goldTxt.fontSize, 20, "GoldText must stay comfortably legible");
-                Assert.GreaterOrEqual(questTxt.fontSize, 18, "QuestObjective must stay comfortably legible");
-                Assert.GreaterOrEqual(sprintTxt.fontSize, 16, "SprintBadge must stay comfortably legible");
-                Assert.AreEqual("SourceHanSerifSC-SemiBold", locTxt.font.name);
+                Assert.AreEqual(JRPGUiArt.FontBody, locTxt.fontSize, "LocationText must use T3 FontBody (24px)");
+                Assert.AreEqual(JRPGUiArt.FontLabel, goldTxt.fontSize, "GoldText must use T4 FontLabel (19px)");
+                Assert.AreEqual(JRPGUiArt.FontLabel, questTxt.fontSize, "QuestObjective must use T4 FontLabel (19px)");
+                Assert.AreEqual(JRPGUiArt.FontLabel, sprintTxt.fontSize, "SprintBadge must use T4 FontLabel (19px)");
+                Assert.AreEqual("LXGWNeoZhiSong", locTxt.font.name);
+                Assert.IsNull(questTxt.GetComponent<Outline>(), "QuestObjective T4 label must not add muddy dark outline!");
 
                 var hpVal = host.transform.Find("RainbowHUD_Canvas/SafeAreaRoot/PartyStrip/PartyRow/Party_1/HPV")?.GetComponent<Text>();
                 Assert.IsNotNull(hpVal);
                 Assert.AreEqual("Cinzel", hpVal.font.name, "Exploration party HP numerals must unify on Cinzel Bold!");
-                Assert.GreaterOrEqual(hpVal.fontSize, 18);
+                Assert.AreEqual(JRPGUiArt.FontNumeral, hpVal.fontSize);
 
-                // 2. Title & Black Narration legible sizes
+                // 2. Title & Black Narration strict 5-tier scale + Save Select Drawer hides TitleLockup
+                var titleLockup = host.transform.Find("RainbowHUD_Canvas/RainbowTitleOverlay/TitleSafeRoot/TitleLockup");
                 var titleSub = host.transform.Find("RainbowHUD_Canvas/RainbowTitleOverlay/TitleSafeRoot/TitleLockup/TitleSub")?.GetComponent<Text>();
                 var titleRow0 = host.transform.Find("RainbowHUD_Canvas/RainbowTitleOverlay/TitleSafeRoot/TitleMainMenu/TitleRow_0/Label")?.GetComponent<Text>();
                 var titleLegend = host.transform.Find("RainbowHUD_Canvas/RainbowTitleOverlay/TitleSafeRoot/TitleLegend")?.GetComponent<Text>();
+                Assert.IsNotNull(titleLockup);
                 Assert.IsNotNull(titleSub);
                 Assert.IsNotNull(titleRow0);
                 Assert.IsNotNull(titleLegend);
-                Assert.GreaterOrEqual(titleSub.fontSize, 28);
-                Assert.GreaterOrEqual(titleRow0.fontSize, 30);
-                Assert.GreaterOrEqual(titleLegend.fontSize, 16);
+                Assert.AreEqual(JRPGUiArt.FontBody, titleSub.fontSize);
+                Assert.AreEqual(JRPGUiArt.FontTitle, titleRow0.fontSize);
+                Assert.AreEqual(JRPGUiArt.FontLabel, titleLegend.fontSize);
+
+                // Verify Save Select Drawer hides TitleLockup & renders structured 3-column cards
+                string saveDir = Path.Combine(Path.GetTempPath(), "rc_ui_readability_saves");
+                SaveSystem.SaveToDirectory(saveDir, 1, state, db);
+                ui.TitleOverlay.Show();
+                ui.TitleOverlay.RefreshContinueAvailability();
+                var contBtn = host.transform.Find("RainbowHUD_Canvas/RainbowTitleOverlay/TitleSafeRoot/TitleMainMenu/TitleRow_2")?.GetComponent<Button>();
+                Assert.IsNotNull(contBtn);
+                contBtn.onClick.Invoke();
+                Assert.IsFalse(titleLockup.gameObject.activeSelf, "Save Select drawer must hide monumental TitleLockup to eliminate clutter!");
+                var drawerSpine = host.transform.Find("RainbowHUD_Canvas/RainbowTitleOverlay/TitleSafeRoot/DrawerSpineLine");
+                Assert.IsNotNull(drawerSpine);
+                Assert.IsTrue(drawerSpine.gameObject.activeSelf, "Save Select drawer must show delicate vertical DrawerSpineLine!");
+                var slot1 = host.transform.Find("RainbowHUD_Canvas/RainbowTitleOverlay/TitleSafeRoot/ContinueSlotDrawer/SlotList/Slot_1");
+                Assert.IsNotNull(slot1, "Save Select drawer must render structured Slot_1 card!");
+                Assert.IsNotNull(slot1.Find("ColDivider"), "Save card must include clean column divider!");
+                Assert.AreEqual(JRPGUiArt.FontBody, slot1.Find("Info")?.GetComponent<Text>()?.fontSize);
+                Assert.AreEqual(JRPGUiArt.FontLabel, slot1.Find("Meta")?.GetComponent<Text>()?.fontSize);
+                Assert.AreEqual("Cinzel", slot1.Find("Tag")?.GetComponent<Text>()?.font?.name);
+                Assert.IsTrue(titleLegend.text.Contains("返回标题"), "Bottom legend must dynamically switch to save drawer context!");
+                ui.TitleOverlay.Hide();
 
                 var narrTxt = host.transform.Find("RainbowHUD_Canvas/RainbowBlackNarrationOverlay/NarrationSafeRoot/NarrationText")?.GetComponent<Text>();
                 var narrHint = host.transform.Find("RainbowHUD_Canvas/RainbowBlackNarrationOverlay/NarrationSafeRoot/NarrationHint")?.GetComponent<Text>();
                 Assert.IsNotNull(narrTxt);
                 Assert.IsNotNull(narrHint);
-                Assert.GreaterOrEqual(narrTxt.fontSize, 42);
-                Assert.GreaterOrEqual(narrHint.fontSize, 18);
+                Assert.AreEqual(JRPGUiArt.FontDisplay, narrTxt.fontSize);
+                Assert.AreEqual(JRPGUiArt.FontLabel, narrHint.fontSize);
 
-                // 3. Director cutscene dialogue: balanced 304x304 portrait, clean top rule, enlarged dialogue typography,
+                // 3. Director cutscene dialogue: balanced 304x304 portrait, clean top rule, 5-tier dialogue typography,
                 //    and bottom film letterbox bar suppressed while dialogue is open so gold trim never cuts across portrait
                 ui.SetFilmBars(true);
                 ui.ShowDialogue(new ScriptYield
@@ -326,10 +365,10 @@ namespace RainbowEngine.Core.Tests
                 Assert.IsNotNull(spkTxt);
                 Assert.IsNotNull(bodyTxt);
                 Assert.IsNotNull(contTxt);
-                Assert.GreaterOrEqual(spkTxt.fontSize, 32);
-                Assert.GreaterOrEqual(bodyTxt.fontSize, 28);
-                Assert.GreaterOrEqual(contTxt.fontSize, 16);
-                Assert.AreEqual("SourceHanSerifSC-SemiBold", bodyTxt.font.name);
+                Assert.AreEqual(JRPGUiArt.FontTitle, spkTxt.fontSize);
+                Assert.AreEqual(JRPGUiArt.FontBody, bodyTxt.fontSize);
+                Assert.AreEqual(JRPGUiArt.FontLabel, contTxt.fontSize);
+                Assert.AreEqual("LXGWNeoZhiSong", bodyTxt.font.name);
 
                 // 4. Minimalism & overlay isolation checks (Issue #83):
                 //    - Zero permanent RowSep double-lines on Title main menu
