@@ -310,11 +310,13 @@ namespace RainbowEngine.Core.Tests
                 Assert.Less(ringTex.GetPixel(ringTex.width / 2, ringTex.height / 2).a, 0.01f,
                     "MagicRingTexture center must remain completely transparent (hollow ring, not a solid disc)!");
 
-                // Active card highlight backdrop must be 100% horizontally uniform (zero optical curve/bow illusion!)
+                // Active card highlight backdrop must be horizontally uniform (laser-straight) AND airy/transparent in the center (zero solid box!)
                 var hlTex = JRPGUiArt.BattleActiveCardHighlight.texture;
                 Color leftTopPx = hlTex.GetPixel(0, hlTex.height - 2);
                 Color midTopPx = hlTex.GetPixel(hlTex.width / 2, hlTex.height - 2);
+                Color centerPx = hlTex.GetPixel(hlTex.width / 2, hlTex.height / 2);
                 Assert.AreEqual(leftTopPx.a, midTopPx.a, 0.005f, "ActiveCardHighlight top edge must stay horizontally uniform (laser-straight)!");
+                Assert.LessOrEqual(centerPx.a, 0.05f, "ActiveCardHighlight center must stay borderless and transparent (never a solid opaque box)!");
 
                 float cardH = partyDock.sizeDelta.y - 2f;
                 const float outlinePadPx = 5f;

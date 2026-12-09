@@ -1642,9 +1642,10 @@ namespace RainbowEngine.Unity.UI
         }
 
         /// <summary>
-        /// FF HD-2D laser-straight illuminated active hero card backdrop:
-        /// 100% horizontally uniform across X (zero corner vignetting / zero curved bow illusion!),
-        /// with a crisp vertical top-sheen & subtle bottom lift accent over deep translucent obsidian-slate.
+        /// Weightless, borderless editorial active hero light sheen:
+        /// 100% horizontally uniform (laser-straight top/bottom edges with zero curvature illusion) AND
+        /// completely transparent through the center (zero solid opaque box!), using only whisper-thin
+        /// champagne-gold light curtains fading inward from the top & bottom hairlines.
         /// </summary>
         private static Sprite CreateActiveCardHighlightSprite()
         {
@@ -1654,15 +1655,11 @@ namespace RainbowEngine.Unity.UI
             for (int y = 0; y < h; y++)
             {
                 float ny = (float)y / (h - 1); // 0=bottom, 1=top
-                float topSheen = Mathf.Pow(Mathf.Clamp01((ny - 0.62f) / 0.38f), 1.6f);
-                float botSheen = Mathf.Pow(1f - Mathf.Clamp01(ny / 0.24f), 1.8f);
+                float topCurtain = Mathf.Pow(Mathf.Clamp01((ny - 0.74f) / 0.26f), 2.1f) * 0.16f;
+                float botCurtain = Mathf.Pow(1f - Mathf.Clamp01(ny / 0.22f), 2.1f) * 0.14f;
+                float a = Mathf.Clamp01(topCurtain + botCurtain);
 
-                Color coreCol = new Color(0.085f, 0.110f, 0.160f, 0.84f);
-                Color topCol  = new Color(0.245f, 0.285f, 0.365f, 0.86f);
-                Color botCol  = new Color(0.165f, 0.175f, 0.205f, 0.86f);
-
-                Color c = Color.Lerp(coreCol, topCol, topSheen * 0.72f);
-                c = Color.Lerp(c, botCol, botSheen * 0.55f);
+                Color c = new Color(0.98f, 0.90f, 0.66f, a);
                 for (int x = 0; x < w; x++) tex.SetPixel(x, y, c);
             }
             tex.Apply();

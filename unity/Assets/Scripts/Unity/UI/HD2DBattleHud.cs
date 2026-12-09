@@ -2372,12 +2372,12 @@ namespace RainbowEngine.Unity.UI
                 SetRect(liftShadow.rectTransform, 0, 0, 1, 0, -4, 4, 0, 14f, -14f, 0);
                 liftShadow.gameObject.SetActive(false);
 
-                // FF HD-2D laser-straight illuminated active hero card backdrop (100% uniform horizontally -> zero curve illusion!)
+                // Airy borderless champagne-gold top/bottom light curtain (100% transparent center, 100% straight horizontal lines!)
                 var cardHighlight = new GameObject("ActiveCardHighlight").AddComponent<Image>();
                 cardHighlight.transform.SetParent(shiftGo.transform, false);
                 cardHighlight.sprite = JRPGUiArt.BattleActiveCardHighlight;
                 cardHighlight.raycastTarget = false;
-                StretchFull(cardHighlight.rectTransform, -4, -4, 0, 0);
+                StretchFull(cardHighlight.rectTransform, 4, 8, 2, 2);
                 cardHighlight.gameObject.SetActive(false);
 
                 // Soft atmospheric radial aura (reserved for low-HP danger pulse / ally eligibility so active card stays laser-straight!)
@@ -2388,12 +2388,12 @@ namespace RainbowEngine.Unity.UI
                 SetRect(auraImg.rectTransform, 0, 0, 0, 1, -14, 0, bustSize + 44f, 0, 4, -4);
                 auraImg.gameObject.SetActive(false);
 
-                // 100% uniform laser-straight horizontal top highlight line (NO center tapering -> zero optical arch/curvature!)
+                // Whisper-thin 1.6px laser-straight champagne-gold top hairline (uniform width, zero tapering/curvature!)
                 var topBeam = new GameObject("TopGoldBeam").AddComponent<Image>();
                 topBeam.transform.SetParent(shiftGo.transform, false);
-                topBeam.color = new Color(0.98f, 0.93f, 0.76f, 0.96f);
+                topBeam.color = new Color(0.98f, 0.90f, 0.66f, 0.86f);
                 topBeam.raycastTarget = false;
-                SetRect(topBeam.rectTransform, 0, 1, 1, 1, -4, 4, 0, 2.2f, 0, 0);
+                SetRect(topBeam.rectTransform, 0, 1, 1, 1, 4, -8, 0, 1.6f, 0, -2);
                 topBeam.gameObject.SetActive(false);
 
                 // Kept inactive on active turn so the top edge stays mathematically & optically dead-straight
@@ -2405,12 +2405,12 @@ namespace RainbowEngine.Unity.UI
                 SetRect(topFinial.rectTransform, 0.5f, 1f, 0.5f, 1f, 0, 0, 14, 14, 0, 5);
                 topFinial.gameObject.SetActive(false);
 
-                // 100% uniform laser-straight horizontal bottom plinth line that rises +16px with the active card
+                // Whisper-thin 1.5px laser-straight champagne-gold bottom hairline rising +16px with the active card
                 var botBeam = new GameObject("BottomGoldBeam").AddComponent<Image>();
                 botBeam.transform.SetParent(shiftGo.transform, false);
-                botBeam.color = new Color(0.94f, 0.85f, 0.60f, 0.86f);
+                botBeam.color = new Color(0.95f, 0.84f, 0.56f, 0.76f);
                 botBeam.raycastTarget = false;
-                SetRect(botBeam.rectTransform, 0, 0, 1, 0, -4, 4, 0, 2.0f, 0, 0);
+                SetRect(botBeam.rectTransform, 0, 0, 1, 0, 4, -8, 0, 1.5f, 2, 0);
                 botBeam.gameObject.SetActive(false);
 
                 // Overhead Astrolabe Needle for Ally Target Picker
@@ -3145,10 +3145,10 @@ namespace RainbowEngine.Unity.UI
                     hc.ActiveCardHighlight.gameObject.SetActive(true);
                     hc.ActiveCardHighlight.color = Color.white;
                 }
-                if (hc.LiftDropShadow != null) hc.LiftDropShadow.gameObject.SetActive(true);
-                if (hc.TopBeam != null) { hc.TopBeam.gameObject.SetActive(true); hc.TopBeam.color = new Color(0.98f, 0.93f, 0.76f, 0.96f); }
+                if (hc.LiftDropShadow != null) hc.LiftDropShadow.gameObject.SetActive(false);
+                if (hc.TopBeam != null) { hc.TopBeam.gameObject.SetActive(true); hc.TopBeam.color = new Color(0.98f, 0.90f, 0.66f, 0.86f); }
                 if (hc.TopFinial != null) hc.TopFinial.gameObject.SetActive(false);
-                if (hc.BottomBeam != null) { hc.BottomBeam.gameObject.SetActive(true); hc.BottomBeam.color = new Color(0.94f, 0.85f, 0.60f, 0.86f); }
+                if (hc.BottomBeam != null) { hc.BottomBeam.gameObject.SetActive(true); hc.BottomBeam.color = new Color(0.95f, 0.84f, 0.56f, 0.76f); }
                 if (hc.RadialAura != null) hc.RadialAura.gameObject.SetActive(false);
                 hc.NameText.color = GoldFocus;
             }
