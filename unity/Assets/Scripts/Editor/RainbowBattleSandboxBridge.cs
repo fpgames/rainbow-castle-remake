@@ -164,6 +164,43 @@ namespace RainbowEngine.Editor
             return ok ? ExitCode.Success : ExitCode.Failed;
         }
 
+        [CliGroupCommand(Group, "Record a deterministic in-engine PlayMode frame sequence inside BattleSandbox.unity (zero desktop capture).", Effect = CommandEffect.Additive)]
+        internal static ExitCode BattleSandboxRecord(
+            CommandContext cmd,
+            [CliArg("output-dir", "Directory relative to project root (or absolute) for PNG frames")] string outputDir,
+            [CliArg("fps", "Deterministic capture frame rate (default: 24)")] int fps = 24,
+            [CliArg("max-frames", "Maximum frames to capture (default: 360)")] int maxFrames = 360,
+            [CliArg("target-order", "Optional comma-separated enemy target indices per hero turn, e.g. 2,2,0,1,3")] string targetOrder = "")
+        {
+            if (!EditorApplication.isPlaying)
+            {
+                cmd.Result.Write(new Dictionary<string, object>
+                {
+                    ["ok"] = false,
+                    ["error"] = "BattleSandbox must be in PlayMode before recording.",
+                });
+                return ExitCode.Failed;
+            }
+            if (string.IsNullOrWhiteSpace(outputDir))
+            {
+                cmd.Result.Write(new Dictionary<string, object> { ["ok"] = false, ["error"] = "output-dir is required." });
+                return ExitCode.Failed;
+            }
+            string absDir = Path.IsPathRooted(outputDir)
+                ? outputDir
+                : Path.GetFullPath(Path.Combine(Application.dataPath, "..", outputDir));
+            RainbowEngine.Unity.HD2D.HD2DDemoRecorder.RecordBattleSandboxClip(absDir, fps, maxFrames, targetOrder);
+            cmd.Result.Write(new Dictionary<string, object>
+            {
+                ["ok"] = true,
+                ["outputDir"] = absDir,
+                ["fps"] = fps,
+                ["maxFrames"] = maxFrames,
+                ["doneFile"] = Path.Combine(absDir, "DONE.txt"),
+            });
+            return ExitCode.Success;
+        }
+
         private static bool? TryParseOptionalBool(string s)
         {
             if (string.IsNullOrWhiteSpace(s)) return null;

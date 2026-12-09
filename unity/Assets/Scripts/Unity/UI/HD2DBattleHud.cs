@@ -37,7 +37,8 @@ namespace RainbowEngine.Unity.UI
         private static readonly Color GoldSub = new Color(0.94f, 0.85f, 0.64f, 0.92f);
         private static readonly Color HpGold = new Color(0.95f, 0.84f, 0.50f, 1.00f);
         private static readonly Color HpDanger = new Color(0.95f, 0.44f, 0.40f, 1.00f);
-        private static readonly Color HpEnemyRed = new Color(0.91f, 0.38f, 0.35f, 1.00f);
+        private static readonly Color HpEnemyRed = new Color(0.86f, 0.27f, 0.25f, 1.00f);
+        private static readonly Color HpEnemyLowRed = new Color(0.95f, 0.39f, 0.22f, 1.00f);
         private static readonly Color MpCerulean = new Color(0.58f, 0.84f, 0.96f, 1.00f);
         private static readonly Color ExpJade = new Color(0.56f, 0.88f, 0.74f, 1.00f);
         private static readonly Color CoralDisabled = new Color(0.92f, 0.50f, 0.46f, 0.90f);
@@ -82,6 +83,10 @@ namespace RainbowEngine.Unity.UI
         private GameObject _root;
         private RectTransform _rootRect;
         private RectTransform _overlayLayer;
+        private RectTransform _enemyBodyHitLayer;
+        private RectTransform _enemyPlateLayer;
+        private RectTransform _enemyCursorLayer;
+        private RectTransform _popupLayer;
 
         // Atmospheric Ink Veils (Zero closed boxes!)
         private GameObject _veilsRoot;
@@ -252,12 +257,15 @@ namespace RainbowEngine.Unity.UI
         {
             public int Index;
             public RectTransform FootRect;
+            public CanvasGroup FootCanvasGroup;
             public Image MistBg;
             public RectTransform BodyHitRect;
             public RectTransform HeadCursorRect;
             public GameObject BossStar;
+            public bool IsBoss;
             public Text NameLabel;
             public Text HpLabel;
+            public Image HpTrackImage;
             public RectTransform HpTrackRect;
             public Image HpTrailFill;
             public Image HpFill;
@@ -270,6 +278,7 @@ namespace RainbowEngine.Unity.UI
             public int DisplayedHp;
             public float VisualHpRatio = 1f;
             public float TrailHpRatio = 1f;
+            public float PlateVisibility = 1f;
         }
 
         private sealed class HeroCard
@@ -1040,7 +1049,7 @@ namespace RainbowEngine.Unity.UI
             EnsureDamageDigitAtlas();
 
             var rootGo = new GameObject($"DmgPopup_{style}");
-            rootGo.transform.SetParent(_overlayLayer, false);
+            rootGo.transform.SetParent(_popupLayer != null ? _popupLayer : _overlayLayer, false);
             var rootRt = rootGo.AddComponent<RectTransform>();
             rootRt.sizeDelta = new Vector2(360f, 120f);
             var group = rootGo.AddComponent<CanvasGroup>();
@@ -1713,18 +1722,37 @@ namespace RainbowEngine.Unity.UI
                 }
             }
 
-            var aliveIndices = new List<int>(_enemyPlates.Count);
-            var boxes = new List<BattlePlateLayoutSolver.PlateBox>(_enemyPlates.Count);
+            int total = _enemyPlates.Count;
+            var camDist = new float[total];
+            var aliveIndices = new List<int>(total);
+            var boxes = new List<BattlePlateLayoutSolver.PlateBox>(total);
 
-            for (int i = 0; i < _enemyPlates.Count; i++)
+            for (int i = 0; i < total; i++)
             {
                 var ep = _enemyPlates[i];
                 if (i >= _stage.EnemyViews.Count) continue;
                 var view = _stage.EnemyViews[i];
                 bool alive = ep.DisplayedHp > 0 && view.gameObject.activeSelf;
-                ep.FootRect.gameObject.SetActive(alive);
-                if (ep.BodyHitRect != null) ep.BodyHitRect.gameObject.SetActive(alive);
-                ep.HeadCursorRect.gameObject.SetActive(alive && i == _selectedEnemyIdx && !_pickingAlly && !IsOutcomeVisible);
+                bool actingHidden = view.IsPerformingAction;
+
+                // Smooth fade + gentle drop animation when monster/boss starts an action,
+                // and crisp fade-in rise once it returns to its home stance!
+                float targetVis = (alive && !actingHidden) ? 1f : 0f;
+                float fadeSpeed = targetVis < ep.PlateVisibility ? 11.0f : 6.5f;
+                ep.PlateVisibility = Mathf.MoveTowards(ep.PlateVisibility, targetVis, dt * fadeSpeed);
+                float easedVis = ep.PlateVisibility * ep.PlateVisibility * (3f - 2f * ep.PlateVisibility);
+
+                bool showFootGo = alive && ep.PlateVisibility > 0.005f;
+                ep.FootRect.gameObject.SetActive(showFootGo);
+                if (ep.FootCanvasGroup != null)
+                {
+                    ep.FootCanvasGroup.alpha = easedVis;
+                    bool interact = alive && !actingHidden && ep.PlateVisibility > 0.85f;
+                    ep.FootCanvasGroup.interactable = interact;
+                    ep.FootCanvasGroup.blocksRaycasts = interact;
+                }
+                if (ep.BodyHitRect != null) ep.BodyHitRect.gameObject.SetActive(alive && !actingHidden);
+                ep.HeadCursorRect.gameObject.SetActive(alive && !actingHidden && i == _selectedEnemyIdx && !_pickingAlly && !IsOutcomeVisible);
                 if (!alive) continue;
 
                 if (ep.TrailHpRatio > ep.VisualHpRatio)
@@ -1733,48 +1761,92 @@ namespace RainbowEngine.Unity.UI
                     if (ep.HpTrailFill != null) ep.HpTrailFill.rectTransform.anchorMax = new Vector2(ep.TrailHpRatio, 1f);
                 }
 
-                bool hasFoot = WorldToCanvasPoint(cam, view.FootWorldPos + new Vector3(0f, -0.44f, 0f), out Vector2 footPt);
-                bool hasHead = WorldToCanvasPoint(cam, view.TopWorldPos + new Vector3(0f, 0.34f, 0f), out Vector2 headPt);
+                // True 3D depth distance from camera along camera forward axis (smaller = closer front-row!)
+                Vector3 groundedFootWorld = view.HomePosition + new Vector3(view.VisualFootOffsetX, 0f, 0f);
+                camDist[i] = Vector3.Dot(groundedFootWorld - cam.transform.position, cam.transform.forward);
 
-                if (ep.BodyHitRect != null && hasFoot && hasHead)
+                // Anchor directly to grounded foot centroid (matching floor rings & shadows, no -0.40u drop!)
+                bool hasFoot = WorldToCanvasPoint(cam, groundedFootWorld, out Vector2 footPt);
+                bool hasHead = WorldToCanvasPoint(cam, view.TopWorldPos + new Vector3(view.VisualFootOffsetX, 0.24f, 0f), out Vector2 headPt);
+                bool hasTopSprite = WorldToCanvasPoint(cam, view.TopWorldPos + new Vector3(view.VisualFootOffsetX, 0f, 0f), out Vector2 spriteTopPt);
+
+                if (hasFoot && hasTopSprite)
                 {
-                    float bodyH = Mathf.Clamp(Mathf.Abs(headPt.y - footPt.y) + 28f, 110f, 340f);
-                    float bodyW = Mathf.Clamp(bodyH * 0.78f, 96f, 240f);
-                    ep.BodyHitRect.anchoredPosition = new Vector2(footPt.x, (footPt.y + headPt.y) * 0.5f);
-                    ep.BodyHitRect.sizeDelta = new Vector2(bodyW, bodyH);
+                    float bodyH = Mathf.Clamp(Mathf.Abs(spriteTopPt.y - footPt.y), 68f, 280f);
+                    float spriteHalfW = Mathf.Max(0.32f, view.BillboardWidth * 0.42f);
+                    float bodyW;
+                    if (WorldToCanvasPoint(cam, groundedFootWorld + cam.transform.right * spriteHalfW, out Vector2 rightPt))
+                        bodyW = Mathf.Clamp(Mathf.Abs(rightPt.x - footPt.x) * 2f, 56f, 220f);
+                    else
+                        bodyW = Mathf.Clamp(bodyH * 0.68f, 56f, 200f);
+
+                    if (ep.BodyHitRect != null)
+                    {
+                        ep.BodyHitRect.anchoredPosition = new Vector2(footPt.x, (footPt.y + spriteTopPt.y) * 0.5f);
+                        ep.BodyHitRect.sizeDelta = new Vector2(Mathf.Max(bodyW, 96f), Mathf.Max(bodyH + 18f, 108f));
+                    }
                 }
 
-                if (hasFoot)
+                if (showFootGo && hasFoot)
                 {
                     float w = ep.FootRect.sizeDelta.x;
                     float h = ep.FootRect.sizeDelta.y;
+                    // Sit tightly 5px beneath the grounded foot shadow (top edge of HP bar = footPt.y - 5px)
+                    Vector2 platePos = new Vector2(footPt.x, footPt.y - (h * 0.5f + 5f));
                     if (avoidCmd)
                     {
-                        bool overlapsX = (footPt.x + w * 0.5f) > (cmdMinX - 10f) && (footPt.x - w * 0.5f) < (cmdMaxX + 10f);
+                        bool overlapsX = (platePos.x + w * 0.5f) > (cmdMinX - 10f) && (platePos.x - w * 0.5f) < (cmdMaxX + 10f);
                         float minYForCmd = cmdTopY + h * 0.5f;
-                        if (overlapsX && footPt.y < minYForCmd) footPt.y = minYForCmd;
+                        if (overlapsX && platePos.y < minYForCmd) platePos.y = minYForCmd;
                     }
                     aliveIndices.Add(i);
                     boxes.Add(new BattlePlateLayoutSolver.PlateBox
                     {
-                        X = footPt.x,
-                        Y = footPt.y,
+                        X = platePos.x,
+                        Y = platePos.y,
                         Width = w,
                         Height = h,
                         IsPriority = i == _selectedEnemyIdx,
                     });
                 }
 
-                if (i == _selectedEnemyIdx && !_pickingAlly && hasHead)
+                if (i == _selectedEnemyIdx && !_pickingAlly && !actingHidden && hasHead)
                     ep.HeadCursorRect.anchoredPosition = headPt + new Vector2(0f, bob);
             }
 
             if (boxes.Count > 0)
             {
                 var arr = boxes.ToArray();
-                BattlePlateLayoutSolver.ResolveOverlaps(arr, safeMinX, safeMaxX, safeMinY, safeMaxY, padding: 8f, iterations: 12);
+                // Authentic HD-2D standard: keep every enemy HP bar strictly centered directly under its
+                // foot centroid & selection ring (no awkward sideways push); only de-overlap plate-vs-plate if needed.
+                BattlePlateLayoutSolver.ResolveOverlaps(
+                    arr,
+                    safeMinX,
+                    safeMaxX,
+                    safeMinY,
+                    safeMaxY,
+                    padding: 8f,
+                    iterations: 12);
+
                 for (int k = 0; k < aliveIndices.Count; k++)
-                    _enemyPlates[aliveIndices[k]].FootRect.anchoredPosition = new Vector2(arr[k].X, arr[k].Y);
+                {
+                    var ep = _enemyPlates[aliveIndices[k]];
+                    float easedVis = ep.PlateVisibility * ep.PlateVisibility * (3f - 2f * ep.PlateVisibility);
+                    float slideOffsetY = (1f - easedVis) * -10f;
+                    ep.FootRect.anchoredPosition = new Vector2(arr[k].X, arr[k].Y + slideOffsetY);
+                }
+
+                // Depth-sorted layering inside _enemyPlateLayer:
+                // Back-row (larger camDist) drawn first -> Front-row (smaller camDist) above -> Selected target cleanly on top!
+                aliveIndices.Sort((a, b) =>
+                {
+                    bool aSel = a == _selectedEnemyIdx;
+                    bool bSel = b == _selectedEnemyIdx;
+                    if (aSel != bSel) return aSel ? 1 : -1;
+                    return camDist[b].CompareTo(camDist[a]);
+                });
+                for (int k = 0; k < aliveIndices.Count; k++)
+                    _enemyPlates[aliveIndices[k]].FootRect.SetSiblingIndex(k);
             }
         }
 
@@ -2161,14 +2233,18 @@ namespace RainbowEngine.Unity.UI
         private void BuildEnemyPlates()
         {
             if (_session == null || _overlayLayer == null) return;
+            Transform hitParent = _enemyBodyHitLayer != null ? _enemyBodyHitLayer : _overlayLayer;
+            Transform plateParent = _enemyPlateLayer != null ? _enemyPlateLayer : _overlayLayer;
+            Transform cursorParent = _enemyCursorLayer != null ? _enemyCursorLayer : _overlayLayer;
+
             for (int i = 0; i < _session.Enemies.Count; i++)
             {
                 int idx = i;
                 var e = _session.Enemies[i];
 
-                // Direct sprite click/hover hitbox
+                // Direct sprite click/hover hitbox (bottom-most overlay sub-layer)
                 var bodyHitGo = new GameObject($"EnemyBodyHit_{i}");
-                bodyHitGo.transform.SetParent(_overlayLayer, false);
+                bodyHitGo.transform.SetParent(hitParent, false);
                 var bodyRt = bodyHitGo.AddComponent<RectTransform>();
                 bodyRt.sizeDelta = new Vector2(120, 140);
                 var bodyImg = bodyHitGo.AddComponent<Image>();
@@ -2178,51 +2254,48 @@ namespace RainbowEngine.Unity.UI
                 bodyBtn.onClick.AddListener(() => OnEnemyClicked(idx));
                 AttachPointerHover(bodyHitGo, () => OnEnemyHoverChanged(idx, true), () => OnEnemyHoverChanged(idx, false));
 
-                // Borderless Floating Enemy Nameplate over subtle elliptical ink mist
+                // Classic Clean Grounded Enemy Foot Plate:
+                // Top row = sculpted recessed obsidian-gold HP bar hugging the feet shadow;
+                // Bottom row = crisp uncluttered name (+ compact Cinzel HP on selected).
                 var footGo = new GameObject($"EnemyFootPlate_{i}");
-                footGo.transform.SetParent(_overlayLayer, false);
+                footGo.transform.SetParent(plateParent, false);
                 var footRt = footGo.AddComponent<RectTransform>();
-                footRt.sizeDelta = new Vector2(154, 36);
+                footRt.sizeDelta = new Vector2(96, 32);
+                var footCg = footGo.AddComponent<CanvasGroup>();
+                footCg.alpha = 1f;
 
                 var mistBg = footGo.AddComponent<Image>();
                 mistBg.sprite = JRPGUiArt.BattleVeilLocalMist;
-                mistBg.color = Color.white;
+                mistBg.color = new Color(1f, 1f, 1f, 0.62f);
                 var btn = footGo.AddComponent<Button>();
                 btn.transition = Selectable.Transition.None;
                 btn.onClick.AddListener(() => OnEnemyClicked(idx));
                 AttachPointerHover(footGo, () => OnEnemyHoverChanged(idx, true), () => OnEnemyHoverChanged(idx, false));
 
-                var bossStar = new GameObject("BossStar");
-                bossStar.transform.SetParent(footGo.transform, false);
-                var bsImg = bossStar.AddComponent<Image>();
-                bsImg.sprite = JRPGUiArt.BattleCursorStar4;
-                bsImg.raycastTarget = false;
-                SetRect(bsImg.rectTransform, 0, 1, 0, 1, 8, 0, 16, 16, 0, -6);
-                bossStar.SetActive(e.IsBoss);
-
-                float nameLeft = e.IsBoss ? 28f : 10f;
-                var nameLbl = MakeText("NameLbl", footGo.transform, e.Name, JRPGUiArt.FontLabel, TextAnchor.MiddleLeft, e.IsBoss ? GoldFocus : IvoryMain, e.IsBoss, bestFit: true, minBestFit: 13);
-                AddOutline(nameLbl.gameObject);
-                SetRect(nameLbl.rectTransform, 0, 1, 1, 1, nameLeft, -8, 0, 26, 0, -2);
-
-                var hpLbl = MakeText("HpLbl", footGo.transform, $"{e.Hp} / {e.MaxHp}", JRPGUiArt.FontNumeral, TextAnchor.MiddleRight, IvoryMain, true, bestFit: true, minBestFit: 13, fontOverride: _cinzelFont);
-                AddOutline(hpLbl.gameObject);
-                SetRect(hpLbl.rectTransform, 1, 1, 1, 1, -10, 0, 118, 26, 0, -2);
-
+                // Top Row: Sculpted Recessed Obsidian + Champagne-Gold HP Track
                 var track = new GameObject("HpTrack").AddComponent<Image>();
                 track.transform.SetParent(footGo.transform, false);
-                track.color = new Color(1f, 1f, 1f, 0.18f);
+                track.sprite = JRPGUiArt.BattleHpTrackFrameIdle;
+                track.type = Image.Type.Sliced;
+                track.color = Color.white;
                 track.raycastTarget = false;
-                SetRect(track.rectTransform, 0, 0, 1, 0, 10, -10, 0, 5f, 6, 0);
+                SetRect(track.rectTransform, 0, 1, 1, 1, 4, -4, 0, 9f, 0, -2);
+
+                // Inner groove inset (2px inside outer shadow + 1px metallic rim) so fill never bleeds onto the gold rim
+                var fillHostGo = new GameObject("HpFillInset");
+                fillHostGo.transform.SetParent(track.transform, false);
+                var fillHostRt = fillHostGo.AddComponent<RectTransform>();
+                StretchFull(fillHostRt, 2, -2, 2, -2);
 
                 var hpTrail = new GameObject("HpTrail").AddComponent<Image>();
-                hpTrail.transform.SetParent(track.transform, false);
+                hpTrail.transform.SetParent(fillHostRt, false);
                 hpTrail.color = JRPGUiArt.CinemaHpTrail;
                 hpTrail.raycastTarget = false;
                 StretchFull(hpTrail.rectTransform, 0, 0, 0, 0);
 
                 var hpFill = new GameObject("HpFill").AddComponent<Image>();
-                hpFill.transform.SetParent(track.transform, false);
+                hpFill.transform.SetParent(fillHostRt, false);
+                hpFill.sprite = JRPGUiArt.BattleHpFillGradient;
                 hpFill.color = HpEnemyRed;
                 hpFill.raycastTarget = false;
                 StretchFull(hpFill.rectTransform, 0, 0, 0, 0);
@@ -2230,21 +2303,41 @@ namespace RainbowEngine.Unity.UI
                 var capL = new GameObject("CapL").AddComponent<Image>();
                 capL.transform.SetParent(track.transform, false);
                 capL.sprite = JRPGUiArt.BattleHairlineDiamond;
+                capL.color = GoldFocus;
                 capL.raycastTarget = false;
-                SetRect(capL.rectTransform, 0, 0.5f, 0, 0.5f, -3, 0, 7, 7, 0, 0);
+                SetRect(capL.rectTransform, 0, 0.5f, 0, 0.5f, -2.5f, 0, 5.5f, 5.5f, 0, 0);
 
                 var capR = new GameObject("CapR").AddComponent<Image>();
                 capR.transform.SetParent(track.transform, false);
                 capR.sprite = JRPGUiArt.BattleHairlineDiamond;
+                capR.color = GoldFocus;
                 capR.raycastTarget = false;
-                SetRect(capR.rectTransform, 1, 0.5f, 1, 0.5f, 3, 0, 7, 7, 0, 0);
+                SetRect(capR.rectTransform, 1, 0.5f, 1, 0.5f, 2.5f, 0, 5.5f, 5.5f, 0, 0);
 
-                // Etched Diamond Buff Row above enemy plate
+                // Bottom Row: Crisp Name (+ Boss 4-point star + Cinzel HP on selected)
+                var bossStar = new GameObject("BossStar");
+                bossStar.transform.SetParent(footGo.transform, false);
+                var bsImg = bossStar.AddComponent<Image>();
+                bsImg.sprite = JRPGUiArt.BattleCursorStar4;
+                bsImg.raycastTarget = false;
+                SetRect(bsImg.rectTransform, 0, 0, 0, 0, 5, 0, 14, 14, 4, 0);
+                bossStar.SetActive(e.IsBoss);
+
+                float nameLeft = e.IsBoss ? 22f : 5f;
+                var nameLbl = MakeText("NameLbl", footGo.transform, e.Name, 15, TextAnchor.MiddleCenter, e.IsBoss ? GoldSub : IvoryMain, e.IsBoss, bestFit: true, minBestFit: 13);
+                AddOutline(nameLbl.gameObject);
+                SetRect(nameLbl.rectTransform, 0, 0, 1, 0, nameLeft, -5, 0, 21, 1, 0);
+
+                var hpLbl = MakeText("HpLbl", footGo.transform, $"{e.Hp}/{e.MaxHp}", 13, TextAnchor.MiddleRight, IvoryMain, true, bestFit: true, minBestFit: 11, fontOverride: _cinzelFont);
+                AddOutline(hpLbl.gameObject);
+                SetRect(hpLbl.rectTransform, 1, 0, 1, 0, -5, 0, 56, 21, 1, 0);
+
+                // Etched Diamond Buff Row tucked cleanly BELOW name row so buffs never overlap monster legs
                 var buffRow = new GameObject("EnemyBuffRow");
                 buffRow.transform.SetParent(footGo.transform, false);
-                SetRect(buffRow.AddComponent<RectTransform>(), 0.5f, 1, 0.5f, 1, 0, 0, 140, 20, 0, 22);
+                SetRect(buffRow.AddComponent<RectTransform>(), 0.5f, 0, 0.5f, 0, 0, 0, 120, 18, -18, 0);
                 var brL = buffRow.AddComponent<HorizontalLayoutGroup>();
-                brL.spacing = 8;
+                brL.spacing = 6;
                 brL.childAlignment = TextAnchor.MiddleCenter;
                 brL.childControlWidth = false;
                 brL.childControlHeight = false;
@@ -2253,11 +2346,11 @@ namespace RainbowEngine.Unity.UI
                 var defB = CreateEtchedBuffSlot(buffRow.transform, JRPGUiArt.BattleBuffDiamondDef, "防");
                 var spdB = CreateEtchedBuffSlot(buffRow.transform, JRPGUiArt.BattleBuffDiamondSpd, "速");
 
-                // Overhead Whisper-Fine Astrolabe Target Needle
+                // Overhead Whisper-Fine Astrolabe Target Needle (dedicated cursor sub-layer above all plates)
                 var headGo = new GameObject($"EnemyHeadCursor_{i}");
-                headGo.transform.SetParent(_overlayLayer, false);
+                headGo.transform.SetParent(cursorParent, false);
                 var headRt = headGo.AddComponent<RectTransform>();
-                headRt.sizeDelta = new Vector2(28, 48);
+                headRt.sizeDelta = new Vector2(26, 44);
                 var curImg = headGo.AddComponent<Image>();
                 curImg.sprite = JRPGUiArt.BattleAstrolabeNeedle;
                 curImg.preserveAspect = true;
@@ -2268,12 +2361,15 @@ namespace RainbowEngine.Unity.UI
                 {
                     Index = i,
                     FootRect = footRt,
+                    FootCanvasGroup = footCg,
                     MistBg = mistBg,
                     BodyHitRect = bodyRt,
                     HeadCursorRect = headRt,
                     BossStar = bossStar,
+                    IsBoss = e.IsBoss,
                     NameLabel = nameLbl,
                     HpLabel = hpLbl,
+                    HpTrackImage = track,
                     HpTrackRect = track.rectTransform,
                     HpTrailFill = hpTrail,
                     HpFill = hpFill,
@@ -3043,8 +3139,9 @@ namespace RainbowEngine.Unity.UI
             if (snapTrail || hpRatio > ep.TrailHpRatio) ep.TrailHpRatio = hpRatio;
 
             ep.HpFill.rectTransform.anchorMax = new Vector2(hpRatio, 1f);
+            ep.HpFill.color = hpRatio < 0.30f ? HpEnemyLowRed : HpEnemyRed;
             ep.HpTrailFill.rectTransform.anchorMax = new Vector2(ep.TrailHpRatio, 1f);
-            ep.HpLabel.text = $"{ep.DisplayedHp} / {e.MaxHp}";
+            ep.HpLabel.text = $"{ep.DisplayedHp}/{e.MaxHp}";
 
             bool anyBuff = e.IsActive && (e.AtkBuffTurns > 0 || e.DefBuffTurns > 0 || e.SpdBuffTurns > 0);
             if (ep.BuffRow != null) ep.BuffRow.SetActive(anyBuff);
@@ -3202,27 +3299,43 @@ namespace RainbowEngine.Unity.UI
                 bool sel = i == _selectedEnemyIdx;
                 if (ep.CapLeft != null) ep.CapLeft.SetActive(sel);
                 if (ep.CapRight != null) ep.CapRight.SetActive(sel);
-                if (ep.MistBg != null) ep.MistBg.color = sel ? Color.white : new Color(1f, 1f, 1f, 0.72f);
+                if (ep.MistBg != null) ep.MistBg.color = sel ? new Color(1f, 1f, 1f, 0.86f) : new Color(1f, 1f, 1f, 0.62f);
+                if (ep.HpTrackImage != null)
+                {
+                    ep.HpTrackImage.sprite = sel ? JRPGUiArt.BattleHpTrackFrameSelected : JRPGUiArt.BattleHpTrackFrameIdle;
+                    ep.HpTrackImage.type = Image.Type.Sliced;
+                    ep.HpTrackImage.color = Color.white;
+                }
 
                 if (sel)
                 {
-                    ep.FootRect.sizeDelta = new Vector2(248, 44);
+                    // Restrained classic width (142px, never bloated 248px!) so plates never span two enemies
+                    ep.FootRect.sizeDelta = new Vector2(142, 35);
                     ep.HpLabel.gameObject.SetActive(true);
-                    ep.NameLabel.fontSize = 19;
+                    ep.HpLabel.fontSize = 13;
+                    ep.NameLabel.fontSize = 17;
+                    ep.NameLabel.fontStyle = FontStyle.Bold;
+                    ep.NameLabel.color = GoldFocus;
                     ep.NameLabel.alignment = TextAnchor.MiddleLeft;
-                    float left = ep.BossStar != null && ep.BossStar.activeSelf ? 28f : 10f;
-                    SetRect(ep.NameLabel.rectTransform, 0, 1, 1, 1, left, -122, 0, 26, 0, -2);
-                    SetRect(ep.HpTrackRect, 0, 0, 1, 0, 10, -10, 0, 5f, 6, 0);
+                    float left = ep.BossStar != null && ep.BossStar.activeSelf ? 22f : 5f;
+                    SetRect(ep.HpTrackRect, 0, 1, 1, 1, 5, -5, 0, 10f, 0, -2);
+                    SetRect(ep.NameLabel.rectTransform, 0, 0, 1, 0, left, -60, 0, 21, 1, 0);
+                    SetRect(ep.HpLabel.rectTransform, 1, 0, 1, 0, -5, 0, 56, 21, 1, 0);
+                    if (ep.BossStar != null)
+                        SetRect(ep.BossStar.GetComponent<RectTransform>(), 0, 0, 0, 0, 5, 0, 14, 14, 4, 0);
                 }
                 else
                 {
-                    bool compactSwarm = count >= 4;
-                    ep.FootRect.sizeDelta = compactSwarm ? new Vector2(136, 32) : new Vector2(154, 36);
+                    ep.FootRect.sizeDelta = new Vector2(96, 32);
                     ep.HpLabel.gameObject.SetActive(false);
-                    ep.NameLabel.fontSize = compactSwarm ? 14 : 16;
+                    ep.NameLabel.fontSize = 15;
+                    ep.NameLabel.fontStyle = ep.IsBoss ? FontStyle.Bold : FontStyle.Normal;
+                    ep.NameLabel.color = ep.IsBoss ? GoldSub : IvoryMain;
                     ep.NameLabel.alignment = TextAnchor.MiddleCenter;
-                    SetRect(ep.NameLabel.rectTransform, 0, 1, 1, 1, 6, -6, 0, 22, 0, -2);
-                    SetRect(ep.HpTrackRect, 0, 0, 1, 0, 8, -8, 0, 3.5f, 5, 0);
+                    SetRect(ep.HpTrackRect, 0, 1, 1, 1, 4, -4, 0, 9f, 0, -2);
+                    SetRect(ep.NameLabel.rectTransform, 0, 0, 1, 0, 2, -2, 0, 20, 1, 0);
+                    if (ep.BossStar != null)
+                        SetRect(ep.BossStar.GetComponent<RectTransform>(), 0, 0, 0, 0, 3, 0, 12, 12, 5, 0);
                 }
             }
             UpdateTurnOrderTargetHighlight();
@@ -3436,10 +3549,31 @@ namespace RainbowEngine.Unity.UI
             SetRect(_veilBLRect, 0, 0, 0, 0, 0, 0, 740, 540, 0, 0);
 
             // 1. World-Tracked Overlay Layer (full-canvas for 1:1 screen-space projection)
+            // Strict sub-layer stack (bottom -> top): BodyHit -> EnemyPlates (3D depth-sorted) -> HeadCursors -> DamagePopups
             var ovGo = new GameObject("WorldOverlayLayer");
             ovGo.transform.SetParent(cGo.transform, false);
             _overlayLayer = ovGo.AddComponent<RectTransform>();
             StretchFull(_overlayLayer, 0, 0, 0, 0);
+
+            var hitLayerGo = new GameObject("EnemyBodyHitLayer");
+            hitLayerGo.transform.SetParent(_overlayLayer, false);
+            _enemyBodyHitLayer = hitLayerGo.AddComponent<RectTransform>();
+            StretchFull(_enemyBodyHitLayer, 0, 0, 0, 0);
+
+            var plateLayerGo = new GameObject("EnemyPlateLayer");
+            plateLayerGo.transform.SetParent(_overlayLayer, false);
+            _enemyPlateLayer = plateLayerGo.AddComponent<RectTransform>();
+            StretchFull(_enemyPlateLayer, 0, 0, 0, 0);
+
+            var cursorLayerGo = new GameObject("EnemyCursorLayer");
+            cursorLayerGo.transform.SetParent(_overlayLayer, false);
+            _enemyCursorLayer = cursorLayerGo.AddComponent<RectTransform>();
+            StretchFull(_enemyCursorLayer, 0, 0, 0, 0);
+
+            var popupLayerGo = new GameObject("BattlePopupLayer");
+            popupLayerGo.transform.SetParent(_overlayLayer, false);
+            _popupLayer = popupLayerGo.AddComponent<RectTransform>();
+            StretchFull(_popupLayer, 0, 0, 0, 0);
 
             // 2. SafeArea-Fitted HUD Root
             _root = new GameObject("BattleHudRoot");

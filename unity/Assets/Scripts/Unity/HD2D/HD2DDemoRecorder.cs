@@ -459,5 +459,125 @@ namespace RainbowEngine.Unity.HD2D
             File.WriteAllText(doneFile, $"OK: Baked {allKeys.Length} Effekseer Set C Studio flipbooks into {outDir}.");
             Destroy(gameObject);
         }
+
+        /// <summary>
+        /// Deterministic fixed-fps in-engine BattleSandbox video frame recorder (zero desktop capture, zero dropped frames).
+        /// Drives authentic BattleSandbox turns via HD2DBattleSandboxService.Act and logs exact frame markers to DONE.txt.
+        /// </summary>
+        public static void RecordBattleSandboxClip(string absoluteOutDir, int fps = 24, int maxFrames = 360, string targetOrderCsv = "")
+        {
+            var go = new GameObject("HD2D_BattleSandboxRecorder");
+            var rec = go.AddComponent<HD2DDemoRecorder>();
+            rec.StartCoroutine(rec.RecordBattleSandboxRoutine(absoluteOutDir, fps, maxFrames, targetOrderCsv));
+        }
+
+        private void OnDestroy()
+        {
+            if (Time.captureFramerate != 0) Time.captureFramerate = 0;
+        }
+
+        private IEnumerator RecordBattleSandboxRoutine(string outDir, int fps, int maxFrames, string targetOrderCsv)
+        {
+            Directory.CreateDirectory(outDir);
+            string doneFile = Path.Combine(outDir, "DONE.txt");
+            if (File.Exists(doneFile)) File.Delete(doneFile);
+
+            var targetQueue = new List<int>();
+            if (!string.IsNullOrWhiteSpace(targetOrderCsv))
+            {
+                foreach (var tok in targetOrderCsv.Split(','))
+                {
+                    if (int.TryParse(tok.Trim(), out int idx) && idx >= 0) targetQueue.Add(idx);
+                }
+            }
+
+            int clampedFps = Mathf.Clamp(fps, 12, 60);
+            int clampedMax = Mathf.Clamp(maxFrames, 48, 900);
+            var sb = new StringBuilder();
+            Time.captureFramerate = clampedFps;
+
+            int waitIdleFrames = 0;
+            int turnIdx = 0;
+            int captured = 0;
+            string lastBanner = "";
+
+            try
+            {
+                for (int f = 0; f < clampedMax; f++)
+                {
+                    var presenter = FindAnyObjectByType<HD2DBattlePresenter>();
+                    var stage = FindAnyObjectByType<HD2DBattleStage>();
+                    var hud = FindAnyObjectByType<HD2DBattleHud>();
+
+                    if (hud != null)
+                    {
+                        var bannerObj = hud.transform.Find("BattleHudSafeRoot/ActionCalloutBanner/Label")
+                            ?? hud.transform.Find("BattleSafeRoot/ActionCalloutBanner/Label");
+                        var bannerTxt = bannerObj != null ? bannerObj.GetComponent<Text>() : null;
+                        string curBanner = (bannerTxt != null && bannerTxt.gameObject.activeInHierarchy) ? bannerTxt.text : "";
+                        if (!string.IsNullOrEmpty(curBanner) && curBanner != lastBanner)
+                        {
+                            lastBanner = curBanner;
+                            sb.AppendLine($"frame={f:D4} banner={curBanner}");
+                        }
+                    }
+
+                    if (presenter != null && presenter.IsOutcomeShown)
+                    {
+                        // Capture a short victory settle beat, then stop cleanly
+                        yield return CaptureScreenPng(Path.Combine(outDir, $"f_{f:D4}.png"));
+                        captured++;
+                        if (waitIdleFrames++ >= clampedFps) break;
+                        continue;
+                    }
+
+                    if (presenter != null && presenter.IsWaitingForPlayerInput)
+                    {
+                        waitIdleFrames++;
+                        if (waitIdleFrames >= 5)
+                        {
+                            waitIdleFrames = 0;
+                            int targetIdx = 0;
+                            if (turnIdx < targetQueue.Count)
+                            {
+                                targetIdx = targetQueue[turnIdx];
+                            }
+                            if (stage != null && stage.EnemyViews != null && stage.EnemyViews.Count > 0)
+                            {
+                                if (targetIdx < 0 || targetIdx >= stage.EnemyViews.Count || !stage.EnemyViews[targetIdx].gameObject.activeSelf)
+                                {
+                                    for (int ei = 0; ei < stage.EnemyViews.Count; ei++)
+                                    {
+                                        if (stage.EnemyViews[ei] != null && stage.EnemyViews[ei].gameObject.activeSelf)
+                                        {
+                                            targetIdx = ei;
+                                            break;
+                                        }
+                                    }
+                                }
+                            }
+                            HD2DBattleSandboxService.Act("attack", -1, targetIdx);
+                            sb.AppendLine($"frame={f:D4} hero_attack target={targetIdx}");
+                            turnIdx++;
+                        }
+                    }
+                    else
+                    {
+                        waitIdleFrames = 0;
+                    }
+
+                    yield return CaptureScreenPng(Path.Combine(outDir, $"f_{f:D4}.png"));
+                    captured++;
+                }
+            }
+            finally
+            {
+                Time.captureFramerate = 0;
+            }
+
+            sb.Insert(0, $"OK: Captured {captured} frames at {clampedFps}fps (heroTurns={turnIdx})\n");
+            File.WriteAllText(doneFile, sb.ToString(), Encoding.UTF8);
+            Destroy(gameObject);
+        }
     }
 }

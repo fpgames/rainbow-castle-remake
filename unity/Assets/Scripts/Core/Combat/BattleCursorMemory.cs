@@ -165,6 +165,90 @@ namespace RainbowEngine.Core.Combat
             public bool IsPriority;
         }
 
+        public struct ObstacleBox
+        {
+            public float X;
+            public float Y;
+            public float Width;
+            public float Height;
+        }
+
+        /// <summary>
+        /// Solves enemy foot-plate placement so back-row plates step cleanly clear of closer
+        /// front-row monster silhouettes first, then separates any neighboring plates inside safe bounds.
+        /// </summary>
+        public static void ResolveOverlapsWithObstacles(
+            PlateBox[] boxes,
+            ObstacleBox[][] perPlateObstacles,
+            float minX,
+            float maxX,
+            float minY,
+            float maxY,
+            float padding = 8f,
+            float obstaclePadding = 6f,
+            float maxHorizontalDrift = 72f,
+            int iterations = 14)
+        {
+            if (boxes == null || boxes.Length == 0) return;
+
+            var homeX = new float[boxes.Length];
+            for (int i = 0; i < boxes.Length; i++)
+            {
+                ClampBox(ref boxes[i], minX, maxX, minY, maxY);
+                homeX[i] = boxes[i].X;
+            }
+
+            if (perPlateObstacles != null)
+            {
+                for (int pass = 0; pass < 3; pass++)
+                {
+                    bool movedAny = false;
+                    for (int i = 0; i < boxes.Length; i++)
+                    {
+                        if (i >= perPlateObstacles.Length) continue;
+                        var obstacles = perPlateObstacles[i];
+                        if (obstacles == null || obstacles.Length == 0) continue;
+
+                        for (int o = 0; o < obstacles.Length; o++)
+                        {
+                            var obs = obstacles[o];
+                            float reqX = (boxes[i].Width + obs.Width) * 0.5f + obstaclePadding;
+                            float reqY = (boxes[i].Height + obs.Height) * 0.5f + obstaclePadding;
+                            float dx = boxes[i].X - obs.X;
+                            float dy = boxes[i].Y - obs.Y;
+                            float overlapX = reqX - Math.Abs(dx);
+                            float overlapY = reqY - Math.Abs(dy);
+                            if (overlapX <= 0f || overlapY <= 0f) continue;
+
+                            float halfW = boxes[i].Width * 0.5f;
+                            float leftTarget = obs.X - reqX;
+                            float rightTarget = obs.X + reqX;
+
+                            bool leftInBounds = leftTarget >= minX + halfW && leftTarget <= maxX - halfW;
+                            bool rightInBounds = rightTarget >= minX + halfW && rightTarget <= maxX - halfW;
+                            float leftCost = Math.Abs(leftTarget - homeX[i]) + (leftInBounds ? 0f : 500f);
+                            float rightCost = Math.Abs(rightTarget - homeX[i]) + (rightInBounds ? 0f : 500f);
+
+                            float chosenX = leftCost <= rightCost ? leftTarget : rightTarget;
+                            float drift = chosenX - homeX[i];
+                            if (drift > maxHorizontalDrift) chosenX = homeX[i] + maxHorizontalDrift;
+                            else if (drift < -maxHorizontalDrift) chosenX = homeX[i] - maxHorizontalDrift;
+
+                            if (Math.Abs(chosenX - boxes[i].X) > 0.25f)
+                            {
+                                boxes[i].X = chosenX;
+                                ClampBox(ref boxes[i], minX, maxX, minY, maxY);
+                                movedAny = true;
+                            }
+                        }
+                    }
+                    if (!movedAny) break;
+                }
+            }
+
+            ResolveOverlaps(boxes, minX, maxX, minY, maxY, padding, iterations);
+        }
+
         public static void ResolveOverlaps(
             PlateBox[] boxes,
             float minX,

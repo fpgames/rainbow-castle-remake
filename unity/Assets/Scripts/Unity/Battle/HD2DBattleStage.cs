@@ -12,9 +12,21 @@ using UnityEngine.Rendering.Universal;
 namespace RainbowEngine.Unity.Battle
 {
     /// <summary>
+    /// Issue #49: 4 ecological combat attack archetypes differentiating all wild monsters & bosses
+    /// without altering original damage formulas or AI turn order.
+    /// </summary>
+    public enum EnemyAttackArchetype
+    {
+        BeastPounce = 0,
+        Aerial = 1,
+        CasterRanged = 2,
+        HeavySlam = 3,
+    }
+
+    /// <summary>
     /// Individual 3D shadow-casting combatant billboard on the HD-2D Battle Stage.
     /// Uses authentic RC1 hero & monster pixel art with soft contact shadow, breathing idle,
-    /// melee dash-lunge, spell cast pose, HDR white hit-flash + knockback shake, and defeat transition.
+    /// ecological attack choreography, HDR white hit-flash + knockback shake, and pixel-locked defeat dissolve.
     /// </summary>
     public sealed class HD2DBattleActorView : MonoBehaviour
     {
@@ -23,12 +35,19 @@ namespace RainbowEngine.Unity.Battle
         public Vector3 HomePosition;
         public float BillboardHeight = 1.10f;
         public float BillboardWidth = 0.73f;
+        public EnemyAttackArchetype AttackArchetype { get; private set; } = EnemyAttackArchetype.BeastPounce;
+        public bool IsArrowAttacker { get; private set; }
+        public bool IsBossOrElite { get; private set; }
+        public bool IsPerformingAction { get; private set; }
+        public void SetPerformingAction(bool performing) => IsPerformingAction = performing;
 
         private MeshRenderer _renderer;
         private Material _instanceMat;
         private HD2DBillboardSprite _heroSprite;
         private Transform _contactShadow;
+        private Material _contactShadowMat;
         private Vector3 _contactShadowBaseScale = Vector3.one;
+        private readonly Color _contactShadowBaseColor = new Color(0.05f, 0.04f, 0.09f, 0.92f);
         private Transform _castShadow;
         private Material _castShadowMat;
         private Vector3 _castShadowOffset = Vector3.zero;
@@ -36,6 +55,8 @@ namespace RainbowEngine.Unity.Battle
         private Color _castShadowBaseColor = new Color(0.06f, 0.08f, 0.16f, 0.56f);
         private float _castShadowAngleDeg;
         private Color _baseColor = Color.white;
+        private Color _bodyDominantColor = new Color(0.84f, 0.72f, 0.56f, 1f);
+        private float _dissolvePixelGrid = 44f;
         private float _idlePhase;
         private bool _isAlive = true;
         private bool _isActing;
@@ -46,12 +67,15 @@ namespace RainbowEngine.Unity.Battle
         private bool _lastKoVisualApplied;
         private readonly List<GameObject> _activeGhosts = new List<GameObject>();
 
-        private static readonly int ImpactFlashColorId = Shader.PropertyToID("_ImpactFlashColor");
-        private static readonly int ImpactFlashAmtId   = Shader.PropertyToID("_ImpactFlashAmt");
-        private static readonly int ActionRimColorId   = Shader.PropertyToID("_ActionRimColor");
-        private static readonly int ActionRimAmtId     = Shader.PropertyToID("_ActionRimAmt");
-        private static readonly int ImpactShearId      = Shader.PropertyToID("_ImpactShear");
-        private static readonly int DesaturateAmtId    = Shader.PropertyToID("_DesaturateAmt");
+        private static readonly int ImpactFlashColorId  = Shader.PropertyToID("_ImpactFlashColor");
+        private static readonly int ImpactFlashAmtId    = Shader.PropertyToID("_ImpactFlashAmt");
+        private static readonly int ActionRimColorId    = Shader.PropertyToID("_ActionRimColor");
+        private static readonly int ActionRimAmtId      = Shader.PropertyToID("_ActionRimAmt");
+        private static readonly int ImpactShearId       = Shader.PropertyToID("_ImpactShear");
+        private static readonly int DesaturateAmtId     = Shader.PropertyToID("_DesaturateAmt");
+        private static readonly int DissolveAmtId       = Shader.PropertyToID("_DissolveAmt");
+        private static readonly int DissolveEdgeColorId = Shader.PropertyToID("_DissolveEdgeColor");
+        private static readonly int DissolvePixelGridId = Shader.PropertyToID("_DissolvePixelGrid");
 
         public bool IsUsingDedicatedKoSprite => IsPlayer && !_isAlive && _heroSprite != null && _heroSprite.HasLoadedBattleKoTexture;
 
@@ -122,6 +146,48 @@ namespace RainbowEngine.Unity.Battle
         {
             _enemyDef = def;
             _isFlying = IsFlyingEnemyName(def != null ? def.Name : null);
+            AttackArchetype = ResolveEnemyArchetype(def);
+            IsArrowAttacker = IsArrowArchetype(def);
+            if (def != null && def.IsBoss) IsBossOrElite = true;
+        }
+
+        public static EnemyAttackArchetype ResolveEnemyArchetype(ActorDef def)
+        {
+            if (def == null || string.IsNullOrEmpty(def.Name)) return EnemyAttackArchetype.BeastPounce;
+            string n = def.Name;
+
+            // 1. Caster / Ranged (archers, witches, mages, priests, elemental spirits — stay at range & fire bolt/arrow!)
+            if (n.Contains("弓") || n.Contains("女巫") || n.Contains("巫师") || n.Contains("法师") ||
+                n.Contains("法王") || n.Contains("祭司") || n.Contains("巴拉姆") || n.Contains("迪奥斯") ||
+                n.Contains("地灵") || n == "精灵" || n == "财")
+            {
+                return EnemyAttackArchetype.CasterRanged;
+            }
+
+            // 2. Aerial / Hover Swoopers (wasps, moths, bats, birds, ghosts, flame spirits, wing demons)
+            if (n.Contains("蜂") || n.Contains("蛾") || n.Contains("蝠") || n.Contains("鸟") ||
+                n.Contains("幽灵") || n.Contains("炎灵") || n.Contains("风月魔") || n.Contains("恶魔使者") ||
+                n.Contains("守护神"))
+            {
+                return EnemyAttackArchetype.Aerial;
+            }
+
+            // 3. Heavy / Juggernaut Slammers (treants, guardians, towering generals, dark knights/lords, boars, berserkers)
+            if (n.Contains("树精") || n.Contains("守护者") || n.Contains("扎鲁") || n.Contains("将军") ||
+                n.Contains("卫兵队长") || n.Contains("黑暗骑士") || n.Contains("精灵王") || n.Contains("索蒙") ||
+                n.Contains("魔神") || n.Contains("野猪") || n.Contains("狂暴") || n.Contains("复古兽") ||
+                n == "猛")
+            {
+                return EnemyAttackArchetype.HeavySlam;
+            }
+
+            // 4. Default nimble grounded hunters & beasts (worms, wolves, spiders, snakes, scorpions, toads, soldiers)
+            return EnemyAttackArchetype.BeastPounce;
+        }
+
+        public static bool IsArrowArchetype(ActorDef def)
+        {
+            return def != null && !string.IsNullOrEmpty(def.Name) && def.Name.Contains("弓");
         }
 
         private static bool IsFlyingEnemyName(string name)
@@ -183,6 +249,7 @@ namespace RainbowEngine.Unity.Battle
             IsPlayer = false;
             Index = index;
             HomePosition = homePos;
+            IsBossOrElite = isBossOrElite;
             _idlePhase = index * 1.6f + 0.4f;
             transform.position = homePos;
 
@@ -192,11 +259,13 @@ namespace RainbowEngine.Unity.Battle
             {
                 fighterTex.filterMode = FilterMode.Point;
                 aspect = (float)fighterTex.width / fighterTex.height;
+                float artH = fighterTex.height / Mathf.Max(1f, pixelScale);
+                _dissolvePixelGrid = Mathf.Clamp(artH, 28f, 64f);
+                _bodyDominantColor = SampleDominantBodyColor(fighterTex, isBossOrElite);
                 if (customWorldHeight <= 0.1f)
                 {
                     // Size tiers are defined in ORIGINAL art pixels: HD remasters (pixelScale > 1)
                     // are measured back in original pixels so they keep exactly the same world size.
-                    float artH = fighterTex.height / Mathf.Max(1f, pixelScale);
                     // Octopath Traveler II 16:9 natural pixel-proportion hierarchy:
                     // - Small mobs (<34px: worms/bats/bees): 0.72-0.92m
                     // - Medium humanoid/beast mobs (34..48px: archers/witches/guards): 1.02-1.34m (never giant 1.82m!)
@@ -281,7 +350,7 @@ namespace RainbowEngine.Unity.Battle
             var shader = Shader.Find("Universal Render Pipeline/Unlit") ?? Shader.Find("Sprites/Default");
             var mat = new Material(shader);
             mat.SetTexture("_BaseMap", JRPGUiArt.ContactShadowTexture);
-            mat.SetColor("_BaseColor", new Color(0.05f, 0.04f, 0.09f, 0.92f));
+            mat.SetColor("_BaseColor", _contactShadowBaseColor);
             mat.SetFloat("_Surface", 1f);
             mat.SetFloat("_SrcBlend", (float)BlendMode.SrcAlpha);
             mat.SetFloat("_DstBlend", (float)BlendMode.OneMinusSrcAlpha);
@@ -290,6 +359,33 @@ namespace RainbowEngine.Unity.Battle
             mat.renderQueue = (int)RenderQueue.Transparent - 5;
             mr.sharedMaterial = mat;
             mr.shadowCastingMode = ShadowCastingMode.Off;
+            _contactShadowMat = mat;
+        }
+
+        private static Color SampleDominantBodyColor(Texture2D tex, bool isBoss)
+        {
+            Color fallback = isBoss ? new Color(0.76f, 0.42f, 0.88f, 1f) : new Color(0.86f, 0.74f, 0.52f, 1f);
+            if (tex == null || !tex.isReadable || tex.width < 4 || tex.height < 4) return fallback;
+            float rSum = 0f, gSum = 0f, bSum = 0f;
+            int count = 0;
+            int stepX = Mathf.Max(1, tex.width / 10);
+            int stepY = Mathf.Max(1, tex.height / 10);
+            for (int y = tex.height / 5; y < tex.height * 4 / 5; y += stepY)
+            {
+                for (int x = tex.width / 5; x < tex.width * 4 / 5; x += stepX)
+                {
+                    Color c = tex.GetPixel(x, y);
+                    if (c.a > 0.65f && (c.r + c.g + c.b) > 0.25f)
+                    {
+                        rSum += c.r;
+                        gSum += c.g;
+                        bSum += c.b;
+                        count++;
+                    }
+                }
+            }
+            if (count <= 0) return fallback;
+            return new Color(rSum / count, gSum / count, bSum / count, 1f);
         }
 
         /// <summary>
@@ -402,7 +498,11 @@ namespace RainbowEngine.Unity.Battle
             if (_instanceMat.HasProperty(ImpactFlashAmtId)) _instanceMat.SetFloat(ImpactFlashAmtId, 0f);
             if (_instanceMat.HasProperty(ActionRimAmtId)) _instanceMat.SetFloat(ActionRimAmtId, 0f);
             if (_instanceMat.HasProperty(ImpactShearId)) _instanceMat.SetFloat(ImpactShearId, 0f);
+            if (_instanceMat.HasProperty(DissolveAmtId)) _instanceMat.SetFloat(DissolveAmtId, 0f);
             _instanceMat.SetColor("_BaseColor", _baseColor);
+            if (_contactShadowMat != null) _contactShadowMat.SetColor("_BaseColor", _contactShadowBaseColor);
+            if (_castShadowMat != null) _castShadowMat.SetColor("_BaseColor", _castShadowBaseColor);
+            transform.localScale = Vector3.one;
             if (_heroSprite != null) _heroSprite.BillboardRollDegrees = 0f;
             else if (_isAlive) transform.rotation = Quaternion.Euler(14f, 0f, 0f);
         }
@@ -509,11 +609,11 @@ namespace RainbowEngine.Unity.Battle
             if (_instanceMat != null)
             {
                 _baseColor = hasDedicatedKo
-                    ? new Color(0.92f, 0.92f, 0.96f, 1f)
-                    : new Color(0.42f, 0.44f, 0.52f, 1f);
+                    ? new Color(0.76f, 0.76f, 0.76f, 1f)
+                    : new Color(0.56f, 0.56f, 0.56f, 1f);
                 _instanceMat.SetColor("_BaseColor", _baseColor);
                 if (_instanceMat.HasProperty(DesaturateAmtId))
-                    _instanceMat.SetFloat(DesaturateAmtId, hasDedicatedKo ? 0.26f : 0f);
+                    _instanceMat.SetFloat(DesaturateAmtId, 1.0f);
                 if (_heroSprite != null) _heroSprite.SetActiveTurnAura(false);
                 if (_instanceMat.HasProperty(ImpactFlashAmtId)) _instanceMat.SetFloat(ImpactFlashAmtId, 0f);
                 if (_instanceMat.HasProperty(ActionRimAmtId)) _instanceMat.SetFloat(ActionRimAmtId, 0f);
@@ -654,6 +754,7 @@ namespace RainbowEngine.Unity.Battle
             if (!alive)
             {
                 _isActing = false;
+                IsPerformingAction = false;
                 if (_castShadow != null) _castShadow.gameObject.SetActive(false);
                 if (!IsPlayer)
                 {
@@ -676,6 +777,7 @@ namespace RainbowEngine.Unity.Battle
             else
             {
                 _isActing = false;
+                IsPerformingAction = false;
                 gameObject.SetActive(true);
                 _baseColor = new Color(1.06f, 1.05f, 1.02f, 1f);
                 if (_heroSprite != null)
@@ -708,6 +810,7 @@ namespace RainbowEngine.Unity.Battle
         public IEnumerator DashToStrikePos(Vector3 targetPos, bool isJumpSlam, float speedScale, Color? accentColor)
         {
             _isActing = true;
+            IsPerformingAction = true;
             float fwdX = IsPlayer ? -1f : 1f;
             Color rimCol = accentColor ?? new Color(1.0f, 0.90f, 0.54f, 1f);
             Vector3 startPos = transform.position;
@@ -759,6 +862,224 @@ namespace RainbowEngine.Unity.Battle
             SyncContactShadowAltitude(0f);
             SyncDirectionalCastShadow(0f);
             if (_heroSprite != null) _heroSprite.IsWalking = false;
+        }
+
+        /// <summary>
+        /// Issue #49: 4 ecological monster attack movements so bats, wolves, mages/archers, and treants/giants
+        /// each strike with unmistakable silhouette, arc, and tempo instead of identical linear dashes.
+        /// </summary>
+        public IEnumerator PlayArchetypeAttackWindup(Vector3 targetPos, float speedScale, Color? accentColor, HD2DBattleVfxSystem vfx)
+        {
+            _isActing = true;
+            IsPerformingAction = true;
+            float spd = Mathf.Max(0.5f, speedScale);
+            float fwdX = IsPlayer ? -1f : 1f;
+            Color rimCol = accentColor ?? new Color(1.0f, 0.88f, 0.48f, 1f);
+            Vector3 startPos = transform.position;
+            Vector3 strikePos = Vector3.Lerp(HomePosition, targetPos, 0.72f);
+            strikePos.y = HomePosition.y;
+
+            switch (AttackArchetype)
+            {
+                case EnemyAttackArchetype.Aerial:
+                {
+                    // Phase 1: Ascend high into the air with swept-back wing bank
+                    Color windRim = Color.Lerp(rimCol, new Color(0.55f, 0.94f, 1.0f, 1f), 0.45f);
+                    Vector3 apexPos = HomePosition + new Vector3(-fwdX * 0.36f, 0.94f, 0f);
+                    float riseDur = 0.165f / spd;
+                    float t = 0f;
+                    while (t < riseDur)
+                    {
+                        float u = Mathf.Clamp01(t / riseDur);
+                        float ease = 1f - (1f - u) * (1f - u);
+                        Vector3 p = Vector3.Lerp(startPos, apexPos, ease);
+                        transform.position = p;
+                        transform.rotation = Quaternion.Euler(14f, 0f, fwdX * 14f * ease);
+                        transform.localScale = new Vector3(1f + 0.06f * ease, 1f - 0.05f * ease, 1f);
+                        SetCombatMaterialFx(Color.white, 0f, windRim, ease * 1.15f, -fwdX * 0.10f * ease);
+                        float lift = Mathf.Max(0f, p.y - HomePosition.y);
+                        SyncContactShadowAltitude(lift);
+                        SyncDirectionalCastShadow(lift);
+                        t += Time.deltaTime;
+                        yield return null;
+                    }
+
+                    // Phase 2: High-speed diagonal swoop dive-slash with 4 wind-streak afterimages
+                    Vector3 swoopTarget = strikePos + new Vector3(0f, 0.14f, 0f);
+                    float diveDur = 0.185f / spd;
+                    bool g1 = false, g2 = false, g3 = false, g4 = false;
+                    t = 0f;
+                    while (t < diveDur)
+                    {
+                        float u = Mathf.Clamp01(t / diveDur);
+                        float accel = u * u * (2.2f - 1.2f * u);
+                        Vector3 p = Vector3.Lerp(apexPos, swoopTarget, Mathf.Clamp01(accel));
+                        // Slight swooping under-curve so the dive feels aerodynamic
+                        p.y -= Mathf.Sin(u * Mathf.PI) * 0.16f;
+                        transform.position = p;
+                        float diveShear = fwdX * 0.24f * Mathf.Sin(u * Mathf.PI * 0.72f + 0.25f);
+                        transform.rotation = Quaternion.Euler(14f, 0f, -fwdX * 18f * u);
+                        transform.localScale = new Vector3(1.10f, 0.92f, 1f);
+                        SetCombatMaterialFx(Color.white, 0f, windRim, 1.35f, diveShear);
+                        float lift = Mathf.Max(0f, p.y - HomePosition.y);
+                        SyncContactShadowAltitude(lift);
+                        SyncDirectionalCastShadow(lift);
+                        if (!g1 && u >= 0.12f) { g1 = true; SpawnAfterimageGhost(windRim, 0.22f / spd, diveShear, 0.56f); }
+                        if (!g2 && u >= 0.34f) { g2 = true; SpawnAfterimageGhost(windRim, 0.22f / spd, diveShear, 0.62f); }
+                        if (!g3 && u >= 0.56f) { g3 = true; SpawnAfterimageGhost(windRim, 0.22f / spd, diveShear, 0.66f); }
+                        if (!g4 && u >= 0.78f) { g4 = true; SpawnAfterimageGhost(windRim, 0.20f / spd, diveShear, 0.70f); }
+                        t += Time.deltaTime;
+                        yield return null;
+                    }
+                    transform.position = swoopTarget;
+                    transform.localScale = Vector3.one;
+                    transform.rotation = Quaternion.Euler(14f, 0f, -fwdX * 8f);
+                    SyncContactShadowAltitude(0.14f);
+                    SyncDirectionalCastShadow(0.14f);
+                    yield break;
+                }
+
+                case EnemyAttackArchetype.BeastPounce:
+                {
+                    // Phase 1: Predatory low squat & coil directly into the dirt with dust kick
+                    if (vfx != null) vfx.SpawnFloorDustPuff(FootWorldPos, 0.95f, IsPlayer);
+                    Vector3 coilPos = HomePosition + new Vector3(-fwdX * 0.26f, 0f, 0f);
+                    float coilDur = 0.125f / spd;
+                    float t = 0f;
+                    while (t < coilDur)
+                    {
+                        float u = Mathf.Clamp01(t / coilDur);
+                        float ease = 1f - (1f - u) * (1f - u);
+                        transform.position = Vector3.Lerp(startPos, coilPos, ease);
+                        transform.localScale = new Vector3(1f + 0.24f * ease, 1f - 0.26f * ease, 1f);
+                        SetCombatMaterialFx(Color.white, 0f, rimCol, ease * 0.95f, -fwdX * 0.16f * ease);
+                        t += Time.deltaTime;
+                        yield return null;
+                    }
+
+                    // Phase 2: Explosive low-arc predatory pounce lunge with horizontal stretch
+                    float pounceDur = 0.165f / spd;
+                    bool g1 = false, g2 = false, g3 = false;
+                    t = 0f;
+                    while (t < pounceDur)
+                    {
+                        float u = Mathf.Clamp01(t / pounceDur);
+                        float easeOut = 1f - (1f - u) * (1f - u) * (1f - u);
+                        Vector3 p = Vector3.Lerp(coilPos, strikePos, easeOut);
+                        float lift = Mathf.Sin(u * Mathf.PI) * 0.36f;
+                        p.y = HomePosition.y + lift;
+                        transform.position = p;
+                        float stretch = Mathf.Sin(u * Mathf.PI);
+                        transform.localScale = new Vector3(1f + 0.18f * stretch, 1f - 0.13f * stretch, 1f);
+                        float pShear = fwdX * 0.22f * Mathf.Clamp01(u * 1.15f);
+                        SetCombatMaterialFx(Color.white, 0f, rimCol, 1.15f, pShear);
+                        SyncContactShadowAltitude(lift);
+                        SyncDirectionalCastShadow(lift);
+                        if (!g1 && u >= 0.15f) { g1 = true; SpawnAfterimageGhost(rimCol, 0.20f / spd, pShear, 0.56f); }
+                        if (!g2 && u >= 0.42f) { g2 = true; SpawnAfterimageGhost(rimCol, 0.20f / spd, pShear, 0.62f); }
+                        if (!g3 && u >= 0.70f) { g3 = true; SpawnAfterimageGhost(rimCol, 0.18f / spd, pShear, 0.66f); }
+                        t += Time.deltaTime;
+                        yield return null;
+                    }
+                    transform.position = strikePos;
+                    transform.localScale = Vector3.one;
+                    SyncContactShadowAltitude(0f);
+                    SyncDirectionalCastShadow(0f);
+                    yield break;
+                }
+
+                case EnemyAttackArchetype.CasterRanged:
+                {
+                    // Stay in backline formation: archers pull back tautly to draw bow, casters levitate & charge arcane aura!
+                    Color arcaneRim = IsArrowAttacker
+                        ? new Color(0.75f, 1.0f, 0.48f, 1f)
+                        : Color.Lerp(rimCol, new Color(0.82f, 0.44f, 1.0f, 1f), 0.55f);
+                    Vector3 poisePos = IsArrowAttacker
+                        ? HomePosition + new Vector3(-fwdX * 0.24f, 0.02f, 0f)
+                        : HomePosition + new Vector3(fwdX * 0.34f, 0.30f, 0f);
+                    float poiseDur = (IsArrowAttacker ? 0.17f : 0.22f) / spd;
+                    bool ghost = false;
+                    float t = 0f;
+                    while (t < poiseDur)
+                    {
+                        float u = Mathf.Clamp01(t / poiseDur);
+                        float ease = Mathf.SmoothStep(0f, 1f, u);
+                        Vector3 p = Vector3.Lerp(startPos, poisePos, ease);
+                        transform.position = p;
+                        float shear = IsArrowAttacker ? (-fwdX * 0.14f * ease) : (fwdX * 0.05f * ease);
+                        float rimAmt = Mathf.Lerp(0.30f, 1.85f, ease);
+                        SetCombatMaterialFx(arcaneRim * 1.45f, ease * 0.18f, arcaneRim * 1.30f, rimAmt, shear);
+                        float lift = Mathf.Max(0f, p.y - HomePosition.y);
+                        SyncContactShadowAltitude(lift);
+                        SyncDirectionalCastShadow(lift);
+                        if (!ghost && u >= 0.52f)
+                        {
+                            ghost = true;
+                            SpawnAfterimageGhost(arcaneRim, 0.22f / spd, shear, 0.48f);
+                        }
+                        t += Time.deltaTime;
+                        yield return null;
+                    }
+                    transform.position = poisePos;
+                    yield break;
+                }
+
+                case EnemyAttackArchetype.HeavySlam:
+                {
+                    // Phase 1: Heavy seismic crouch with double floor dust coil
+                    Color slamRim = Color.Lerp(rimCol, new Color(1.0f, 0.56f, 0.22f, 1f), 0.45f);
+                    if (vfx != null) vfx.SpawnFloorDustPuff(FootWorldPos, 1.35f, IsPlayer);
+                    Vector3 crouchPos = HomePosition + new Vector3(-fwdX * 0.30f, 0f, 0f);
+                    float crouchDur = 0.155f / spd;
+                    float t = 0f;
+                    while (t < crouchDur)
+                    {
+                        float u = Mathf.Clamp01(t / crouchDur);
+                        float ease = 1f - (1f - u) * (1f - u);
+                        transform.position = Vector3.Lerp(startPos, crouchPos, ease);
+                        transform.localScale = new Vector3(1f + 0.18f * ease, 1f - 0.20f * ease, 1f);
+                        SetCombatMaterialFx(Color.white, 0f, slamRim, ease * 1.30f, -fwdX * 0.12f * ease);
+                        t += Time.deltaTime;
+                        yield return null;
+                    }
+
+                    // Phase 2: Towering high-gravity leap with slow hang-time apex & brutal accelerating downward slam!
+                    float leapDur = 0.275f / spd;
+                    bool g1 = false, g2 = false, g3 = false;
+                    t = 0f;
+                    while (t < leapDur)
+                    {
+                        float u = Mathf.Clamp01(t / leapDur);
+                        // Asymmetric vertical arc: quick launch, menacing apex hang at u~0.42, violent downward drop!
+                        float lift = u < 0.55f
+                            ? Mathf.Sin((u / 0.55f) * Mathf.PI * 0.5f) * 1.18f
+                            : Mathf.Cos(((u - 0.55f) / 0.45f) * Mathf.PI * 0.5f) * 1.18f;
+                        float horiz = u < 0.55f
+                            ? Mathf.SmoothStep(0f, 0.62f, u / 0.55f)
+                            : Mathf.Lerp(0.62f, 1f, Mathf.Pow((u - 0.55f) / 0.45f, 1.35f));
+                        Vector3 p = Vector3.Lerp(crouchPos, strikePos, horiz);
+                        p.y = HomePosition.y + lift;
+                        transform.position = p;
+                        transform.localScale = u < 0.65f
+                            ? new Vector3(0.94f, 1.10f, 1f)
+                            : Vector3.Lerp(new Vector3(0.94f, 1.10f, 1f), new Vector3(1.16f, 0.84f, 1f), (u - 0.65f) / 0.35f);
+                        float shear = fwdX * 0.18f * u;
+                        SetCombatMaterialFx(Color.white, u > 0.72f ? 0.18f : 0f, slamRim, 1.45f, shear);
+                        SyncContactShadowAltitude(lift);
+                        SyncDirectionalCastShadow(lift);
+                        if (!g1 && u >= 0.25f) { g1 = true; SpawnAfterimageGhost(slamRim, 0.24f / spd, shear, 0.52f); }
+                        if (!g2 && u >= 0.56f) { g2 = true; SpawnAfterimageGhost(slamRim, 0.24f / spd, shear, 0.62f); }
+                        if (!g3 && u >= 0.80f) { g3 = true; SpawnAfterimageGhost(slamRim, 0.20f / spd, shear, 0.72f); }
+                        t += Time.deltaTime;
+                        yield return null;
+                    }
+                    transform.position = strikePos;
+                    transform.localScale = Vector3.one;
+                    SyncContactShadowAltitude(0f);
+                    SyncDirectionalCastShadow(0f);
+                    yield break;
+                }
+            }
         }
 
         /// <summary>
@@ -817,6 +1138,7 @@ namespace RainbowEngine.Unity.Battle
         public IEnumerator StepForwardCast(float speedScale, Color? accentColor, bool isUltimate)
         {
             _isActing = true;
+            IsPerformingAction = true;
             float fwdX = IsPlayer ? -1f : 1f;
             Color rimCol = accentColor ?? new Color(0.55f, 0.88f, 1.0f, 1f);
             Vector3 startPos = transform.position;
@@ -883,6 +1205,7 @@ namespace RainbowEngine.Unity.Battle
                 SyncContactShadowAltitude(0f);
                 SyncDirectionalCastShadow(0f);
                 _isActing = false;
+                IsPerformingAction = false;
                 yield break;
             }
 
@@ -909,6 +1232,7 @@ namespace RainbowEngine.Unity.Battle
             SyncContactShadowAltitude(0f);
             SyncDirectionalCastShadow(0f);
             _isActing = false;
+            IsPerformingAction = false;
         }
 
         public IEnumerator LungeToAndBack(Vector3 targetPos, System.Action onImpact, float speedScale)
@@ -1074,24 +1398,113 @@ namespace RainbowEngine.Unity.Battle
         }
 
         /// <summary>
-        /// Fatal collapse transition into the dedicated HD-2D KO sprite (heroes) or defeat dissolve (enemies).
+        /// Fatal collapse transition into the dedicated HD-2D KO sprite (heroes) or pixel-locked ember dissolve (enemies).
         /// </summary>
-        public IEnumerator PlayDefeatCollapse(float speedScale, System.Action onLanded = null)
+        public IEnumerator PlayDefeatCollapse(float speedScale, System.Action onLanded = null, bool isCritKill = false, HD2DBattleVfxSystem vfx = null)
         {
             _isActing = true;
+            if (!IsPlayer) IsPerformingAction = true;
+            float spd = Mathf.Max(0.5f, speedScale);
             float knockDir = IsPlayer ? 1f : -1f;
-            float slumpDur = 0.13f / speedScale;
-            float t = 0f;
-            while (t < slumpDur)
+
+            if (!IsPlayer && _instanceMat != null && _instanceMat.HasProperty(DissolveAmtId))
             {
-                float u = Mathf.Clamp01(t / slumpDur);
+                // Issue #49 Enemy Pixel-Locked Dissolve:
+                // 1) Crisp fatal flash + crit-kill micro freeze frame
+                Color emberCol = IsBossOrElite
+                    ? new Color(1.65f, 0.44f, 1.95f, 1f)
+                    : new Color(1.85f, 1.08f, 0.34f, 1f);
+                if (_instanceMat.HasProperty(DissolveEdgeColorId)) _instanceMat.SetColor(DissolveEdgeColorId, emberCol);
+                if (_instanceMat.HasProperty(DissolvePixelGridId)) _instanceMat.SetFloat(DissolvePixelGridId, _dissolvePixelGrid);
+
+                float flashDur = (isCritKill ? 0.145f : 0.085f) / spd;
+                float t = 0f;
+                Vector3 basePos = transform.position;
+                while (t < flashDur)
+                {
+                    float u = Mathf.Clamp01(t / flashDur);
+                    float jitter = Mathf.Sin(t * 78f) * (isCritKill ? 0.048f : 0.028f) * (1f - u);
+                    transform.position = basePos + new Vector3(knockDir * 0.08f * u + jitter, 0f, 0f);
+                    SetCombatMaterialFx(
+                        isCritKill ? new Color(2.4f, 2.15f, 1.35f, 1f) : new Color(2.0f, 1.7f, 1.2f, 1f),
+                        Mathf.Lerp(isCritKill ? 0.92f : 0.65f, 0.18f, u),
+                        emberCol * 1.25f,
+                        Mathf.Lerp(2.0f, 1.15f, u),
+                        knockDir * 0.14f * (1f - u * 0.5f));
+                    t += Time.deltaTime;
+                    yield return null;
+                }
+
+                // 2) Synchronized pixel-fragment rising embers + 1:1 pixel-snapped Shader erosion + shadow fadeout!
+                if (vfx != null)
+                {
+                    vfx.SpawnMonsterDissolveEmbers(
+                        CenterWorldPos,
+                        BillboardWidth,
+                        BillboardHeight,
+                        _bodyDominantColor,
+                        emberCol,
+                        isCritKill,
+                        IsBossOrElite,
+                        spd);
+                }
+
+                float dissolveDur = (IsBossOrElite ? 0.62f : 0.46f) / spd;
+                Vector3 dissolveStartPos = transform.position;
+                t = 0f;
+                while (t < dissolveDur)
+                {
+                    float u = Mathf.Clamp01(t / dissolveDur);
+                    float eased = u * u * (2.2f - 1.2f * u);
+                    _instanceMat.SetFloat(DissolveAmtId, Mathf.Clamp01(eased));
+
+                    float microShudder = Mathf.Sin(t * 52f) * 0.022f * (1f - u);
+                    float etherealRise = u * 0.12f;
+                    transform.position = dissolveStartPos + new Vector3(microShudder, etherealRise, 0f);
+                    SetCombatMaterialFx(
+                        emberCol,
+                        Mathf.Lerp(0.18f, 0f, u),
+                        emberCol * 1.2f,
+                        Mathf.Lerp(1.25f, 0.35f, u),
+                        knockDir * 0.08f * (1f - u));
+
+                    // Fade contact shadow & directional cast shadow cleanly to 0 alongside pixel erosion!
+                    float shadowAlpha = Mathf.Clamp01(1f - u * 1.15f);
+                    if (_contactShadowMat != null)
+                    {
+                        _contactShadowMat.SetColor("_BaseColor", new Color(
+                            _contactShadowBaseColor.r, _contactShadowBaseColor.g, _contactShadowBaseColor.b,
+                            _contactShadowBaseColor.a * shadowAlpha));
+                    }
+                    if (_castShadowMat != null)
+                    {
+                        _castShadowMat.SetColor("_BaseColor", new Color(
+                            _castShadowBaseColor.r, _castShadowBaseColor.g, _castShadowBaseColor.b,
+                            _castShadowBaseColor.a * shadowAlpha));
+                    }
+
+                    t += Time.deltaTime;
+                    yield return null;
+                }
+
+                _instanceMat.SetFloat(DissolveAmtId, 1f);
+                SetAlive(false);
+                onLanded?.Invoke();
+                yield break;
+            }
+
+            float slumpDur = 0.13f / spd;
+            float st = 0f;
+            while (st < slumpDur)
+            {
+                float u = Mathf.Clamp01(st / slumpDur);
                 float ease = u * u;
                 transform.position = HomePosition + new Vector3(knockDir * 0.14f * ease, 0f, 0f);
                 SetCombatMaterialFx(new Color(1.6f, 0.45f, 0.40f, 1f), (1f - u) * 0.40f, new Color(1.0f, 0.30f, 0.24f, 1f), (1f - u) * 0.90f, knockDir * 0.22f * ease);
                 float roll = -knockDir * 16f * ease;
                 if (_heroSprite != null) _heroSprite.BillboardRollDegrees = roll;
                 else transform.rotation = Quaternion.Euler(14f, 0f, roll);
-                t += Time.deltaTime;
+                st += Time.deltaTime;
                 yield return null;
             }
 
@@ -1101,14 +1514,14 @@ namespace RainbowEngine.Unity.Battle
             // Subtle floor-thud settle bounce on the newly swapped HD-2D fallen hero sprite!
             if (IsPlayer && IsUsingDedicatedKoSprite)
             {
-                float settleDur = 0.085f / speedScale;
-                t = 0f;
-                while (t < settleDur)
+                float settleDur = 0.085f / spd;
+                st = 0f;
+                while (st < settleDur)
                 {
-                    float u = Mathf.Clamp01(t / settleDur);
+                    float u = Mathf.Clamp01(st / settleDur);
                     float thudY = Mathf.Sin(u * Mathf.PI) * 0.055f;
                     transform.position = HomePosition + new Vector3(0f, thudY, 0f);
-                    t += Time.deltaTime;
+                    st += Time.deltaTime;
                     yield return null;
                 }
                 transform.position = HomePosition;

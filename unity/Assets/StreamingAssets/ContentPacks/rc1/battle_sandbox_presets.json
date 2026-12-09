@@ -3,6 +3,32 @@
   "defaultPresetId": "arena_castle_boss",
   "presets": [
     {
+      "id": "archetype_dissolve_showcase",
+      "category": "qa",
+      "label": "演示 · 四生态招式 × 像素消散 (#49)",
+      "description": "绿蝙蝠(飞行俯冲) + 巫狼(压低猛扑) + 精灵弓手(远程箭矢) + 树精(重型跃砸)，一键检视四生态动作与怪物像素消散",
+      "bgId": 8,
+      "canRun": true,
+      "loseIsGameOver": false,
+      "heroIds": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "heroLevel": 16,
+      "enemyIds": [
+        34,
+        38,
+        48,
+        42
+      ],
+      "fallenHeroIndices": [],
+      "enemyHpOverride": 0,
+      "giveAllBattleItems": true,
+      "extraHeroSkills": {}
+    },
+    {
       "id": "arena_meadow_wild",
       "category": "arenas",
       "label": "草原 · 野外三怪遭遇战",
