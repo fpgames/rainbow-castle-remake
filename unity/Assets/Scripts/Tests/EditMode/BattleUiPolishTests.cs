@@ -625,5 +625,44 @@ namespace RainbowEngine.Core.Tests
                 Object.DestroyImmediate(enemyGo);
             }
         }
+
+        [Test]
+        public void BattleActiveTurnAura_UsesRefinedOption2ACrystallineIceCyanCohesion()
+        {
+            var go = new GameObject("TestActiveAuraHero");
+            bool prevHd = HD2DSpriteSource.UseHDAssets;
+            try
+            {
+                HD2DSpriteSource.SetUseHDAssets(true, notify: false);
+                var sp = go.AddComponent<HD2DBillboardSprite>();
+                sp.EnableContactShadow = false;
+                sp.Initialize(2, 3, "TestLisaAura");
+                sp.SetActiveTurnAura(true);
+
+                var auraTf = go.transform.Find("ActiveTurnAura");
+                Assert.IsNotNull(auraTf, "ActiveTurnAura child must be created when SetActiveTurnAura(true) is called!");
+                var mr = auraTf.GetComponent<MeshRenderer>();
+                Assert.IsNotNull(mr);
+                var mat = mr.sharedMaterial;
+                Assert.IsNotNull(mat);
+                Assert.IsTrue(mat.HasProperty("_RadiusScale"), "HD2DHeroTurnAura shader must expose _RadiusScale!");
+
+                float radiusScale = mat.GetFloat("_RadiusScale");
+                float intensity = mat.GetFloat("_Intensity");
+                Color core = mat.GetColor("_CoreColor");
+                Color halo = mat.GetColor("_HaloColor");
+
+                Assert.AreEqual(0.62f, radiusScale, 0.01f, "Option 2A refined aura must keep slim _RadiusScale = 0.62!");
+                Assert.LessOrEqual(intensity, 0.90f, "Option 2A aura intensity must stay crisp without sticker bloom!");
+                Assert.LessOrEqual(core.b, 1.55f, "Option 2A core color must avoid overblown HDR bloom!");
+                Assert.GreaterOrEqual(halo.g / Mathf.Max(0.01f, halo.b), 0.72f,
+                    $"Option 2A halo color ({halo}) must stay pure ice-cyan (G/B >= 0.72) with zero purple cast!");
+            }
+            finally
+            {
+                HD2DSpriteSource.SetUseHDAssets(prevHd, notify: false);
+                Object.DestroyImmediate(go);
+            }
+        }
     }
 }

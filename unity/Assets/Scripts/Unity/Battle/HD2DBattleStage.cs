@@ -2370,7 +2370,8 @@ namespace RainbowEngine.Unity.Battle
         {
             // Razor-sharp 512x512 anisotropic geometric double-ring floor indicators (controlled luminance so Bloom never blurs lines!)
             _targetRing = CreateRuneRing("TargetMagicRing", parent, new Color(1.04f, 0.86f, 0.34f, 0.94f));
-            _activeHeroRing = CreateRuneRing("ActiveHeroMagicRing", parent, new Color(0.76f, 0.94f, 1.06f, 0.88f));
+            // Issue #96 (Option 2A): luminous crystalline ice-cyan floor ring matching active card 1.2px frame & refined hero aura
+            _activeHeroRing = CreateRuneRing("ActiveHeroMagicRing", parent, new Color(0.96f, 1.18f, 1.30f, 0.96f));
         }
 
         private static GameObject CreateRuneRing(string name, Transform parent, Color ringColor)
