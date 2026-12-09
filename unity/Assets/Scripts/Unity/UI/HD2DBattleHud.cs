@@ -46,6 +46,8 @@ namespace RainbowEngine.Unity.UI
         private const float LeftAxisX = 56f;
         private const float RightMarginX = 44f;
         private const float BottomAxisY = 38f;
+        // Issue #92 (C-1): lower party dock -8px vs CommandPanel so internal card padding + active lift don't float above left commands (matches exploration PartyStrip y=30)
+        private const float PartyDockBottomY = 30f;
         private const float PartyDockHeight = 166f;
         private const float PartyCardHeight = 164f;
         private const float ActiveTurnLiftY = 16f;
@@ -2311,7 +2313,7 @@ namespace RainbowEngine.Unity.UI
             if (_partyDockRect != null)
             {
                 float panelW = GetDesiredPartyDockWidth(hCount);
-                SetRect(_partyDockRect, 1, 0, 1, 0, -RightMarginX, 0, panelW, PartyDockHeight, BottomAxisY, 0);
+                SetRect(_partyDockRect, 1, 0, 1, 0, -RightMarginX, 0, panelW, PartyDockHeight, PartyDockBottomY, 0);
             }
             if (_partyRowLayout != null)
                 _partyRowLayout.spacing = hCount <= 1 ? 0f : 22f;
@@ -3556,11 +3558,11 @@ namespace RainbowEngine.Unity.UI
             // 2e. Bottom-Left Laser-Aligned Borderless Command Deck + Dual-Column Drawer
             BuildCommandAndDrawerDeck();
 
-            // 2f. Bottom-Right Borderless Architectural Party Ribbon (aligned to BottomAxisY!)
+            // 2f. Bottom-Right Borderless Architectural Party Ribbon (aligned to PartyDockBottomY = 30px, Issue #92)
             var partyDock = new GameObject("PartyStatusDock");
             partyDock.transform.SetParent(_root.transform, false);
             _partyDockRect = partyDock.AddComponent<RectTransform>();
-            SetRect(_partyDockRect, 1, 0, 1, 0, -RightMarginX, 0, 1340, PartyDockHeight, BottomAxisY, 0);
+            SetRect(_partyDockRect, 1, 0, 1, 0, -RightMarginX, 0, 1340, PartyDockHeight, PartyDockBottomY, 0);
 
             var partyRow = new GameObject("PartyRow");
             partyRow.transform.SetParent(partyDock.transform, false);

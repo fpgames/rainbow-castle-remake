@@ -426,11 +426,21 @@ namespace RainbowEngine.Core.Tests
                 float iconUvAspect = (firstIcon.uvRect.width * firstIcon.texture.width) / (firstIcon.uvRect.height * firstIcon.texture.height);
                 Assert.AreEqual(1f, iconUvAspect, 0.01f, "Turn-order diamond hero icon UV must be strictly 1:1!");
 
-                // 4. Open DualColumnDrawer must never collide horizontally with 4-hero PartyStatusDock
+                // 4. Open DualColumnDrawer must never collide horizontally with 4-hero PartyStatusDock,
+                //    and PartyStatusDock must sit cleanly below CommandPanel (Issue #92 C-1: y=30px vs 38px) with zero glow clipping
                 var cmdPanel = root.Find("CommandPanel") as RectTransform;
                 var drawer = root.Find("CommandPanel/DualColumnDrawer") as RectTransform;
                 Assert.IsNotNull(cmdPanel);
                 Assert.IsNotNull(drawer);
+                Assert.AreEqual(30f, partyDock.anchoredPosition.y, 0.5f,
+                    "PartyStatusDock must anchor at PartyDockBottomY = 30px (Issue #92 C-1, matching exploration PartyStrip)!");
+                Assert.Less(partyDock.anchoredPosition.y, cmdPanel.anchoredPosition.y,
+                    "PartyStatusDock must sit lower than CommandPanel to offset internal card padding + active lift!");
+                var activeSlot = root.Find("PartyStatusDock/PartyRow/HeroSlot_0/CardBody") as RectTransform;
+                var activeHl = activeSlot.Find("ActiveCardHighlight") as RectTransform;
+                float activeGlowBottom = partyDock.anchoredPosition.y + 2f + activeSlot.anchoredPosition.y + activeHl.offsetMin.y;
+                Assert.GreaterOrEqual(activeGlowBottom, 24f,
+                    $"Active hero outer glow bottom ({activeGlowBottom}px) must keep ample margin above screen bottom!");
                 hud.OpenSkillDrawer();
                 float canvasW = root is RectTransform rootRt && rootRt.rect.width >= 960f ? rootRt.rect.width : 1920f;
                 float drawerRightEdge = cmdPanel.anchoredPosition.x + drawer.sizeDelta.x;
