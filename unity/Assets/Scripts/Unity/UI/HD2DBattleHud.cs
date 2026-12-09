@@ -166,7 +166,6 @@ namespace RainbowEngine.Unity.UI
         private RectTransform _partyDockRect;
         private Transform _partyContainer;
         private HorizontalLayoutGroup _partyRowLayout;
-        private Image _partyBaseline;
         private readonly List<HeroCard> _heroCards = new List<HeroCard>();
         private readonly Dictionary<string, Texture2D> _texCache = new Dictionary<string, Texture2D>(StringComparer.Ordinal);
 
@@ -1440,20 +1439,22 @@ namespace RainbowEngine.Unity.UI
                     SetRect(nameTxt.rectTransform, 0, 1, 1, 1, 134, -14, 0, 32, 0, -40);
 
                     string lvStr = delta != null ? $"Lv.{delta.LevelBefore} → Lv.{delta.LevelAfter}  ✦ 升级" : $"Lv.{lvAfter}";
-                    var lvTxt = MakeText("Lv", colGo.transform, lvStr, 17, TextAnchor.MiddleLeft, delta != null ? GoldFocus : IvoryMuted, false, bestFit: true, minBestFit: 13);
+                    var lvTxt = MakeText("Lv", colGo.transform, lvStr, 18, TextAnchor.MiddleLeft, delta != null ? GoldFocus : GoldSub, delta == null, bestFit: true, minBestFit: 14, fontOverride: delta == null ? _cinzelFont : null);
                     AddShadow(lvTxt.gameObject);
                     SetRect(lvTxt.rectTransform, 0, 1, 1, 1, 134, -14, 0, 26, 0, -76);
 
                     // EXP Meta + Razor-Thin Bar
-                    var expKey = MakeText("ExpK", colGo.transform, "经验值", 15, TextAnchor.MiddleLeft, IvoryMuted, false);
-                    SetRect(expKey.rectTransform, 0, 1, 0, 1, 22, 0, 72, 22, 0, -122);
+                    var expKey = MakeText("ExpK", colGo.transform, "经验值", 17, TextAnchor.MiddleLeft, IvoryIdle, false);
+                    AddShadow(expKey.gameObject);
+                    SetRect(expKey.rectTransform, 0, 1, 0, 1, 22, 0, 78, 24, 0, -120);
 
-                    var expVal = MakeText("ExpV", colGo.transform, lvAfter >= maxLv ? "满级" : $"{expBefore} / {needBefore}", 15, TextAnchor.MiddleRight, IvoryMuted, false);
-                    SetRect(expVal.rectTransform, 0, 1, 1, 1, 96, -22, 0, 22, 0, -122);
+                    var expVal = MakeText("ExpV", colGo.transform, lvAfter >= maxLv ? "满级" : $"{expBefore} / {needBefore}", 17, TextAnchor.MiddleRight, IvoryMain, lvAfter < maxLv, fontOverride: lvAfter < maxLv ? _cinzelFont : null);
+                    AddShadow(expVal.gameObject);
+                    SetRect(expVal.rectTransform, 0, 1, 1, 1, 102, -22, 0, 24, 0, -120);
 
                     var expTrack = new GameObject("ExpTrack").AddComponent<Image>();
                     expTrack.transform.SetParent(colGo.transform, false);
-                    expTrack.color = new Color(1f, 1f, 1f, 0.14f);
+                    expTrack.color = new Color(1f, 1f, 1f, 0.20f);
                     expTrack.raycastTarget = false;
                     SetRect(expTrack.rectTransform, 0, 1, 1, 1, 22, -22, 0, 4.5f, 0, -148);
 
@@ -1478,11 +1479,11 @@ namespace RainbowEngine.Unity.UI
                         if (delta.SpdAfter > delta.SpdBefore) parts.Add($"速度 +{delta.SpdAfter - delta.SpdBefore}");
                         if (delta.WasRevivedByLevelUp) parts.Add("✦ 复苏");
 
-                        var dTxt = MakeText("Stats", deltaGroup.transform, string.Join("  ", parts), 14, TextAnchor.UpperLeft, ExpJade, false, bestFit: false);
+                        var dTxt = MakeText("Stats", deltaGroup.transform, string.Join("  ", parts), 16, TextAnchor.UpperLeft, ExpJade, false, bestFit: false);
                         dTxt.horizontalOverflow = HorizontalWrapMode.Wrap;
                         dTxt.lineSpacing = 1.32f;
                         AddShadow(dTxt.gameObject);
-                        SetRect(dTxt.rectTransform, 0, 1, 1, 1, 0, 0, 0, 48, 0, 0);
+                        SetRect(dTxt.rectTransform, 0, 1, 1, 1, 0, 0, 0, 52, 0, 0);
 
                         if (delta.LearnedSkillNames.Count > 0)
                         {
@@ -1491,18 +1492,19 @@ namespace RainbowEngine.Unity.UI
                             sRule.sprite = JRPGUiArt.BattleHairlineFadeRight;
                             sRule.color = new Color(1f, 1f, 1f, 0.55f);
                             sRule.raycastTarget = false;
-                            SetRect(sRule.rectTransform, 0, 1, 1, 1, 0, 0, 0, 1.5f, 0, -54);
+                            SetRect(sRule.rectTransform, 0, 1, 1, 1, 0, 0, 0, 1.5f, 0, -56);
 
-                            var skTxt = MakeText("LearnedSkill", deltaGroup.transform, $"✦ 习得新魔法 · {string.Join(" / ", delta.LearnedSkillNames)}", 15, TextAnchor.MiddleLeft, GoldFocus, false, bestFit: true, minBestFit: 12);
+                            var skTxt = MakeText("LearnedSkill", deltaGroup.transform, $"✦ 习得新魔法 · {string.Join(" / ", delta.LearnedSkillNames)}", 17, TextAnchor.MiddleLeft, GoldFocus, false, bestFit: true, minBestFit: 14);
                             AddShadow(skTxt.gameObject);
-                            SetRect(skTxt.rectTransform, 0, 1, 1, 1, 0, 0, 0, 26, 0, -62);
+                            SetRect(skTxt.rectTransform, 0, 1, 1, 1, 0, 0, 0, 28, 0, -64);
                         }
                     }
                     else
                     {
                         int rem = Mathf.Max(0, needAfter - expAfter);
                         string remStr = lvAfter >= maxLv ? "已达最高等级" : $"距下一级还需 {rem} 经验";
-                        var rTxt = MakeText("Remain", deltaGroup.transform, remStr, 14, TextAnchor.UpperLeft, new Color(0.82f, 0.80f, 0.74f, 0.54f), false);
+                        var rTxt = MakeText("Remain", deltaGroup.transform, remStr, 16, TextAnchor.UpperLeft, new Color(0.92f, 0.89f, 0.82f, 0.86f), false);
+                        AddShadow(rTxt.gameObject);
                         SetRect(rTxt.rectTransform, 0, 1, 1, 1, 0, 0, 0, 28, 0, 0);
                     }
 
@@ -3569,13 +3571,6 @@ namespace RainbowEngine.Unity.UI
             _partyRowLayout = pLayout;
             _partyContainer = partyRow.transform;
 
-            _partyBaseline = new GameObject("PartyBaseline").AddComponent<Image>();
-            _partyBaseline.transform.SetParent(partyDock.transform, false);
-            _partyBaseline.sprite = JRPGUiArt.BattleHairlineCenter;
-            _partyBaseline.color = new Color(1f, 1f, 1f, 0.78f);
-            _partyBaseline.raycastTarget = false;
-            SetRect(_partyBaseline.rectTransform, 0, 0, 1, 0, -10, 0, 0, 1.8f, 0, 0);
-
             // 2g. Quiet Bottom-Left Adaptive Control Legend (strictly aligned at LeftAxisX, zero pill!)
             var hintGo = new GameObject("InputHintFooter");
             hintGo.transform.SetParent(_root.transform, false);
@@ -3987,12 +3982,13 @@ namespace RainbowEngine.Unity.UI
             botRule.raycastTarget = false;
             SetRect(botRule.rectTransform, 0, 1, 1, 1, 0, 0, 0, 1.5f, 0, -442);
 
-            var ctaMain = MakeText("VictoryCtaMain", _victoryRichRoot.transform, "✦   继续冒险   ✦", 19, TextAnchor.MiddleCenter, GoldFocus, false);
+            var ctaMain = MakeText("VictoryCtaMain", _victoryRichRoot.transform, "✦   继续冒险   ✦", 22, TextAnchor.MiddleCenter, GoldFocus, false);
             AddShadow(ctaMain.gameObject);
-            SetRect(ctaMain.rectTransform, 0, 0, 1, 0, 0, 0, 0, 32, 42, 0);
+            SetRect(ctaMain.rectTransform, 0, 0, 1, 0, 0, 0, 0, 34, 44, 0);
 
-            _victoryCtaSubText = MakeText("VictoryCtaSub", _victoryRichRoot.transform, "按空格或回车继续", 13, TextAnchor.MiddleCenter, IvoryMuted, false);
-            SetRect(_victoryCtaSubText.rectTransform, 0, 0, 1, 0, 0, 0, 0, 22, 16, 0);
+            _victoryCtaSubText = MakeText("VictoryCtaSub", _victoryRichRoot.transform, "按空格或回车继续", 18, TextAnchor.MiddleCenter, new Color(0.94f, 0.91f, 0.85f, 0.90f), false);
+            AddShadow(_victoryCtaSubText.gameObject);
+            SetRect(_victoryCtaSubText.rectTransform, 0, 0, 1, 0, 0, 0, 0, 26, 14, 0);
 
             _victoryRichRoot.SetActive(false);
             _outcomeBackdrop.SetActive(false);

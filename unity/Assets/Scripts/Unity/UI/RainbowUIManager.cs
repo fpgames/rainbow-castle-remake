@@ -117,6 +117,7 @@ namespace RainbowEngine.Unity.UI
 
         // Borderless Cinema Dialogue Band
         private GameObject _dialogueRoot;
+        private CanvasGroup _dialogueCanvasGroup;
         private RectTransform _dlgTopRuleRt;
         private Image _dlgTopRule;
         private GameObject _dlgPortraitFrame;
@@ -319,41 +320,52 @@ namespace RainbowEngine.Unity.UI
         {
             var bgGo = new GameObject("StageEndingOverlay");
             bgGo.transform.SetParent(root, false);
-            var bgImg = bgGo.AddComponent<Image>();
-            bgImg.sprite = JRPGUiArt.BattleVeilVictoryBand;
-            StretchFull(bgImg.rectTransform, 0, 0, 0, 0);
+            var dimImg = bgGo.AddComponent<Image>();
+            dimImg.color = new Color(0.008f, 0.012f, 0.024f, 0.78f);
+            StretchFull(dimImg.rectTransform, 0, 0, 0, 0);
             var bgBtn = bgGo.AddComponent<Button>();
             bgBtn.transition = Selectable.Transition.None;
             bgBtn.onClick.AddListener(TriggerEndingReturn);
             _endingRoot = bgGo;
 
+            var bandImg = new GameObject("EndingBandVeil").AddComponent<Image>();
+            bandImg.transform.SetParent(bgGo.transform, false);
+            bandImg.sprite = JRPGUiArt.BattleVeilVictoryBand;
+            bandImg.raycastTarget = false;
+            StretchFull(bandImg.rectTransform, 0, 0, 0, 0);
+
             var centerGo = new GameObject("EndingCenter");
             centerGo.transform.SetParent(bgGo.transform, false);
-            SetRect(centerGo.AddComponent<RectTransform>(), 0.5f, 0.5f, 0.5f, 0.5f, 0, 0, 960, 380, 0, 0);
+            SetRect(centerGo.AddComponent<RectTransform>(), 0.5f, 0.5f, 0.5f, 0.5f, 0, 0, 1020, 400, 0, 0);
 
-            _endingTitleText = MakeText("EndingTitle", centerGo.transform, "游  戏  通  关", 56, TextAnchor.MiddleCenter, IvoryBright, false);
+            _endingTitleText = MakeText("EndingTitle", centerGo.transform, "游  戏  通  关", 58, TextAnchor.MiddleCenter, IvoryBright, false);
+            AddOutline(_endingTitleText.gameObject);
             AddShadow(_endingTitleText.gameObject);
-            SetRect(_endingTitleText.rectTransform, 0, 1, 1, 1, 0, 0, 0, 74, 0, -24);
+            SetRect(_endingTitleText.rectTransform, 0, 1, 1, 1, 0, 0, 0, 76, 0, -20);
 
             var orn = new GameObject("EndingOrnament").AddComponent<Image>();
             orn.transform.SetParent(centerGo.transform, false);
             orn.sprite = JRPGUiArt.BattleVictoryOrnament;
             orn.raycastTarget = false;
-            SetRect(orn.rectTransform, 0.5f, 1, 0.5f, 1, 0, 0, 620, 24, 0, -108);
+            SetRect(orn.rectTransform, 0.5f, 1, 0.5f, 1, 0, 0, 640, 24, 0, -108);
 
             _endingSubText = MakeText("EndingSub", centerGo.transform,
                 "七彩宝石重归天空，彩虹城堡再度守护亚辛大陆。\n感谢游玩《彩虹城堡 · 七彩宝石篇》！",
-                22, TextAnchor.MiddleCenter, IvoryIdle, false, bestFit: true, minBestFit: 16);
-            _endingSubText.lineSpacing = 1.6f;
+                26, TextAnchor.MiddleCenter, IvoryBright, false, bestFit: true, minBestFit: 18);
+            _endingSubText.lineSpacing = 1.62f;
+            AddSoftOutline(_endingSubText.gameObject, 0.85f, 1.1f);
             AddShadow(_endingSubText.gameObject);
-            SetRect(_endingSubText.rectTransform, 0, 0, 1, 1, 40, -40, 0, 0, 96, -152);
+            SetRect(_endingSubText.rectTransform, 0, 0, 1, 1, 36, -36, 0, 0, 112, -148);
 
-            var ctaMain = MakeText("EndingCta", centerGo.transform, "✦   返回标题画面   ✦", 20, TextAnchor.MiddleCenter, GoldFocus, false);
+            var ctaMain = MakeText("EndingCta", centerGo.transform, "✦   返回标题画面   ✦", 25, TextAnchor.MiddleCenter, GoldFocus, false);
+            AddOutline(ctaMain.gameObject);
             AddShadow(ctaMain.gameObject);
-            SetRect(ctaMain.rectTransform, 0, 0, 1, 0, 0, 0, 0, 34, 42, 0);
+            SetRect(ctaMain.rectTransform, 0, 0, 1, 0, 0, 0, 0, 38, 52, 0);
 
-            var ctaSub = MakeText("EndingCtaSub", centerGo.transform, "点击画面或按回车返回", 14, TextAnchor.MiddleCenter, IvoryMuted, false);
-            SetRect(ctaSub.rectTransform, 0, 0, 1, 0, 0, 0, 0, 22, 14, 0);
+            var ctaSub = MakeText("EndingCtaSub", centerGo.transform, "点击画面或按回车返回", 18, TextAnchor.MiddleCenter, new Color(0.95f, 0.92f, 0.85f, 0.90f), false);
+            AddSoftOutline(ctaSub.gameObject, 0.80f, 1.0f);
+            AddShadow(ctaSub.gameObject);
+            SetRect(ctaSub.rectTransform, 0, 0, 1, 0, 0, 0, 0, 28, 16, 0);
 
             _endingRoot.SetActive(false);
         }
@@ -596,13 +608,6 @@ namespace RainbowEngine.Unity.UI
             hlg.childControlHeight = true;
             hlg.childForceExpandWidth = false;
             hlg.childForceExpandHeight = false;
-
-            var baseline = new GameObject("PartyBaseline").AddComponent<Image>();
-            baseline.transform.SetParent(dock.transform, false);
-            baseline.sprite = JRPGUiArt.BattleHairlineCenter;
-            baseline.color = new Color(1f, 1f, 1f, 0.58f);
-            baseline.raycastTarget = false;
-            SetRect(baseline.rectTransform, 0, 0, 1, 0, -8, 0, 0, 1.5f, 0, 0);
         }
 
         private void BuildDialoguePanel(Transform canvasRoot, Transform safeRoot)
@@ -611,6 +616,7 @@ namespace RainbowEngine.Unity.UI
             _dialogueRoot = new GameObject("DialoguePanel");
             _dialogueRoot.transform.SetParent(canvasRoot, false);
             StretchFull(_dialogueRoot.AddComponent<RectTransform>(), 0, 0, 0, 0);
+            _dialogueCanvasGroup = _dialogueRoot.AddComponent<CanvasGroup>();
 
             var veilGo = new GameObject("DialogueInkVeil");
             veilGo.transform.SetParent(_dialogueRoot.transform, false);
@@ -894,6 +900,19 @@ namespace RainbowEngine.Unity.UI
             {
                 if (_devDrawerRoot != null && _devDrawerRoot.activeSelf) _devDrawerRoot.SetActive(false);
                 if (_sceneJumpPopup != null && _sceneJumpPopup.activeSelf) _sceneJumpPopup.SetActive(false);
+            }
+
+            // Prevent DialoguePanel from bleeding visually underneath full-screen overlays (PauseMenu / Shop / Title / Ending)
+            if (_dialogueCanvasGroup != null)
+            {
+                bool obscureDialogue = IsPauseMenuOpen || IsShopOpen || IsTitleVisible || IsEndingVisible;
+                float targetAlpha = obscureDialogue ? 0f : 1f;
+                if (!Mathf.Approximately(_dialogueCanvasGroup.alpha, targetAlpha))
+                {
+                    _dialogueCanvasGroup.alpha = targetAlpha;
+                    _dialogueCanvasGroup.blocksRaycasts = !obscureDialogue;
+                    _dialogueCanvasGroup.interactable = !obscureDialogue;
+                }
             }
 
             // Suppress the bottom cinema letterbox bar while Cinema Dialogue is open so BotGoldTrim never slices across rising portraits!

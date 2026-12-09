@@ -154,8 +154,11 @@ namespace RainbowEngine.Core.Tests
                     "Pause menu must provide explicit clickable '返回游戏 [Esc]' CTA!");
                 foreach (var txt in menuRoot.GetComponentsInChildren<Text>(true))
                 {
-                    Assert.AreEqual("SourceHanSerifSC-SemiBold", txt.font.name,
-                        $"PauseMenu text '{txt.name}' must use unified SourceHanSerifSC-SemiBold font!");
+                    bool isCinzelNumOrKey = txt.name == "Lv" || txt.name == "HPK" || txt.name == "HPV" || txt.name == "MPK" || txt.name == "MPV"
+                        || txt.name == "经验值V" || (txt.name == "K" && (txt.text == "Q" || txt.text == "E" || txt.text == "F8" || txt.text == "F9"));
+                    string expectedFont = isCinzelNumOrKey ? "Cinzel" : "SourceHanSerifSC-SemiBold";
+                    Assert.AreEqual(expectedFont, txt.font.name,
+                        $"PauseMenu text '{txt.name}' ('{txt.text}') must use unified {expectedFont} font!");
                 }
                 ui.PauseMenuOverlay.Close();
                 Assert.IsFalse(ui.PauseMenuOverlay.IsOpen);
@@ -178,8 +181,11 @@ namespace RainbowEngine.Core.Tests
                     "Shop right column must expose luminous double-hairline Primary CTA bar!");
                 foreach (var txt in shopRoot.GetComponentsInChildren<Text>(true))
                 {
-                    Assert.AreEqual("SourceHanSerifSC-SemiBold", txt.font.name,
-                        $"Shop text '{txt.name}' must use unified SourceHanSerifSC-SemiBold font!");
+                    bool isCinzelNumOrKey = txt.name == "Lv" || txt.name == "StatK" || txt.name == "StatV"
+                        || (txt.name == "K" && (txt.text == "Q" || txt.text == "E"));
+                    string expectedFont = isCinzelNumOrKey ? "Cinzel" : "SourceHanSerifSC-SemiBold";
+                    Assert.AreEqual(expectedFont, txt.font.name,
+                        $"Shop text '{txt.name}' ('{txt.text}') must use unified {expectedFont} font!");
                 }
 
                 // Buy 钢剑 (500G) via playtest API
@@ -324,6 +330,42 @@ namespace RainbowEngine.Core.Tests
                 Assert.GreaterOrEqual(bodyTxt.fontSize, 28);
                 Assert.GreaterOrEqual(contTxt.fontSize, 16);
                 Assert.AreEqual("SourceHanSerifSC-SemiBold", bodyTxt.font.name);
+
+                // 4. Minimalism & overlay isolation checks (Issue #83):
+                //    - Zero permanent RowSep double-lines on Title main menu
+                //    - Zero PartyBaseline wire under exploration party strip
+                //    - DialoguePanel hides visually (CanvasGroup alpha == 0) while PauseMenu is open
+                //    - Compact save timestamp formatter strips redundant year/seconds
+                var titleMenu = host.transform.Find("RainbowHUD_Canvas/RainbowTitleOverlay/TitleSafeRoot/TitleMainMenu");
+                Assert.IsNotNull(titleMenu);
+                Assert.IsNull(titleMenu.Find("RowSep"), "Title main menu must not render permanent RowSep dividers (only active row gold underline)!");
+                Assert.IsNull(host.transform.Find("RainbowHUD_Canvas/SafeAreaRoot/PartyStrip/PartyBaseline"),
+                    "Exploration PartyStrip must omit redundant bottom PartyBaseline wire!");
+
+                var dlgCg = host.transform.Find("RainbowHUD_Canvas/DialoguePanel")?.GetComponent<CanvasGroup>();
+                Assert.IsNotNull(dlgCg);
+                Assert.AreEqual(1f, dlgCg.alpha, 0.01f);
+                ui.PauseMenuOverlay.Open(3);
+                Assert.AreEqual(0f, dlgCg.alpha, 0.01f, "DialoguePanel must obscure (alpha == 0) while PauseMenu is open to prevent bleed-through!");
+                ui.PauseMenuOverlay.Close();
+                Assert.AreEqual(1f, dlgCg.alpha, 0.01f);
+
+                Assert.AreEqual("12-09 05:31", RainbowTitleOverlay.FormatCompactSaveTime("2026-12-09 05:31:13"));
+
+                // 5. Interact indicator must use unified single-language Chinese prompt ("空格", zero English "[Space]")
+                var ind = RainbowEngine.Unity.HD2D.HD2DInteractIndicator.Create(JRPGUiArt.EditorialFont);
+                try
+                {
+                    ind.ShowAt(Vector3.zero, "丽莎");
+                    var lbl = ind.GetComponentInChildren<Text>(true);
+                    Assert.IsNotNull(lbl);
+                    Assert.IsTrue(lbl.text.Contains("空格"), $"Interact indicator must use Chinese '空格', got '{lbl.text}'");
+                    Assert.IsFalse(lbl.text.Contains("Space"), $"Interact indicator must not mix English 'Space', got '{lbl.text}'");
+                }
+                finally
+                {
+                    Object.DestroyImmediate(ind.gameObject);
+                }
             }
             finally
             {

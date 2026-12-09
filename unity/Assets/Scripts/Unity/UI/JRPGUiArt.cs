@@ -1687,41 +1687,28 @@ namespace RainbowEngine.Unity.UI
                     float inD = Mathf.Min(Mathf.Max(qx, qy), 0f);
                     float sdf = outD + inD; // <0 inside, 0 on crisp frame border, >0 outside in glow halo
 
-                    // Detect whether this border pixel sits on a horizontal rail vs vertical side rail vs 16px L-corner bracket
+                    // Clean minimalist crystalline active-turn frame (ZERO inner corner clutter, razor-thin ~1.2px single hairline!)
                     bool isHorizEdge = Mathf.Abs(qy) <= Mathf.Abs(qx);
-                    float cornerLen = 16f;
-                    float onCornerX = 1f - SmoothStep01(cornerLen - 2f, cornerLen, halfExt - ax);
-                    float onCornerY = 1f - SmoothStep01(cornerLen - 2f, cornerLen, halfExt - ay);
-                    float isCornerBracket = Mathf.Clamp01(Mathf.Max(
-                        (1f - SmoothStep01(1.0f, 1.9f, dyCorner)) * onCornerX,
-                        (1f - SmoothStep01(1.0f, 1.9f, dxCorner)) * onCornerY));
+                    float cornerGlow = Mathf.Clamp01(
+                        (1f - SmoothStep01(10f, 18f, halfExt - ax)) * (1f - SmoothStep01(10f, 18f, halfExt - ay)));
 
-                    // Delicate 1px inset inner corner filigree tick (4px inside corner, 8px long)
-                    float insetHalf = halfExt - 4.0f;
-                    float iqx = ax - insetHalf;
-                    float iqy = ay - insetHalf;
-                    float insetDist = Mathf.Abs(Mathf.Max(iqx, iqy));
-                    float onInsetCorner = Mathf.Clamp01(
-                        (1f - SmoothStep01(6.5f, 8.5f, insetHalf - ax)) * (1f - SmoothStep01(6.5f, 8.5f, insetHalf - ay)));
-                    float insetTick = (sdf < -2.0f ? 1f : 0f) * (1f - SmoothStep01(0.45f, 1.15f, insetDist)) * onInsetCorner * 0.58f;
-
-                    // 1) Airy nocturnal-sapphire interior glass + subtle inner ice-cyan crystal rim (NEVER a heavy solid box!)
+                    // 1) Airy nocturnal-sapphire interior glass + subtle inner ice-cyan crystal rim
                     float insideMask = 1f - SmoothStep01(-0.5f, 0.5f, sdf);
                     float inDepth = Mathf.Max(0f, -sdf);
-                    float innerRim = Mathf.Exp(-Mathf.Pow(inDepth / 4.4f, 2f)) * 0.20f * insideMask;
-                    float topGlass = Mathf.Pow(Mathf.Clamp01((y - pad) / (2f * halfExt)), 3.0f) * 0.05f * insideMask;
-                    float baseA = 0.24f * insideMask;
+                    float innerRim = Mathf.Exp(-Mathf.Pow(inDepth / 3.4f, 2f)) * 0.11f * insideMask;
+                    float topGlass = Mathf.Pow(Mathf.Clamp01((y - pad) / (2f * halfExt)), 3.0f) * 0.04f * insideMask;
+                    float baseA = 0.18f * insideMask;
 
-                    // 2) Razor-sharp pure ice-white architectural frame hairline (laser-straight top/bottom + sleek sides + crisp L-corners)
-                    float lineHalfW = Mathf.Lerp(isHorizEdge ? 0.80f : 0.55f, 1.15f, isCornerBracket);
-                    float lineMask = 1f - SmoothStep01(lineHalfW, lineHalfW + 0.85f, Mathf.Abs(sdf));
-                    float railWeight = isHorizEdge ? 0.94f : 0.66f;
-                    float coreA = Mathf.Clamp01(lineMask * Mathf.Max(railWeight, isCornerBracket));
+                    // 2) Razor-thin pure ice-white single hairline (~1.2px clean architectural border)
+                    float lineHalfW = isHorizEdge ? 0.44f : 0.38f;
+                    float lineMask = 1f - SmoothStep01(lineHalfW, lineHalfW + 0.56f, Mathf.Abs(sdf));
+                    float railWeight = Mathf.Lerp(isHorizEdge ? 0.92f : 0.76f, 1.00f, cornerGlow * 0.5f);
+                    float coreA = Mathf.Clamp01(lineMask * railWeight);
 
-                    // 3) Silky electric ice-cyan / astral azure outer bloom halo (direct echo of HD2DHeroTurnAura!)
-                    float outFade = 1f - SmoothStep01(pad - 3.0f, pad - 0.5f, outD);
-                    float tightHalo = Mathf.Exp(-Mathf.Pow(Mathf.Max(0f, sdf) / 2.4f, 2f)) * 0.60f * outFade;
-                    float wideHalo  = Mathf.Exp(-Mathf.Pow(Mathf.Max(0f, sdf) / 5.4f, 2f)) * 0.28f * outFade;
+                    // 3) Refined restrained electric ice-cyan outer glow halo
+                    float outFade = 1f - SmoothStep01(pad - 3.5f, pad - 0.5f, outD);
+                    float tightHalo = Mathf.Exp(-Mathf.Pow(Mathf.Max(0f, sdf) / 2.1f, 2f)) * 0.34f * outFade;
+                    float wideHalo  = Mathf.Exp(-Mathf.Pow(Mathf.Max(0f, sdf) / 5.0f, 2f)) * 0.14f * outFade;
                     float haloA = (sdf >= -0.5f ? Mathf.Clamp01(Mathf.Max(tightHalo, wideHalo)) : 0f);
 
                     // Composite layers cleanly (premultiplied-safe over transparent background)
@@ -1730,7 +1717,7 @@ namespace RainbowEngine.Unity.UI
                     float b = glassInk.b * baseA + iceCyan.b * (innerRim + topGlass);
                     float a = Mathf.Clamp01(baseA + innerRim + topGlass);
 
-                    // Blend outer ice-cyan -> deep azure bloom halo behind crisp line
+                    // Blend outer ice-cyan -> deep azure bloom halo behind crisp hairline
                     if (haloA > 0.0001f)
                     {
                         float haloMix = Mathf.Clamp01(tightHalo / Mathf.Max(0.001f, tightHalo + wideHalo));
@@ -1742,19 +1729,10 @@ namespace RainbowEngine.Unity.UI
                         a = Mathf.Clamp01(a + addA);
                     }
 
-                    // Overlay inset filigree tick
-                    if (insetTick > 0.001f)
-                    {
-                        r = Mathf.Lerp(r, iceCyan.r, insetTick);
-                        g = Mathf.Lerp(g, iceCyan.g, insetTick);
-                        b = Mathf.Lerp(b, iceCyan.b, insetTick);
-                        a = Mathf.Max(a, insetTick);
-                    }
-
-                    // Overlay crisp luminous pure white-ice core frame line on top
+                    // Overlay crisp luminous pure white-ice single hairline on top
                     if (coreA > 0.001f)
                     {
-                        Color lineCol = Color.Lerp(iceCyan, coreWhite, Mathf.Max(isHorizEdge ? 0.85f : 0.45f, isCornerBracket));
+                        Color lineCol = Color.Lerp(iceCyan, coreWhite, Mathf.Max(isHorizEdge ? 0.84f : 0.64f, cornerGlow * 0.9f));
                         r = Mathf.Lerp(r, lineCol.r, coreA);
                         g = Mathf.Lerp(g, lineCol.g, coreA);
                         b = Mathf.Lerp(b, lineCol.b, coreA);
