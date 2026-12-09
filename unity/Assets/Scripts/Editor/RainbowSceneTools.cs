@@ -8,11 +8,39 @@ using UnityEngine;
 namespace RainbowEngine.Editor
 {
     /// <summary>
-    /// Authoring & AI-friendly menu tools for building HD-2D scenes from any ContentPack
-    /// (works for Rainbow Castle 1, 2, 3 and spin-offs).
+    /// Authoring & AI-friendly menu tools for building the standalone Main startup scene and HD-2D scenes
+    /// from any ContentPack (works for Rainbow Castle 1, 2, 3 and spin-offs).
     /// </summary>
     public static class RainbowSceneTools
     {
+        public const string MainStartupScenePath = "Assets/Scenes/Main.unity";
+
+        [MenuItem("Rainbow Castle/Build & Open Main Startup Scene", false, 5)]
+        public static void BuildAndOpenMainStartupScene()
+        {
+            if (EditorApplication.isPlaying)
+            {
+                Debug.LogWarning("[RainbowSceneTools] Cannot rebuild Main.unity while in PlayMode.");
+                return;
+            }
+
+            var newScene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+            HD2DVerticalSliceBootstrap.CreateMainStartupSceneObjects("rc1");
+
+            Directory.CreateDirectory(Path.Combine(Application.dataPath, "Scenes"));
+            EditorSceneManager.SaveScene(newScene, MainStartupScenePath);
+
+            // Set Main.unity as primary enabled build scene (index 0)
+            EditorBuildSettings.scenes = new[]
+            {
+                new EditorBuildSettingsScene(MainStartupScenePath, true),
+            };
+            AssetDatabase.SaveAssets();
+            AssetDatabase.Refresh();
+
+            Debug.Log($"[RainbowSceneTools] Built standalone startup scene '{MainStartupScenePath}' and configured EditorBuildSettings[0].");
+        }
+
         [MenuItem("Rainbow Castle/Build HD-2D Scene (SC1003 Rainbow Castle)", false, 10)]
         public static void BuildRainbowCastleSC1003()
         {

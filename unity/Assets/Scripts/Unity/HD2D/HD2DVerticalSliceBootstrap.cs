@@ -12,6 +12,7 @@ using RainbowEngine.Unity.Audio;
 using RainbowEngine.Unity.UI;
 using UnityEngine;
 using UnityEngine.InputSystem;
+using UnityEngine.Rendering.Universal;
 
 namespace RainbowEngine.Unity.HD2D
 {
@@ -45,6 +46,36 @@ namespace RainbowEngine.Unity.HD2D
             ? SaveRootDirOverride
             : Path.Combine(Application.persistentDataPath, "RainbowCastleSaves");
 
+        /// <summary>
+        /// Builds the minimal standalone Main.unity scene hierarchy (GameBootstrap + URP Main Camera),
+        /// keeping startup lightweight with zero statically baked maps.
+        /// </summary>
+        public static HD2DVerticalSliceBootstrap CreateMainStartupSceneObjects(string packId = "rc1")
+        {
+            var root = new GameObject("GameBootstrap");
+            var camGo = new GameObject("Main Camera");
+            camGo.tag = "MainCamera";
+            camGo.transform.SetParent(root.transform, false);
+            var cam = camGo.AddComponent<Camera>();
+            cam.clearFlags = CameraClearFlags.SolidColor;
+            cam.backgroundColor = new Color(0.04f, 0.05f, 0.09f, 1f);
+            cam.nearClipPlane = 0.5f;
+            cam.farClipPlane = 120f;
+            var camData = camGo.AddComponent<UniversalAdditionalCameraData>();
+            camData.renderPostProcessing = true;
+            camData.antialiasing = AntialiasingMode.None;
+            var rig = camGo.AddComponent<HD2DCameraRig>();
+
+            var boot = root.AddComponent<HD2DVerticalSliceBootstrap>();
+            boot.PackId = packId;
+            boot.SceneId = 1003;
+            boot.SpawnX = 20;
+            boot.SpawnY = 24;
+            boot.ShowTitleOnStart = true;
+            boot.CameraRig = rig;
+            return boot;
+        }
+
         private ContentDatabase _db;
         private GameState _state;
         private SceneDef _scene;
@@ -56,6 +87,7 @@ namespace RainbowEngine.Unity.HD2D
         private RainbowUIManager _ui;
         private HD2DInteractIndicator _interactBubble;
         private HD2DPlaytestAgent _playtestAgent;
+        private bool _playerEventsBound;
 
         private readonly Dictionary<int, GameObject> _npcObjects = new Dictionary<int, GameObject>();
         private readonly Dictionary<int, List<SerialStep>> _sceneSerialPaths = new Dictionary<int, List<SerialStep>>();
@@ -134,40 +166,106 @@ namespace RainbowEngine.Unity.HD2D
             if (_playtestAgent == null) _playtestAgent = gameObject.AddComponent<HD2DPlaytestAgent>();
             _playtestAgent.Bind(this);
 
-            _scene = _db.GetScene(SceneId);
-            _map = _scene != null ? _db.GetMap(_scene.MapId) : null;
-            AttachMapTilesetSwitchers(_scene != null ? _scene.MappicId : 2);
-            CacheSceneNpcs();
-
-            if (PlayerController != null && _scene != null && _map != null)
-            {
-                PlayerController.Billboard?.SetOcclusionSilhouette(true);
-                PlayerController.BindScene(_scene, _map, SpawnX, SpawnY);
-                PlayerController.OnNpcInteractRequested += HandleNpcInteract;
-                PlayerController.OnAdvanceDialogueRequested += HandleAdvanceDialogue;
-                PlayerController.OnTileEntered += HandleTileEntered;
-            }
-            _cutsceneDirector?.Bind(PlayerController, CameraRig, _map, _state, _npcObjects, transform);
-            if (CameraRig != null && _map != null)
-            {
-                CameraRig.SetMapBounds(_map.Width, _map.Height);
-                CameraRig.SnapToTarget();
-            }
-
-            _ui.SetScene(_scene, _map);
-            _ui.UpdatePlayerMinimapDot(new Vector2Int(SpawnX, SpawnY));
+            bool hasPrebakedScene = PlayerController != null;
             RollNextEncounterThreshold();
 
             // Boot XD Harken Audio Engine
             var audio = HD2DAudioManager.EnsureInstance();
-            if (ShowTitleOnStart && _ui.TitleOverlay != null)
+
+            if (hasPrebakedScene)
             {
+                _scene = _db.GetScene(SceneId);
+                _map = _scene != null ? _db.GetMap(_scene.MapId) : null;
+                AttachMapTilesetSwitchers(_scene != null ? _scene.MappicId : 2);
+                CacheSceneNpcs();
+
+                if (_scene != null && _map != null)
+                {
+                    PlayerController.Billboard?.SetOcclusionSilhouette(true);
+                    PlayerController.BindScene(_scene, _map, SpawnX, SpawnY);
+                    BindPlayerEvents();
+                }
+                _cutsceneDirector?.Bind(PlayerController, CameraRig, _map, _state, _npcObjects, transform);
+                if (CameraRig != null && _map != null)
+                {
+                    CameraRig.SetMapBounds(_map.Width, _map.Height);
+                    CameraRig.SnapToTarget();
+                }
+
+                _ui.SetScene(_scene, _map);
+                _ui.UpdatePlayerMinimapDot(new Vector2Int(SpawnX, SpawnY));
+
+                if (ShowTitleOnStart && _ui.TitleOverlay != null)
+                {
+                    _ui.TitleOverlay.Show();
+                    audio.PlayFieldBgm(0, 200); // 0.mid = Official Title Theme
+                }
+                else
+                {
+                    PlayInitialSceneBgm(audio, _scene);
+                }
+            }
+            else if (ShowTitleOnStart && _ui.TitleOverlay != null)
+            {
+                // Lightweight standalone Main.unity boot: present Title immediately with zero wasted map build!
                 _ui.TitleOverlay.Show();
                 audio.PlayFieldBgm(0, 200); // 0.mid = Official Title Theme
             }
             else
             {
+                // Direct-to-field boot from lightweight Main.unity when ShowTitleOnStart is unchecked
+                TransitionToScene(SceneId, SpawnX, SpawnY, 2, autoSave: false, runEnterScripts: false);
                 PlayInitialSceneBgm(audio, _scene);
+            }
+        }
+
+        private void BindPlayerEvents()
+        {
+            if (PlayerController == null || _playerEventsBound) return;
+            PlayerController.OnNpcInteractRequested += HandleNpcInteract;
+            PlayerController.OnAdvanceDialogueRequested += HandleAdvanceDialogue;
+            PlayerController.OnTileEntered += HandleTileEntered;
+            _playerEventsBound = true;
+        }
+
+        private void EnsurePlayerAndCameraRig()
+        {
+            if (PlayerController == null)
+            {
+                var playerGo = new GameObject("Hero_Akai");
+                playerGo.transform.SetParent(transform, false);
+                var heroBb = playerGo.AddComponent<HD2DBillboardSprite>();
+                heroBb.EnableOcclusionSilhouette = true;
+                heroBb.Initialize(1, 2, "Hero_Akai");
+                PlayerController = playerGo.AddComponent<HD2DPlayerController>();
+                PlayerController.Billboard = heroBb;
+            }
+            BindPlayerEvents();
+
+            if (CameraRig == null)
+            {
+                CameraRig = GetComponentInChildren<HD2DCameraRig>(includeInactive: true);
+                if (CameraRig == null && Camera.main != null)
+                    CameraRig = Camera.main.GetComponent<HD2DCameraRig>();
+                if (CameraRig == null)
+                {
+                    var camGo = new GameObject("Main Camera");
+                    camGo.tag = "MainCamera";
+                    camGo.transform.SetParent(transform, false);
+                    var cam = camGo.AddComponent<Camera>();
+                    cam.clearFlags = CameraClearFlags.SolidColor;
+                    cam.backgroundColor = new Color(0.08f, 0.11f, 0.20f, 1f);
+                    cam.nearClipPlane = 0.5f;
+                    cam.farClipPlane = 120f;
+                    var camData = camGo.AddComponent<UniversalAdditionalCameraData>();
+                    camData.renderPostProcessing = true;
+                    camData.antialiasing = AntialiasingMode.None;
+                    CameraRig = camGo.AddComponent<HD2DCameraRig>();
+                }
+            }
+            if (CameraRig != null && PlayerController != null)
+            {
+                CameraRig.Target = PlayerController.transform;
             }
         }
 
@@ -444,6 +542,7 @@ namespace RainbowEngine.Unity.HD2D
             var nextMap = _db.GetMap(nextScene.MapId);
             if (nextMap == null) return;
 
+            EnsurePlayerAndCameraRig();
             _cutsceneDirector?.ClearAll();
             _sceneSerialPaths.Clear();
             _ui?.SetFilmBars(false);
@@ -452,7 +551,7 @@ namespace RainbowEngine.Unity.HD2D
             for (int i = transform.childCount - 1; i >= 0; i--)
             {
                 var ch = transform.GetChild(i).gameObject;
-                if (ch == PlayerController.gameObject
+                if ((PlayerController != null && ch == PlayerController.gameObject)
                     || (CameraRig != null && ch == CameraRig.gameObject)
                     || (_interactBubble != null && ch == _interactBubble.gameObject)
                     || ch.name == "RainbowHUD_Canvas"
@@ -481,7 +580,13 @@ namespace RainbowEngine.Unity.HD2D
             _state.PlayerY = ty;
             _state.PlayerDir = dir;
 
-            HD2DMapBuilder.BuildSceneContentsInto(transform, _db, _scene, _map, HD2DMapBuilder.TileToWorld(tx, ty, nextMap.Height, 0.01f));
+            HD2DMapBuilder.BuildSceneContentsInto(
+                transform,
+                _db,
+                _scene,
+                _map,
+                HD2DMapBuilder.TileToWorld(tx, ty, nextMap.Height, 0.01f),
+                PlayerController != null ? PlayerController.transform : null);
             AttachMapTilesetSwitchers(_scene.MappicId);
             CacheSceneNpcs();
 
