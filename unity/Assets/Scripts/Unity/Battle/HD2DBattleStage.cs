@@ -38,6 +38,8 @@ namespace RainbowEngine.Unity.Battle
         public EnemyAttackArchetype AttackArchetype { get; private set; } = EnemyAttackArchetype.BeastPounce;
         public bool IsArrowAttacker { get; private set; }
         public bool IsBossOrElite { get; private set; }
+        public bool IsPerformingAction { get; private set; }
+        public void SetPerformingAction(bool performing) => IsPerformingAction = performing;
 
         private MeshRenderer _renderer;
         private Material _instanceMat;
@@ -115,11 +117,14 @@ namespace RainbowEngine.Unity.Battle
             _renderer = GetComponent<MeshRenderer>();
             if (_renderer != null)
             {
-                _instanceMat = _renderer.material;
+                _instanceMat = Application.isPlaying ? _renderer.material : _renderer.sharedMaterial;
                 _baseColor = new Color(1.06f, 1.05f, 1.02f, 1f);
-                _instanceMat.SetColor("_BaseColor", _baseColor);
-                if (_instanceMat.HasProperty("_CombatantColorPreserve"))
-                    _instanceMat.SetFloat("_CombatantColorPreserve", 1f);
+                if (_instanceMat != null)
+                {
+                    _instanceMat.SetColor("_BaseColor", _baseColor);
+                    if (_instanceMat.HasProperty("_CombatantColorPreserve"))
+                        _instanceMat.SetFloat("_CombatantColorPreserve", 1f);
+                }
             }
 
             float shadowBodyW = (_heroSprite.Cols == 16 && _heroSprite.Rows == 4)
@@ -580,11 +585,11 @@ namespace RainbowEngine.Unity.Battle
             if (_instanceMat != null)
             {
                 _baseColor = hasDedicatedKo
-                    ? new Color(0.92f, 0.92f, 0.96f, 1f)
-                    : new Color(0.42f, 0.44f, 0.52f, 1f);
+                    ? new Color(0.76f, 0.76f, 0.76f, 1f)
+                    : new Color(0.56f, 0.56f, 0.56f, 1f);
                 _instanceMat.SetColor("_BaseColor", _baseColor);
                 if (_instanceMat.HasProperty(DesaturateAmtId))
-                    _instanceMat.SetFloat(DesaturateAmtId, hasDedicatedKo ? 0.26f : 0f);
+                    _instanceMat.SetFloat(DesaturateAmtId, 1.0f);
                 if (_heroSprite != null) _heroSprite.SetActiveTurnAura(false);
                 if (_instanceMat.HasProperty(ImpactFlashAmtId)) _instanceMat.SetFloat(ImpactFlashAmtId, 0f);
                 if (_instanceMat.HasProperty(ActionRimAmtId)) _instanceMat.SetFloat(ActionRimAmtId, 0f);
@@ -725,6 +730,7 @@ namespace RainbowEngine.Unity.Battle
             if (!alive)
             {
                 _isActing = false;
+                IsPerformingAction = false;
                 if (_castShadow != null) _castShadow.gameObject.SetActive(false);
                 if (!IsPlayer)
                 {
@@ -747,6 +753,7 @@ namespace RainbowEngine.Unity.Battle
             else
             {
                 _isActing = false;
+                IsPerformingAction = false;
                 gameObject.SetActive(true);
                 _baseColor = new Color(1.06f, 1.05f, 1.02f, 1f);
                 if (_heroSprite != null)
@@ -779,6 +786,7 @@ namespace RainbowEngine.Unity.Battle
         public IEnumerator DashToStrikePos(Vector3 targetPos, bool isJumpSlam, float speedScale, Color? accentColor)
         {
             _isActing = true;
+            IsPerformingAction = true;
             float fwdX = IsPlayer ? -1f : 1f;
             Color rimCol = accentColor ?? new Color(1.0f, 0.90f, 0.54f, 1f);
             Vector3 startPos = transform.position;
@@ -839,6 +847,7 @@ namespace RainbowEngine.Unity.Battle
         public IEnumerator PlayArchetypeAttackWindup(Vector3 targetPos, float speedScale, Color? accentColor, HD2DBattleVfxSystem vfx)
         {
             _isActing = true;
+            IsPerformingAction = true;
             float spd = Mathf.Max(0.5f, speedScale);
             float fwdX = IsPlayer ? -1f : 1f;
             Color rimCol = accentColor ?? new Color(1.0f, 0.88f, 0.48f, 1f);
@@ -1105,6 +1114,7 @@ namespace RainbowEngine.Unity.Battle
         public IEnumerator StepForwardCast(float speedScale, Color? accentColor, bool isUltimate)
         {
             _isActing = true;
+            IsPerformingAction = true;
             float fwdX = IsPlayer ? -1f : 1f;
             Color rimCol = accentColor ?? new Color(0.55f, 0.88f, 1.0f, 1f);
             Vector3 startPos = transform.position;
@@ -1171,6 +1181,7 @@ namespace RainbowEngine.Unity.Battle
                 SyncContactShadowAltitude(0f);
                 SyncDirectionalCastShadow(0f);
                 _isActing = false;
+                IsPerformingAction = false;
                 yield break;
             }
 
@@ -1197,6 +1208,7 @@ namespace RainbowEngine.Unity.Battle
             SyncContactShadowAltitude(0f);
             SyncDirectionalCastShadow(0f);
             _isActing = false;
+            IsPerformingAction = false;
         }
 
         public IEnumerator LungeToAndBack(Vector3 targetPos, System.Action onImpact, float speedScale)
@@ -1367,6 +1379,7 @@ namespace RainbowEngine.Unity.Battle
         public IEnumerator PlayDefeatCollapse(float speedScale, System.Action onLanded = null, bool isCritKill = false, HD2DBattleVfxSystem vfx = null)
         {
             _isActing = true;
+            if (!IsPlayer) IsPerformingAction = true;
             float spd = Mathf.Max(0.5f, speedScale);
             float knockDir = IsPlayer ? 1f : -1f;
 

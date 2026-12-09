@@ -381,11 +381,11 @@ Shader "RainbowEngine/NeoPixelSpriteLit"
                     half sweep = lerp(0.72h, 1.18h, (half)IN.heightRatio);
                     lit += _ActionRimColor.rgb * (actionRimMask * _ActionRimAmt * sweep);
                 }
-                // 2) Subtle cool desaturation (KO unconscious mood without muddying pixel details)
+                // 2) Pure monochrome stone-grey desaturation (KO unconscious state with zero residual color!)
                 if (_DesaturateAmt > 0.001h)
                 {
                     half gLum = dot(lit, half3(0.299h, 0.587h, 0.114h));
-                    lit = lerp(lit, gLum.xxx * half3(0.88h, 0.90h, 0.98h), saturate(_DesaturateAmt));
+                    lit = lerp(lit, gLum.xxx, saturate(_DesaturateAmt));
                 }
                 // 3) True silhouette-level HDR impact flash (turns dark armor/outlines crisp white-gold on hitstop!)
                 if (_ImpactFlashAmt > 0.001h)

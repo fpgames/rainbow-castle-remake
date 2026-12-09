@@ -164,6 +164,38 @@ namespace RainbowEngine.Core.Tests
             var showcaseArchetypes = new HashSet<EnemyAttackArchetype>(
                 showcase.EnemyIds.Select(id => HD2DBattleActorView.ResolveEnemyArchetype(_db.GetActor(id))));
             Assert.AreEqual(4, showcaseArchetypes.Count, "archetype_dissolve_showcase must include all 4 enemy ecological archetypes!");
+
+            // 4. KO fallen heroes (both 3D stage sprite and downed HUD bust material) must render in 100% pure monochrome grey,
+            //    and enemy IsPerformingAction must toggle cleanly so HP plates hide smoothly while acting
+            if (RainbowEngine.Unity.UI.JRPGUiArt.FeatheredBustDownMaterial != null)
+            {
+                Assert.AreEqual(1.0f, RainbowEngine.Unity.UI.JRPGUiArt.FeatheredBustDownMaterial.GetFloat("_Desaturate"), 0.001f,
+                    "Downed hero HUD portrait must be 100% grayscale (_Desaturate == 1.0)!");
+            }
+            var heroGo = new GameObject("TestKoGrayscaleHero");
+            try
+            {
+                var hv = heroGo.AddComponent<HD2DBattleActorView>();
+                hv.InitHero(0, 1, Vector3.zero, 0.86f);
+                hv.SetAlive(false);
+                var mr = heroGo.GetComponent<MeshRenderer>();
+                Assert.IsNotNull(mr);
+                Assert.IsNotNull(mr.sharedMaterial);
+                Assert.AreEqual(1.0f, mr.sharedMaterial.GetFloat("_DesaturateAmt"), 0.001f,
+                    "Fallen 3D battle hero sprite must be 100% monochrome grey (_DesaturateAmt == 1.0)!");
+                hv.SetAlive(true);
+                Assert.AreEqual(0.0f, mr.sharedMaterial.GetFloat("_DesaturateAmt"), 0.001f,
+                    "Revived 3D battle hero sprite must restore full color (_DesaturateAmt == 0.0)!");
+
+                hv.SetPerformingAction(true);
+                Assert.IsTrue(hv.IsPerformingAction);
+                hv.SetPerformingAction(false);
+                Assert.IsFalse(hv.IsPerformingAction);
+            }
+            finally
+            {
+                Object.DestroyImmediate(heroGo);
+            }
         }
     }
 }

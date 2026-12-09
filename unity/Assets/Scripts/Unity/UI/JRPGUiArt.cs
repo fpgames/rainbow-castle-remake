@@ -304,7 +304,7 @@ namespace RainbowEngine.Unity.UI
                 _featheredBustDownMat.SetFloat("_UvMinY", 0.08f);
                 _featheredBustDownMat.SetFloat("_UvMaxY", 1.00f);
                 _featheredBustDownMat.SetFloat("_FadeFraction", 0.16f);
-                _featheredBustDownMat.SetFloat("_Desaturate", 0.92f);
+                _featheredBustDownMat.SetFloat("_Desaturate", 1.0f);
                 _featheredBustDownMat.SetFloat("_OutlineStrength", 0f);
                 return _featheredBustDownMat;
             }

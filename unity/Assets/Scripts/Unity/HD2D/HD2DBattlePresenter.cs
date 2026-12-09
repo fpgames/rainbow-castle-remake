@@ -866,6 +866,14 @@ namespace RainbowEngine.Unity.HD2D
                 isMeleeStrike = false;
             }
 
+            // Issue #49: Smoothly fade out the acting enemy/boss HP bar before its attack/cast motion begins,
+            // then fade it back in once it settles cleanly back at HomePosition!
+            if (!primary.ActorIsPlayer)
+            {
+                actorView.SetPerformingAction(true);
+                yield return new WaitForSeconds(0.07f / speedScale);
+            }
+
             if (useEnemyArchetype)
             {
                 yield return StartCoroutine(actorView.PlayArchetypeAttackWindup(primaryTargetView.HomePosition, speedScale, accentCol, _vfx));
@@ -1078,6 +1086,7 @@ namespace RainbowEngine.Unity.HD2D
 
             float retStart = Time.time;
             yield return StartCoroutine(actorView.ReturnHome(speedScale));
+            if (!primary.ActorIsPlayer) actorView.SetPerformingAction(false);
             vfxElapsed += Mathf.Max(0f, Time.time - retStart);
 
             // 7. Turn Release Gate: wait until VFX main phase (releaseTime) AND all target hit/defeat coroutines finish!

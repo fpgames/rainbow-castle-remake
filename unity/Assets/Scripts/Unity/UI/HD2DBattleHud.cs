@@ -250,6 +250,7 @@ namespace RainbowEngine.Unity.UI
         {
             public int Index;
             public RectTransform FootRect;
+            public CanvasGroup FootCanvasGroup;
             public Image MistBg;
             public RectTransform BodyHitRect;
             public RectTransform HeadCursorRect;
@@ -268,6 +269,7 @@ namespace RainbowEngine.Unity.UI
             public int DisplayedHp;
             public float VisualHpRatio = 1f;
             public float TrailHpRatio = 1f;
+            public float PlateVisibility = 1f;
         }
 
         private sealed class HeroCard
@@ -1720,9 +1722,26 @@ namespace RainbowEngine.Unity.UI
                 if (i >= _stage.EnemyViews.Count) continue;
                 var view = _stage.EnemyViews[i];
                 bool alive = ep.DisplayedHp > 0 && view.gameObject.activeSelf;
-                ep.FootRect.gameObject.SetActive(alive);
-                if (ep.BodyHitRect != null) ep.BodyHitRect.gameObject.SetActive(alive);
-                ep.HeadCursorRect.gameObject.SetActive(alive && i == _selectedEnemyIdx && !_pickingAlly && !IsOutcomeVisible);
+                bool actingHidden = view.IsPerformingAction;
+
+                // Smooth fade + gentle drop animation when monster/boss starts an action,
+                // and crisp fade-in rise once it returns to its home stance!
+                float targetVis = (alive && !actingHidden) ? 1f : 0f;
+                float fadeSpeed = targetVis < ep.PlateVisibility ? 11.0f : 6.5f;
+                ep.PlateVisibility = Mathf.MoveTowards(ep.PlateVisibility, targetVis, dt * fadeSpeed);
+                float easedVis = ep.PlateVisibility * ep.PlateVisibility * (3f - 2f * ep.PlateVisibility);
+
+                bool showFootGo = alive && ep.PlateVisibility > 0.005f;
+                ep.FootRect.gameObject.SetActive(showFootGo);
+                if (ep.FootCanvasGroup != null)
+                {
+                    ep.FootCanvasGroup.alpha = easedVis;
+                    bool interact = alive && !actingHidden && ep.PlateVisibility > 0.85f;
+                    ep.FootCanvasGroup.interactable = interact;
+                    ep.FootCanvasGroup.blocksRaycasts = interact;
+                }
+                if (ep.BodyHitRect != null) ep.BodyHitRect.gameObject.SetActive(alive && !actingHidden);
+                ep.HeadCursorRect.gameObject.SetActive(alive && !actingHidden && i == _selectedEnemyIdx && !_pickingAlly && !IsOutcomeVisible);
                 if (!alive) continue;
 
                 if (ep.TrailHpRatio > ep.VisualHpRatio)
@@ -1731,7 +1750,10 @@ namespace RainbowEngine.Unity.UI
                     if (ep.HpTrailFill != null) ep.HpTrailFill.rectTransform.anchorMax = new Vector2(ep.TrailHpRatio, 1f);
                 }
 
-                bool hasFoot = WorldToCanvasPoint(cam, view.FootWorldPos + new Vector3(0f, -0.44f, 0f), out Vector2 footPt);
+                // Anchor plate cleanly to HomePosition (grounded formation spot) so HP bars NEVER fly through the air
+                // while an enemy leaps, dives, pounces, or recoils!
+                Vector3 plateAnchorWorld = view.HomePosition + new Vector3(0f, -0.40f, 0f);
+                bool hasFoot = WorldToCanvasPoint(cam, plateAnchorWorld, out Vector2 footPt);
                 bool hasHead = WorldToCanvasPoint(cam, view.TopWorldPos + new Vector3(0f, 0.34f, 0f), out Vector2 headPt);
 
                 if (ep.BodyHitRect != null && hasFoot && hasHead)
@@ -1742,7 +1764,7 @@ namespace RainbowEngine.Unity.UI
                     ep.BodyHitRect.sizeDelta = new Vector2(bodyW, bodyH);
                 }
 
-                if (hasFoot)
+                if (showFootGo && hasFoot)
                 {
                     float w = ep.FootRect.sizeDelta.x;
                     float h = ep.FootRect.sizeDelta.y;
@@ -1763,7 +1785,7 @@ namespace RainbowEngine.Unity.UI
                     });
                 }
 
-                if (i == _selectedEnemyIdx && !_pickingAlly && hasHead)
+                if (i == _selectedEnemyIdx && !_pickingAlly && !actingHidden && hasHead)
                     ep.HeadCursorRect.anchoredPosition = headPt + new Vector2(0f, bob);
             }
 
@@ -1772,7 +1794,12 @@ namespace RainbowEngine.Unity.UI
                 var arr = boxes.ToArray();
                 BattlePlateLayoutSolver.ResolveOverlaps(arr, safeMinX, safeMaxX, safeMinY, safeMaxY, padding: 8f, iterations: 12);
                 for (int k = 0; k < aliveIndices.Count; k++)
-                    _enemyPlates[aliveIndices[k]].FootRect.anchoredPosition = new Vector2(arr[k].X, arr[k].Y);
+                {
+                    var ep = _enemyPlates[aliveIndices[k]];
+                    float easedVis = ep.PlateVisibility * ep.PlateVisibility * (3f - 2f * ep.PlateVisibility);
+                    float slideOffsetY = (1f - easedVis) * -10f;
+                    ep.FootRect.anchoredPosition = new Vector2(arr[k].X, arr[k].Y + slideOffsetY);
+                }
             }
         }
 
@@ -2181,6 +2208,8 @@ namespace RainbowEngine.Unity.UI
                 footGo.transform.SetParent(_overlayLayer, false);
                 var footRt = footGo.AddComponent<RectTransform>();
                 footRt.sizeDelta = new Vector2(154, 36);
+                var footCg = footGo.AddComponent<CanvasGroup>();
+                footCg.alpha = 1f;
 
                 var mistBg = footGo.AddComponent<Image>();
                 mistBg.sprite = JRPGUiArt.BattleVeilLocalMist;
@@ -2266,6 +2295,7 @@ namespace RainbowEngine.Unity.UI
                 {
                     Index = i,
                     FootRect = footRt,
+                    FootCanvasGroup = footCg,
                     MistBg = mistBg,
                     BodyHitRect = bodyRt,
                     HeadCursorRect = headRt,
