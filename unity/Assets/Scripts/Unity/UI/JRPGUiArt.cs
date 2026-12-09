@@ -139,17 +139,17 @@ namespace RainbowEngine.Unity.UI
         private static Sprite _softGoldDustSprite;
 
         /// <summary>
-        /// Unified game-wide default UI font: Classical Book Songti (霞鹜新致宋 LXGWNeoZhiSong.ttf, IPA Font License 1.0),
-        /// guaranteeing 100% typographic consistency across Battle HUD, Title, Field HUD, Dialogue, Menu, Shop, and NPC bubbles.
+        /// Unified game-wide default Chinese UI font: Source Han Serif SC SemiBold (思源宋体 SemiBold, SIL OFL 1.1),
+        /// chosen for crisp anti-glare legibility over sunlit HD-2D pixel maps and harmonious weight pairing with Cinzel Bold.
         /// </summary>
         public static Font GameFont
         {
             get
             {
                 if (_gameFont != null) return _gameFont;
-                _gameFont = Resources.Load<Font>("Fonts/LXGWNeoZhiSong");
+                _gameFont = Resources.Load<Font>("Fonts/SourceHanSerifSC-SemiBold");
                 if (_gameFont == null)
-                    _gameFont = Resources.Load<Font>("Fonts/SourceHanSerifSC-SemiBold");
+                    _gameFont = Resources.Load<Font>("Fonts/LXGWNeoZhiSong");
                 if (_gameFont == null)
                 {
                     _gameFont = Font.CreateDynamicFontFromOSFont(
@@ -162,15 +162,15 @@ namespace RainbowEngine.Unity.UI
         }
 
         /// <summary>
-        /// Classical Book Songti Editorial Font (霞鹜新致宋 LXGWNeoZhiSong.ttf, IPA Font License 1.0,
-        /// 100% RC1 glyph coverage): razor-crisp high-contrast thin horizontals & literary Mingchao serifs.
+        /// Editorial Chinese Serif Font (思源宋体 SemiBold — SourceHanSerifSC-SemiBold.otf, SIL OFL 1.1,
+        /// 100% RC1 glyph coverage): sturdy high-clarity Songti strokes matching commercial HD-2D JRPG typography.
         /// </summary>
         public static Font EditorialFont
         {
             get
             {
                 if (_editorialFont != null) return _editorialFont;
-                _editorialFont = Resources.Load<Font>("Fonts/LXGWNeoZhiSong");
+                _editorialFont = Resources.Load<Font>("Fonts/SourceHanSerifSC-SemiBold");
                 if (_editorialFont == null) _editorialFont = GameFont;
                 return _editorialFont;
             }
@@ -2207,19 +2207,19 @@ namespace RainbowEngine.Unity.UI
             for (int y = 0; y < h; y++)
             {
                 float ny = (float)y / (h - 1); // 0=bottom, 1=top
-                // Stay rich across upper HUD text band (ny=0.45..1.0), then feather smoothly to 0
-                float vy = ny >= 0.48f
-                    ? Mathf.Lerp(0.84f, 0.94f, (ny - 0.48f) / 0.52f)
-                    : Mathf.SmoothStep(0f, 0.84f, ny / 0.48f);
+                // Strong sunlit-proof obsidian plateau across the full HUD text zone (ny=0.40..1.0), then feather smoothly to 0
+                float vy = ny >= 0.42f
+                    ? Mathf.Lerp(0.92f, 0.98f, (ny - 0.42f) / 0.58f)
+                    : Mathf.SmoothStep(0f, 0.92f, ny / 0.42f);
                 for (int x = 0; x < w; x++)
                 {
                     float nx = (float)x / (w - 1);
                     float distFromCorner = isRight ? (1f - nx) : nx;
-                    float vx = distFromCorner <= 0.62f
-                        ? Mathf.Lerp(1.0f, 0.80f, distFromCorner / 0.62f)
-                        : Mathf.SmoothStep(0.80f, 0f, (distFromCorner - 0.62f) / 0.38f);
+                    float vx = distFromCorner <= 0.72f
+                        ? Mathf.Lerp(1.0f, 0.88f, distFromCorner / 0.72f)
+                        : Mathf.SmoothStep(0.88f, 0f, (distFromCorner - 0.72f) / 0.28f);
                     float a = vx * vy;
-                    tex.SetPixel(x, y, new Color(0.020f, 0.028f, 0.050f, a));
+                    tex.SetPixel(x, y, new Color(0.014f, 0.020f, 0.038f, a));
                 }
             }
             tex.Apply();
@@ -2235,10 +2235,12 @@ namespace RainbowEngine.Unity.UI
             {
                 float ny = (float)y / (h - 1); // 0=bottom, 1=top
                 float a;
-                if (ny < 0.56f) a = Mathf.Lerp(0.96f, 0.89f, ny / 0.56f);
-                else if (ny < 0.82f) a = Mathf.Lerp(0.89f, 0.42f, Mathf.SmoothStep(0f, 1f, (ny - 0.56f) / 0.26f));
-                else a = Mathf.Lerp(0.42f, 0f, Mathf.SmoothStep(0f, 1f, (ny - 0.82f) / 0.18f));
-                Color c = new Color(0.020f, 0.028f, 0.050f, a);
+                // Crisp, deep cinematic narrative band (solid-core lower 68% so dialogue reads clearly on any lit backdrop,
+                // then clean rapid feather above without fogging half the screen!)
+                if (ny < 0.68f) a = Mathf.Lerp(0.97f, 0.92f, ny / 0.68f);
+                else if (ny < 0.86f) a = Mathf.Lerp(0.92f, 0.44f, Mathf.SmoothStep(0f, 1f, (ny - 0.68f) / 0.18f));
+                else a = Mathf.Lerp(0.44f, 0f, Mathf.SmoothStep(0f, 1f, (ny - 0.86f) / 0.14f));
+                Color c = new Color(0.014f, 0.018f, 0.034f, a);
                 for (int x = 0; x < w; x++) tex.SetPixel(x, y, c);
             }
             tex.Apply();

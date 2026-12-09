@@ -23,7 +23,7 @@ namespace RainbowEngine.Unity.UI
     /// Borderless Editorial Cinema HD-2D Battle HUD (Issue #48 — Approved v2):
     /// - Zero closed boxes: feathered dark-ink atmospheric veils let the 5-layer battle diorama breathe
     /// - Whisper-thin tapering antique champagne-gold hairlines & crisp 4-point star cursor (✦)
-    /// - Classical Book Songti font (霞鹜新致宋 LXGWNeoZhiSong.ttf) with pure single-language typography
+    /// - Editorial Songti font (思源宋体 SemiBold SourceHanSerifSC-SemiBold.otf) + Cinzel Bold numerals with pure single-language typography
     /// - Laser-straight vertical alignment axis (left: 76px) + top-aligned dual-column skill/item drawer
     /// - Floating bottom-feathered 512x512 HD cel bust portraits + razor-thin 3.5px bars + etched diamond Buffs
     /// - Full KB+M / Gamepad / Mobile Touch & SafeArea navigation + 1:1 original cursor memory + Letterbox Victory
@@ -410,7 +410,7 @@ namespace RainbowEngine.Unity.UI
 
         public void Initialize(Font uiFont)
         {
-            // Always prioritize the approved classical book Songti font (霞鹜新致宋 LXGWNeoZhiSong.ttf)
+            // Always prioritize the approved unified Chinese editorial Songti font (思源宋体 SemiBold)
             var editorial = JRPGUiArt.EditorialFont;
             _font = editorial != null ? editorial : (uiFont != null ? uiFont : JRPGUiArt.GameFont);
             _cinzelFont = JRPGUiArt.CinzelFont != null ? JRPGUiArt.CinzelFont : _font;

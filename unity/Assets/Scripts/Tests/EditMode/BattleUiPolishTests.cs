@@ -123,10 +123,10 @@ namespace RainbowEngine.Core.Tests
             Assert.IsNotNull(JRPGUiArt.IconBossCrown);
             Assert.IsNotNull(JRPGUiArt.IconSparkleStar);
 
-            // Verify Borderless Editorial Battle UI v2 kit (LXGWNeoZhiSong font, feathered bust shader, ink veils & 4-point star)
+            // Verify Borderless Editorial Battle UI v2 kit (SourceHanSerifSC-SemiBold font, feathered bust shader, ink veils & 4-point star)
             Assert.IsNotNull(JRPGUiArt.EditorialFont);
-            Assert.AreEqual("LXGWNeoZhiSong", JRPGUiArt.EditorialFont.name,
-                "Battle HUD EditorialFont must load bundled LXGWNeoZhiSong.ttf!");
+            Assert.AreEqual("SourceHanSerifSC-SemiBold", JRPGUiArt.EditorialFont.name,
+                "Battle HUD EditorialFont must load bundled SourceHanSerifSC-SemiBold.otf!");
             Assert.IsNotNull(JRPGUiArt.FeatheredBustMaterial);
             Assert.IsNotNull(JRPGUiArt.FeatheredBustDownMaterial);
             Assert.IsNotNull(JRPGUiArt.BattleVeilCornerTL);
@@ -488,7 +488,7 @@ namespace RainbowEngine.Core.Tests
                 foreach (var t in zhNames)
                 {
                     Assert.IsNotNull(t.font, $"{t.name} font must not be null");
-                    Assert.AreEqual("LXGWNeoZhiSong", t.font.name, $"Chinese battle name '{t.name}' ('{t.text}') must keep LXGWNeoZhiSong!");
+                    Assert.AreEqual("SourceHanSerifSC-SemiBold", t.font.name, $"Chinese battle name '{t.name}' ('{t.text}') must use SourceHanSerifSC-SemiBold!");
                 }
             }
             finally

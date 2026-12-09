@@ -20,7 +20,7 @@ namespace RainbowEngine.Unity.UI
     /// - Tab 1: 背包与道具 (target hero floating-bust list | field consumables with high-clarity Use CTA | key items)
     /// - Tab 2: 宝石与指引 (live QuestGuideResolver chapter/objective/hint | 7 color-coded Rainbow Gems tracker)
     /// - Tab 3: 存档与系统 (Auto-Save + 3 manual slots with clear Save/Load editorial CTAs | HD/Retro + Audio + Return to Title)
-    /// Full Keyboard (W/S, A/D, Q/E, Enter, Esc) + Gamepad (D-pad, LB/RB, A, B) + Mouse/Touch support, LXGWNeoZhiSong unified font.
+    /// Full Keyboard (W/S, A/D, Q/E, Enter, Esc) + Gamepad (D-pad, LB/RB, A, B) + Mouse/Touch support, SourceHanSerifSC-SemiBold unified font.
     /// </summary>
     public sealed class RainbowPauseMenuOverlay : MonoBehaviour
     {
