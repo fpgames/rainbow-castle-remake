@@ -619,6 +619,28 @@ namespace RainbowEngine.Core.Tests
                 Assert.IsNotNull(plate1);
                 Assert.LessOrEqual(plate0.sizeDelta.x, 148f, "Selected enemy plate must stay compact");
                 Assert.LessOrEqual(plate1.sizeDelta.x, 104f, "Unselected enemy plate must stay compact");
+
+                // Authentic HD-2D standard: 4-enemy formation must keep generous perspective-projected horizontal
+                // spacing (>= 165px on 1920x1080) so foot-centered HP plates never crowd or require crooked sideways offsets.
+                var fourSlots = db.BattleConfig.EnemyFormations["4"];
+                Assert.AreEqual(4, fourSlots.Count);
+                float camZ = db.BattleConfig.CameraDefaultPos != null && db.BattleConfig.CameraDefaultPos.Length >= 3
+                    ? db.BattleConfig.CameraDefaultPos[2]
+                    : -13.20f;
+                float fovRad = (db.BattleConfig.CameraDefaultFov > 5f ? db.BattleConfig.CameraDefaultFov : 28.0f) * Mathf.Deg2Rad;
+                float tanHalfX = Mathf.Tan(fovRad * 0.5f) * (1920f / 1080f);
+                var projXs = new float[4];
+                for (int i = 0; i < 4; i++)
+                {
+                    float dz = Mathf.Max(1f, fourSlots[i][2] - camZ);
+                    projXs[i] = (fourSlots[i][0] / (dz * tanHalfX) * 0.5f + 0.5f) * 1920f;
+                }
+                for (int i = 0; i < 3; i++)
+                {
+                    float gapPx = projXs[i + 1] - projXs[i];
+                    Assert.GreaterOrEqual(gapPx, 165f,
+                        $"4-enemy formation projected X gap between slot {i} and {i + 1} ({gapPx:F1}px) is too cramped for centered foot HP bars!");
+                }
             }
             finally
             {

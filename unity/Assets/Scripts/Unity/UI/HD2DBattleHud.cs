@@ -1724,8 +1724,6 @@ namespace RainbowEngine.Unity.UI
 
             int total = _enemyPlates.Count;
             var camDist = new float[total];
-            var hasBodyBox = new bool[total];
-            var bodyObs = new BattlePlateLayoutSolver.ObstacleBox[total];
             var aliveIndices = new List<int>(total);
             var boxes = new List<BattlePlateLayoutSolver.PlateBox>(total);
 
@@ -1782,15 +1780,6 @@ namespace RainbowEngine.Unity.UI
                     else
                         bodyW = Mathf.Clamp(bodyH * 0.68f, 56f, 200f);
 
-                    hasBodyBox[i] = true;
-                    bodyObs[i] = new BattlePlateLayoutSolver.ObstacleBox
-                    {
-                        X = footPt.x,
-                        Y = (footPt.y + spriteTopPt.y) * 0.5f,
-                        Width = bodyW,
-                        Height = bodyH,
-                    };
-
                     if (ep.BodyHitRect != null)
                     {
                         ep.BodyHitRect.anchoredPosition = new Vector2(footPt.x, (footPt.y + spriteTopPt.y) * 0.5f);
@@ -1828,32 +1817,16 @@ namespace RainbowEngine.Unity.UI
             if (boxes.Count > 0)
             {
                 var arr = boxes.ToArray();
-                var perPlateObstacles = new BattlePlateLayoutSolver.ObstacleBox[aliveIndices.Count][];
-                for (int k = 0; k < aliveIndices.Count; k++)
-                {
-                    int idxI = aliveIndices[k];
-                    var obsList = new List<BattlePlateLayoutSolver.ObstacleBox>(4);
-                    for (int j = 0; j < total; j++)
-                    {
-                        if (j == idxI || !hasBodyBox[j]) continue;
-                        // Any alive monster standing closer to camera than enemy i is a foreground silhouette obstacle!
-                        if (camDist[j] < camDist[idxI] - 0.15f)
-                            obsList.Add(bodyObs[j]);
-                    }
-                    perPlateObstacles[k] = obsList.Count > 0 ? obsList.ToArray() : null;
-                }
-
-                BattlePlateLayoutSolver.ResolveOverlapsWithObstacles(
+                // Authentic HD-2D standard: keep every enemy HP bar strictly centered directly under its
+                // foot centroid & selection ring (no awkward sideways push); only de-overlap plate-vs-plate if needed.
+                BattlePlateLayoutSolver.ResolveOverlaps(
                     arr,
-                    perPlateObstacles,
                     safeMinX,
                     safeMaxX,
                     safeMinY,
                     safeMaxY,
                     padding: 8f,
-                    obstaclePadding: 6f,
-                    maxHorizontalDrift: 72f,
-                    iterations: 14);
+                    iterations: 12);
 
                 for (int k = 0; k < aliveIndices.Count; k++)
                 {
