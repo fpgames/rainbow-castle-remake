@@ -1642,28 +1642,133 @@ namespace RainbowEngine.Unity.UI
         }
 
         /// <summary>
-        /// Weightless, borderless editorial active hero light sheen:
-        /// 100% horizontally uniform (laser-straight top/bottom edges with zero curvature illusion) AND
-        /// completely transparent through the center (zero solid opaque box!), using only whisper-thin
-        /// champagne-gold light curtains fading inward from the top & bottom hairlines.
+        /// Bespoke 9-sliced Crystalline Astral Active Turn Card Frame directly echoing the active hero's
+        /// pure luminous white-core + electric ice-cyan silhouette aura (HD2DHeroTurnAura & FeatheredBustActiveMaterial):
+        /// - Razor-straight 1.4px pure ice-white architectural hairline border with reinforced luminous L-corners & inset filigree ticks
+        /// - Silky 15px outer electric ice-cyan/azure glow bloom fading smoothly to 0 alpha (zero chopped edge, zero curve illusion)
+        /// - Airy translucent nocturnal-sapphire interior (alpha ~0.24) + delicate inner crystalline edge rim (zero solid opaque box, zero muddy yellow-on-green!)
         /// </summary>
         private static Sprite CreateActiveCardHighlightSprite()
         {
-            const int w = 8;
-            const int h = 128;
-            var tex = new Texture2D(w, h, TextureFormat.RGBA32, false) { filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp };
-            for (int y = 0; y < h; y++)
+            const int s = 160;
+            const float pad = 16f;
+            const float center = (s - 1) * 0.5f; // 79.5
+            const float halfExt = center - pad;   // 63.5 (crisp frame at [16..143])
+            var tex = new Texture2D(s, s, TextureFormat.RGBA32, false)
             {
-                float ny = (float)y / (h - 1); // 0=bottom, 1=top
-                float topCurtain = Mathf.Pow(Mathf.Clamp01((ny - 0.74f) / 0.26f), 2.1f) * 0.16f;
-                float botCurtain = Mathf.Pow(1f - Mathf.Clamp01(ny / 0.22f), 2.1f) * 0.14f;
-                float a = Mathf.Clamp01(topCurtain + botCurtain);
+                filterMode = FilterMode.Bilinear,
+                wrapMode = TextureWrapMode.Clamp
+            };
 
-                Color c = new Color(0.98f, 0.90f, 0.66f, a);
-                for (int x = 0; x < w; x++) tex.SetPixel(x, y, c);
+            float SmoothStep01(float e0, float e1, float v)
+            {
+                float t = Mathf.Clamp01((v - e0) / Mathf.Max(1e-5f, e1 - e0));
+                return t * t * (3f - 2f * t);
+            }
+
+            Color coreWhite = new Color(0.96f, 0.99f, 1.00f, 1f);
+            Color iceCyan   = new Color(0.42f, 0.86f, 1.00f, 1f);
+            Color deepAzure = new Color(0.18f, 0.60f, 1.00f, 1f);
+            Color glassInk  = new Color(0.025f, 0.065f, 0.145f, 1f);
+
+            for (int y = 0; y < s; y++)
+            {
+                float ay = Mathf.Abs(y - center);
+                float qy = ay - halfExt;
+                float dyCorner = Mathf.Abs(ay - halfExt);
+
+                for (int x = 0; x < s; x++)
+                {
+                    float ax = Mathf.Abs(x - center);
+                    float qx = ax - halfExt;
+                    float dxCorner = Mathf.Abs(ax - halfExt);
+
+                    float outD = Mathf.Sqrt(Mathf.Max(qx, 0f) * Mathf.Max(qx, 0f) + Mathf.Max(qy, 0f) * Mathf.Max(qy, 0f));
+                    float inD = Mathf.Min(Mathf.Max(qx, qy), 0f);
+                    float sdf = outD + inD; // <0 inside, 0 on crisp frame border, >0 outside in glow halo
+
+                    // Detect whether this border pixel sits on a horizontal rail vs vertical side rail vs 16px L-corner bracket
+                    bool isHorizEdge = Mathf.Abs(qy) <= Mathf.Abs(qx);
+                    float cornerLen = 17f;
+                    float onCornerX = 1f - SmoothStep01(cornerLen - 2f, cornerLen, halfExt - ax);
+                    float onCornerY = 1f - SmoothStep01(cornerLen - 2f, cornerLen, halfExt - ay);
+                    float isCornerBracket = Mathf.Clamp01(Mathf.Max(
+                        (1f - SmoothStep01(1.0f, 1.9f, dyCorner)) * onCornerX,
+                        (1f - SmoothStep01(1.0f, 1.9f, dxCorner)) * onCornerY));
+
+                    // Delicate 1px inset inner corner filigree tick (4px inside corner, 9px long)
+                    float insetHalf = halfExt - 4.5f;
+                    float iqx = ax - insetHalf;
+                    float iqy = ay - insetHalf;
+                    float insetDist = Mathf.Abs(Mathf.Max(iqx, iqy));
+                    float onInsetCorner = Mathf.Clamp01(
+                        (1f - SmoothStep01(7.5f, 9.5f, insetHalf - ax)) * (1f - SmoothStep01(7.5f, 9.5f, insetHalf - ay)));
+                    float insetTick = (sdf < -2.2f ? 1f : 0f) * (1f - SmoothStep01(0.45f, 1.15f, insetDist)) * onInsetCorner * 0.62f;
+
+                    // 1) Airy nocturnal-sapphire interior glass + subtle inner ice-cyan crystal rim (NEVER a heavy solid box!)
+                    float insideMask = 1f - SmoothStep01(-0.5f, 0.5f, sdf);
+                    float inDepth = Mathf.Max(0f, -sdf);
+                    float innerRim = Mathf.Exp(-Mathf.Pow(inDepth / 4.8f, 2f)) * 0.22f * insideMask;
+                    float topGlass = Mathf.Pow(Mathf.Clamp01((y - pad) / (2f * halfExt)), 3.0f) * 0.06f * insideMask;
+                    float baseA = 0.24f * insideMask;
+
+                    // 2) Razor-sharp pure ice-white architectural frame hairline (laser-straight top/bottom + sleek sides + crisp L-corners)
+                    float lineHalfW = Mathf.Lerp(isHorizEdge ? 0.80f : 0.55f, 1.15f, isCornerBracket);
+                    float lineMask = 1f - SmoothStep01(lineHalfW, lineHalfW + 0.85f, Mathf.Abs(sdf));
+                    float railWeight = isHorizEdge ? 0.94f : 0.66f;
+                    float coreA = Mathf.Clamp01(lineMask * Mathf.Max(railWeight, isCornerBracket));
+
+                    // 3) Silky electric ice-cyan / astral azure outer bloom halo (direct echo of HD2DHeroTurnAura!)
+                    float outFade = 1f - SmoothStep01(pad - 3.5f, pad - 0.5f, outD);
+                    float tightHalo = Mathf.Exp(-Mathf.Pow(Mathf.Max(0f, sdf) / 2.6f, 2f)) * 0.62f * outFade;
+                    float wideHalo  = Mathf.Exp(-Mathf.Pow(Mathf.Max(0f, sdf) / 6.8f, 2f)) * 0.30f * outFade;
+                    float haloA = (sdf >= -0.5f ? Mathf.Clamp01(Mathf.Max(tightHalo, wideHalo)) : 0f);
+
+                    // Composite layers cleanly (premultiplied-safe over transparent background)
+                    float r = glassInk.r * baseA + iceCyan.r * (innerRim + topGlass);
+                    float g = glassInk.g * baseA + iceCyan.g * (innerRim + topGlass);
+                    float b = glassInk.b * baseA + iceCyan.b * (innerRim + topGlass);
+                    float a = Mathf.Clamp01(baseA + innerRim + topGlass);
+
+                    // Blend outer ice-cyan -> deep azure bloom halo behind crisp line
+                    if (haloA > 0.0001f)
+                    {
+                        float haloMix = Mathf.Clamp01(tightHalo / Mathf.Max(0.001f, tightHalo + wideHalo));
+                        Color hCol = Color.Lerp(deepAzure, iceCyan, haloMix);
+                        float addA = haloA * (1f - a);
+                        r += hCol.r * addA;
+                        g += hCol.g * addA;
+                        b += hCol.b * addA;
+                        a = Mathf.Clamp01(a + addA);
+                    }
+
+                    // Overlay inset filigree tick
+                    if (insetTick > 0.001f)
+                    {
+                        r = Mathf.Lerp(r, iceCyan.r, insetTick);
+                        g = Mathf.Lerp(g, iceCyan.g, insetTick);
+                        b = Mathf.Lerp(b, iceCyan.b, insetTick);
+                        a = Mathf.Max(a, insetTick);
+                    }
+
+                    // Overlay crisp luminous pure white-ice core frame line on top
+                    if (coreA > 0.001f)
+                    {
+                        Color lineCol = Color.Lerp(iceCyan, coreWhite, Mathf.Max(isHorizEdge ? 0.85f : 0.45f, isCornerBracket));
+                        r = Mathf.Lerp(r, lineCol.r, coreA);
+                        g = Mathf.Lerp(g, lineCol.g, coreA);
+                        b = Mathf.Lerp(b, lineCol.b, coreA);
+                        a = Mathf.Max(a, coreA);
+                    }
+
+                    if (a > 0.0005f)
+                        tex.SetPixel(x, y, new Color(Mathf.Clamp01(r / Mathf.Max(a, 0.25f)), Mathf.Clamp01(g / Mathf.Max(a, 0.25f)), Mathf.Clamp01(b / Mathf.Max(a, 0.25f)), a));
+                    else
+                        tex.SetPixel(x, y, Color.clear);
+                }
             }
             tex.Apply();
-            return Sprite.Create(tex, new Rect(0, 0, w, h), new Vector2(0.5f, 0.5f), 100f);
+            return Sprite.Create(tex, new Rect(0, 0, s, s), new Vector2(0.5f, 0.5f), 100f, 0, SpriteMeshType.FullRect, new Vector4(42, 42, 42, 42));
         }
 
         /// <summary>

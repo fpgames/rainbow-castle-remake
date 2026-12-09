@@ -310,13 +310,16 @@ namespace RainbowEngine.Core.Tests
                 Assert.Less(ringTex.GetPixel(ringTex.width / 2, ringTex.height / 2).a, 0.01f,
                     "MagicRingTexture center must remain completely transparent (hollow ring, not a solid disc)!");
 
-                // Active card highlight backdrop must be horizontally uniform (laser-straight) AND airy/transparent in the center (zero solid box!)
+                // 9-sliced Crystalline Ice-Cyan Active Card Frame must have transparent outer margin, luminous straight border, and airy translucent interior (never opaque!)
                 var hlTex = JRPGUiArt.BattleActiveCardHighlight.texture;
-                Color leftTopPx = hlTex.GetPixel(0, hlTex.height - 2);
-                Color midTopPx = hlTex.GetPixel(hlTex.width / 2, hlTex.height - 2);
+                Assert.GreaterOrEqual(hlTex.width, 128, "Crystalline active card 9-slice sprite must be high-res (>= 128px)!");
+                Assert.Less(hlTex.GetPixel(0, 0).a, 0.02f, "Outer glow padding corner must fade cleanly to transparent!");
+                Color borderA = hlTex.GetPixel(hlTex.width / 2, hlTex.height - 17);
+                Color borderB = hlTex.GetPixel(hlTex.width / 2 - 20, hlTex.height - 17);
                 Color centerPx = hlTex.GetPixel(hlTex.width / 2, hlTex.height / 2);
-                Assert.AreEqual(leftTopPx.a, midTopPx.a, 0.005f, "ActiveCardHighlight top edge must stay horizontally uniform (laser-straight)!");
-                Assert.LessOrEqual(centerPx.a, 0.05f, "ActiveCardHighlight center must stay borderless and transparent (never a solid opaque box)!");
+                Assert.AreEqual(borderA.a, borderB.a, 0.01f, "Crystalline active card top rail must stay laser-straight and horizontally uniform!");
+                Assert.GreaterOrEqual(borderA.a, 0.85f, "Crystalline active card hairline border must be crisp and luminous!");
+                Assert.LessOrEqual(centerPx.a, 0.35f, "Crystalline active card interior must stay airy & translucent (never an opaque solid box)!");
 
                 float cardH = partyDock.sizeDelta.y - 2f;
                 const float outlinePadPx = 5f;
@@ -325,14 +328,11 @@ namespace RainbowEngine.Core.Tests
                     var slot = root.Find($"PartyStatusDock/PartyRow/HeroSlot_{i}/CardBody") as RectTransform;
                     Assert.IsNotNull(slot, $"Missing HeroSlot_{i}");
 
-                    var cardHighlight = slot.Find("ActiveCardHighlight")?.gameObject;
-                    var topBeam = slot.Find("TopGoldBeam")?.gameObject;
+                    var cardHighlightImg = slot.Find("ActiveCardHighlight")?.GetComponent<Image>();
+                    var cardHighlight = cardHighlightImg?.gameObject;
                     var topFinial = slot.Find("TopGoldFinial")?.gameObject;
-                    var botBeam = slot.Find("BottomGoldBeam")?.gameObject;
                     Assert.IsNotNull(cardHighlight);
-                    Assert.IsNotNull(topBeam);
                     Assert.IsNotNull(topFinial);
-                    Assert.IsNotNull(botBeam);
 
                     var portrait = slot.Find("Portrait")?.GetComponent<RawImage>();
                     Assert.IsNotNull(portrait, $"Missing Portrait on HeroSlot_{i}");
@@ -345,8 +345,8 @@ namespace RainbowEngine.Core.Tests
                     {
                         Assert.GreaterOrEqual(slot.anchoredPosition.y, 14f,
                             "Active hero card must lift noticeably (>= 14px) in FF HD-2D style!");
-                        Assert.IsTrue(cardHighlight.activeSelf && topBeam.activeSelf && botBeam.activeSelf,
-                            "Active hero card must show laser-straight highlight backdrop and top/bottom beams!");
+                        Assert.IsTrue(cardHighlight.activeSelf && cardHighlightImg.type == Image.Type.Sliced,
+                            "Active hero card must show 9-sliced Crystalline Ice-Cyan glowing frame!");
                         Assert.IsFalse(topFinial.activeSelf,
                             "Active hero top edge must stay dead-straight without protruding center finial bump!");
                         Assert.AreSame(JRPGUiArt.FeatheredBustActiveMaterial, portrait.material,

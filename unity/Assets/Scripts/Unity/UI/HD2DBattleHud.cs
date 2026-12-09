@@ -2372,12 +2372,15 @@ namespace RainbowEngine.Unity.UI
                 SetRect(liftShadow.rectTransform, 0, 0, 1, 0, -4, 4, 0, 14f, -14f, 0);
                 liftShadow.gameObject.SetActive(false);
 
-                // Airy borderless champagne-gold top/bottom light curtain (100% transparent center, 100% straight horizontal lines!)
+                // Bespoke 9-sliced Crystalline Astral Frame echoing the active hero's pure white + electric ice-cyan aura!
+                // Expanded -14px outward so the 16px silky outer ice-cyan bloom radiates smoothly beyond the crisp 1.4px straight white hairline.
                 var cardHighlight = new GameObject("ActiveCardHighlight").AddComponent<Image>();
                 cardHighlight.transform.SetParent(shiftGo.transform, false);
                 cardHighlight.sprite = JRPGUiArt.BattleActiveCardHighlight;
+                cardHighlight.type = Image.Type.Sliced;
+                cardHighlight.pixelsPerUnitMultiplier = 1f;
                 cardHighlight.raycastTarget = false;
-                StretchFull(cardHighlight.rectTransform, 4, 8, 2, 2);
+                StretchFull(cardHighlight.rectTransform, -14, -10, -14, -14);
                 cardHighlight.gameObject.SetActive(false);
 
                 // Soft atmospheric radial aura (reserved for low-HP danger pulse / ally eligibility so active card stays laser-straight!)
@@ -3076,24 +3079,12 @@ namespace RainbowEngine.Unity.UI
                 if (hc.ActiveCardHighlight != null)
                 {
                     hc.ActiveCardHighlight.gameObject.SetActive(hc.IsAllyFocused);
-                    hc.ActiveCardHighlight.color = new Color(0.76f, 1.00f, 0.92f, 0.92f);
+                    hc.ActiveCardHighlight.color = new Color(0.62f, 1.00f, 0.84f, 1f);
                 }
-                if (hc.LiftDropShadow != null) hc.LiftDropShadow.gameObject.SetActive(hc.IsAllyFocused);
-                if (hc.TopBeam != null)
-                {
-                    hc.TopBeam.gameObject.SetActive(hc.IsAllyFocused);
-                    hc.TopBeam.color = ExpJade;
-                }
-                if (hc.TopFinial != null)
-                {
-                    hc.TopFinial.gameObject.SetActive(hc.IsAllyFocused);
-                    hc.TopFinial.color = ExpJade;
-                }
-                if (hc.BottomBeam != null)
-                {
-                    hc.BottomBeam.gameObject.SetActive(hc.IsAllyFocused);
-                    hc.BottomBeam.color = ExpJade;
-                }
+                if (hc.LiftDropShadow != null) hc.LiftDropShadow.gameObject.SetActive(false);
+                if (hc.TopBeam != null) hc.TopBeam.gameObject.SetActive(false);
+                if (hc.TopFinial != null) hc.TopFinial.gameObject.SetActive(false);
+                if (hc.BottomBeam != null) hc.BottomBeam.gameObject.SetActive(false);
                 if (hc.RadialAura != null)
                 {
                     hc.RadialAura.gameObject.SetActive(hc.IsAllyEligible);
@@ -3135,6 +3126,7 @@ namespace RainbowEngine.Unity.UI
                 if (hc.BottomBeam != null) hc.BottomBeam.gameObject.SetActive(false);
                 if (hc.RadialAura != null) hc.RadialAura.gameObject.SetActive(false);
                 hc.NameText.color = SlateDown;
+                if (hc.LevelText != null) hc.LevelText.color = SlateDown;
             }
             else if (hc.IsActiveTurn)
             {
@@ -3146,11 +3138,13 @@ namespace RainbowEngine.Unity.UI
                     hc.ActiveCardHighlight.color = Color.white;
                 }
                 if (hc.LiftDropShadow != null) hc.LiftDropShadow.gameObject.SetActive(false);
-                if (hc.TopBeam != null) { hc.TopBeam.gameObject.SetActive(true); hc.TopBeam.color = new Color(0.98f, 0.90f, 0.66f, 0.86f); }
+                // 9-sliced Crystalline Frame provides the seamless glowing white-core + ice-cyan border with zero duplicate lines
+                if (hc.TopBeam != null) hc.TopBeam.gameObject.SetActive(false);
                 if (hc.TopFinial != null) hc.TopFinial.gameObject.SetActive(false);
-                if (hc.BottomBeam != null) { hc.BottomBeam.gameObject.SetActive(true); hc.BottomBeam.color = new Color(0.95f, 0.84f, 0.56f, 0.76f); }
+                if (hc.BottomBeam != null) hc.BottomBeam.gameObject.SetActive(false);
                 if (hc.RadialAura != null) hc.RadialAura.gameObject.SetActive(false);
-                hc.NameText.color = GoldFocus;
+                hc.NameText.color = new Color(0.95f, 0.99f, 1.00f, 1f);
+                if (hc.LevelText != null) hc.LevelText.color = new Color(0.72f, 0.92f, 1.00f, 0.96f);
             }
             else if (hc.IsDanger)
             {
@@ -3167,6 +3161,7 @@ namespace RainbowEngine.Unity.UI
                     hc.RadialAura.sprite = JRPGUiArt.BattleHeroAuraDanger;
                 }
                 hc.NameText.color = IvoryMain;
+                if (hc.LevelText != null) hc.LevelText.color = GoldSub;
             }
             else
             {
@@ -3179,6 +3174,7 @@ namespace RainbowEngine.Unity.UI
                 if (hc.BottomBeam != null) hc.BottomBeam.gameObject.SetActive(false);
                 if (hc.RadialAura != null) hc.RadialAura.gameObject.SetActive(false);
                 hc.NameText.color = IvoryMain;
+                if (hc.LevelText != null) hc.LevelText.color = GoldSub;
             }
 
             if (!Application.isPlaying && hc.ShiftRect != null)
