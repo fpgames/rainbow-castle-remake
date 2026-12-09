@@ -21,8 +21,27 @@ namespace RainbowEngine.Core.Tests
 
             var kv = JRPGUiArt.TitleDarkCastleKvTex;
             Assert.IsNotNull(kv, "Missing UI/Title/title_dark_castle_kv.png in Resources!");
-            Assert.GreaterOrEqual(kv.width, 1280);
-            Assert.GreaterOrEqual(kv.height, 720);
+            Assert.AreEqual(1536, kv.width, "Title KV must preserve exact native 1536px width without NPOT rescaling!");
+            Assert.AreEqual(1024, kv.height, "Title KV must preserve exact native 1024px height!");
+            Assert.AreEqual(1, kv.mipmapCount, "Title KV must disable mipmaps to render crisp original!");
+
+            string[] uiArtAssets =
+            {
+                "Assets/Resources/UI/Title/title_dark_castle_kv.png",
+                "Assets/Resources/UI/RoyalSapphire/ui_minimap_frame.png",
+                "Assets/Resources/UI/RoyalSapphire/ui_octagon_mask.png",
+                "Assets/Resources/UI/RoyalSapphire/ui_panel_royal.png",
+                "Assets/Resources/UI/RoyalSapphire/ui_rainbow_crest.png",
+            };
+            foreach (var assetPath in uiArtAssets)
+            {
+                var imp = UnityEditor.AssetImporter.GetAtPath(assetPath) as UnityEditor.TextureImporter;
+                Assert.IsNotNull(imp, $"Missing TextureImporter for {assetPath}");
+                Assert.IsFalse(imp.mipmapEnabled, $"{assetPath} must have mipmapEnabled=false");
+                Assert.AreEqual(UnityEditor.TextureImporterNPOTScale.None, imp.npotScale, $"{assetPath} must disable NPOT scaling");
+                Assert.AreEqual(UnityEditor.TextureImporterCompression.Uncompressed, imp.textureCompression, $"{assetPath} must be Uncompressed");
+                Assert.AreEqual(FilterMode.Bilinear, imp.filterMode, $"{assetPath} must use Bilinear filtering");
+            }
 
             Assert.IsNotNull(JRPGUiArt.TitleLeftInkVeil);
             Assert.IsNotNull(JRPGUiArt.FieldDialogueVeil);
