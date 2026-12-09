@@ -1,5 +1,6 @@
 using NUnit.Framework;
 using RainbowEngine.Core.Database;
+using RainbowEngine.Core.Scripting;
 using RainbowEngine.Core.State;
 using RainbowEngine.Unity.UI;
 using UnityEngine;
@@ -14,10 +15,10 @@ namespace RainbowEngine.Core.Tests
         public void GlobalEditorialKit_DarkCastleKvAndSprites_LoadCleanly()
         {
             Assert.IsNotNull(JRPGUiArt.EditorialFont);
-            Assert.AreEqual("LXGWNeoZhiSong", JRPGUiArt.EditorialFont.name);
+            Assert.AreEqual("SourceHanSerifSC-SemiBold", JRPGUiArt.EditorialFont.name);
             Assert.IsNotNull(JRPGUiArt.GameFont);
-            Assert.AreEqual("LXGWNeoZhiSong", JRPGUiArt.GameFont.name,
-                "All global UIs sharing JRPGUiArt.GameFont must unify on LXGWNeoZhiSong.ttf!");
+            Assert.AreEqual("SourceHanSerifSC-SemiBold", JRPGUiArt.GameFont.name,
+                "All global Chinese UIs sharing JRPGUiArt.GameFont must unify on SourceHanSerifSC-SemiBold.otf!");
 
             var kv = JRPGUiArt.TitleDarkCastleKvTex;
             Assert.IsNotNull(kv, "Missing UI/Title/title_dark_castle_kv.png in Resources!");
@@ -153,8 +154,8 @@ namespace RainbowEngine.Core.Tests
                     "Pause menu must provide explicit clickable '返回游戏 [Esc]' CTA!");
                 foreach (var txt in menuRoot.GetComponentsInChildren<Text>(true))
                 {
-                    Assert.AreEqual("LXGWNeoZhiSong", txt.font.name,
-                        $"PauseMenu text '{txt.name}' must use unified LXGWNeoZhiSong font!");
+                    Assert.AreEqual("SourceHanSerifSC-SemiBold", txt.font.name,
+                        $"PauseMenu text '{txt.name}' must use unified SourceHanSerifSC-SemiBold font!");
                 }
                 ui.PauseMenuOverlay.Close();
                 Assert.IsFalse(ui.PauseMenuOverlay.IsOpen);
@@ -177,8 +178,8 @@ namespace RainbowEngine.Core.Tests
                     "Shop right column must expose luminous double-hairline Primary CTA bar!");
                 foreach (var txt in shopRoot.GetComponentsInChildren<Text>(true))
                 {
-                    Assert.AreEqual("LXGWNeoZhiSong", txt.font.name,
-                        $"Shop text '{txt.name}' must use unified LXGWNeoZhiSong font!");
+                    Assert.AreEqual("SourceHanSerifSC-SemiBold", txt.font.name,
+                        $"Shop text '{txt.name}' must use unified SourceHanSerifSC-SemiBold font!");
                 }
 
                 // Buy 钢剑 (500G) via playtest API
@@ -232,6 +233,102 @@ namespace RainbowEngine.Core.Tests
 
             string legacySliceFull = Path.Combine(Application.dataPath, "Scenes", "VerticalSlice_SC1003.unity");
             Assert.IsFalse(File.Exists(legacySliceFull), "Obsolete 3.2MB VerticalSlice_SC1003.unity must be removed!");
+        }
+
+        [Test]
+        public void UiReadabilityAndCutsceneHarmony_EnforcesLegibleSizesAndSuppressesBottomFilmBarDuringDialogue()
+        {
+            string packDir = Path.Combine(Application.streamingAssetsPath, "ContentPacks", "rc1");
+            var db = ContentDatabase.LoadFromDirectory(packDir);
+            var state = new GameState("rc1", db.Manifest.FlagCount) { CurrentSceneId = 1003, Gold = 200 };
+            var akai = db.GetActor(1);
+            Assert.IsNotNull(akai);
+            state.Party.Add(PartyMemberState.FromActorDef(akai));
+
+            var host = new GameObject("TestReadabilityHarmonyHost");
+            try
+            {
+                var ui = host.AddComponent<RainbowUIManager>();
+                ui.Initialize(db, state, Path.Combine(Path.GetTempPath(), "rc_ui_readability_saves"));
+                var scene = db.GetScene(1003);
+                ui.SetScene(scene, db.GetMap(scene.MapId));
+                ui.RefreshPartyHud();
+
+                // 1. Field HUD legible font sizes + Cinzel party numerals
+                var locTxt = host.transform.Find("RainbowHUD_Canvas/SafeAreaRoot/LocationRibbon/LocationText")?.GetComponent<Text>();
+                var goldTxt = host.transform.Find("RainbowHUD_Canvas/SafeAreaRoot/LocationRibbon/GoldText")?.GetComponent<Text>();
+                var questTxt = host.transform.Find("RainbowHUD_Canvas/SafeAreaRoot/LocationRibbon/QuestObjective")?.GetComponent<Text>();
+                var sprintTxt = host.transform.Find("RainbowHUD_Canvas/SafeAreaRoot/QuickToolbar/SprintBadge")?.GetComponent<Text>();
+                Assert.IsNotNull(locTxt);
+                Assert.IsNotNull(goldTxt);
+                Assert.IsNotNull(questTxt);
+                Assert.IsNotNull(sprintTxt);
+                Assert.GreaterOrEqual(locTxt.fontSize, 28, "LocationText must stay comfortably legible under bright lighting");
+                Assert.GreaterOrEqual(goldTxt.fontSize, 20, "GoldText must stay comfortably legible");
+                Assert.GreaterOrEqual(questTxt.fontSize, 18, "QuestObjective must stay comfortably legible");
+                Assert.GreaterOrEqual(sprintTxt.fontSize, 16, "SprintBadge must stay comfortably legible");
+                Assert.AreEqual("SourceHanSerifSC-SemiBold", locTxt.font.name);
+
+                var hpVal = host.transform.Find("RainbowHUD_Canvas/SafeAreaRoot/PartyStrip/PartyRow/Party_1/HPV")?.GetComponent<Text>();
+                Assert.IsNotNull(hpVal);
+                Assert.AreEqual("Cinzel", hpVal.font.name, "Exploration party HP numerals must unify on Cinzel Bold!");
+                Assert.GreaterOrEqual(hpVal.fontSize, 18);
+
+                // 2. Title & Black Narration legible sizes
+                var titleSub = host.transform.Find("RainbowHUD_Canvas/RainbowTitleOverlay/TitleSafeRoot/TitleLockup/TitleSub")?.GetComponent<Text>();
+                var titleRow0 = host.transform.Find("RainbowHUD_Canvas/RainbowTitleOverlay/TitleSafeRoot/TitleMainMenu/TitleRow_0/Label")?.GetComponent<Text>();
+                var titleLegend = host.transform.Find("RainbowHUD_Canvas/RainbowTitleOverlay/TitleSafeRoot/TitleLegend")?.GetComponent<Text>();
+                Assert.IsNotNull(titleSub);
+                Assert.IsNotNull(titleRow0);
+                Assert.IsNotNull(titleLegend);
+                Assert.GreaterOrEqual(titleSub.fontSize, 28);
+                Assert.GreaterOrEqual(titleRow0.fontSize, 30);
+                Assert.GreaterOrEqual(titleLegend.fontSize, 16);
+
+                var narrTxt = host.transform.Find("RainbowHUD_Canvas/RainbowBlackNarrationOverlay/NarrationSafeRoot/NarrationText")?.GetComponent<Text>();
+                var narrHint = host.transform.Find("RainbowHUD_Canvas/RainbowBlackNarrationOverlay/NarrationSafeRoot/NarrationHint")?.GetComponent<Text>();
+                Assert.IsNotNull(narrTxt);
+                Assert.IsNotNull(narrHint);
+                Assert.GreaterOrEqual(narrTxt.fontSize, 42);
+                Assert.GreaterOrEqual(narrHint.fontSize, 18);
+
+                // 3. Director cutscene dialogue: balanced 304x304 portrait, clean top rule, enlarged dialogue typography,
+                //    and bottom film letterbox bar suppressed while dialogue is open so gold trim never cuts across portrait
+                ui.SetFilmBars(true);
+                ui.ShowDialogue(new ScriptYield
+                {
+                    Kind = ScriptYieldKind.Say,
+                    SpeakerId = 0,
+                    SpeakerName = "阿凯",
+                    Text = "哥哥奉命去亚辛大陆寻找宝石都两个多月了，我每天四处打听，结果都没他们的消息。",
+                }, scene);
+
+                var filmBottom = host.transform.Find("RainbowHUD_Canvas/FilmLetterboxBottom");
+                var bustRt = host.transform.Find("RainbowHUD_Canvas/DialoguePanel/DialogueSafeArea/PortraitBustHD")?.GetComponent<RectTransform>();
+                var topRuleRt = host.transform.Find("RainbowHUD_Canvas/DialoguePanel/DialogueSafeArea/DialogueTopRule")?.GetComponent<RectTransform>();
+                var spkTxt = host.transform.Find("RainbowHUD_Canvas/DialoguePanel/DialogueSafeArea/DialogueContentColumn/SpeakerHeader/SpeakerName")?.GetComponent<Text>();
+                var bodyTxt = host.transform.Find("RainbowHUD_Canvas/DialoguePanel/DialogueSafeArea/DialogueContentColumn/BodyText")?.GetComponent<Text>();
+                var contTxt = host.transform.Find("RainbowHUD_Canvas/DialoguePanel/DialogueSafeArea/DialogueContentColumn/ContinueHint")?.GetComponent<Text>();
+
+                Assert.IsNotNull(filmBottom);
+                Assert.IsFalse(filmBottom.gameObject.activeSelf, "FilmLetterboxBottom must be suppressed while DialoguePanel is active so BotGoldTrim never slices across portraits!");
+                Assert.IsNotNull(bustRt);
+                Assert.AreEqual(304f, bustRt.sizeDelta.x, 0.5f, "Dialogue bust must keep harmonious 304x304 ratio");
+                Assert.AreEqual(304f, bustRt.sizeDelta.y, 0.5f);
+                Assert.IsNotNull(topRuleRt);
+                Assert.GreaterOrEqual(topRuleRt.offsetMin.x, 360f, "DialogueTopRule must begin to the right of the portrait bust!");
+                Assert.IsNotNull(spkTxt);
+                Assert.IsNotNull(bodyTxt);
+                Assert.IsNotNull(contTxt);
+                Assert.GreaterOrEqual(spkTxt.fontSize, 32);
+                Assert.GreaterOrEqual(bodyTxt.fontSize, 28);
+                Assert.GreaterOrEqual(contTxt.fontSize, 16);
+                Assert.AreEqual("SourceHanSerifSC-SemiBold", bodyTxt.font.name);
+            }
+            finally
+            {
+                Object.DestroyImmediate(host);
+            }
         }
     }
 }

@@ -15,7 +15,7 @@ namespace RainbowEngine.Unity.UI
 {
     /// <summary>
     /// Issue #63 Full-Screen Borderless Editorial High-Clarity Adventurer Shop Overlay (1920x1080):
-    /// - Unified Ink-Veil aesthetic (zero closed blue boxes), LXGWNeoZhiSong font, Option #4 4-point star cursor,
+    /// - Unified Ink-Veil aesthetic (zero closed blue boxes), SourceHanSerifSC-SemiBold font, Option #4 4-point star cursor,
     ///   GPU bottom-feathered floating 512x512 party busts.
     /// - Elevated operational clarity: high-contrast [Q]/[E] Buy/Sell mode toggle, explicit top-right clickable
     ///   "离开商铺 [Esc]" exit CTA, pixel-aligned tabular shelf with clear owned/price readout, live 4-hero equipment

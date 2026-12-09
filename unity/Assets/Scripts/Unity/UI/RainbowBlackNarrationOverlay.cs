@@ -9,7 +9,7 @@ namespace RainbowEngine.Unity.UI
 {
     /// <summary>
     /// Full-screen cinema dark-ink narration overlay for ScriptYieldKind.BlackNarration (e.g. SC100..SC104 opening).
-    /// Issue #63: Upgraded to LXGWNeoZhiSong editorial typography, subtle gold framing hairlines, and borderless Skip prompt.
+    /// Issue #63 / #81: SourceHanSerifSC-SemiBold editorial typography, subtle gold framing hairlines, and borderless Skip prompt.
     /// </summary>
     public sealed class RainbowBlackNarrationOverlay : MonoBehaviour
     {
@@ -145,22 +145,22 @@ namespace RainbowEngine.Unity.UI
             var topRule = new GameObject("NarrationTopRule").AddComponent<Image>();
             topRule.transform.SetParent(safeGo.transform, false);
             topRule.sprite = JRPGUiArt.BattleHairlineCenter;
-            topRule.color = new Color(1f, 1f, 1f, 0.34f);
+            topRule.color = new Color(1f, 1f, 1f, 0.52f);
             topRule.raycastTarget = false;
             var trRt = topRule.rectTransform;
-            trRt.anchorMin = new Vector2(0.5f, 0.69f);
-            trRt.anchorMax = new Vector2(0.5f, 0.69f);
-            trRt.sizeDelta = new Vector2(560f, 1.4f);
+            trRt.anchorMin = new Vector2(0.5f, 0.70f);
+            trRt.anchorMax = new Vector2(0.5f, 0.70f);
+            trRt.sizeDelta = new Vector2(680f, 1.8f);
 
             var botRule = new GameObject("NarrationBotRule").AddComponent<Image>();
             botRule.transform.SetParent(safeGo.transform, false);
             botRule.sprite = JRPGUiArt.BattleHairlineCenter;
-            botRule.color = new Color(1f, 1f, 1f, 0.34f);
+            botRule.color = new Color(1f, 1f, 1f, 0.52f);
             botRule.raycastTarget = false;
             var brRt = botRule.rectTransform;
-            brRt.anchorMin = new Vector2(0.5f, 0.35f);
-            brRt.anchorMax = new Vector2(0.5f, 0.35f);
-            brRt.sizeDelta = new Vector2(560f, 1.4f);
+            brRt.anchorMin = new Vector2(0.5f, 0.34f);
+            brRt.anchorMax = new Vector2(0.5f, 0.34f);
+            brRt.sizeDelta = new Vector2(680f, 1.8f);
 
             var txtGo = new GameObject("NarrationText");
             txtGo.transform.SetParent(safeGo.transform, false);
@@ -168,18 +168,18 @@ namespace RainbowEngine.Unity.UI
             tRt.anchorMin = new Vector2(0.5f, 0.52f);
             tRt.anchorMax = new Vector2(0.5f, 0.52f);
             tRt.pivot = new Vector2(0.5f, 0.5f);
-            tRt.sizeDelta = new Vector2(1320, 320);
+            tRt.sizeDelta = new Vector2(1380, 340);
             _bodyText = txtGo.AddComponent<Text>();
             _bodyText.font = _font;
-            _bodyText.fontSize = 38;
+            _bodyText.fontSize = 44;
             _bodyText.fontStyle = FontStyle.Normal;
             _bodyText.color = new Color(0.98f, 0.96f, 0.90f, 1f);
             _bodyText.alignment = TextAnchor.MiddleCenter;
-            _bodyText.lineSpacing = 1.55f;
+            _bodyText.lineSpacing = 1.52f;
             _bodyText.raycastTarget = false;
             var bodySh = txtGo.AddComponent<Shadow>();
-            bodySh.effectColor = new Color(0f, 0f, 0f, 0.85f);
-            bodySh.effectDistance = new Vector2(1.5f, -2.0f);
+            bodySh.effectColor = new Color(0f, 0f, 0f, 0.90f);
+            bodySh.effectDistance = new Vector2(1.8f, -2.4f);
 
             var hintGo = new GameObject("NarrationHint");
             hintGo.transform.SetParent(safeGo.transform, false);
@@ -187,11 +187,11 @@ namespace RainbowEngine.Unity.UI
             hRt.anchorMin = new Vector2(0.5f, 0.09f);
             hRt.anchorMax = new Vector2(0.5f, 0.09f);
             hRt.pivot = new Vector2(0.5f, 0.5f);
-            hRt.sizeDelta = new Vector2(520, 36);
+            hRt.sizeDelta = new Vector2(560, 42);
             _hintText = hintGo.AddComponent<Text>();
             _hintText.font = _font;
-            _hintText.fontSize = 16;
-            _hintText.color = new Color(0.92f, 0.84f, 0.64f, 0.78f);
+            _hintText.fontSize = 20;
+            _hintText.color = new Color(0.95f, 0.87f, 0.66f, 0.92f);
             _hintText.alignment = TextAnchor.MiddleCenter;
             _hintText.text = "◆   点击画面或按空格继续";
             _hintText.raycastTarget = false;
@@ -204,7 +204,7 @@ namespace RainbowEngine.Unity.UI
             sRt.anchorMax = new Vector2(1, 1);
             sRt.pivot = new Vector2(1, 1);
             sRt.anchoredPosition = new Vector2(-76, -34);
-            sRt.sizeDelta = new Vector2(196, 42);
+            sRt.sizeDelta = new Vector2(236, 46);
             var sHit = _skipBtnGo.AddComponent<Image>();
             sHit.color = new Color(0f, 0f, 0f, 0.004f);
             var sBtn = _skipBtnGo.AddComponent<Button>();
@@ -224,8 +224,8 @@ namespace RainbowEngine.Unity.UI
             slRt.offsetMax = Vector2.zero;
             var sTxt = sLblGo.AddComponent<Text>();
             sTxt.font = _font;
-            sTxt.fontSize = 17;
-            sTxt.color = new Color(0.95f, 0.87f, 0.66f, 0.90f);
+            sTxt.fontSize = 20;
+            sTxt.color = new Color(0.96f, 0.88f, 0.68f, 0.96f);
             sTxt.alignment = TextAnchor.MiddleRight;
             sTxt.text = "跳过开场剧情  [Esc]";
             sTxt.raycastTarget = false;

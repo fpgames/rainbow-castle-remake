@@ -11,7 +11,7 @@ namespace RainbowEngine.Unity.UI
 {
     /// <summary>
     /// Issue #63 Borderless Editorial Title Screen over the Blood-Eclipse Floating Rainbow Castle KV.
-    /// - Asymmetric golden-ratio left editorial typography axis (LXGWNeoZhiSong, pure single-language, zero logo clutter)
+    /// - Asymmetric golden-ratio left editorial typography axis (SourceHanSerifSC-SemiBold, pure single-language, zero logo clutter)
     /// - Full unobstructed right-side Blood-Eclipse Rainbow Castle KV with gentle Ken Burns breathing & drifting embers
     /// - Option #4 crisp 4-point star cursor in independent left gutter with full KB/M + Gamepad + Touch navigation
     /// - Borderless hairline Save Slot drawer (Auto-Save + Slots 1..3)
@@ -385,21 +385,21 @@ namespace RainbowEngine.Unity.UI
             titlePin.raycastTarget = false;
             SetRect(titlePin.rectTransform, 0, 1, 0, 1, -3, 0, 7, 7, 0, -121.5f);
 
-            var subLogo = MakeText("TitleSub", titleBlock.transform, "七  彩  宝  石  篇", 25, TextAnchor.MiddleLeft, GoldFocus, false);
-            AddCinemaShadow(subLogo.gameObject, 1.8f, -2.4f, 0.95f);
-            SetRect(subLogo.rectTransform, 0, 1, 1, 1, 2, 0, 0, 38, 0, -142);
+            var subLogo = MakeText("TitleSub", titleBlock.transform, "七  彩  宝  石  篇", 29, TextAnchor.MiddleLeft, GoldFocus, false);
+            AddCinemaShadow(subLogo.gameObject, 2.0f, -2.6f, 0.96f);
+            SetRect(subLogo.rectTransform, 0, 1, 1, 1, 2, 0, 0, 42, 0, -142);
 
             // --- Left-Aligned Borderless Main Menu (x = 116px, Option #4 4-point star in gutter x = -30px) ---
             _mainMenuGroup = new GameObject("TitleMainMenu");
             _mainMenuGroup.transform.SetParent(safeGo.transform, false);
-            SetRect(_mainMenuGroup.AddComponent<RectTransform>(), 0, 1, 0, 1, leftAxis, 0, 404, 240, 0, -512);
+            SetRect(_mainMenuGroup.AddComponent<RectTransform>(), 0, 1, 0, 1, leftAxis, 0, 520, 256, 0, -504);
 
             _mainRows.Clear();
             _mainRows.Add(CreateMainRow(0, _mainMenuGroup.transform, "开始新冒险", "完整序章", 0f, () => OnNewGamePrologue?.Invoke()));
-            CreateSubtleRowDivider(_mainMenuGroup.transform, -68f, 392f);
-            _mainRows.Add(CreateMainRow(1, _mainMenuGroup.transform, "直达彩虹城堡", "快速启程", -74f, () => OnQuickStartCastle?.Invoke()));
-            CreateSubtleRowDivider(_mainMenuGroup.transform, -142f, 392f);
-            var contRow = CreateMainRow(2, _mainMenuGroup.transform, "继续冒险", "暂无存档", -148f, OpenSaveSlotDrawer);
+            CreateSubtleRowDivider(_mainMenuGroup.transform, -72f, 508f);
+            _mainRows.Add(CreateMainRow(1, _mainMenuGroup.transform, "直达彩虹城堡", "快速启程", -78f, () => OnQuickStartCastle?.Invoke()));
+            CreateSubtleRowDivider(_mainMenuGroup.transform, -150f, 508f);
+            var contRow = CreateMainRow(2, _mainMenuGroup.transform, "继续冒险", "暂无存档", -156f, OpenSaveSlotDrawer);
             _continueMeta = contRow.Meta;
             _mainRows.Add(contRow);
 
@@ -409,15 +409,15 @@ namespace RainbowEngine.Unity.UI
             // --- Quiet Bottom-Left Single-Language Control Legend ---
             var legend = MakeText("TitleLegend", safeGo.transform,
                 "W/S  选择      回车  确认      F8  画面风格      F9  音效开关",
-                14, TextAnchor.MiddleLeft, new Color(0.92f, 0.89f, 0.84f, 0.72f), false);
-            AddCinemaShadow(legend.gameObject, 1.2f, -1.5f, 0.94f);
-            SetRect(legend.rectTransform, 0, 0, 0, 0, leftAxis, 0, 720, 26, 26, 0);
+                18, TextAnchor.MiddleLeft, new Color(0.95f, 0.92f, 0.86f, 0.90f), false);
+            AddCinemaShadow(legend.gameObject, 1.5f, -2.0f, 0.96f);
+            SetRect(legend.rectTransform, 0, 0, 0, 0, leftAxis, 0, 820, 32, 26, 0);
 
             var verMark = MakeText("TitleEdition", safeGo.transform,
                 "重制典藏版 · 亚辛大陆编年",
-                13, TextAnchor.MiddleRight, new Color(0.90f, 0.87f, 0.81f, 0.56f), false);
-            AddCinemaShadow(verMark.gameObject, 1.2f, -1.5f, 0.94f);
-            SetRect(verMark.rectTransform, 1, 0, 1, 0, -76, 0, 320, 26, 26, 0);
+                17, TextAnchor.MiddleRight, new Color(0.92f, 0.89f, 0.83f, 0.80f), false);
+            AddCinemaShadow(verMark.gameObject, 1.5f, -2.0f, 0.96f);
+            SetRect(verMark.rectTransform, 1, 0, 1, 0, -76, 0, 360, 32, 26, 0);
 
             RefreshContinueAvailability();
             RefreshMainMenuVisuals();
@@ -499,15 +499,15 @@ namespace RainbowEngine.Unity.UI
             starImg.transform.SetParent(rowGo.transform, false);
             starImg.sprite = JRPGUiArt.BattleCursorStar4;
             starImg.raycastTarget = false;
-            SetRect(starImg.rectTransform, 0, 0.5f, 0, 0.5f, -30f, 0, 18, 18, 0, 0);
+            SetRect(starImg.rectTransform, 0, 0.5f, 0, 0.5f, -34f, 0, 20, 20, 0, 0);
 
-            var lbl = MakeText("Label", rowGo.transform, label, 27, TextAnchor.MiddleLeft, IvoryIdle, false);
-            AddCinemaShadow(lbl.gameObject, 1.8f, -2.4f, 0.96f);
-            SetRect(lbl.rectTransform, 0, 0, 1, 1, 0, -152, 0, 0, 4, 0);
+            var lbl = MakeText("Label", rowGo.transform, label, 32, TextAnchor.MiddleLeft, IvoryIdle, false);
+            AddCinemaShadow(lbl.gameObject, 2.0f, -2.6f, 0.96f);
+            SetRect(lbl.rectTransform, 0, 0, 1, 1, 0, -286, 0, 0, 4, 0);
 
-            var metaTxt = MakeText("Meta", rowGo.transform, meta, 14, TextAnchor.MiddleRight, GoldSub, false, bestFit: true, minBestFit: 11);
-            AddCinemaShadow(metaTxt.gameObject, 1.4f, -1.8f, 0.94f);
-            SetRect(metaTxt.rectTransform, 1, 0, 1, 1, -206, 0, 206, 0, 4, 0);
+            var metaTxt = MakeText("Meta", rowGo.transform, meta, 19, TextAnchor.MiddleRight, new Color(0.95f, 0.87f, 0.66f, 0.92f), false, bestFit: true, minBestFit: 14);
+            AddCinemaShadow(metaTxt.gameObject, 1.6f, -2.0f, 0.96f);
+            SetRect(metaTxt.rectTransform, 1, 0, 1, 1, -284, 0, 284, 0, 4, 0);
 
             var activeRule = new GameObject("ActiveRule").AddComponent<Image>();
             activeRule.transform.SetParent(rowGo.transform, false);
@@ -543,13 +543,13 @@ namespace RainbowEngine.Unity.UI
             _slotDrawer.transform.SetParent(safeParent, false);
             SetRect(_slotDrawer.AddComponent<RectTransform>(), 0, 1, 0, 1, leftAxis, 0, 580, 396, 0, -456);
 
-            var hdrTitle = MakeText("DrawerTitle", _slotDrawer.transform, "选择存档", 24, TextAnchor.LowerLeft, IvoryBright, false);
-            AddCinemaShadow(hdrTitle.gameObject, 1.6f, -2.0f, 0.95f);
-            SetRect(hdrTitle.rectTransform, 0, 1, 1, 1, 0, -120, 0, 34, 0, 0);
+            var hdrTitle = MakeText("DrawerTitle", _slotDrawer.transform, "选择存档", 28, TextAnchor.LowerLeft, IvoryBright, false);
+            AddCinemaShadow(hdrTitle.gameObject, 1.6f, -2.0f, 0.96f);
+            SetRect(hdrTitle.rectTransform, 0, 1, 1, 1, 0, -140, 0, 38, 0, 0);
 
-            var hdrSub = MakeText("DrawerSub", _slotDrawer.transform, "按回车读取", 14, TextAnchor.LowerRight, GoldSub, false);
-            AddCinemaShadow(hdrSub.gameObject, 1.2f, -1.5f, 0.92f);
-            SetRect(hdrSub.rectTransform, 1, 1, 1, 1, 0, 0, 140, 32, 0, -2);
+            var hdrSub = MakeText("DrawerSub", _slotDrawer.transform, "按回车读取", 18, TextAnchor.LowerRight, GoldFocus, false);
+            AddCinemaShadow(hdrSub.gameObject, 1.4f, -1.8f, 0.94f);
+            SetRect(hdrSub.rectTransform, 1, 1, 1, 1, 0, 0, 150, 34, 0, -3);
 
             var hRule = new GameObject("DrawerRule").AddComponent<Image>();
             hRule.transform.SetParent(_slotDrawer.transform, false);
@@ -586,8 +586,8 @@ namespace RainbowEngine.Unity.UI
                 HD2DAudioManager.Instance?.PlayUiCancel();
                 CloseSaveSlotDrawer();
             });
-            var backTxt = MakeText("Lbl", backGo.transform, "←  返回标题 [Esc]", 16, TextAnchor.MiddleLeft, GoldSub, false);
-            AddCinemaShadow(backTxt.gameObject, 1.2f, -1.6f, 0.92f);
+            var backTxt = MakeText("Lbl", backGo.transform, "←  返回标题 [Esc]", 19, TextAnchor.MiddleLeft, GoldFocus, false);
+            AddCinemaShadow(backTxt.gameObject, 1.4f, -1.8f, 0.94f);
             StretchFull(backTxt.rectTransform, 0, 0, 0, 0);
 
             _slotDrawer.SetActive(false);
@@ -643,21 +643,21 @@ namespace RainbowEngine.Unity.UI
                 SetRect(star.rectTransform, 0, 0.5f, 0, 0.5f, -28f, 0, 16, 16, 0, 0);
 
                 string tag = s.SlotIndex == SaveSystem.AutoSaveSlot ? "自动存档" : $"存档 {s.SlotIndex}";
-                var tagTxt = MakeText("Tag", rowGo.transform, tag, 17, TextAnchor.MiddleLeft, s.Exists ? GoldFocus : IvoryMuted, false);
-                AddCinemaShadow(tagTxt.gameObject, 1.2f, -1.6f, 0.94f);
-                SetRect(tagTxt.rectTransform, 0, 1, 0, 1, 0, 0, 100, 28, 0, -4);
+                var tagTxt = MakeText("Tag", rowGo.transform, tag, 20, TextAnchor.MiddleLeft, s.Exists ? GoldFocus : IvoryMuted, false);
+                AddCinemaShadow(tagTxt.gameObject, 1.4f, -1.8f, 0.95f);
+                SetRect(tagTxt.rectTransform, 0, 1, 0, 1, 0, 0, 114, 30, 0, -3);
 
                 string mainInfo = s.Exists
                     ? $"{RainbowUIManager.SanitizeDisplayLocation(s.SceneName)}  ·  {s.LeadName} Lv.{s.LeadLevel}（{s.PartyCount}人）"
                     : "— 空存档槽 —";
-                var infoTxt = MakeText("Info", rowGo.transform, mainInfo, 18, TextAnchor.MiddleLeft, s.Exists ? IvoryBright : IvoryMuted, false, bestFit: true, minBestFit: 13);
-                AddCinemaShadow(infoTxt.gameObject, 1.2f, -1.6f, 0.94f);
-                SetRect(infoTxt.rectTransform, 0, 1, 1, 1, 108, -10, 0, 28, 0, -4);
+                var infoTxt = MakeText("Info", rowGo.transform, mainInfo, 21, TextAnchor.MiddleLeft, s.Exists ? IvoryBright : IvoryMuted, false, bestFit: true, minBestFit: 15);
+                AddCinemaShadow(infoTxt.gameObject, 1.4f, -1.8f, 0.95f);
+                SetRect(infoTxt.rectTransform, 0, 1, 1, 1, 120, -10, 0, 30, 0, -3);
 
                 string metaInfo = s.Exists ? $"银币 {s.Gold}   ·   {s.SavedAtUtc}" : "";
-                var metaTxt = MakeText("Meta", rowGo.transform, metaInfo, 13, TextAnchor.MiddleLeft, GoldSub, false);
-                AddCinemaShadow(metaTxt.gameObject, 1.0f, -1.4f, 0.90f);
-                SetRect(metaTxt.rectTransform, 0, 0, 1, 0, 108, -10, 0, 22, 8, 0);
+                var metaTxt = MakeText("Meta", rowGo.transform, metaInfo, 16, TextAnchor.MiddleLeft, GoldSub, false);
+                AddCinemaShadow(metaTxt.gameObject, 1.2f, -1.6f, 0.92f);
+                SetRect(metaTxt.rectTransform, 0, 0, 1, 0, 120, -10, 0, 24, 6, 0);
 
                 var rule = new GameObject("ActiveRule").AddComponent<Image>();
                 rule.transform.SetParent(rowGo.transform, false);
