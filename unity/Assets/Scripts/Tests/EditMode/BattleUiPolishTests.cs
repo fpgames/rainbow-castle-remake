@@ -273,14 +273,19 @@ namespace RainbowEngine.Core.Tests
                 var root = go.transform.Find("RainbowBattleHUD_Canvas/BattleHudRoot");
                 Assert.IsNotNull(root);
 
-                // 1. Unified 5-tier typography scale on 1920x1080 reference canvas (T2=28px for TurnBadge & Main Commands)
+                // 1. Unified 5-tier typography scale + Bold/Dynamic-Focus weight hierarchy on 1920x1080 canvas
                 var turnBadge = root.Find("TurnHeader/TurnBadge")?.GetComponent<Text>();
                 Assert.IsNotNull(turnBadge);
                 Assert.AreEqual(JRPGUiArt.FontTitle, turnBadge.fontSize, "Turn badge font must match T2 FontTitle (28px)!");
+                Assert.AreEqual(FontStyle.Bold, turnBadge.fontStyle, "TurnBadge structural anchor must be Bold!");
 
                 var atkLbl = root.Find("CommandPanel/MainDeck/MainCmdList/BtnAttack/Label")?.GetComponent<Text>();
+                var sklLbl = root.Find("CommandPanel/MainDeck/MainCmdList/BtnSkill/Label")?.GetComponent<Text>();
                 Assert.IsNotNull(atkLbl);
+                Assert.IsNotNull(sklLbl);
                 Assert.AreEqual(JRPGUiArt.FontTitle, atkLbl.fontSize, "Main command font must match T2 FontTitle (28px)!");
+                Assert.AreEqual(FontStyle.Bold, atkLbl.fontStyle, "Focused main command (Attack) must switch to Bold!");
+                Assert.AreEqual(FontStyle.Normal, sklLbl.fontStyle, "Unfocused main command (Skill) must stay Regular!");
 
                 var hintBar = root.Find("InputHintFooter");
                 Assert.IsTrue(hintBar == null || !hintBar.gameObject.activeSelf,

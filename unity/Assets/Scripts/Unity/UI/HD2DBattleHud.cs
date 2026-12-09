@@ -1434,7 +1434,7 @@ namespace RainbowEngine.Unity.UI
                     if (JRPGUiArt.FeatheredBustMaterial != null) bustRaw.material = JRPGUiArt.FeatheredBustMaterial;
                     SetRect(bustRaw.rectTransform, 0, 1, 0, 1, 14, 0, 112, 112, 0, -2);
 
-                    var nameTxt = MakeText("Name", colGo.transform, h.Name, JRPGUiArt.FontBody, TextAnchor.MiddleLeft, IvoryMain, false);
+                    var nameTxt = MakeText("Name", colGo.transform, h.Name, JRPGUiArt.FontBody, TextAnchor.MiddleLeft, IvoryMain, true);
                     AddShadow(nameTxt.gameObject);
                     SetRect(nameTxt.rectTransform, 0, 1, 1, 1, 134, -14, 0, 32, 0, -40);
 
@@ -2199,7 +2199,7 @@ namespace RainbowEngine.Unity.UI
                 bossStar.SetActive(e.IsBoss);
 
                 float nameLeft = e.IsBoss ? 28f : 10f;
-                var nameLbl = MakeText("NameLbl", footGo.transform, e.Name, JRPGUiArt.FontLabel, TextAnchor.MiddleLeft, e.IsBoss ? GoldFocus : IvoryMain, false, bestFit: true, minBestFit: 13);
+                var nameLbl = MakeText("NameLbl", footGo.transform, e.Name, JRPGUiArt.FontLabel, TextAnchor.MiddleLeft, e.IsBoss ? GoldFocus : IvoryMain, e.IsBoss, bestFit: true, minBestFit: 13);
                 AddOutline(nameLbl.gameObject);
                 SetRect(nameLbl.rectTransform, 0, 1, 1, 1, nameLeft, -8, 0, 26, 0, -2);
 
@@ -2489,7 +2489,7 @@ namespace RainbowEngine.Unity.UI
                 SetRect(asImg.rectTransform, 0, 1, 0, 1, statsLeft - 1f, 0, 16, 16, 0, -25);
                 actStar.SetActive(false);
 
-                var nameTxt = MakeText("Name", shiftGo.transform, h.Name, JRPGUiArt.FontBody, TextAnchor.MiddleLeft, IvoryMain, false, bestFit: true, minBestFit: 18);
+                var nameTxt = MakeText("Name", shiftGo.transform, h.Name, JRPGUiArt.FontBody, TextAnchor.MiddleLeft, IvoryMain, true, bestFit: true, minBestFit: 18);
                 AddShadow(nameTxt.gameObject);
                 SetRect(nameTxt.rectTransform, 0, 1, 1, 1, statsLeft, -68, 0, 30, 0, -18);
 
@@ -2858,6 +2858,7 @@ namespace RainbowEngine.Unity.UI
                 if (r.Label != null)
                 {
                     r.Label.color = !r.Enabled ? SlateDown : (focused ? GoldFocus : IvoryIdle);
+                    r.Label.fontStyle = focused && r.Enabled ? FontStyle.Bold : FontStyle.Normal;
                 }
             }
         }
@@ -2883,7 +2884,10 @@ namespace RainbowEngine.Unity.UI
                     r.Underline.color = r.Enabled ? Color.white : CoralDisabled;
                 }
                 if (r.Label != null)
+                {
                     r.Label.color = !r.Enabled ? SlateDown : (focused ? GoldFocus : IvoryIdle);
+                    r.Label.fontStyle = focused && r.Enabled ? FontStyle.Bold : FontStyle.Normal;
+                }
             }
 
             var sel = rows[_drawerCursorIdx];
@@ -3448,7 +3452,7 @@ namespace RainbowEngine.Unity.UI
             _turnHeaderGo = turnBlock;
             SetRect(turnBlock.AddComponent<RectTransform>(), 0, 1, 0, 1, LeftAxisX, 0, 172, 50, 0, -28);
 
-            _turnBadgeText = MakeText("TurnBadge", turnBlock.transform, "第 01 回合", JRPGUiArt.FontTitle, TextAnchor.MiddleLeft, IvoryMain, false);
+            _turnBadgeText = MakeText("TurnBadge", turnBlock.transform, "第 01 回合", JRPGUiArt.FontTitle, TextAnchor.MiddleLeft, IvoryMain, true);
             AddOutline(_turnBadgeText.gameObject);
             SetRect(_turnBadgeText.rectTransform, 0, 1, 1, 1, 0, 0, 0, 40, 0, 0);
 
@@ -3508,7 +3512,7 @@ namespace RainbowEngine.Unity.UI
             clkImg.raycastTarget = false;
             SetRect(clkImg.rectTransform, 0, 0.5f, 0, 0.5f, 44, 0, 22, 22, 0, 0);
 
-            _speedBtnText = MakeText("SpdLbl", spdGo.transform, "1× 原速", JRPGUiArt.FontBody, TextAnchor.MiddleRight, IvoryMain, false);
+            _speedBtnText = MakeText("SpdLbl", spdGo.transform, "1× 原速", JRPGUiArt.FontBody, TextAnchor.MiddleRight, IvoryMain, true);
             AddOutline(_speedBtnText.gameObject);
             SetRect(_speedBtnText.rectTransform, 1, 0.5f, 1, 0.5f, -36, 0, 114, 32, 0, 0);
 
@@ -3544,7 +3548,7 @@ namespace RainbowEngine.Unity.UI
             cbRule.color = new Color(1f, 1f, 1f, 0.72f);
             cbRule.raycastTarget = false;
             SetRect(cbRule.rectTransform, 0.5f, 0, 0.5f, 0, 0, 0, 420, 1.8f, 6, 0);
-            _calloutText = MakeText("CalloutTxt", _calloutBanner.transform, "", JRPGUiArt.FontBody, TextAnchor.MiddleCenter, GoldFocus, false, bestFit: true, minBestFit: 17);
+            _calloutText = MakeText("CalloutTxt", _calloutBanner.transform, "", JRPGUiArt.FontBody, TextAnchor.MiddleCenter, GoldFocus, true, bestFit: true, minBestFit: 17);
             AddOutline(_calloutText.gameObject);
             StretchFull(_calloutText.rectTransform, 24, 24, 4, 8);
             _calloutBanner.SetActive(false);
@@ -3699,7 +3703,7 @@ namespace RainbowEngine.Unity.UI
             go.transform.SetParent(parent, false);
             var rt = go.AddComponent<RectTransform>();
 
-            titleTxt = MakeText("Title", go.transform, initTitle, titleSize, TextAnchor.LowerLeft, IvoryMain, false, bestFit: true, minBestFit: 20);
+            titleTxt = MakeText("Title", go.transform, initTitle, titleSize, TextAnchor.LowerLeft, IvoryMain, true, bestFit: true, minBestFit: 20);
             AddShadow(titleTxt.gameObject);
             SetRect(titleTxt.rectTransform, 0, 0, 1, 1, 0, -104, 0, 0, 10, 0);
 
@@ -3859,7 +3863,7 @@ namespace RainbowEngine.Unity.UI
             AddShadow(_ultimateSubText.gameObject);
             SetRect(_ultimateSubText.rectTransform, 0, 1, 1, 1, 20, -20, 0, 30, 0, -10);
 
-            _ultimateTitleText = MakeText("UltTitle", _ultimateCutIn.transform, "", JRPGUiArt.FontDisplay, TextAnchor.MiddleCenter, IvoryMain, false);
+            _ultimateTitleText = MakeText("UltTitle", _ultimateCutIn.transform, "", JRPGUiArt.FontDisplay, TextAnchor.MiddleCenter, IvoryMain, true);
             AddOutline(_ultimateTitleText.gameObject);
             SetRect(_ultimateTitleText.rectTransform, 0, 0, 1, 1, 20, -20, 0, 0, 8, -36);
             _ultimateCutIn.SetActive(false);
@@ -3903,7 +3907,7 @@ namespace RainbowEngine.Unity.UI
             _outcomeSimpleRoot.transform.SetParent(_outcomeBackdrop.transform, false);
             SetRect(_outcomeSimpleRoot.AddComponent<RectTransform>(), 0.5f, 0.5f, 0.5f, 0.5f, 0, 0, 760, 290, 0, 0);
 
-            _outcomeSimpleTitle = MakeText("SimpleTitle", _outcomeSimpleRoot.transform, "战斗结束", JRPGUiArt.FontDisplay, TextAnchor.MiddleCenter, IvoryMain, false);
+            _outcomeSimpleTitle = MakeText("SimpleTitle", _outcomeSimpleRoot.transform, "战斗结束", JRPGUiArt.FontDisplay, TextAnchor.MiddleCenter, IvoryMain, true);
             AddShadow(_outcomeSimpleTitle.gameObject);
             SetRect(_outcomeSimpleTitle.rectTransform, 0, 1, 1, 1, 0, 0, 0, 56, 0, -14);
 
@@ -3917,7 +3921,7 @@ namespace RainbowEngine.Unity.UI
             _outcomeSimpleBody.lineSpacing = 1.4f;
             SetRect(_outcomeSimpleBody.rectTransform, 0, 0, 1, 1, 24, -24, 0, 0, 74, -108);
 
-            _outcomeSimpleCta = MakeText("SimpleCta", _outcomeSimpleRoot.transform, "✦  继续冒险  ✦", JRPGUiArt.FontBody, TextAnchor.MiddleCenter, GoldFocus, false);
+            _outcomeSimpleCta = MakeText("SimpleCta", _outcomeSimpleRoot.transform, "✦  继续冒险  ✦", JRPGUiArt.FontBody, TextAnchor.MiddleCenter, GoldFocus, true);
             AddShadow(_outcomeSimpleCta.gameObject);
             SetRect(_outcomeSimpleCta.rectTransform, 0, 0, 1, 0, 0, 0, 0, 34, 18, 0);
             _outcomeSimpleRoot.SetActive(false);
@@ -3927,7 +3931,7 @@ namespace RainbowEngine.Unity.UI
             _victoryRichRoot.transform.SetParent(_outcomeBackdrop.transform, false);
             SetRect(_victoryRichRoot.AddComponent<RectTransform>(), 0.5f, 0.5f, 0.5f, 0.5f, 0, 0, 1180, 540, 0, 0);
 
-            _victoryTitleText = MakeText("VictoryTitle", _victoryRichRoot.transform, "战  斗  胜  利", JRPGUiArt.FontDisplay, TextAnchor.MiddleCenter, IvoryMain, false);
+            _victoryTitleText = MakeText("VictoryTitle", _victoryRichRoot.transform, "战  斗  胜  利", JRPGUiArt.FontDisplay, TextAnchor.MiddleCenter, IvoryMain, true);
             AddShadow(_victoryTitleText.gameObject);
             SetRect(_victoryTitleText.rectTransform, 0, 1, 1, 1, 0, 0, 0, 58, 0, -10);
 
@@ -3982,7 +3986,7 @@ namespace RainbowEngine.Unity.UI
             botRule.raycastTarget = false;
             SetRect(botRule.rectTransform, 0, 1, 1, 1, 0, 0, 0, 1.5f, 0, -442);
 
-            var ctaMain = MakeText("VictoryCtaMain", _victoryRichRoot.transform, "✦   继续冒险   ✦", JRPGUiArt.FontBody, TextAnchor.MiddleCenter, GoldFocus, false);
+            var ctaMain = MakeText("VictoryCtaMain", _victoryRichRoot.transform, "✦   继续冒险   ✦", JRPGUiArt.FontBody, TextAnchor.MiddleCenter, GoldFocus, true);
             AddShadow(ctaMain.gameObject);
             SetRect(ctaMain.rectTransform, 0, 0, 1, 0, 0, 0, 0, 30, 42, 0);
 
@@ -4011,7 +4015,7 @@ namespace RainbowEngine.Unity.UI
             var k = MakeText("K", go.transform, label, JRPGUiArt.FontLabel, TextAnchor.MiddleRight, IvoryIdle, false);
             k.rectTransform.sizeDelta = new Vector2(78, 30);
 
-            valText = MakeText("V", go.transform, initVal, JRPGUiArt.FontBody, TextAnchor.MiddleLeft, valColor, false, bestFit: true, minBestFit: 14);
+            valText = MakeText("V", go.transform, initVal, JRPGUiArt.FontBody, TextAnchor.MiddleLeft, valColor, true, bestFit: true, minBestFit: 14);
             AddShadow(valText.gameObject);
             valText.rectTransform.sizeDelta = new Vector2(width - 88, 32);
             return go;

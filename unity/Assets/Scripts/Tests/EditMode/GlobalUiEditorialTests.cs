@@ -288,6 +288,10 @@ namespace RainbowEngine.Core.Tests
                 Assert.AreEqual(JRPGUiArt.FontLabel, goldTxt.fontSize, "GoldText must use T4 FontLabel (19px)");
                 Assert.AreEqual(JRPGUiArt.FontLabel, questTxt.fontSize, "QuestObjective must use T4 FontLabel (19px)");
                 Assert.AreEqual(JRPGUiArt.FontLabel, sprintTxt.fontSize, "SprintBadge must use T4 FontLabel (19px)");
+                Assert.AreEqual(FontStyle.Bold, locTxt.fontStyle, "LocationText structural anchor must be Bold!");
+                Assert.AreEqual(FontStyle.Bold, goldTxt.fontStyle, "GoldText key readout must be Bold!");
+                Assert.AreEqual(FontStyle.Normal, questTxt.fontStyle, "QuestObjective secondary copy must stay Regular!");
+                Assert.AreEqual(FontStyle.Normal, sprintTxt.fontStyle, "SprintBadge hint must stay Regular!");
                 Assert.AreEqual("LXGWNeoZhiSong", locTxt.font.name);
                 Assert.IsNull(questTxt.GetComponent<Outline>(), "QuestObjective T4 label must not add muddy dark outline!");
 
@@ -296,20 +300,29 @@ namespace RainbowEngine.Core.Tests
                 Assert.AreEqual("Cinzel", hpVal.font.name, "Exploration party HP numerals must unify on Cinzel Bold!");
                 Assert.AreEqual(JRPGUiArt.FontNumeral, hpVal.fontSize);
 
-                // 2. Title & Black Narration strict 5-tier scale + Save Select Drawer hides TitleLockup
+                // 2. Title & Black Narration strict 5-tier scale + Bold/Regular weight hierarchy + Save Drawer
                 var titleLockup = host.transform.Find("RainbowHUD_Canvas/RainbowTitleOverlay/TitleSafeRoot/TitleLockup");
+                var titleMain = host.transform.Find("RainbowHUD_Canvas/RainbowTitleOverlay/TitleSafeRoot/TitleLockup/TitleMain")?.GetComponent<Text>();
                 var titleSub = host.transform.Find("RainbowHUD_Canvas/RainbowTitleOverlay/TitleSafeRoot/TitleLockup/TitleSub")?.GetComponent<Text>();
                 var titleRow0 = host.transform.Find("RainbowHUD_Canvas/RainbowTitleOverlay/TitleSafeRoot/TitleMainMenu/TitleRow_0/Label")?.GetComponent<Text>();
+                var titleRow1 = host.transform.Find("RainbowHUD_Canvas/RainbowTitleOverlay/TitleSafeRoot/TitleMainMenu/TitleRow_1/Label")?.GetComponent<Text>();
                 var titleLegend = host.transform.Find("RainbowHUD_Canvas/RainbowTitleOverlay/TitleSafeRoot/TitleLegend")?.GetComponent<Text>();
                 Assert.IsNotNull(titleLockup);
+                Assert.IsNotNull(titleMain);
                 Assert.IsNotNull(titleSub);
                 Assert.IsNotNull(titleRow0);
+                Assert.IsNotNull(titleRow1);
                 Assert.IsNotNull(titleLegend);
                 Assert.AreEqual(JRPGUiArt.FontBody, titleSub.fontSize);
                 Assert.AreEqual(JRPGUiArt.FontTitle, titleRow0.fontSize);
                 Assert.AreEqual(JRPGUiArt.FontLabel, titleLegend.fontSize);
+                Assert.AreEqual(FontStyle.Bold, titleMain.fontStyle, "TitleMain monumental logo must be Bold!");
+                Assert.AreEqual(FontStyle.Normal, titleSub.fontStyle, "TitleSub subtitle must stay Regular!");
+                Assert.AreEqual(FontStyle.Bold, titleRow0.fontStyle, "Focused TitleRow_0 must switch to Bold!");
+                Assert.AreEqual(FontStyle.Normal, titleRow1.fontStyle, "Unfocused TitleRow_1 must stay Regular!");
+                Assert.AreEqual(FontStyle.Normal, titleLegend.fontStyle, "Bottom control legend must stay Regular!");
 
-                // Verify Save Select Drawer hides TitleLockup & renders structured 3-column cards
+                // Verify Save Select Drawer hides TitleLockup & renders structured 3-column cards with Bold/Regular contrast
                 string saveDir = Path.Combine(Path.GetTempPath(), "rc_ui_readability_saves");
                 SaveSystem.SaveToDirectory(saveDir, 1, state, db);
                 ui.TitleOverlay.Show();
@@ -321,11 +334,18 @@ namespace RainbowEngine.Core.Tests
                 var drawerSpine = host.transform.Find("RainbowHUD_Canvas/RainbowTitleOverlay/TitleSafeRoot/DrawerSpineLine");
                 Assert.IsNotNull(drawerSpine);
                 Assert.IsTrue(drawerSpine.gameObject.activeSelf, "Save Select drawer must show delicate vertical DrawerSpineLine!");
+                var drawerTitle = host.transform.Find("RainbowHUD_Canvas/RainbowTitleOverlay/TitleSafeRoot/ContinueSlotDrawer/DrawerTitle")?.GetComponent<Text>();
+                Assert.IsNotNull(drawerTitle);
+                Assert.AreEqual(FontStyle.Bold, drawerTitle.fontStyle, "Save drawer header must be Bold!");
                 var slot1 = host.transform.Find("RainbowHUD_Canvas/RainbowTitleOverlay/TitleSafeRoot/ContinueSlotDrawer/SlotList/Slot_1");
                 Assert.IsNotNull(slot1, "Save Select drawer must render structured Slot_1 card!");
                 Assert.IsNotNull(slot1.Find("ColDivider"), "Save card must include clean column divider!");
-                Assert.AreEqual(JRPGUiArt.FontBody, slot1.Find("Info")?.GetComponent<Text>()?.fontSize);
-                Assert.AreEqual(JRPGUiArt.FontLabel, slot1.Find("Meta")?.GetComponent<Text>()?.fontSize);
+                var slot1Info = slot1.Find("Info")?.GetComponent<Text>();
+                var slot1Meta = slot1.Find("Meta")?.GetComponent<Text>();
+                Assert.AreEqual(JRPGUiArt.FontBody, slot1Info?.fontSize);
+                Assert.AreEqual(FontStyle.Bold, slot1Info?.fontStyle, "Populated save slot location must be Bold!");
+                Assert.AreEqual(JRPGUiArt.FontLabel, slot1Meta?.fontSize);
+                Assert.AreEqual(FontStyle.Normal, slot1Meta?.fontStyle, "Save slot party metadata must stay Regular!");
                 Assert.AreEqual("Cinzel", slot1.Find("Tag")?.GetComponent<Text>()?.font?.name);
                 Assert.IsTrue(titleLegend.text.Contains("返回标题"), "Bottom legend must dynamically switch to save drawer context!");
                 ui.TitleOverlay.Hide();
@@ -366,8 +386,11 @@ namespace RainbowEngine.Core.Tests
                 Assert.IsNotNull(bodyTxt);
                 Assert.IsNotNull(contTxt);
                 Assert.AreEqual(JRPGUiArt.FontTitle, spkTxt.fontSize);
+                Assert.AreEqual(FontStyle.Bold, spkTxt.fontStyle, "Dialogue SpeakerName must be Bold!");
                 Assert.AreEqual(JRPGUiArt.FontBody, bodyTxt.fontSize);
+                Assert.AreEqual(FontStyle.Normal, bodyTxt.fontStyle, "Dialogue narrative prose must stay Regular!");
                 Assert.AreEqual(JRPGUiArt.FontLabel, contTxt.fontSize);
+                Assert.AreEqual(FontStyle.Normal, contTxt.fontStyle, "Dialogue ContinueHint must stay Regular!");
                 Assert.AreEqual("LXGWNeoZhiSong", bodyTxt.font.name);
 
                 // 4. Minimalism & overlay isolation checks (Issue #83):

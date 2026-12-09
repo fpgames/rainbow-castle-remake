@@ -280,11 +280,18 @@ namespace RainbowEngine.Unity.UI
 
             if (_buyStar != null) _buyStar.enabled = buyActive;
             if (_buyLabel != null)
+            {
                 _buyLabel.color = buyActive ? GoldFocus : (buyAvailable ? IvoryIdle : new Color(0.68f, 0.66f, 0.62f, 0.42f));
+                _buyLabel.fontStyle = buyActive ? FontStyle.Bold : FontStyle.Normal;
+            }
             if (_buyUnderline != null) _buyUnderline.enabled = buyActive;
 
             if (_sellStar != null) _sellStar.enabled = !buyActive;
-            if (_sellLabel != null) _sellLabel.color = !buyActive ? GoldFocus : IvoryIdle;
+            if (_sellLabel != null)
+            {
+                _sellLabel.color = !buyActive ? GoldFocus : IvoryIdle;
+                _sellLabel.fontStyle = !buyActive ? FontStyle.Bold : FontStyle.Normal;
+            }
             if (_sellUnderline != null) _sellUnderline.enabled = !buyActive;
 
             if (_colHeaderPriceText != null)
@@ -451,7 +458,7 @@ namespace RainbowEngine.Unity.UI
 
                 // Col 1: Item Name (x = 30 .. 330)
                 Color nameCol = sel ? IvoryBright : (_mode == 0 && !entry.Affordable ? new Color(0.84f, 0.78f, 0.74f, 0.72f) : IvoryIdle);
-                var nameTxt = MakeText("Name", rowGo.transform, entry.Item.Name, JRPGUiArt.FontBody, TextAnchor.MiddleLeft, nameCol, false);
+                var nameTxt = MakeText("Name", rowGo.transform, entry.Item.Name, JRPGUiArt.FontBody, TextAnchor.MiddleLeft, nameCol, sel);
                 AddShadow(nameTxt.gameObject);
                 SetRect(nameTxt.rectTransform, 0, 0, 0, 1, 30, 0, 300, 0, 0, 0);
 
@@ -475,7 +482,7 @@ namespace RainbowEngine.Unity.UI
                 Color priceCol = _mode == 0
                     ? (entry.Affordable ? GoldFocus : RoseWarn)
                     : JadeUp;
-                var priceTxt = MakeText("Price", rowGo.transform, priceStr, JRPGUiArt.FontLabel, TextAnchor.MiddleRight, priceCol, false);
+                var priceTxt = MakeText("Price", rowGo.transform, priceStr, JRPGUiArt.FontLabel, TextAnchor.MiddleRight, priceCol, true);
                 AddShadow(priceTxt.gameObject);
                 SetRect(priceTxt.rectTransform, 0, 0, 0, 1, 682, 0, 144, 0, 0, 0);
             }
@@ -487,7 +494,7 @@ namespace RainbowEngine.Unity.UI
 
             if (_entries.Count == 0 || _selectedIndex < 0 || _selectedIndex >= _entries.Count)
             {
-                var emptyTitle = MakeText("NoSelTitle", _detailRoot, _mode == 0 ? "商铺货架" : "背包寄售", JRPGUiArt.FontBody, TextAnchor.UpperLeft, GoldFocus, false);
+                var emptyTitle = MakeText("NoSelTitle", _detailRoot, _mode == 0 ? "商铺货架" : "背包寄售", JRPGUiArt.FontBody, TextAnchor.UpperLeft, GoldFocus, true);
                 SetRect(emptyTitle.rectTransform, 0, 1, 1, 1, 0, 0, 0, 36, 0, -10);
                 var emptyHint = MakeText("NoSelHint", _detailRoot, "按 [Q/E] 可切换买卖页签，按 [Esc] 离开商铺返回冒险。", JRPGUiArt.FontLabel, TextAnchor.UpperLeft, IvorySub, false);
                 SetRect(emptyHint.rectTransform, 0, 1, 1, 1, 0, 0, 0, 40, 0, -58);
@@ -511,7 +518,7 @@ namespace RainbowEngine.Unity.UI
 
             string priceInfo = _mode == 0 ? $"售价 {entry.Price:N0} 银币" : $"回收价 +{entry.Price:N0} 银币";
             var priceMain = MakeText("PriceMain", _detailRoot, priceInfo, JRPGUiArt.FontLabel, TextAnchor.MiddleRight,
-                _mode == 0 ? (entry.Affordable ? GoldFocus : RoseWarn) : JadeUp, false);
+                _mode == 0 ? (entry.Affordable ? GoldFocus : RoseWarn) : JadeUp, true);
             AddShadow(priceMain.gameObject);
             SetRect(priceMain.rectTransform, 1, 1, 1, 1, 0, 0, 236, 32, 0, -56);
 
@@ -566,7 +573,7 @@ namespace RainbowEngine.Unity.UI
 
                 // Name + Level
                 var nm = MakeText("Nm", cardGo.transform, m.Name, JRPGUiArt.FontBody, TextAnchor.MiddleLeft,
-                    item.IsEquipment && !canEquip ? IvorySub : IvoryBright, false);
+                    item.IsEquipment && !canEquip ? IvorySub : IvoryBright, true);
                 AddShadow(nm.gameObject);
                 SetRect(nm.rectTransform, 0, 1, 0, 1, 98, 0, 110, 28, 0, -14);
 
@@ -713,7 +720,7 @@ namespace RainbowEngine.Unity.UI
             }
 
             var lbl = MakeText("CtaMain", go.transform, mainText, JRPGUiArt.FontBody, TextAnchor.MiddleLeft,
-                enabled ? IvoryBright : new Color(1f, 0.80f, 0.78f, 1f), false, bestFit: true, minBestFit: 16);
+                enabled ? IvoryBright : new Color(1f, 0.80f, 0.78f, 1f), enabled, bestFit: true, minBestFit: 16);
             AddShadow(lbl.gameObject);
             SetRect(lbl.rectTransform, 0, 0, 1, 1, enabled ? 50 : 22, -290, 0, 0, 0, 0);
 
@@ -758,7 +765,7 @@ namespace RainbowEngine.Unity.UI
             topBar.transform.SetParent(safeGo.transform, false);
             SetRect(topBar.AddComponent<RectTransform>(), 0, 1, 1, 1, 76, -76, 0, 56, 0, -40);
 
-            _shopTitleText = MakeText("ShopTitle", topBar.transform, "冒险商铺", JRPGUiArt.FontTitle, TextAnchor.MiddleLeft, IvoryBright, false);
+            _shopTitleText = MakeText("ShopTitle", topBar.transform, "冒险商铺", JRPGUiArt.FontTitle, TextAnchor.MiddleLeft, IvoryBright, true);
             AddShadow(_shopTitleText.gameObject);
             SetRect(_shopTitleText.rectTransform, 0, 0, 0, 1, 0, 0, 148, 0, 0, 0);
 
@@ -788,7 +795,7 @@ namespace RainbowEngine.Unity.UI
             AddShadow(goldLbl.gameObject);
             SetRect(goldLbl.rectTransform, 1, 0, 1, 1, -536, 0, 96, 0, 0, 0);
 
-            _goldValueText = MakeText("GoldVal", rightCluster.transform, "0", JRPGUiArt.FontTitle, TextAnchor.MiddleRight, GoldFocus, false);
+            _goldValueText = MakeText("GoldVal", rightCluster.transform, "0", JRPGUiArt.FontTitle, TextAnchor.MiddleRight, GoldFocus, true);
             AddShadow(_goldValueText.gameObject);
             SetRect(_goldValueText.rectTransform, 1, 0, 1, 1, -432, 0, 210, 0, 0, 0);
 
@@ -1059,7 +1066,7 @@ namespace RainbowEngine.Unity.UI
             go.transform.SetParent(parent, false);
             SetRect(go.AddComponent<RectTransform>(), 0, 1, 1, 1, 0, 0, 0, 44, 0, 0);
 
-            var t = MakeText("Title", go.transform, title, titleSize, TextAnchor.LowerLeft, titleColor, false);
+            var t = MakeText("Title", go.transform, title, titleSize, TextAnchor.LowerLeft, titleColor, true);
             AddShadow(t.gameObject);
             SetRect(t.rectTransform, 0, 0, 1, 1, 0, -260, 0, 0, 10, 0);
 

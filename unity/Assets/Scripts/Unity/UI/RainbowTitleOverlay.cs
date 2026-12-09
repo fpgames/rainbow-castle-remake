@@ -412,7 +412,7 @@ namespace RainbowEngine.Unity.UI
             SetRect(titleBlock.AddComponent<RectTransform>(), 0, 1, 0, 1, leftAxis, 0, 520, 200, 0, -206);
             _titleLockup = titleBlock;
 
-            var mainLogo = MakeText("TitleMain", titleBlock.transform, "彩 虹 城 堡", JRPGUiArt.FontHero, TextAnchor.MiddleLeft, IvoryBright, false);
+            var mainLogo = MakeText("TitleMain", titleBlock.transform, "彩 虹 城 堡", JRPGUiArt.FontHero, TextAnchor.MiddleLeft, IvoryBright, true);
             AddCinemaShadow(mainLogo.gameObject, 2.8f, -4.0f, 0.96f);
             SetRect(mainLogo.rectTransform, 0, 1, 1, 1, 0, 0, 0, 96, 0, 0);
 
@@ -578,8 +578,8 @@ namespace RainbowEngine.Unity.UI
             _slotDrawer.transform.SetParent(safeParent, false);
             SetRect(_slotDrawer.AddComponent<RectTransform>(), 0, 1, 0, 1, drawerLeft, 0, drawerWidth, 760, 0, -96);
 
-            // Top Header Row: "选择存档" (T2=28px) left, clickable "[Esc] 返回标题" right
-            var hdrTitle = MakeText("DrawerTitle", _slotDrawer.transform, "选择存档", JRPGUiArt.FontTitle, TextAnchor.MiddleLeft, IvoryBright, false);
+            // Top Header Row: "选择存档" (T2=28px Bold) left, clickable "[Esc] 返回标题" right
+            var hdrTitle = MakeText("DrawerTitle", _slotDrawer.transform, "选择存档", JRPGUiArt.FontTitle, TextAnchor.MiddleLeft, IvoryBright, true);
             AddCinemaShadow(hdrTitle.gameObject, 1.4f, -1.8f, 0.96f);
             SetRect(hdrTitle.rectTransform, 0, 1, 0, 1, 0, 0, 260, 42, 0, 0);
 
@@ -708,13 +708,13 @@ namespace RainbowEngine.Unity.UI
                 star.raycastTarget = false;
                 SetRect(star.rectTransform, 0, 0.5f, 0, 0.5f, -30f, 0, 19, 19, 0, 0);
 
-                // Column 1: Fixed-width badge ("自动" in LXGW T4=19px, or "01".."03" in Cinzel 20px)
+                // Column 1: Fixed-width badge ("自动" in LXGW T4=19px, or "01".."03" in Cinzel 20px; Bold when populated)
                 string tag = isAuto ? "自动" : s.SlotIndex.ToString("00");
                 var tagTxt = MakeText("Tag", rowGo.transform, tag,
                     isAuto ? JRPGUiArt.FontLabel : JRPGUiArt.FontNumeral,
                     TextAnchor.MiddleCenter,
                     s.Exists ? GoldFocus : IvoryMuted,
-                    bold: !isAuto,
+                    bold: s.Exists,
                     fontOverride: isAuto ? _font : JRPGUiArt.CinzelFont);
                 AddCinemaShadow(tagTxt.gameObject, 1.2f, -1.6f, 0.95f);
                 SetRect(tagTxt.rectTransform, 0, 0, 0, 1, 2, 0, 88, 0, 0, 0);
@@ -727,7 +727,7 @@ namespace RainbowEngine.Unity.UI
                 divImg.raycastTarget = false;
                 SetRect(divImg.rectTransform, 0, 0, 0, 1, 90, 0, 1.5f, 0, 18, -18);
 
-                // Column 2: Primary location (T3=24px) & Party state (T4=19px), or clean single empty line
+                // Column 2: Primary location (T3=24px Bold) & Party state (T4=19px Regular), or clean single empty line
                 Text infoTxt;
                 Text metaTxt = null;
                 Text goldTxt = null;
@@ -736,7 +736,7 @@ namespace RainbowEngine.Unity.UI
                 if (s.Exists)
                 {
                     string mainInfo = RainbowUIManager.SanitizeDisplayLocation(s.SceneName);
-                    infoTxt = MakeText("Info", rowGo.transform, mainInfo, JRPGUiArt.FontBody, TextAnchor.MiddleLeft, IvoryBright, false, bestFit: true, minBestFit: 19);
+                    infoTxt = MakeText("Info", rowGo.transform, mainInfo, JRPGUiArt.FontBody, TextAnchor.MiddleLeft, IvoryBright, true, bestFit: true, minBestFit: 19);
                     AddCinemaShadow(infoTxt.gameObject, 1.2f, -1.6f, 0.95f);
                     SetRect(infoTxt.rectTransform, 0, 1, 1, 1, 114, -196, 0, 34, 0, -18);
 
@@ -801,6 +801,7 @@ namespace RainbowEngine.Unity.UI
                 if (r.Label != null)
                 {
                     r.Label.color = !r.Interactable ? IvoryMuted : (sel ? IvoryBright : IvoryIdle);
+                    r.Label.fontStyle = sel ? FontStyle.Bold : FontStyle.Normal;
                 }
                 if (r.Meta != null)
                 {
