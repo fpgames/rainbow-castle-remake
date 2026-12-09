@@ -270,10 +270,10 @@ namespace RainbowEngine.Unity.UI
                 _featheredBustActiveMat.SetFloat("_FadeFraction", 0.16f);
                 _featheredBustActiveMat.SetFloat("_Desaturate", 0f);
                 _featheredBustActiveMat.SetFloat("_OutlineStrength", 1.0f);
-                _featheredBustActiveMat.SetColor("_OutlineColorTop", new Color(1.00f, 0.96f, 0.78f, 1f));
-                _featheredBustActiveMat.SetColor("_OutlineColorBot", new Color(0.96f, 0.73f, 0.28f, 1f));
-                _featheredBustActiveMat.SetFloat("_OutlineRadius", 0.0125f);
-                _featheredBustActiveMat.SetFloat("_GlowRadius", 0.025f);
+                _featheredBustActiveMat.SetColor("_OutlineColorTop", new Color(1.00f, 0.99f, 0.96f, 1f));
+                _featheredBustActiveMat.SetColor("_OutlineColorBot", new Color(0.66f, 0.88f, 1.00f, 1f));
+                _featheredBustActiveMat.SetFloat("_OutlineRadius", 0.011f);
+                _featheredBustActiveMat.SetFloat("_GlowRadius", 0.022f);
                 return _featheredBustActiveMat;
             }
         }
@@ -735,9 +735,24 @@ namespace RainbowEngine.Unity.UI
 
         private static Texture2D CreateMagicRingTexture()
         {
-            const int s = 128;
-            var tex = new Texture2D(s, s, TextureFormat.RGBA32, false) { filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp };
-            float half = s * 0.5f;
+            const int s = 512;
+            var tex = new Texture2D(s, s, TextureFormat.RGBA32, mipChain: true)
+            {
+                filterMode = FilterMode.Trilinear,
+                wrapMode = TextureWrapMode.Clamp,
+                anisoLevel = 16
+            };
+            float half = (s - 1) * 0.5f;
+            float SmoothStep01(float edge0, float edge1, float x)
+            {
+                float t = Mathf.Clamp01((x - edge0) / Mathf.Max(1e-5f, edge1 - edge0));
+                return t * t * (3f - 2f * t);
+            }
+            float SmoothBand(float d, float halfW, float feather)
+            {
+                return 1f - SmoothStep01(halfW, halfW + feather, Mathf.Abs(d));
+            }
+
             for (int y = 0; y < s; y++)
             {
                 for (int x = 0; x < s; x++)
@@ -745,15 +760,37 @@ namespace RainbowEngine.Unity.UI
                     float nx = (x - half) / half;
                     float ny = (y - half) / half;
                     float r = Mathf.Sqrt(nx * nx + ny * ny);
+                    if (r > 0.985f)
+                    {
+                        tex.SetPixel(x, y, Color.clear);
+                        continue;
+                    }
+
+                    // Razor-sharp geometric double-ring filigree (zero wide Gaussian fog smudge!)
+                    float outerRing = SmoothBand(r - 0.86f, 0.013f, 0.007f);
+                    float innerRing = SmoothBand(r - 0.74f, 0.006f, 0.005f) * 0.82f;
+
+                    // 4 crisp cardinal diamond compass markers on the outer ring
+                    float dxA = Mathf.Abs(nx), dyA = Mathf.Abs(ny);
+                    float dCard1 = Mathf.Abs(dxA - 0.86f) + dyA;
+                    float dCard2 = dxA + Mathf.Abs(dyA - 0.86f);
+                    float dCard = Mathf.Min(dCard1, dCard2);
+                    float cardinal = 1f - SmoothStep01(0.036f, 0.044f, dCard);
+
+                    // 8 crisp architectural compass tick bridges between inner & outer rings
                     float ang = Mathf.Atan2(ny, nx);
-                    float mainRing = Mathf.Exp(-Mathf.Pow((r - 0.82f) / 0.042f, 2f));
-                    float outerHalo = Mathf.Exp(-Mathf.Pow((r - 0.82f) / 0.16f, 2f)) * 0.42f;
-                    float sparks = Mathf.Exp(-Mathf.Pow((r - 0.72f) / 0.028f, 2f)) * Mathf.Pow(Mathf.Max(0f, Mathf.Sin(ang * 4f)), 6f);
-                    float alpha = r > 0.98f ? 0f : Mathf.Clamp01(mainRing + outerHalo + sparks);
+                    float sector = Mathf.Abs(Mathf.DeltaAngle(ang * Mathf.Rad2Deg, Mathf.Round(ang * Mathf.Rad2Deg / 45f) * 45f));
+                    float tickRadial = (1f - SmoothStep01(0.855f, 0.868f, r)) * SmoothStep01(0.735f, 0.748f, r);
+                    float ticks = (1f - SmoothStep01(1.0f, 1.7f, sector)) * tickRadial * 0.88f;
+
+                    // Tight subtle micro-halo right along the crisp ring (sigma=0.024 -> clean luminance, zero blur blob!)
+                    float tightHalo = Mathf.Exp(-Mathf.Pow((r - 0.86f) / 0.024f, 2f)) * 0.24f;
+
+                    float alpha = Mathf.Clamp01(Mathf.Max(Mathf.Max(outerRing, innerRing), Mathf.Max(cardinal, ticks)) + tightHalo * (1f - outerRing));
                     tex.SetPixel(x, y, new Color(1f, 1f, 1f, alpha));
                 }
             }
-            tex.Apply();
+            tex.Apply(updateMipmaps: true);
             return tex;
         }
 
@@ -1605,62 +1642,47 @@ namespace RainbowEngine.Unity.UI
         }
 
         /// <summary>
-        /// FF / Octopath HD-2D borderless illuminated active hero card pedestal wash:
-        /// smoothly feathered left/right (zero hard rectangular side walls), luminous warm champagne-gold
-        /// sheen concentrated along the top and bottom edges while keeping a deep warm-obsidian interior
-        /// so adjacent Cinzel HP/MP typography stays razor-crisp.
+        /// FF HD-2D laser-straight illuminated active hero card backdrop:
+        /// 100% horizontally uniform across X (zero corner vignetting / zero curved bow illusion!),
+        /// with a crisp vertical top-sheen & subtle bottom lift accent over deep translucent obsidian-slate.
         /// </summary>
         private static Sprite CreateActiveCardHighlightSprite()
         {
-            const int w = 128;
+            const int w = 8;
             const int h = 128;
             var tex = new Texture2D(w, h, TextureFormat.RGBA32, false) { filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp };
             for (int y = 0; y < h; y++)
             {
                 float ny = (float)y / (h - 1); // 0=bottom, 1=top
-                float bottomGlow = Mathf.Pow(1f - Mathf.Clamp01(ny / 0.34f), 1.8f);
-                float topGlow = Mathf.Pow(Mathf.Clamp01((ny - 0.68f) / 0.32f), 1.8f);
-                float edgeGlow = Mathf.Clamp01(bottomGlow * 0.95f + topGlow * 0.78f);
+                float topSheen = Mathf.Pow(Mathf.Clamp01((ny - 0.62f) / 0.38f), 1.6f);
+                float botSheen = Mathf.Pow(1f - Mathf.Clamp01(ny / 0.24f), 1.8f);
 
-                // Warm velvet obsidian center transitioning into rich luminous champagne-gold edge wash
-                Color coreCol = new Color(0.085f, 0.070f, 0.045f, 0.68f);
-                Color goldCol = new Color(0.96f, 0.80f, 0.42f, 0.38f);
-                float r = Mathf.Lerp(coreCol.r, goldCol.r, edgeGlow * 0.52f);
-                float g = Mathf.Lerp(coreCol.g, goldCol.g, edgeGlow * 0.50f);
-                float b = Mathf.Lerp(coreCol.b, goldCol.b, edgeGlow * 0.42f);
-                float baseA = Mathf.Lerp(0.56f, 0.82f, edgeGlow);
+                Color coreCol = new Color(0.085f, 0.110f, 0.160f, 0.84f);
+                Color topCol  = new Color(0.245f, 0.285f, 0.365f, 0.86f);
+                Color botCol  = new Color(0.165f, 0.175f, 0.205f, 0.86f);
 
-                for (int x = 0; x < w; x++)
-                {
-                    float nx = (float)x / (w - 1);
-                    float edgeX = Mathf.Min(nx, 1f - nx);
-                    float hMask = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(edgeX / 0.12f));
-                    tex.SetPixel(x, y, new Color(r, g, b, baseA * hMask));
-                }
+                Color c = Color.Lerp(coreCol, topCol, topSheen * 0.72f);
+                c = Color.Lerp(c, botCol, botSheen * 0.55f);
+                for (int x = 0; x < w; x++) tex.SetPixel(x, y, c);
             }
             tex.Apply();
             return Sprite.Create(tex, new Rect(0, 0, w, h), new Vector2(0.5f, 0.5f), 100f);
         }
 
         /// <summary>
-        /// Soft dark grounding drop-shadow beneath an elevated active hero card so the +16px lift reads with crisp depth.
+        /// Laser-straight horizontal drop-shadow directly under an elevated active hero card (+16px floating depth).
         /// </summary>
         private static Sprite CreateHeroLiftShadowSprite()
         {
-            const int w = 64;
+            const int w = 8;
             const int h = 24;
             var tex = new Texture2D(w, h, TextureFormat.RGBA32, false) { filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp };
             for (int y = 0; y < h; y++)
             {
-                float ny = (float)y / (h - 1); // 0=bottom, 1=top (closest to card underside)
-                float vMask = Mathf.Pow(ny, 1.5f);
-                for (int x = 0; x < w; x++)
-                {
-                    float nx = (float)x / (w - 1);
-                    float edgeX = Mathf.Min(nx, 1f - nx);
-                    float hMask = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(edgeX / 0.16f));
-                    tex.SetPixel(x, y, new Color(0.005f, 0.008f, 0.016f, 0.72f * vMask * hMask));
-                }
+                float ny = (float)y / (h - 1); // 0=bottom, 1=top (card underside)
+                float vMask = Mathf.Pow(ny, 1.6f);
+                Color c = new Color(0.005f, 0.008f, 0.016f, 0.74f * vMask);
+                for (int x = 0; x < w; x++) tex.SetPixel(x, y, c);
             }
             tex.Apply();
             return Sprite.Create(tex, new Rect(0, 0, w, h), new Vector2(0.5f, 0.5f), 100f);

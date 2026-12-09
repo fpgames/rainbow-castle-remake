@@ -297,8 +297,24 @@ namespace RainbowEngine.Core.Tests
 
                 Assert.IsNotNull(JRPGUiArt.BattleActiveCardHighlight, "Missing FF HD-2D active card highlight sprite!");
                 Assert.IsNotNull(JRPGUiArt.BattleHeroLiftShadow, "Missing lifted active card drop shadow sprite!");
-                Assert.IsNotNull(JRPGUiArt.FeatheredBustActiveMaterial, "Missing active hero golden outline portrait material!");
+                Assert.IsNotNull(JRPGUiArt.FeatheredBustActiveMaterial, "Missing active hero outline portrait material!");
                 Assert.GreaterOrEqual(JRPGUiArt.FeatheredBustActiveMaterial.GetFloat("_OutlineStrength"), 0.8f);
+                Assert.IsNotNull(Resources.Load<Shader>("Shaders/HD2DHeroTurnAura") ?? Shader.Find("RainbowEngine/HD2DHeroTurnAura"),
+                    "Missing HD2DHeroTurnAura shader for glowing active battlefield hero outline!");
+
+                // Floor ring must be high-res, anisotropic, and hollow in the center (never blurry or solid filled!)
+                var ringTex = JRPGUiArt.MagicRingTexture;
+                Assert.IsNotNull(ringTex);
+                Assert.GreaterOrEqual(ringTex.width, 512, "MagicRingTexture must be >= 512px for crisp floor geometry!");
+                Assert.GreaterOrEqual(ringTex.anisoLevel, 8, "MagicRingTexture must use high anisotropic filtering for grazing floor angles!");
+                Assert.Less(ringTex.GetPixel(ringTex.width / 2, ringTex.height / 2).a, 0.01f,
+                    "MagicRingTexture center must remain completely transparent (hollow ring, not a solid disc)!");
+
+                // Active card highlight backdrop must be 100% horizontally uniform (zero optical curve/bow illusion!)
+                var hlTex = JRPGUiArt.BattleActiveCardHighlight.texture;
+                Color leftTopPx = hlTex.GetPixel(0, hlTex.height - 2);
+                Color midTopPx = hlTex.GetPixel(hlTex.width / 2, hlTex.height - 2);
+                Assert.AreEqual(leftTopPx.a, midTopPx.a, 0.005f, "ActiveCardHighlight top edge must stay horizontally uniform (laser-straight)!");
 
                 float cardH = partyDock.sizeDelta.y - 2f;
                 const float outlinePadPx = 5f;
@@ -327,10 +343,12 @@ namespace RainbowEngine.Core.Tests
                     {
                         Assert.GreaterOrEqual(slot.anchoredPosition.y, 14f,
                             "Active hero card must lift noticeably (>= 14px) in FF HD-2D style!");
-                        Assert.IsTrue(cardHighlight.activeSelf && topBeam.activeSelf && topFinial.activeSelf && botBeam.activeSelf,
-                            "Active hero card must show illuminated pedestal highlight, top/bottom gold beams, and crown finial!");
+                        Assert.IsTrue(cardHighlight.activeSelf && topBeam.activeSelf && botBeam.activeSelf,
+                            "Active hero card must show laser-straight highlight backdrop and top/bottom beams!");
+                        Assert.IsFalse(topFinial.activeSelf,
+                            "Active hero top edge must stay dead-straight without protruding center finial bump!");
                         Assert.AreSame(JRPGUiArt.FeatheredBustActiveMaterial, portrait.material,
-                            "Active hero portrait must use FeatheredBustActiveMaterial with golden silhouette outline!");
+                            "Active hero portrait must use FeatheredBustActiveMaterial with luminous silhouette outline!");
                     }
                     else
                     {

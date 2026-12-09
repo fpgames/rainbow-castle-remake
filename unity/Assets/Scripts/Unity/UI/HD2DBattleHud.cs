@@ -2364,24 +2364,23 @@ namespace RainbowEngine.Unity.UI
                 cardBtn.onClick.AddListener(() => OnHeroCardClicked(heroIdx));
                 AttachPointerHover(shiftGo, () => OnHeroCardHovered(heroIdx), null);
 
-                // Soft dark elevation drop-shadow beneath the lifted active card (+16px floating depth!)
+                // Laser-straight elevation drop-shadow beneath the lifted active card (+16px floating depth!)
                 var liftShadow = new GameObject("LiftDropShadow").AddComponent<Image>();
                 liftShadow.transform.SetParent(shiftGo.transform, false);
                 liftShadow.sprite = JRPGUiArt.BattleHeroLiftShadow;
                 liftShadow.raycastTarget = false;
-                SetRect(liftShadow.rectTransform, 0, 0, 1, 0, -4, 4, 0, 16f, -15f, 0);
+                SetRect(liftShadow.rectTransform, 0, 0, 1, 0, -4, 4, 0, 14f, -14f, 0);
                 liftShadow.gameObject.SetActive(false);
 
-                // FF / Octopath HD-2D borderless illuminated active pedestal backdrop (feathered left/right, zero box walls!)
+                // FF HD-2D laser-straight illuminated active hero card backdrop (100% uniform horizontally -> zero curve illusion!)
                 var cardHighlight = new GameObject("ActiveCardHighlight").AddComponent<Image>();
                 cardHighlight.transform.SetParent(shiftGo.transform, false);
                 cardHighlight.sprite = JRPGUiArt.BattleActiveCardHighlight;
                 cardHighlight.raycastTarget = false;
-                StretchFull(cardHighlight.rectTransform, -8, -8, 2, 1);
+                StretchFull(cardHighlight.rectTransform, -4, -4, 0, 0);
                 cardHighlight.gameObject.SetActive(false);
 
-                // Soft atmospheric radial aura cradling active / low-HP / ally-targeted hero's bust portrait
-                // (kept behind portrait rather than behind HP/MP text so typography keeps maximum contrast on dark ink!)
+                // Soft atmospheric radial aura (reserved for low-HP danger pulse / ally eligibility so active card stays laser-straight!)
                 var auraImg = new GameObject("RadialAura").AddComponent<Image>();
                 auraImg.transform.SetParent(shiftGo.transform, false);
                 auraImg.sprite = JRPGUiArt.BattleHeroAuraGold;
@@ -2389,14 +2388,15 @@ namespace RainbowEngine.Unity.UI
                 SetRect(auraImg.rectTransform, 0, 0, 0, 1, -14, 0, bustSize + 44f, 0, 4, -4);
                 auraImg.gameObject.SetActive(false);
 
-                // Luminous top champagne-gold crown beam + centered 4-point diamond finial on active / ally-focused hero
+                // 100% uniform laser-straight horizontal top highlight line (NO center tapering -> zero optical arch/curvature!)
                 var topBeam = new GameObject("TopGoldBeam").AddComponent<Image>();
                 topBeam.transform.SetParent(shiftGo.transform, false);
-                topBeam.sprite = JRPGUiArt.BattleHairlineCenter;
+                topBeam.color = new Color(0.98f, 0.93f, 0.76f, 0.96f);
                 topBeam.raycastTarget = false;
-                SetRect(topBeam.rectTransform, 0, 1, 1, 1, -2, 2, 0, 2.6f, 0, -1);
+                SetRect(topBeam.rectTransform, 0, 1, 1, 1, -4, 4, 0, 2.2f, 0, 0);
                 topBeam.gameObject.SetActive(false);
 
+                // Kept inactive on active turn so the top edge stays mathematically & optically dead-straight
                 var topFinial = new GameObject("TopGoldFinial").AddComponent<Image>();
                 topFinial.transform.SetParent(shiftGo.transform, false);
                 topFinial.sprite = JRPGUiArt.BattleCursorStar4;
@@ -2405,12 +2405,12 @@ namespace RainbowEngine.Unity.UI
                 SetRect(topFinial.rectTransform, 0.5f, 1f, 0.5f, 1f, 0, 0, 14, 14, 0, 5);
                 topFinial.gameObject.SetActive(false);
 
-                // Luminous bottom champagne-gold plinth hairline that rises +16px with the active card
+                // 100% uniform laser-straight horizontal bottom plinth line that rises +16px with the active card
                 var botBeam = new GameObject("BottomGoldBeam").AddComponent<Image>();
                 botBeam.transform.SetParent(shiftGo.transform, false);
-                botBeam.sprite = JRPGUiArt.BattleHairlineCenter;
+                botBeam.color = new Color(0.94f, 0.85f, 0.60f, 0.86f);
                 botBeam.raycastTarget = false;
-                SetRect(botBeam.rectTransform, 0, 0, 1, 0, -2, 2, 0, 2.4f, 0, 0);
+                SetRect(botBeam.rectTransform, 0, 0, 1, 0, -4, 4, 0, 2.0f, 0, 0);
                 botBeam.gameObject.SetActive(false);
 
                 // Overhead Astrolabe Needle for Ally Target Picker
@@ -3146,15 +3146,10 @@ namespace RainbowEngine.Unity.UI
                     hc.ActiveCardHighlight.color = Color.white;
                 }
                 if (hc.LiftDropShadow != null) hc.LiftDropShadow.gameObject.SetActive(true);
-                if (hc.TopBeam != null) { hc.TopBeam.gameObject.SetActive(true); hc.TopBeam.color = Color.white; }
-                if (hc.TopFinial != null) { hc.TopFinial.gameObject.SetActive(true); hc.TopFinial.color = GoldFocus; }
-                if (hc.BottomBeam != null) { hc.BottomBeam.gameObject.SetActive(true); hc.BottomBeam.color = Color.white; }
-                if (hc.RadialAura != null)
-                {
-                    hc.RadialAura.gameObject.SetActive(true);
-                    hc.RadialAura.sprite = JRPGUiArt.BattleHeroAuraGold;
-                    hc.RadialAura.color = Color.white;
-                }
+                if (hc.TopBeam != null) { hc.TopBeam.gameObject.SetActive(true); hc.TopBeam.color = new Color(0.98f, 0.93f, 0.76f, 0.96f); }
+                if (hc.TopFinial != null) hc.TopFinial.gameObject.SetActive(false);
+                if (hc.BottomBeam != null) { hc.BottomBeam.gameObject.SetActive(true); hc.BottomBeam.color = new Color(0.94f, 0.85f, 0.60f, 0.86f); }
+                if (hc.RadialAura != null) hc.RadialAura.gameObject.SetActive(false);
                 hc.NameText.color = GoldFocus;
             }
             else if (hc.IsDanger)
