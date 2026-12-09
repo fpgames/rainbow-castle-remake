@@ -12,7 +12,8 @@
    - 每个指向 `main` 的 PR 都会自动运行 `issue-gate` 检查（`.github/workflows/pr-issue-gate.yml`），校验：
      - PR 描述关联了本仓库中处于 Open 状态的 Issue（`Closes #编号` / `Fixes #编号` / `Resolves #编号` / `Refs #编号`）；
      - 该 Issue 已获得由维护者（`CODEOWNERS`）添加的 `confirmed` 标签；
-     - PR 模板中的改动摘要等必填项已实质填写。
+     - PR 模板中的改动摘要等必填项已实质填写；
+     - **视觉实证校验**：凡改动 `unity/Assets/Scripts/Unity/`、`unity/Assets/Resources/`、`unity/Assets/Scenes/`、战斗阵型配置或工坊页等画面/表现相关文件的 PR，正文必须包含至少一张可预览的实机截图、动图或视频链接（可通过 GitHub 网页拖拽上传，或运行 `node tools/upload_pr_evidence.mjs --pr <编号> <文件路径>` 自动上传至 `pr-evidence` Release 附件，零污染仓库体积；若确无画面变化则显式填写 `NO_VISUAL_CHANGE: <原因（至少 8 字）>`）。
    - 若维护者在 PR 创建后才给 Issue 打上 `confirmed` 标签，自动化工作流会自动重跑该 PR 的 `issue-gate` 检查。
    - 合并前需至少获得 1 位 Code Owner（`@MagicLizi`）的 Approve 且解决所有 Review 讨论。
 

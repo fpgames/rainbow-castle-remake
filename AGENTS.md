@@ -12,6 +12,7 @@
 - 禁止截整块屏幕再按坐标裁剪（PIL ImageGrab、CopyFromScreen、系统截图等）：Unity 被别的程序挡住时会截到其他窗口，还可能把用户的聊天等私人内容截进来。
 - 录视频或动图：用上面的命令逐帧截游戏画面再合成，不录桌面。Play 模式请用 `unity command editor playmode start` 进入，它会打开“后台继续运行”，否则 Unity 不在前台时会一直截到同一帧。
 - 发给用户前，必须先打开图片或抽几帧看一遍，确认画面就是要展示的内容；不对就重截，不能按预期写说明。
+- **PR 必须附实机视觉证据（不靠纯文字打钩）**：凡涉及 Unity 画面、UI、Shader、战斗演出、角色/场景美术、镜头、阵型或工坊页的 PR，提 PR 前必须用 `node tools/upload_pr_evidence.mjs` 把验收截图 / Before-After 对比图 / 演示动图或 MP4 录像上传到常驻 `pr-evidence` Release 附件（零膨胀 Git 仓库体积），并将生成的 Markdown 嵌入 PR 正文「实机验收证据」一节；`.github/workflows/pr-issue-gate.yml` 会强制校验。
 
 ## 自动化测试与实机试玩隔离策略（性能与速度最优）
 
@@ -70,8 +71,15 @@
      Refs #<Issue编号>
      ```
      `<type>` 取值：`feat` | `fix` | `art` | `audio` | `refactor` | `chore` | `docs`。
-3. **按 PR 模板提交并核验门禁**：
-   - 推送分支后，严格按照 `.github/pull_request_template.md` 填写并创建 PR（必须包含 `Closes #<Issue编号>` 或 `Fixes #<Issue编号>` / `Refs #<Issue编号>`，且如实填写「变更摘要」「验证与测试记录」「提交前自检清单」）：
+3. **按 PR 模板提交、附实机视觉证据并核验门禁**：
+   - 若本次改动涉及 Unity 画面、UI、Shader、战斗演出、美术、镜头或阵型，先运行工具上传实机对比图 / 动图 / MP4 录像（不把临时验收截图 commit 进主分支）：
+     ```bash
+     node tools/upload_pr_evidence.mjs --issue <Issue编号> \
+       "project-hub/screenshots/<目录>/<对比图>.png=改前 vs 改后 1080p 实机对比" \
+       "project-hub/screenshots/<目录>/<录像>.mp4=24fps 实机演示录像"
+     ```
+     把输出的图片 Markdown 与视频链接完整贴入 PR 正文「实机验收证据」一节（确属纯内部重构且零画面变化时，须显式写 `NO_VISUAL_CHANGE: <原因（至少 8 字）>`）。
+   - 推送分支后，严格按照 `.github/pull_request_template.md` 填写并创建 PR（必须包含 `Closes #<Issue编号>` 或 `Fixes #<Issue编号>` / `Refs #<Issue编号>`，且如实填写「变更摘要」「实机验收证据」「验证与测试记录」「提交前自检清单」）：
      ```bash
      git push -u origin <branch-name>
      gh pr create --base main --title "<type>(<scope>): <简明标题>" --body "$(cat <<'EOF'
@@ -87,15 +95,21 @@
 
      - <改了什么、为什么改、涉及的核心文件>
 
+     ## 实机验收证据（图片 / 动图 / 视频）
+
+     ![改前 vs 改后实机对比](https://github.com/fpgames/rainbow-castle-remake/releases/download/pr-evidence/<文件名>.png)
+     - 🎬 **实机演示录像**：[播放 / 下载视频](https://github.com/fpgames/rainbow-castle-remake/releases/download/pr-evidence/<文件名>.mp4)
+
      ## 验证与测试记录
 
-     - [x] <编译 / 脚本 / Unity 实机截图核验结果>
+     - [x] <编译 / 脚本 / EditMode 单测核验结果>
 
      ## 提交前自检清单
 
      - [x] 已先创建对应 Issue，完成讨论并确认其带有维护者添加的 `confirmed` 标签
      - [x] 未直接修改或推送 `main`，所有改动基于独立分支提交
-     - [x] 新增二进制/图片/音频等大资源符合 `.gitattributes` 的 Git LFS 规则，未提交 `Library/`、日志或临时文件
+     - [x] 如涉及画面/UI/演出/美术改动，已在 PR 正文嵌入真实可预览的图片或视频证据
+     - [x] 新增二进制/图片/音频等大资源符合 `.gitattributes` 的 Git LFS 规则，未提交 `Library/`、日志或临时验收截图文件
      - [x] 变更范围与关联 Issue 确认的方案一致
      EOF
      )"
