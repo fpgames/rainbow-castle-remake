@@ -496,5 +496,43 @@ namespace RainbowEngine.Core.Tests
                 Object.DestroyImmediate(go);
             }
         }
+
+        [Test]
+        public void HdPortraits_DisableMipmapsForCrispOriginalSampling_WithoutAffectingPixelSprites()
+        {
+            bool prevHd = HD2DSpriteSource.UseHDAssets;
+            try
+            {
+                HD2DSpriteSource.SetUseHDAssets(true, notify: false);
+                HD2DSpriteSource.ClearCache();
+
+                for (int heroId = 1; heroId <= 5; heroId++)
+                {
+                    var tex = HD2DSpriteSource.LoadPortrait(heroId);
+                    Assert.IsNotNull(tex, $"Missing hero portrait HD/portrait/{heroId}");
+                    Assert.AreEqual(FilterMode.Bilinear, tex.filterMode, $"Hero portrait {heroId} must use Bilinear filtering");
+                    Assert.AreEqual(1, tex.mipmapCount, $"Hero portrait {heroId} must disable mipmaps to sample the crisp 512x512 original directly");
+
+                    var imp = UnityEditor.AssetImporter.GetAtPath($"Assets/Resources/HD/portrait/{heroId}.png") as UnityEditor.TextureImporter;
+                    Assert.IsNotNull(imp, $"Missing TextureImporter for HD/portrait/{heroId}.png");
+                    Assert.IsFalse(imp.mipmapEnabled, $"HD/portrait/{heroId}.png must have mipmapEnabled=false");
+                    Assert.AreEqual(UnityEditor.TextureImporterCompression.Uncompressed, imp.textureCompression);
+                }
+
+                var bossTex = HD2DSpriteSource.LoadBossPortrait(14);
+                Assert.IsNotNull(bossTex);
+                Assert.AreEqual(1, bossTex.mipmapCount, "Boss portrait must disable mipmaps to sample the original texture directly");
+
+                // Ensure pixel-art hero sprites were NOT touched (strict isolation!)
+                var spriteImp = UnityEditor.AssetImporter.GetAtPath("Assets/Resources/HD/sprite/1.png") as UnityEditor.TextureImporter;
+                Assert.IsNotNull(spriteImp);
+                Assert.IsFalse(spriteImp.mipmapEnabled, "Pixel sprites must keep mipmaps disabled");
+                Assert.AreEqual(FilterMode.Point, spriteImp.filterMode, "Pixel sprites must keep Point filtering");
+            }
+            finally
+            {
+                HD2DSpriteSource.SetUseHDAssets(prevHd, notify: false);
+            }
+        }
     }
 }

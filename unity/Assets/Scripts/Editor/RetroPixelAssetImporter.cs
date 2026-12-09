@@ -25,8 +25,12 @@ namespace RainbowEngine.Editor
             var importer = (TextureImporter)assetImporter;
             importer.textureType = TextureImporterType.Default;
             importer.npotScale = TextureImporterNPOTScale.None;
-            importer.mipmapEnabled = isHdPortrait;
+            // 2D UI portraits must NOT generate mipmaps — mipmaps force Unity to sample blurry
+            // 128x128/64x64 downscaled levels in battle cards instead of the crisp 512x512 original.
+            importer.mipmapEnabled = false;
             importer.filterMode = (isOctopathPreview || isHdPortrait) ? FilterMode.Bilinear : FilterMode.Point;
+            importer.anisoLevel = 1;
+            importer.mipMapBias = 0f;
             importer.wrapMode = TextureWrapMode.Clamp;
             importer.alphaIsTransparency = true;
             importer.sRGBTexture = true;
