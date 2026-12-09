@@ -1241,7 +1241,7 @@ namespace RainbowEngine.Core.Tests
                     Assert.IsNotNull(tex, $"HD/portrait/{id} must exist and load in HD mode");
                     Assert.AreEqual(512, tex.width, $"HD/portrait/{id} width must be 512");
                     Assert.AreEqual(512, tex.height, $"HD/portrait/{id} height must be 512");
-                    Assert.AreEqual(FilterMode.Bilinear, tex.filterMode, $"HD/portrait/{id} must use Bilinear filtering");
+                    Assert.AreEqual(FilterMode.Trilinear, tex.filterMode, $"HD/portrait/{id} must use Trilinear filtering");
                 }
 
                 for (int fid = 11; fid <= 24; fid++)
@@ -1250,7 +1250,7 @@ namespace RainbowEngine.Core.Tests
                     Assert.IsNotNull(bPort, $"HD/portrait/boss_{fid} must exist and load in HD mode");
                     Assert.AreEqual(512, bPort.width, $"HD/portrait/boss_{fid} width must be 512");
                     Assert.AreEqual(512, bPort.height, $"HD/portrait/boss_{fid} height must be 512");
-                    Assert.AreEqual(FilterMode.Bilinear, bPort.filterMode, $"HD/portrait/boss_{fid} must use Bilinear filtering");
+                    Assert.AreEqual(FilterMode.Trilinear, bPort.filterMode, $"HD/portrait/boss_{fid} must use Trilinear filtering");
                     Assert.IsNotNull(Resources.Load<Texture2D>($"HD/fighter/{fid}"), $"HD/fighter/{fid} must exist");
                     Assert.IsNotNull(Resources.Load<Texture2D>($"NeoPixelNormals/HD/fighter/{fid}_nrm"), $"NeoPixel normal for HD/fighter/{fid} must exist");
                 }

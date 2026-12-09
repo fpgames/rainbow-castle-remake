@@ -138,7 +138,9 @@ namespace RainbowEngine.Unity.HD2D
             var tex = Resources.Load<Texture2D>(path);
             if (tex != null)
             {
-                tex.filterMode = FilterMode.Bilinear;
+                tex.filterMode = FilterMode.Trilinear;
+                tex.anisoLevel = 4;
+                tex.mipMapBias = -0.65f;
                 tex.wrapMode = TextureWrapMode.Clamp;
             }
             Cache[path] = tex;
@@ -157,7 +159,9 @@ namespace RainbowEngine.Unity.HD2D
             var tex = Resources.Load<Texture2D>(path);
             if (tex != null)
             {
-                tex.filterMode = FilterMode.Bilinear;
+                tex.filterMode = FilterMode.Trilinear;
+                tex.anisoLevel = 4;
+                tex.mipMapBias = -0.65f;
                 tex.wrapMode = TextureWrapMode.Clamp;
             }
             Cache[path] = tex;

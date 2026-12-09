@@ -255,5 +255,52 @@ namespace RainbowEngine.Core.Tests
                 Object.DestroyImmediate(go);
             }
         }
+
+        [Test]
+        public void HdPortraits_UseKaiserTrilinearSharpMipmaps_WithoutAffectingPixelSprites()
+        {
+            bool prevHd = HD2DSpriteSource.UseHDAssets;
+            try
+            {
+                HD2DSpriteSource.SetUseHDAssets(true, notify: false);
+                HD2DSpriteSource.ClearCache();
+
+                for (int heroId = 1; heroId <= 5; heroId++)
+                {
+                    var tex = HD2DSpriteSource.LoadPortrait(heroId);
+                    Assert.IsNotNull(tex, $"Missing hero portrait HD/portrait/{heroId}");
+                    Assert.AreEqual(FilterMode.Trilinear, tex.filterMode, $"Hero portrait {heroId} must use Trilinear filtering");
+                    Assert.Greater(tex.mipmapCount, 1, $"Hero portrait {heroId} must keep Kaiser mipmaps enabled");
+                    Assert.LessOrEqual(tex.mipMapBias, -0.5f, $"Hero portrait {heroId} must use negative mipMapBias for sharpness");
+                    Assert.GreaterOrEqual(tex.anisoLevel, 4, $"Hero portrait {heroId} must use anisoLevel >= 4");
+
+                    var imp = UnityEditor.AssetImporter.GetAtPath($"Assets/Resources/HD/portrait/{heroId}.png") as UnityEditor.TextureImporter;
+                    Assert.IsNotNull(imp, $"Missing TextureImporter for HD/portrait/{heroId}.png");
+                    Assert.IsTrue(imp.mipmapEnabled);
+                    Assert.AreEqual(UnityEditor.TextureImporterMipFilter.KaiserFilter, imp.mipmapFilter);
+                    Assert.AreEqual(UnityEditor.TextureImporterCompression.Uncompressed, imp.textureCompression);
+                }
+
+                var bossTex = HD2DSpriteSource.LoadBossPortrait(14);
+                Assert.IsNotNull(bossTex);
+                Assert.AreEqual(FilterMode.Trilinear, bossTex.filterMode);
+                Assert.LessOrEqual(bossTex.mipMapBias, -0.5f);
+
+                // Ensure pixel-art hero sprites were NOT touched (strict isolation!)
+                var spriteImp = UnityEditor.AssetImporter.GetAtPath("Assets/Resources/HD/sprite/1.png") as UnityEditor.TextureImporter;
+                Assert.IsNotNull(spriteImp);
+                Assert.IsFalse(spriteImp.mipmapEnabled, "Pixel sprites must keep mipmaps disabled");
+                Assert.AreEqual(FilterMode.Point, spriteImp.filterMode, "Pixel sprites must keep Point filtering");
+
+                // Ensure FeatheredBustMaterial shader exposes micro-sharpening cleanly
+                Assert.IsNotNull(JRPGUiArt.FeatheredBustMaterial);
+                Assert.IsTrue(JRPGUiArt.FeatheredBustMaterial.HasProperty("_SharpenStrength"),
+                    "RainbowUiFeatheredBust.shader must expose _SharpenStrength for RGSS crisp sampling");
+            }
+            finally
+            {
+                HD2DSpriteSource.SetUseHDAssets(prevHd, notify: false);
+            }
+        }
     }
 }
