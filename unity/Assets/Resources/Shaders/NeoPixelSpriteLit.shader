@@ -24,6 +24,9 @@ Shader "RainbowEngine/NeoPixelSpriteLit"
         _ActionRimAmt ("Combat Action Rim Aura Strength", Range(0, 2.5)) = 0.0
         _ImpactShear ("Combat Impact Horizontal Shear", Range(-0.35, 0.35)) = 0.0
         _DesaturateAmt ("Combat Desaturation (KO/Status)", Range(0, 1)) = 0.0
+        _DissolveAmt ("Combat Defeat Pixel Dissolve", Range(0, 1)) = 0.0
+        [HDR] _DissolveEdgeColor ("Combat Dissolve Ember Edge", Color) = (1.75, 1.05, 0.34, 1.0)
+        _DissolvePixelGrid ("Combat Dissolve Pixel Grid", Float) = 48.0
         _OcclusionSilhouette ("Enable Occlusion Silhouette (0/1)", Float) = 0.0
         _SilhouetteTint ("Occlusion Silhouette Tint & Opacity", Color) = (0.84, 0.88, 0.96, 0.92)
         _SilhouetteSat ("Occlusion Silhouette Saturation", Range(0, 1)) = 0.80
@@ -134,6 +137,9 @@ Shader "RainbowEngine/NeoPixelSpriteLit"
                 half   _ActionRimAmt;
                 half   _ImpactShear;
                 half   _DesaturateAmt;
+                half   _DissolveAmt;
+                half4  _DissolveEdgeColor;
+                half   _DissolvePixelGrid;
                 half   _OcclusionSilhouette;
                 half4  _SilhouetteTint;
                 half   _SilhouetteSat;
@@ -386,6 +392,22 @@ Shader "RainbowEngine/NeoPixelSpriteLit"
                 {
                     lit = lerp(lit, _ImpactFlashColor.rgb, saturate(_ImpactFlashAmt));
                 }
+                // 4) HD-2D Pixel-Locked Defeat Dissolve (1:1 crisp art pixel erosion from feet/edges upward with molten ember frontier!)
+                if (_DissolveAmt > 0.001h)
+                {
+                    float gridDensity = max((float)_DissolvePixelGrid, 12.0);
+                    float2 gridUV = floor(IN.uv * gridDensity);
+                    float cellHash = frac(sin(dot(gridUV, float2(127.1, 311.7))) * 43758.5453);
+                    float edgeDist = abs(IN.uv.x - 0.5) * 2.0;
+                    float threshold = saturate(IN.uv.y * 0.52 + (1.0 - edgeDist) * 0.16 + cellHash * 0.32);
+                    float cutoff = (float)_DissolveAmt * 1.18 - 0.08;
+                    float diff = threshold - cutoff;
+                    clip(diff);
+                    half edgeBand = (half)(1.0 - smoothstep(0.0, 0.125, diff));
+                    half charBand = (half)(1.0 - smoothstep(0.09, 0.24, diff));
+                    lit = lerp(lit, lit * half3(0.32h, 0.28h, 0.36h), charBand * 0.65h);
+                    lit = lerp(lit, _DissolveEdgeColor.rgb * 1.55h, edgeBand);
+                }
 
                 // Battle-only spatial depth layers (NEVER touches exploration!)
                 float3 stagePos = IN.positionWS - _BattleStageOrigin.xyz;
@@ -480,6 +502,9 @@ Shader "RainbowEngine/NeoPixelSpriteLit"
                 half   _ActionRimAmt;
                 half   _ImpactShear;
                 half   _DesaturateAmt;
+                half   _DissolveAmt;
+                half4  _DissolveEdgeColor;
+                half   _DissolvePixelGrid;
                 half   _OcclusionSilhouette;
                 half4  _SilhouetteTint;
                 half   _SilhouetteSat;
@@ -570,6 +595,9 @@ Shader "RainbowEngine/NeoPixelSpriteLit"
                 half   _ActionRimAmt;
                 half   _ImpactShear;
                 half   _DesaturateAmt;
+                half   _DissolveAmt;
+                half4  _DissolveEdgeColor;
+                half   _DissolvePixelGrid;
                 half   _OcclusionSilhouette;
                 half4  _SilhouetteTint;
                 half   _SilhouetteSat;
@@ -603,6 +631,15 @@ Shader "RainbowEngine/NeoPixelSpriteLit"
             {
                 half alpha = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, IN.uv).a * _BaseColor.a;
                 clip(alpha - _Cutoff);
+                if (_DissolveAmt > 0.001h)
+                {
+                    float gridDensity = max((float)_DissolvePixelGrid, 12.0);
+                    float2 gridUV = floor(IN.uv * gridDensity);
+                    float cellHash = frac(sin(dot(gridUV, float2(127.1, 311.7))) * 43758.5453);
+                    float edgeDist = abs(IN.uv.x - 0.5) * 2.0;
+                    float threshold = saturate(IN.uv.y * 0.52 + (1.0 - edgeDist) * 0.16 + cellHash * 0.32);
+                    clip(threshold - ((float)_DissolveAmt * 1.18 - 0.08));
+                }
                 return 0;
             }
             ENDHLSL
@@ -660,6 +697,9 @@ Shader "RainbowEngine/NeoPixelSpriteLit"
                 half   _ActionRimAmt;
                 half   _ImpactShear;
                 half   _DesaturateAmt;
+                half   _DissolveAmt;
+                half4  _DissolveEdgeColor;
+                half   _DissolvePixelGrid;
                 half   _OcclusionSilhouette;
                 half4  _SilhouetteTint;
                 half   _SilhouetteSat;
@@ -683,6 +723,15 @@ Shader "RainbowEngine/NeoPixelSpriteLit"
             {
                 half alpha = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, IN.uv).a * _BaseColor.a;
                 clip(alpha - _Cutoff);
+                if (_DissolveAmt > 0.001h)
+                {
+                    float gridDensity = max((float)_DissolvePixelGrid, 12.0);
+                    float2 gridUV = floor(IN.uv * gridDensity);
+                    float cellHash = frac(sin(dot(gridUV, float2(127.1, 311.7))) * 43758.5453);
+                    float edgeDist = abs(IN.uv.x - 0.5) * 2.0;
+                    float threshold = saturate(IN.uv.y * 0.52 + (1.0 - edgeDist) * 0.16 + cellHash * 0.32);
+                    clip(threshold - ((float)_DissolveAmt * 1.18 - 0.08));
+                }
                 return 0;
             }
             ENDHLSL

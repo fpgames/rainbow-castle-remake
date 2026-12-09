@@ -281,6 +281,294 @@ namespace RainbowEngine.Unity.Battle
         }
 
         /// <summary>
+        /// Issue #49: HD-2D pixel-fragment rising dissolve burst paired with NeoPixelSpriteLit._DissolveAmt.
+        /// Spawns crisp square body-tinted pixel fragments + luminous ember sparks drifting upward as the monster vaporizes.
+        /// </summary>
+        public void SpawnMonsterDissolveEmbers(
+            Vector3 centerWorldPos,
+            float width,
+            float height,
+            Color bodyColor,
+            Color emberColor,
+            bool isCritKill,
+            bool isBoss,
+            float speedScale)
+        {
+            EnsureSharedResources();
+            float spd = Mathf.Max(0.5f, speedScale);
+            float emitDur = (isBoss ? 0.54f : 0.40f) / spd;
+            float w = Mathf.Clamp(width, 0.55f, 2.2f);
+            float h = Mathf.Clamp(height, 0.65f, 2.2f);
+
+            // Layer 1: Crisp body-tinted + charred pixel fragments drifting upward from the sprite silhouette
+            var fragGo = new GameObject("BattleDissolvePixelFragments");
+            fragGo.transform.SetParent(transform, false);
+            fragGo.transform.position = centerWorldPos + new Vector3(0f, -h * 0.08f, -0.10f);
+
+            var fragPs = fragGo.AddComponent<ParticleSystem>();
+            fragPs.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+            var fMain = fragPs.main;
+            fMain.duration = emitDur;
+            fMain.loop = false;
+            fMain.startLifetime = new ParticleSystem.MinMaxCurve(0.42f / spd, 0.78f / spd);
+            fMain.startSpeed = new ParticleSystem.MinMaxCurve(0.45f, 1.35f);
+            fMain.startSize = new ParticleSystem.MinMaxCurve(0.052f, isBoss ? 0.115f : 0.092f);
+            fMain.gravityModifier = -0.34f;
+            fMain.simulationSpace = ParticleSystemSimulationSpace.World;
+            Color bodyBright = new Color(
+                Mathf.Clamp(bodyColor.r * 1.25f + 0.12f, 0.2f, 1.4f),
+                Mathf.Clamp(bodyColor.g * 1.25f + 0.12f, 0.2f, 1.4f),
+                Mathf.Clamp(bodyColor.b * 1.25f + 0.12f, 0.2f, 1.4f),
+                0.96f);
+            Color hdrEmber = new Color(emberColor.r * 2.0f, emberColor.g * 2.0f, emberColor.b * 2.0f, 1f);
+            fMain.startColor = new ParticleSystem.MinMaxGradient(bodyBright, hdrEmber);
+            int fragCount = isBoss ? 56 : (isCritKill ? 44 : 32);
+            fMain.maxParticles = fragCount + 12;
+
+            var fEmit = fragPs.emission;
+            fEmit.rateOverTime = fragCount / Mathf.Max(0.12f, emitDur);
+            fEmit.SetBursts(new[]
+            {
+                new ParticleSystem.Burst(0.02f / spd, (short)(fragCount / 3)),
+                new ParticleSystem.Burst(emitDur * 0.45f, (short)(fragCount / 3)),
+            });
+
+            var fShape = fragPs.shape;
+            fShape.shapeType = ParticleSystemShapeType.Box;
+            fShape.scale = new Vector3(w * 0.78f, h * 0.82f, 0.12f);
+
+            var fVel = fragPs.velocityOverLifetime;
+            fVel.enabled = true;
+            fVel.y = new ParticleSystem.MinMaxCurve(0.75f, 1.85f);
+
+            var fNoise = fragPs.noise;
+            fNoise.enabled = true;
+            fNoise.strength = 0.42f;
+            fNoise.frequency = 1.6f;
+
+            var fSize = fragPs.sizeOverLifetime;
+            fSize.enabled = true;
+            fSize.size = new ParticleSystem.MinMaxCurve(1f, AnimationCurve.EaseInOut(0f, 1f, 1f, 0f));
+
+            var fRen = fragGo.GetComponent<ParticleSystemRenderer>();
+            fRen.renderMode = ParticleSystemRenderMode.Billboard;
+            fRen.sharedMaterial = _particleMat;
+            fRen.shadowCastingMode = ShadowCastingMode.Off;
+            fragPs.Play();
+            Destroy(fragGo, emitDur + 0.95f / spd);
+
+            // Layer 2: Luminous HDR golden/violet ascension sparks for crisp HD-2D finish
+            var sparkGo = new GameObject("BattleDissolveEmberSparks");
+            sparkGo.transform.SetParent(transform, false);
+            sparkGo.transform.position = centerWorldPos + new Vector3(0f, 0f, -0.14f);
+
+            var sparkPs = sparkGo.AddComponent<ParticleSystem>();
+            sparkPs.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+            var sMain = sparkPs.main;
+            sMain.duration = emitDur;
+            sMain.loop = false;
+            sMain.startLifetime = new ParticleSystem.MinMaxCurve(0.32f / spd, 0.64f / spd);
+            sMain.startSpeed = new ParticleSystem.MinMaxCurve(0.95f, isCritKill ? 2.8f : 2.1f);
+            sMain.startSize = new ParticleSystem.MinMaxCurve(0.036f, isCritKill ? 0.088f : 0.068f);
+            sMain.gravityModifier = -0.52f;
+            sMain.simulationSpace = ParticleSystemSimulationSpace.World;
+            sMain.startColor = new ParticleSystem.MinMaxGradient(hdrEmber, new Color(2.6f, 2.4f, 1.8f, 1f));
+            int sparkCount = isBoss ? 38 : (isCritKill ? 30 : 20);
+            sMain.maxParticles = sparkCount + 8;
+
+            var sEmit = sparkPs.emission;
+            sEmit.rateOverTime = sparkCount / Mathf.Max(0.12f, emitDur);
+            if (isCritKill || isBoss)
+            {
+                sEmit.SetBursts(new[] { new ParticleSystem.Burst(0f, (short)(isBoss ? 18 : 14)) });
+            }
+
+            var sShape = sparkPs.shape;
+            sShape.shapeType = ParticleSystemShapeType.Box;
+            sShape.scale = new Vector3(w * 0.64f, h * 0.72f, 0.10f);
+
+            var sSize = sparkPs.sizeOverLifetime;
+            sSize.enabled = true;
+            sSize.size = new ParticleSystem.MinMaxCurve(1f, AnimationCurve.EaseInOut(0f, 1f, 1f, 0f));
+
+            var sRen = sparkGo.GetComponent<ParticleSystemRenderer>();
+            sRen.renderMode = ParticleSystemRenderMode.Billboard;
+            sRen.sharedMaterial = _particleMat;
+            sRen.shadowCastingMode = ShadowCastingMode.Off;
+            sparkPs.Play();
+            Destroy(sparkGo, emitDur + 0.85f / spd);
+        }
+
+        /// <summary>
+        /// Issue #49: Crisp HD-2D ranged energy bolt / arrow flight for CasterRanged monsters
+        /// so mages, witches, priests, and archers launch distinct projectiles instead of running into melee.
+        /// </summary>
+        public IEnumerator PlayArchetypeProjectileRoutine(
+            Vector3 fromWorldPos,
+            Vector3 toWorldPos,
+            Color projColor,
+            bool isArrow,
+            float speedScale,
+            HD2DBattleStage stage = null)
+        {
+            EnsureSharedResources();
+            float spd = Mathf.Max(0.5f, speedScale);
+            float flightDur = (isArrow ? 0.165f : 0.235f) / spd;
+
+            var root = new GameObject(isArrow ? "BattleArchetypeArrow" : "BattleArchetypeOrb");
+            root.transform.SetParent(transform, false);
+            root.transform.position = fromWorldPos + new Vector3(0f, 0f, -0.14f);
+
+            // Core glowing pixel quad (elongated streak for arrow, compact diamond orb for arcane caster)
+            var coreGo = new GameObject("Core");
+            coreGo.transform.SetParent(root.transform, false);
+            var mf = coreGo.AddComponent<MeshFilter>();
+            mf.sharedMesh = _quadMesh;
+            var mr = coreGo.AddComponent<MeshRenderer>();
+            var coreMat = new Material(_vfxBillboardShader != null
+                ? _vfxBillboardShader
+                : (Shader.Find("Universal Render Pipeline/Unlit") ?? Shader.Find("Sprites/Default")));
+            coreMat.SetColor("_BaseColor", new Color(projColor.r * 2.5f, projColor.g * 2.5f, projColor.b * 2.5f, 1f));
+            coreMat.SetFloat("_SrcBlend", (float)BlendMode.SrcAlpha);
+            coreMat.SetFloat("_DstBlend", (float)BlendMode.One);
+            if (coreMat.HasProperty("_ZTest")) coreMat.SetFloat("_ZTest", (float)CompareFunction.Always);
+            if (coreMat.HasProperty("_ZWrite")) coreMat.SetFloat("_ZWrite", 0f);
+            coreMat.renderQueue = (int)RenderQueue.Transparent + 30;
+            mr.sharedMaterial = coreMat;
+            mr.shadowCastingMode = ShadowCastingMode.Off;
+            mr.receiveShadows = false;
+
+            if (isArrow)
+            {
+                coreGo.transform.localScale = new Vector3(0.72f, 0.085f, 1f);
+            }
+            else
+            {
+                coreGo.transform.localScale = new Vector3(0.28f, 0.28f, 1f);
+                coreGo.transform.localRotation = Quaternion.Euler(0f, 0f, 45f);
+            }
+
+            // Trailing pixel spark ribbon following projectile flight
+            var ps = root.AddComponent<ParticleSystem>();
+            ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+            var main = ps.main;
+            main.duration = flightDur + 0.08f;
+            main.loop = false;
+            main.startLifetime = new ParticleSystem.MinMaxCurve(0.11f / spd, 0.22f / spd);
+            main.startSpeed = new ParticleSystem.MinMaxCurve(0.12f, 0.45f);
+            main.startSize = new ParticleSystem.MinMaxCurve(isArrow ? 0.042f : 0.062f, isArrow ? 0.074f : 0.115f);
+            main.simulationSpace = ParticleSystemSimulationSpace.World;
+            main.startColor = new ParticleSystem.MinMaxGradient(
+                new Color(projColor.r * 2.3f, projColor.g * 2.3f, projColor.b * 2.3f, 1f),
+                new Color(2.4f, 2.4f, 2.2f, 0.95f));
+            main.maxParticles = 32;
+            var em = ps.emission;
+            em.rateOverTime = 95f * spd;
+            var sh = ps.shape;
+            sh.shapeType = ParticleSystemShapeType.Sphere;
+            sh.radius = isArrow ? 0.03f : 0.07f;
+            var sz = ps.sizeOverLifetime;
+            sz.enabled = true;
+            sz.size = new ParticleSystem.MinMaxCurve(1f, AnimationCurve.EaseInOut(0f, 1f, 1f, 0f));
+            var psr = root.GetComponent<ParticleSystemRenderer>();
+            psr.renderMode = ParticleSystemRenderMode.Billboard;
+            psr.sharedMaterial = _particleMat;
+            psr.shadowCastingMode = ShadowCastingMode.Off;
+            ps.Play();
+
+            if (stage != null)
+            {
+                stage.PulseVfxLight(fromWorldPos, projColor, 7.5f, 5.2f, flightDur + 0.15f / spd);
+            }
+
+            Vector3 startP = fromWorldPos + new Vector3(0f, 0f, -0.14f);
+            Vector3 endP = toWorldPos + new Vector3(0f, 0f, -0.14f);
+            float arcLift = isArrow ? 0.22f : 0.16f;
+            float t = 0f;
+            while (t < flightDur)
+            {
+                float u = Mathf.Clamp01(t / flightDur);
+                Vector3 prev = root.transform.position;
+                Vector3 next = Vector3.Lerp(startP, endP, isArrow ? u : Mathf.SmoothStep(0f, 1f, u));
+                next.y += Mathf.Sin(u * Mathf.PI) * arcLift;
+                root.transform.position = next;
+                if (isArrow)
+                {
+                    Vector3 d = next - prev;
+                    if (d.sqrMagnitude > 0.00001f)
+                    {
+                        float ang = Mathf.Atan2(d.y, d.x) * Mathf.Rad2Deg;
+                        coreGo.transform.localRotation = Quaternion.Euler(0f, 0f, ang);
+                    }
+                }
+                else
+                {
+                    float pulse = 0.26f + Mathf.Sin(u * Mathf.PI * 3f) * 0.055f;
+                    coreGo.transform.localScale = new Vector3(pulse, pulse, 1f);
+                    coreGo.transform.Rotate(0f, 0f, 480f * Time.deltaTime);
+                }
+                t += Time.deltaTime;
+                yield return null;
+            }
+
+            root.transform.position = endP;
+            if (mr != null) mr.enabled = false;
+            em.rateOverTime = 0f;
+            Destroy(coreMat);
+            Destroy(root, 0.28f / spd);
+        }
+
+        /// <summary>
+        /// Issue #49: HeavySlam seismic floor dust & pixel debris burst when giants/treants/armored foes land.
+        /// </summary>
+        public void SpawnHeavyShockwaveRing(Vector3 footWorldPos, Color accentCol, float scale = 1.0f)
+        {
+            EnsureSharedResources();
+            SpawnFloorDustPuff(footWorldPos, 1.45f * scale, true);
+            SpawnFloorDustPuff(footWorldPos, 1.45f * scale, false);
+
+            var go = new GameObject("BattleHeavyShockwave");
+            go.transform.SetParent(transform, false);
+            go.transform.position = footWorldPos + new Vector3(0f, 0.06f, -0.06f);
+
+            var ps = go.AddComponent<ParticleSystem>();
+            ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+            var main = ps.main;
+            main.duration = 0.25f;
+            main.loop = false;
+            main.startLifetime = new ParticleSystem.MinMaxCurve(0.24f, 0.42f);
+            main.startSpeed = new ParticleSystem.MinMaxCurve(2.2f * scale, 4.4f * scale);
+            main.startSize = new ParticleSystem.MinMaxCurve(0.065f * scale, 0.130f * scale);
+            main.gravityModifier = 0.85f;
+            main.simulationSpace = ParticleSystemSimulationSpace.World;
+            Color dustyGold = Color.Lerp(accentCol, new Color(0.95f, 0.84f, 0.62f, 1f), 0.58f);
+            main.startColor = new ParticleSystem.MinMaxGradient(
+                new Color(dustyGold.r * 1.85f, dustyGold.g * 1.85f, dustyGold.b * 1.85f, 1f),
+                new Color(0.76f, 0.68f, 0.56f, 0.90f));
+            main.maxParticles = 24;
+
+            var em = ps.emission;
+            em.rateOverTime = 0f;
+            em.SetBursts(new[] { new ParticleSystem.Burst(0f, 20) });
+
+            var shape = ps.shape;
+            shape.shapeType = ParticleSystemShapeType.Circle;
+            shape.radius = 0.28f * scale;
+            go.transform.rotation = Quaternion.Euler(90f, 0f, 0f);
+
+            var sz = ps.sizeOverLifetime;
+            sz.enabled = true;
+            sz.size = new ParticleSystem.MinMaxCurve(1f, AnimationCurve.EaseInOut(0f, 1f, 1f, 0f));
+
+            var psr = go.GetComponent<ParticleSystemRenderer>();
+            psr.renderMode = ParticleSystemRenderMode.Billboard;
+            psr.sharedMaterial = _particleMat;
+            psr.shadowCastingMode = ShadowCastingMode.Off;
+            ps.Play();
+            Destroy(go, 0.65f);
+        }
+
+        /// <summary>
         /// Universal target-body-size adaptation formula shared identically by 3D Battle Stage & Editor Studio Preview.
         /// </summary>
         public static float ComputeTargetFitMultiplier(

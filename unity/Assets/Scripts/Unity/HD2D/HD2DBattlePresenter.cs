@@ -857,7 +857,20 @@ namespace RainbowEngine.Unity.HD2D
             bool isMeleeStrike = string.Equals(style, "MeleeLunge", StringComparison.OrdinalIgnoreCase)
                 || string.Equals(style, "JumpSlam", StringComparison.OrdinalIgnoreCase);
 
-            if (string.Equals(style, "MeleeLunge", StringComparison.OrdinalIgnoreCase))
+            // Issue #49: Route enemy physical / basic attacks through their 4 ecological archetypes
+            bool useEnemyArchetype = !primary.ActorIsPlayer && !allSameFaction && isMeleeStrike && !primary.IsItem;
+            bool isEnemyRangedBasic = useEnemyArchetype && actorView.AttackArchetype == EnemyAttackArchetype.CasterRanged;
+            bool isEnemyHeavySlam = useEnemyArchetype && actorView.AttackArchetype == EnemyAttackArchetype.HeavySlam;
+            if (isEnemyRangedBasic)
+            {
+                isMeleeStrike = false;
+            }
+
+            if (useEnemyArchetype)
+            {
+                yield return StartCoroutine(actorView.PlayArchetypeAttackWindup(primaryTargetView.HomePosition, speedScale, accentCol, _vfx));
+            }
+            else if (string.Equals(style, "MeleeLunge", StringComparison.OrdinalIgnoreCase))
             {
                 _vfx.SpawnFloorDustPuff(actorView.FootWorldPos, 0.90f, primary.ActorIsPlayer);
                 yield return StartCoroutine(actorView.DashToStrikePos(primaryTargetView.HomePosition, false, speedScale, accentCol));
@@ -891,7 +904,22 @@ namespace RainbowEngine.Unity.HD2D
 
             var activeCoroutines = new List<Coroutine>();
             Coroutine attackerActionCoroutine = null;
-            if (!isMeleeStrike && (isMagicOrSkill || isUltimate))
+            if (isEnemyRangedBasic)
+            {
+                Color projCol = actorView.IsArrowAttacker
+                    ? new Color(0.76f, 1.0f, 0.45f, 1f)
+                    : Color.Lerp(accentCol, new Color(0.84f, 0.42f, 1.0f, 1f), 0.55f);
+                attackerActionCoroutine = StartCoroutine(actorView.PlayCastReleasePulse(projCol, false, speedScale));
+                activeCoroutines.Add(attackerActionCoroutine);
+                yield return StartCoroutine(_vfx.PlayArchetypeProjectileRoutine(
+                    actorView.CenterWorldPos,
+                    primaryTargetView.CenterWorldPos,
+                    projCol,
+                    actorView.IsArrowAttacker,
+                    speedScale,
+                    _stage));
+            }
+            else if (!isMeleeStrike && (isMagicOrSkill || isUltimate))
             {
                 attackerActionCoroutine = StartCoroutine(actorView.PlayCastReleasePulse(accentCol, isUltimate, speedScale));
                 activeCoroutines.Add(attackerActionCoroutine);
@@ -989,7 +1017,11 @@ namespace RainbowEngine.Unity.HD2D
                         attackerActionCoroutine = StartCoroutine(actorView.PlayCollisionImpactThrust(
                             primaryTargetView.HomePosition, accentCol, anyCrit, hitstop, speedScale));
                         activeCoroutines.Add(attackerActionCoroutine);
-                        if (string.Equals(style, "JumpSlam", StringComparison.OrdinalIgnoreCase))
+                        if (isEnemyHeavySlam)
+                        {
+                            _vfx.SpawnHeavyShockwaveRing(primaryTargetView.FootWorldPos, accentCol, 1.15f);
+                        }
+                        else if (string.Equals(style, "JumpSlam", StringComparison.OrdinalIgnoreCase))
                         {
                             _vfx.SpawnFloorDustPuff(primaryTargetView.FootWorldPos, 1.35f, !primary.ActorIsPlayer);
                         }
@@ -997,8 +1029,9 @@ namespace RainbowEngine.Unity.HD2D
 
                     if (!triggeredShake)
                     {
-                        float shakeAmp = isUltimate ? Mathf.Max(pres.ShakeAmp, 0.088f) : (anyCrit ? Mathf.Max(pres.ShakeAmp, 0.064f) : Mathf.Max(pres.ShakeAmp, 0.028f));
-                        float shakeDur = isUltimate ? Mathf.Max(pres.ShakeDur, 0.20f) : (anyCrit ? Mathf.Max(pres.ShakeDur, 0.14f) : Mathf.Max(pres.ShakeDur, 0.085f));
+                        float baseShake = isEnemyHeavySlam ? 0.052f : 0.028f;
+                        float shakeAmp = isUltimate ? Mathf.Max(pres.ShakeAmp, 0.088f) : (anyCrit ? Mathf.Max(pres.ShakeAmp, 0.064f) : Mathf.Max(pres.ShakeAmp, baseShake));
+                        float shakeDur = isUltimate ? Mathf.Max(pres.ShakeDur, 0.20f) : (anyCrit ? Mathf.Max(pres.ShakeDur, 0.14f) : Mathf.Max(pres.ShakeDur, isEnemyHeavySlam ? 0.125f : 0.085f));
                         if (shakeAmp > 0.001f) _stage.TriggerCameraShake(shakeAmp, Mathf.Max(0.05f, shakeDur));
                         if (isUltimate || anyCrit)
                             _hud.TriggerImpactFlash(Color.Lerp(accentCol, Color.white, 0.62f), isUltimate ? 0.19f : 0.11f);
@@ -1022,7 +1055,8 @@ namespace RainbowEngine.Unity.HD2D
 
                     if (entry.TargetHpAfter <= 0)
                     {
-                        activeCoroutines.Add(StartCoroutine(DelayedDefeatCollapse(tv, _vfx, 0.22f / speedScale, speedScale)));
+                        float collapseDelay = tv.IsPlayer ? (0.22f / speedScale) : (0.14f / speedScale);
+                        activeCoroutines.Add(StartCoroutine(DelayedDefeatCollapse(tv, _vfx, collapseDelay, speedScale, entry.IsCrit)));
                     }
                 }
             }
@@ -1068,16 +1102,16 @@ namespace RainbowEngine.Unity.HD2D
             }
         }
 
-        private static IEnumerator DelayedDefeatCollapse(HD2DBattleActorView view, HD2DBattleVfxSystem vfx, float delay, float speedScale)
+        private static IEnumerator DelayedDefeatCollapse(HD2DBattleActorView view, HD2DBattleVfxSystem vfx, float delay, float speedScale, bool isCritKill = false)
         {
             yield return new WaitForSeconds(delay);
             if (view != null)
             {
                 yield return view.PlayDefeatCollapse(speedScale, () =>
                 {
-                    if (vfx != null && view != null)
+                    if (vfx != null && view != null && view.IsPlayer)
                         vfx.SpawnFloorDustPuff(view.FootWorldPos, 1.15f, view.IsPlayer);
-                });
+                }, isCritKill, vfx);
             }
         }
 

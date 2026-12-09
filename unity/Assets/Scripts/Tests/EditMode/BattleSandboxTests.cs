@@ -101,8 +101,69 @@ namespace RainbowEngine.Core.Tests
         {
             var res = HD2DBattleSandboxService.ListCatalog("rc1");
             Assert.IsTrue((bool)res["ok"]);
-            Assert.GreaterOrEqual((int)res["presetCount"], 15);
+            Assert.GreaterOrEqual((int)res["presetCount"], 16);
             Assert.GreaterOrEqual((int)res["enemyCount"], 60);
+        }
+
+        [Test]
+        public void Issue49_EnemyEcologicalArchetypesAndPixelDissolveShader_AreValidAndComplete()
+        {
+            // 1. NeoPixelSpriteLit must expose pixel-locked defeat dissolve channels defaulting cleanly to 0
+            var shader = Shader.Find("RainbowEngine/NeoPixelSpriteLit") ?? Resources.Load<Shader>("Shaders/NeoPixelSpriteLit");
+            Assert.IsNotNull(shader, "NeoPixelSpriteLit shader must load cleanly!");
+            var mat = new Material(shader);
+            try
+            {
+                Assert.IsTrue(mat.HasProperty("_DissolveAmt"), "NeoPixelSpriteLit must expose _DissolveAmt!");
+                Assert.IsTrue(mat.HasProperty("_DissolveEdgeColor"), "NeoPixelSpriteLit must expose _DissolveEdgeColor!");
+                Assert.IsTrue(mat.HasProperty("_DissolvePixelGrid"), "NeoPixelSpriteLit must expose _DissolvePixelGrid!");
+                Assert.AreEqual(0f, mat.GetFloat("_DissolveAmt"), 0.0001f, "_DissolveAmt must default to 0 (no dissolve in idle/exploration)!");
+                Assert.GreaterOrEqual(mat.GetFloat("_DissolvePixelGrid"), 12f);
+            }
+            finally
+            {
+                Object.DestroyImmediate(mat);
+            }
+
+            // 2. All 4 ecological archetypes must be populated across RC1 enemies & bosses
+            var counts = new Dictionary<EnemyAttackArchetype, int>
+            {
+                [EnemyAttackArchetype.BeastPounce] = 0,
+                [EnemyAttackArchetype.Aerial] = 0,
+                [EnemyAttackArchetype.CasterRanged] = 0,
+                [EnemyAttackArchetype.HeavySlam] = 0,
+            };
+            foreach (var a in _db.Actors.Values)
+            {
+                if (a.IsPlayable) continue;
+                counts[HD2DBattleActorView.ResolveEnemyArchetype(a)]++;
+            }
+            foreach (var kv in counts)
+            {
+                Assert.Greater(kv.Value, 0, $"Archetype {kv.Key} must classify at least one RC1 enemy!");
+            }
+
+            // Iconic archetype spot-checks across all 4 families
+            Assert.AreEqual(EnemyAttackArchetype.Aerial, HD2DBattleActorView.ResolveEnemyArchetype(_db.GetActor(34)), "绿蝙蝠 -> Aerial");
+            Assert.AreEqual(EnemyAttackArchetype.Aerial, HD2DBattleActorView.ResolveEnemyArchetype(_db.GetActor(31)), "毒黄蜂 -> Aerial");
+            Assert.AreEqual(EnemyAttackArchetype.BeastPounce, HD2DBattleActorView.ResolveEnemyArchetype(_db.GetActor(38)), "巫狼 -> BeastPounce");
+            Assert.AreEqual(EnemyAttackArchetype.BeastPounce, HD2DBattleActorView.ResolveEnemyArchetype(_db.GetActor(39)), "巨型蜘蛛 -> BeastPounce");
+            Assert.AreEqual(EnemyAttackArchetype.CasterRanged, HD2DBattleActorView.ResolveEnemyArchetype(_db.GetActor(48)), "精灵弓手 -> CasterRanged");
+            Assert.IsTrue(HD2DBattleActorView.IsArrowArchetype(_db.GetActor(48)), "精灵弓手 must launch arrow streak projectile!");
+            Assert.AreEqual(EnemyAttackArchetype.CasterRanged, HD2DBattleActorView.ResolveEnemyArchetype(_db.GetActor(41)), "绿袍巫师 -> CasterRanged");
+            Assert.IsFalse(HD2DBattleActorView.IsArrowArchetype(_db.GetActor(41)), "绿袍巫师 must launch arcane orb projectile!");
+            Assert.AreEqual(EnemyAttackArchetype.HeavySlam, HD2DBattleActorView.ResolveEnemyArchetype(_db.GetActor(42)), "树精 -> HeavySlam");
+            Assert.AreEqual(EnemyAttackArchetype.HeavySlam, HD2DBattleActorView.ResolveEnemyArchetype(_db.GetActor(14)), "扎鲁 -> HeavySlam");
+            Assert.AreEqual(EnemyAttackArchetype.HeavySlam, HD2DBattleActorView.ResolveEnemyArchetype(_db.GetActor(10)), "黑暗魔神索蒙 -> HeavySlam");
+
+            // 3. Dedicated #49 BattleSandbox showcase preset must cover all 4 archetypes in one battle
+            string streamingPath = Path.Combine(_streamingPackDir, "battle_sandbox_presets.json");
+            var catalog = HD2DBattleSandboxBootstrap.LoadPresetsFromFile(streamingPath);
+            var showcase = catalog.Presets.FirstOrDefault(p => p.Id == "archetype_dissolve_showcase");
+            Assert.IsNotNull(showcase, "BattleSandbox must include 'archetype_dissolve_showcase' preset for #49 interactive demo!");
+            var showcaseArchetypes = new HashSet<EnemyAttackArchetype>(
+                showcase.EnemyIds.Select(id => HD2DBattleActorView.ResolveEnemyArchetype(_db.GetActor(id))));
+            Assert.AreEqual(4, showcaseArchetypes.Count, "archetype_dissolve_showcase must include all 4 enemy ecological archetypes!");
         }
     }
 }
