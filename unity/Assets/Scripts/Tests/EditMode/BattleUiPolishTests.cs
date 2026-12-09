@@ -5,6 +5,7 @@ using RainbowEngine.Core.Combat;
 using RainbowEngine.Core.Database;
 using RainbowEngine.Core.Models;
 using RainbowEngine.Core.State;
+using RainbowEngine.Unity.Battle;
 using RainbowEngine.Unity.HD2D;
 using RainbowEngine.Unity.UI;
 using UnityEngine;
@@ -426,11 +427,21 @@ namespace RainbowEngine.Core.Tests
                 float iconUvAspect = (firstIcon.uvRect.width * firstIcon.texture.width) / (firstIcon.uvRect.height * firstIcon.texture.height);
                 Assert.AreEqual(1f, iconUvAspect, 0.01f, "Turn-order diamond hero icon UV must be strictly 1:1!");
 
-                // 4. Open DualColumnDrawer must never collide horizontally with 4-hero PartyStatusDock
+                // 4. Open DualColumnDrawer must never collide horizontally with 4-hero PartyStatusDock,
+                //    and PartyStatusDock must sit cleanly below CommandPanel (Issue #92 C-1: y=30px vs 38px) with zero glow clipping
                 var cmdPanel = root.Find("CommandPanel") as RectTransform;
                 var drawer = root.Find("CommandPanel/DualColumnDrawer") as RectTransform;
                 Assert.IsNotNull(cmdPanel);
                 Assert.IsNotNull(drawer);
+                Assert.AreEqual(30f, partyDock.anchoredPosition.y, 0.5f,
+                    "PartyStatusDock must anchor at PartyDockBottomY = 30px (Issue #92 C-1, matching exploration PartyStrip)!");
+                Assert.Less(partyDock.anchoredPosition.y, cmdPanel.anchoredPosition.y,
+                    "PartyStatusDock must sit lower than CommandPanel to offset internal card padding + active lift!");
+                var activeSlot = root.Find("PartyStatusDock/PartyRow/HeroSlot_0/CardBody") as RectTransform;
+                var activeHl = activeSlot.Find("ActiveCardHighlight") as RectTransform;
+                float activeGlowBottom = partyDock.anchoredPosition.y + 2f + activeSlot.anchoredPosition.y + activeHl.offsetMin.y;
+                Assert.GreaterOrEqual(activeGlowBottom, 24f,
+                    $"Active hero outer glow bottom ({activeGlowBottom}px) must keep ample margin above screen bottom!");
                 hud.OpenSkillDrawer();
                 float canvasW = root is RectTransform rootRt && rootRt.rect.width >= 960f ? rootRt.rect.width : 1920f;
                 float drawerRightEdge = cmdPanel.anchoredPosition.x + drawer.sizeDelta.x;
@@ -537,6 +548,81 @@ namespace RainbowEngine.Core.Tests
             finally
             {
                 HD2DSpriteSource.SetUseHDAssets(prevHd, notify: false);
+            }
+        }
+
+        [Test]
+        public void BattleFootRingCentering_CompensatesSpriteFootOffsetForHeroesAndEnemies()
+        {
+            // 1. Verify pixel centroid math on synthetic left-shifted, centered, and right-shifted textures
+            var leftTex = new Texture2D(64, 56, TextureFormat.RGBA32, false);
+            var centerTex = new Texture2D(64, 56, TextureFormat.RGBA32, false);
+            var rightTex = new Texture2D(64, 56, TextureFormat.RGBA32, false);
+            var clear = new Color32[64 * 56];
+            leftTex.SetPixels32(clear);
+            centerTex.SetPixels32(clear);
+            rightTex.SetPixels32(clear);
+            for (int y = 4; y < 48; y++)
+            {
+                for (int x = 12; x < 36; x++) leftTex.SetPixel(x, y, Color.white);    // center = 23.5 -> -12.5%
+                for (int x = 20; x < 44; x++) centerTex.SetPixel(x, y, Color.white);  // center = 31.5 -> 0%
+                for (int x = 28; x < 52; x++) rightTex.SetPixel(x, y, Color.white);   // center = 39.5 -> +12.5%
+            }
+            leftTex.Apply();
+            centerTex.Apply();
+            rightTex.Apply();
+
+            var heroGo = new GameObject("TestLisaActorView");
+            var enemyGo = new GameObject("TestZaluActorView");
+            bool prevHd = HD2DSpriteSource.UseHDAssets;
+            try
+            {
+                Assert.AreEqual(-0.125f, HD2DBillboardSprite.MeasureTextureFootCenterOffsetX(leftTex, 1, 1, 0, 0), 0.005f);
+                Assert.AreEqual(0f, HD2DBillboardSprite.MeasureTextureFootCenterOffsetX(centerTex, 1, 1, 0, 0), 0.005f);
+                Assert.AreEqual(0.125f, HD2DBillboardSprite.MeasureTextureFootCenterOffsetX(rightTex, 1, 1, 0, 0), 0.005f);
+
+                // 2. Verify real HD Lisa (sprite 2, row 3 facing left) & Zalu (fighter 14) produce leftward foot offset
+                //    and propagate it cleanly into VisualFootOffsetX, FootWorldPos, and ContactShadow (Issue #94)
+                HD2DSpriteSource.SetUseHDAssets(true, notify: false);
+                HD2DSpriteSource.ClearCache();
+
+                var lisaView = heroGo.AddComponent<HD2DBattleActorView>();
+                Vector3 lisaHome = new Vector3(2.2f, 0f, 0f);
+                lisaView.InitHero(index: 1, spriteId: 2, homePos: lisaHome, customWorldHeight: 0.96f);
+                Assert.Less(lisaView.VisualFootOffsetX, -0.05f,
+                    $"Lisa (HD/sprite/2 row 3) feet sit left of cell center; expected VisualFootOffsetX < -0.05, got {lisaView.VisualFootOffsetX:F4}");
+                Assert.AreEqual(lisaHome.x + lisaView.VisualFootOffsetX, lisaView.FootWorldPos.x, 0.001f,
+                    "Lisa FootWorldPos.x must include VisualFootOffsetX!");
+                var lisaShadow = heroGo.transform.Find("ContactShadow");
+                Assert.IsNotNull(lisaShadow);
+                Assert.AreEqual(lisaView.VisualFootOffsetX, lisaShadow.localPosition.x, 0.001f,
+                    "Lisa ContactShadow must center directly under VisualFootOffsetX!");
+
+                var db = LoadRc1Database();
+                var zaluDef = db.GetActor(14);
+                var zaluSheet = HD2DSpriteSource.LoadFighter(zaluDef);
+                Assert.IsNotNull(zaluSheet.Texture);
+                var zaluView = enemyGo.AddComponent<HD2DBattleActorView>();
+                zaluView.SetEnemyDef(zaluDef);
+                Vector3 zaluHome = new Vector3(-2.5f, 0f, 0f);
+                zaluView.InitEnemy(index: 0, fighterTex: zaluSheet.Texture, homePos: zaluHome, isBossOrElite: true);
+                Assert.Less(zaluView.VisualFootOffsetX, -0.02f,
+                    $"Zalu (HD/fighter/14) boots sit slightly left of texture center; got VisualFootOffsetX={zaluView.VisualFootOffsetX:F4}");
+                Assert.AreEqual(zaluHome.x + zaluView.VisualFootOffsetX, zaluView.FootWorldPos.x, 0.001f,
+                    "Enemy FootWorldPos.x must include VisualFootOffsetX!");
+                var zaluShadow = enemyGo.transform.Find("ContactShadow");
+                Assert.IsNotNull(zaluShadow);
+                Assert.AreEqual(zaluView.VisualFootOffsetX, zaluShadow.localPosition.x, 0.001f,
+                    "Enemy ContactShadow must center directly under VisualFootOffsetX!");
+            }
+            finally
+            {
+                HD2DSpriteSource.SetUseHDAssets(prevHd, notify: false);
+                Object.DestroyImmediate(leftTex);
+                Object.DestroyImmediate(centerTex);
+                Object.DestroyImmediate(rightTex);
+                Object.DestroyImmediate(heroGo);
+                Object.DestroyImmediate(enemyGo);
             }
         }
 
