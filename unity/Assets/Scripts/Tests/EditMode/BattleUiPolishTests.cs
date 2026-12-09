@@ -539,5 +539,80 @@ namespace RainbowEngine.Core.Tests
                 HD2DSpriteSource.SetUseHDAssets(prevHd, notify: false);
             }
         }
+
+        [Test]
+        public void BattlePlateLayoutSolver_BackRowPlateStepsClearOfCloserFrontRowSilhouette()
+        {
+            // Back-row Bat plate at cx=-633, y=-95 vs closer Front-row Wolf silhouette at cx=-547, y=-75, w=92, h=155
+            var boxes = new[]
+            {
+                new BattlePlateLayoutSolver.PlateBox { X = -633f, Y = -95f, Width = 142f, Height = 35f, IsPriority = true },
+                new BattlePlateLayoutSolver.PlateBox { X = -547f, Y = -170f, Width = 96f, Height = 32f, IsPriority = false },
+            };
+            var obstacles = new[]
+            {
+                new[] { new BattlePlateLayoutSolver.ObstacleBox { X = -547f, Y = -75f, Width = 92f, Height = 155f } },
+                null,
+            };
+
+            BattlePlateLayoutSolver.ResolveOverlapsWithObstacles(
+                boxes, obstacles, minX: -920f, maxX: 920f, minY: -286f, maxY: 420f,
+                padding: 8f, obstaclePadding: 6f, maxHorizontalDrift: 72f, iterations: 14);
+
+            // Back-row plate must step cleanly left of front-row Wolf silhouette (right edge <= wolf left edge - 5px)
+            float batRight = boxes[0].X + boxes[0].Width * 0.5f;
+            float wolfLeft = -547f - 92f * 0.5f;
+            Assert.LessOrEqual(batRight, wolfLeft - 4f, $"Back-row plate right ({batRight:F1}) must stay clear of front-row silhouette left ({wolfLeft:F1})");
+            Assert.GreaterOrEqual(boxes[0].X, -633f - 72.5f, "Back-row plate must stay anchored near its owner without excessive drift");
+        }
+
+        [Test]
+        public void EnemyFootPlates_UseClassicSculptedCompactBarsAndLayeredOverlayStack()
+        {
+            Assert.IsNotNull(JRPGUiArt.BattleHpTrackFrameIdle, "Expected sculpted idle HP track sprite");
+            Assert.IsNotNull(JRPGUiArt.BattleHpTrackFrameSelected, "Expected sculpted selected HP track sprite");
+            Assert.IsNotNull(JRPGUiArt.BattleHpFillGradient, "Expected sculpted HP fill gradient sprite");
+
+            var db = LoadRc1Database();
+            Assert.IsNotNull(db);
+            var state = new GameState("rc1", db.Manifest.FlagCount);
+            state.Party.Add(PartyMemberState.FromActorDef(db.GetActor(1)));
+            state.Party.Add(PartyMemberState.FromActorDef(db.GetActor(2)));
+            var session = new BattleSession(db, state, new[] { 34, 38, 48, 42 }, canRun: true, loseIsGameOver: false, rng: new SeededRandomSource(7));
+
+            var go = new GameObject("TestEnemyPlateLayering");
+            try
+            {
+                var hud = go.AddComponent<HD2DBattleHud>();
+                hud.Initialize(JRPGUiArt.GameFont);
+                hud.BindBattle(db, state, session, stage: null, doubleSpeed: false);
+
+                var ov = go.transform.Find("RainbowBattleHUD_Canvas/WorldOverlayLayer");
+                Assert.IsNotNull(ov, "Expected WorldOverlayLayer");
+                var hitLayer = ov.Find("EnemyBodyHitLayer");
+                var plateLayer = ov.Find("EnemyPlateLayer");
+                var cursorLayer = ov.Find("EnemyCursorLayer");
+                var popupLayer = ov.Find("BattlePopupLayer");
+                Assert.IsNotNull(hitLayer);
+                Assert.IsNotNull(plateLayer);
+                Assert.IsNotNull(cursorLayer);
+                Assert.IsNotNull(popupLayer);
+                Assert.Less(hitLayer.GetSiblingIndex(), plateLayer.GetSiblingIndex(), "Body hitboxes must sit below plates");
+                Assert.Less(plateLayer.GetSiblingIndex(), cursorLayer.GetSiblingIndex(), "Enemy plates must sit below target cursor");
+                Assert.Less(cursorLayer.GetSiblingIndex(), popupLayer.GetSiblingIndex(), "Target cursor must sit below damage popups");
+
+                // Compact classic widths: selected <= 148px, unselected <= 104px (no bloated 248px horizontal bar!)
+                var plate0 = plateLayer.Find("EnemyFootPlate_0")?.GetComponent<RectTransform>();
+                var plate1 = plateLayer.Find("EnemyFootPlate_1")?.GetComponent<RectTransform>();
+                Assert.IsNotNull(plate0);
+                Assert.IsNotNull(plate1);
+                Assert.LessOrEqual(plate0.sizeDelta.x, 148f, "Selected enemy plate must stay compact");
+                Assert.LessOrEqual(plate1.sizeDelta.x, 104f, "Unselected enemy plate must stay compact");
+            }
+            finally
+            {
+                Object.DestroyImmediate(go);
+            }
+        }
     }
 }

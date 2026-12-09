@@ -126,6 +126,9 @@ namespace RainbowEngine.Unity.UI
         private static Sprite _wireDiamondAlly;
         private static Sprite _wireDiamondEnemy;
         private static Sprite _wireDiamondNext;
+        private static Sprite _hpTrackFrameIdle;
+        private static Sprite _hpTrackFrameSelected;
+        private static Sprite _hpFillGradient;
 
         // Unified 5-Tier Editorial Chinese Typography Scale (1920x1080 Reference, LXGWNeoZhiSong) + Cinzel Numerals (Issue #85)
         public const int FontHero         = 74; // T0: Title screen monumental logo ONLY
@@ -401,6 +404,9 @@ namespace RainbowEngine.Unity.UI
         public static Sprite BattleWireDiamondAlly => _wireDiamondAlly != null ? _wireDiamondAlly : (_wireDiamondAlly = CreateWireDiamondFrame(new Color(0.88f, 0.79f, 0.59f, 0.72f), new Color(0.03f, 0.05f, 0.09f, 0.65f), 1.6f, false));
         public static Sprite BattleWireDiamondEnemy => _wireDiamondEnemy != null ? _wireDiamondEnemy : (_wireDiamondEnemy = CreateWireDiamondFrame(new Color(0.84f, 0.50f, 0.46f, 0.74f), new Color(0.06f, 0.03f, 0.04f, 0.65f), 1.6f, false));
         public static Sprite BattleWireDiamondNext => _wireDiamondNext != null ? _wireDiamondNext : (_wireDiamondNext = CreateWireDiamondFrame(new Color(0.74f, 0.76f, 0.82f, 0.48f), new Color(0.03f, 0.04f, 0.08f, 0.52f), 1.4f, false));
+        public static Sprite BattleHpTrackFrameIdle => _hpTrackFrameIdle != null ? _hpTrackFrameIdle : (_hpTrackFrameIdle = CreateSculptedHpTrackSprite(selected: false));
+        public static Sprite BattleHpTrackFrameSelected => _hpTrackFrameSelected != null ? _hpTrackFrameSelected : (_hpTrackFrameSelected = CreateSculptedHpTrackSprite(selected: true));
+        public static Sprite BattleHpFillGradient => _hpFillGradient != null ? _hpFillGradient : (_hpFillGradient = CreateSculptedHpFillGradientSprite());
 
         // Global Editorial UI Accessors (Issue #63)
         public static Texture2D TitleDarkCastleKvTex
@@ -2486,6 +2492,97 @@ namespace RainbowEngine.Unity.UI
                 float a = 0.135f * Mathf.Pow(1f - t, 2.2f);
                 var c = new Color(0.973f, 0.878f, 0.596f, a);
                 for (int y = 0; y < h; y++) tex.SetPixel(x, y, c);
+            }
+            tex.Apply();
+            return Sprite.Create(tex, new Rect(0, 0, w, h), new Vector2(0.5f, 0.5f), 100f);
+        }
+
+        /// <summary>
+        /// Clean recessed obsidian-and-champagne-gold 9-slice HP bar groove:
+        /// 1px deep obsidian outer shadow + 1px metallic rim + recessed dark track with 1px inner top shadow.
+        /// </summary>
+        private static Sprite CreateSculptedHpTrackSprite(bool selected)
+        {
+            const int w = 24;
+            const int h = 12;
+            var tex = new Texture2D(w, h, TextureFormat.RGBA32, false)
+            {
+                filterMode = FilterMode.Point,
+                wrapMode = TextureWrapMode.Clamp
+            };
+
+            Color outerShadow = new Color(0.031f, 0.043f, 0.067f, 0.96f);
+            Color rimTop = selected
+                ? new Color(0.953f, 0.835f, 0.545f, 0.98f)
+                : new Color(0.612f, 0.514f, 0.341f, 0.86f);
+            Color rimSide = selected
+                ? new Color(0.867f, 0.733f, 0.439f, 0.95f)
+                : new Color(0.518f, 0.427f, 0.278f, 0.80f);
+            Color innerTopShadow = new Color(0.016f, 0.020f, 0.035f, 0.96f);
+            Color trackBg = new Color(0.055f, 0.063f, 0.094f, 0.92f);
+
+            for (int y = 0; y < h; y++)
+            {
+                for (int x = 0; x < w; x++)
+                {
+                    bool isOuter = x == 0 || x == w - 1 || y == 0 || y == h - 1;
+                    bool isRim = !isOuter && (x == 1 || x == w - 2 || y == 1 || y == h - 2);
+                    if (isOuter)
+                    {
+                        tex.SetPixel(x, y, outerShadow);
+                    }
+                    else if (isRim)
+                    {
+                        tex.SetPixel(x, y, y == h - 2 ? rimTop : rimSide);
+                    }
+                    else if (y == h - 3)
+                    {
+                        tex.SetPixel(x, y, innerTopShadow);
+                    }
+                    else
+                    {
+                        tex.SetPixel(x, y, trackBg);
+                    }
+                }
+            }
+            tex.Apply();
+            return Sprite.Create(tex, new Rect(0, 0, w, h), new Vector2(0.5f, 0.5f), 100f, 0, SpriteMeshType.FullRect, new Vector4(4, 3, 4, 3));
+        }
+
+        /// <summary>
+        /// Vertical 3-stop jewel sheen strip (soft top specular bevel -> rich body -> deep base shade).
+        /// Multiply-tinted by Image.color for normal crimson or low-HP molten ember bars.
+        /// </summary>
+        private static Sprite CreateSculptedHpFillGradientSprite()
+        {
+            const int w = 4;
+            const int h = 16;
+            var tex = new Texture2D(w, h, TextureFormat.RGBA32, false)
+            {
+                filterMode = FilterMode.Bilinear,
+                wrapMode = TextureWrapMode.Clamp
+            };
+
+            for (int y = 0; y < h; y++)
+            {
+                // y=h-1 is top edge, y=0 is bottom edge
+                float v = (float)y / (h - 1);
+                Color c;
+                if (v >= 0.86f)
+                    c = new Color(1.00f, 0.94f, 0.90f, 1.0f); // crisp subtle top bevel highlight
+                else if (v >= 0.45f)
+                {
+                    float t = (v - 0.45f) / 0.41f;
+                    float l = Mathf.Lerp(0.84f, 0.96f, t);
+                    c = new Color(l, l * 0.96f, l * 0.95f, 1.0f);
+                }
+                else
+                {
+                    float t = v / 0.45f;
+                    float l = Mathf.Lerp(0.54f, 0.84f, t);
+                    c = new Color(l, l * 0.90f, l * 0.92f, 1.0f);
+                }
+                for (int x = 0; x < w; x++) tex.SetPixel(x, y, c);
             }
             tex.Apply();
             return Sprite.Create(tex, new Rect(0, 0, w, h), new Vector2(0.5f, 0.5f), 100f);
