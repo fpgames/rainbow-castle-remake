@@ -171,13 +171,64 @@ jobs:
               errors.push('- PR 描述缺少实质性的改动摘要或验证说明，请按 `.github/pull_request_template.md` 模板补充完整。');
             }
 
-            if (validIssues.length === 0 || contentOnly.length < 10) {
+            // 视觉 / UI / 演出 / 美术类 PR 强制校验实机图片或视频证据
+            const visualFilePatterns = [
+              /^unity\/Assets\/Scripts\/Unity\//i,
+              /^unity\/Assets\/Resources\//i,
+              /^unity\/Assets\/Scenes\//i,
+              /^content\/rc1\/battle_config\.json$/i,
+              /^content\/rc1\/battle_sandbox_presets\.json$/i,
+              /^unity\/Assets\/StreamingAssets\/ContentPacks\/rc1\/battle_config\.json$/i,
+              /^unity\/Assets\/StreamingAssets\/ContentPacks\/rc1\/battle_sandbox_presets\.json$/i,
+              /^artifacts\/rainbow-castle-studio\//i,
+            ];
+            const visualExcludePatterns = [
+              /\.meta$/i,
+              /^unity\/Assets\/Scripts\/Tests\//i,
+            ];
+            const changedFiles = await github.paginate(github.rest.pulls.listFiles, {
+              owner,
+              repo,
+              pull_number: pr.number,
+              per_page: 100,
+            });
+            const visualFiles = changedFiles
+              .map((f) => String(f.filename || '').replace(/\\/g, '/'))
+              .filter((p) => !visualExcludePatterns.some((re) => re.test(p)) && visualFilePatterns.some((re) => re.test(p)));
+
+            let visualStatusLine = '- ℹ️ 本次 PR 未改动画面/UI/美术相关文件，无需视觉证据。';
+            let visualGateFailed = false;
+            if (visualFiles.length > 0) {
+              const evidenceUrls = new Set();
+              for (const m of strippedBody.matchAll(/!\[[^\]]*\]\((https:\/\/[^\s)]+)\)/gi)) evidenceUrls.add(m[1]);
+              for (const m of strippedBody.matchAll(/<(?:img|video)\b[^>]*\bsrc=["'](https:\/\/[^"']+)["']/gi)) evidenceUrls.add(m[1]);
+              for (const m of strippedBody.matchAll(/https:\/\/[^\s)<>"']+\.(?:png|jpe?g|webp|gif|mp4|webm|mov)(?:\?[^\s)<>"']*)?/gi)) evidenceUrls.add(m[0]);
+              for (const m of strippedBody.matchAll(/https:\/\/github\.com\/user-attachments\/assets\/[A-Za-z0-9-]+/gi)) evidenceUrls.add(m[0]);
+
+              const exemptMatch = strippedBody.match(/NO_VISUAL_CHANGE\s*[:：]\s*(.+)/i);
+              const exemptReason = exemptMatch ? exemptMatch[1].trim() : '';
+              const hasValidExempt = exemptReason.length >= 8;
+
+              if (evidenceUrls.size > 0) {
+                visualStatusLine = `- ✅ 实机视觉验收证据：已检测到 **${evidenceUrls.size}** 项外链图片/视频证据（涉及 ${visualFiles.length} 个视觉/表现文件）。`;
+              } else if (hasValidExempt) {
+                visualStatusLine = `- ⚠️ 实机视觉证据豁免（\`NO_VISUAL_CHANGE\`）：${exemptReason}（请 Review 时核对）。`;
+              } else {
+                visualGateFailed = true;
+                const sampleFiles = visualFiles.slice(0, 5).map((f) => `\`${f}\``).join('、');
+                errors.push(
+                  `- 本 PR 修改了画面/UI/美术/表现相关文件（如 ${sampleFiles}${visualFiles.length > 5 ? ` 等共 ${visualFiles.length} 个` : ''}），但 PR 正文未包含任何可预览的图片或视频证据。请运行 \`node tools/upload_pr_evidence.mjs --pr ${pr.number} <截图/视频路径>\` 上传并将生成的 Markdown 贴入 PR 正文「实机验收证据」一节（或确无画面变化时填写 \`NO_VISUAL_CHANGE: <原因（至少8字）>\`）。`
+                );
+              }
+            }
+
+            if (validIssues.length === 0 || contentOnly.length < 10 || visualGateFailed) {
               const summaryText = [
                 '### ❌ PR Issue Gate 未通过',
                 '',
                 ...errors,
                 '',
-                `> 提示：维护者在对应 Issue 上打上 \`confirmed\` 标签后，本检查会自动重跑；修改 PR 描述也会自动触发重新校验。`
+                `> 提示：维护者在对应 Issue 上打上 \`confirmed\` 标签后，本检查会自动重跑；修改 PR 描述补充实机截图/视频后也会自动触发重新校验。`
               ].join('\n');
               await core.summary.addRaw(summaryText).write();
               core.setFailed(errors.join(' | '));
@@ -187,7 +238,8 @@ jobs:
             const okLines = validIssues.map(
               (item) => `- ✅ Issue \`#${item.number}\`（${item.title}）— 已由 \`@${item.confirmer}\` 确认（\`confirmed\`）`
             );
+            okLines.push(visualStatusLine);
             await core.summary
               .addRaw(['### ✅ PR Issue Gate 通过', '', ...okLines].join('\n'))
               .write();
-            core.info(`Validated confirmed issue(s): ${validIssues.map((i) => `#${i.number}`).join(', ')}`);
+            core.info(`Validated confirmed issue(s): ${validIssues.map((i) => `#${i.number}`).join(', ')} | ${visualStatusLine}`);
