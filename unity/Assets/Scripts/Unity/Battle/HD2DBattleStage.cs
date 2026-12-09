@@ -79,7 +79,13 @@ namespace RainbowEngine.Unity.Battle
 
         public bool IsUsingDedicatedKoSprite => IsPlayer && !_isAlive && _heroSprite != null && _heroSprite.HasLoadedBattleKoTexture;
 
-        public Vector3 FootWorldPos => transform.position + new Vector3(0f, 0.04f, 0f);
+        /// <summary>
+        /// World-space horizontal offset from quad geometric center to actual sprite foot centroid (Issue #94).
+        /// Keeps floor selection rings, contact shadows, cast shadows, and footplates dead-centered under the shoes.
+        /// </summary>
+        public float VisualFootOffsetX { get; private set; }
+
+        public Vector3 FootWorldPos => transform.position + new Vector3(VisualFootOffsetX, 0.04f, 0f);
         public Vector3 CenterWorldPos => transform.position + new Vector3(0f, BillboardHeight * 0.52f, 0f);
         public Vector3 TopWorldPos => transform.position + new Vector3(0f, BillboardHeight + 0.14f, 0f);
 
@@ -113,6 +119,7 @@ namespace RainbowEngine.Unity.Battle
             float frameAspect = Mathf.Clamp(_heroSprite.FrameAspect, 0.35f, 2.2f);
             BillboardWidth = BillboardHeight * frameAspect;
             _heroSprite.SetWorldSize(BillboardWidth, BillboardHeight);
+            VisualFootOffsetX = _heroSprite.GetFootCenterNormalizedOffsetX(0.22f) * BillboardWidth;
 
             _renderer = GetComponent<MeshRenderer>();
             if (_renderer != null)
@@ -204,12 +211,24 @@ namespace RainbowEngine.Unity.Battle
 
         private void HandleAssetModeChanged(bool _)
         {
-            if (IsPlayer || _enemyDef == null || _instanceMat == null) return;
+            if (IsPlayer)
+            {
+                if (_heroSprite != null)
+                {
+                    VisualFootOffsetX = _heroSprite.GetFootCenterNormalizedOffsetX(0.22f) * BillboardWidth;
+                    SyncContactShadowAltitude(0f);
+                }
+                return;
+            }
+            if (_enemyDef == null || _instanceMat == null) return;
             var f = HD2DSpriteSource.LoadFighter(_enemyDef);
             if (f.Texture != null)
             {
                 f.Texture.filterMode = FilterMode.Point;
                 _instanceMat.SetTexture("_BaseMap", f.Texture);
+                VisualFootOffsetX = HD2DBillboardSprite.MeasureTextureFootCenterOffsetX(
+                    f.Texture, 1, 1, 0, 0, bottomBandFraction: 0.18f, useFullBody: _isFlying) * BillboardWidth;
+                SyncContactShadowAltitude(0f);
             }
             if (_instanceMat.HasProperty("_HasNormalMap"))
             {
@@ -262,6 +281,10 @@ namespace RainbowEngine.Unity.Battle
             BillboardHeight = targetH;
             float targetW = targetH * aspect;
             BillboardWidth = targetW;
+            VisualFootOffsetX = fighterTex != null
+                ? HD2DBillboardSprite.MeasureTextureFootCenterOffsetX(
+                    fighterTex, 1, 1, 0, 0, bottomBandFraction: 0.18f, useFullBody: _isFlying) * targetW
+                : 0f;
 
             var mf = gameObject.AddComponent<MeshFilter>();
             mf.sharedMesh = BuildQuadMesh(targetW, targetH);
@@ -313,9 +336,9 @@ namespace RainbowEngine.Unity.Battle
         {
             var sh = new GameObject("ContactShadow");
             sh.transform.SetParent(transform, false);
-            // Flat ground-aligned contact ellipse cleanly above floor decals (y=0.032);
+            // Flat ground-aligned contact ellipse cleanly above floor decals (y=0.032), centered under actual sprite shoes;
             // Enemies tilt their root by +14 deg around X, so counter-rotate enemy shadows by -14 deg while keeping heroes flat!
-            sh.transform.localPosition = new Vector3(0f, 0.032f, 0.04f);
+            sh.transform.localPosition = new Vector3(VisualFootOffsetX, 0.032f, 0.04f);
             sh.transform.localRotation = Quaternion.Euler(IsPlayer ? 90f : (90f - 14f), 0f, 0f);
             _contactShadowBaseScale = new Vector3(size * 1.14f, size * 0.58f, 1f);
             sh.transform.localScale = _contactShadowBaseScale;
@@ -399,7 +422,7 @@ namespace RainbowEngine.Unity.Battle
             _castShadowBaseScale = new Vector3(shadowWid, shadowLen, 1f);
             _castShadowBaseColor = new Color(shadowTint.r, shadowTint.g, shadowTint.b, Mathf.Clamp01(opacity));
 
-            go.transform.position = new Vector3(transform.position.x + _castShadowOffset.x, HomePosition.y + 0.008f, transform.position.z + _castShadowOffset.z);
+            go.transform.position = new Vector3(transform.position.x + VisualFootOffsetX + _castShadowOffset.x, HomePosition.y + 0.008f, transform.position.z + _castShadowOffset.z);
             go.transform.rotation = Quaternion.Euler(90f, _castShadowAngleDeg, 0f);
             go.transform.localScale = _castShadowBaseScale;
 
@@ -433,7 +456,7 @@ namespace RainbowEngine.Unity.Battle
             float lift = Mathf.Max(0f, altitude);
             float scaleF = Mathf.Clamp(1f - lift * 0.28f, 0.62f, 1f);
             _castShadow.position = new Vector3(
-                transform.position.x + _castShadowOffset.x * (1f + lift * 0.35f),
+                transform.position.x + VisualFootOffsetX + _castShadowOffset.x * (1f + lift * 0.35f),
                 HomePosition.y + 0.008f,
                 transform.position.z + _castShadowOffset.z * (1f + lift * 0.35f));
             _castShadow.localScale = new Vector3(_castShadowBaseScale.x * scaleF, _castShadowBaseScale.y * scaleF, 1f);
@@ -488,9 +511,10 @@ namespace RainbowEngine.Unity.Battle
         {
             if (_contactShadow == null) return;
             float lift = Mathf.Max(0f, altitude);
-            _contactShadow.localPosition = new Vector3(0f, 0.032f - lift, 0.04f);
+            bool useKoSprite = IsPlayer && !_isAlive && _heroSprite != null && _heroSprite.HasLoadedBattleKoTexture;
+            _contactShadow.localPosition = new Vector3(useKoSprite ? 0f : VisualFootOffsetX, 0.032f - lift, 0.04f);
             float scaleF = Mathf.Clamp(1f - lift * 0.42f, 0.52f, 1f);
-            Vector3 baseScale = (IsPlayer && !_isAlive && _heroSprite != null && _heroSprite.HasLoadedBattleKoTexture)
+            Vector3 baseScale = useKoSprite
                 ? new Vector3(_contactShadowBaseScale.x * 1.50f, _contactShadowBaseScale.y * 0.92f, 1f)
                 : _contactShadowBaseScale;
             _contactShadow.localScale = new Vector3(baseScale.x * scaleF, baseScale.y * scaleF, 1f);
@@ -2039,6 +2063,8 @@ namespace RainbowEngine.Unity.Battle
             _vfxPulseLights.Clear();
             HeroViews.Clear();
             EnemyViews.Clear();
+            _activeHeroIdx = -1;
+            _targetEnemyIdx = -1;
             if (_mainCam != null && _exploreCamRig != null)
             {
                 _mainCam.transform.position = _savedCamPos;
@@ -2408,15 +2434,22 @@ namespace RainbowEngine.Unity.Battle
         }
 
         private float _targetRingBaseSize = 2.05f;
+        private int _targetEnemyIdx = -1;
+        private int _activeHeroIdx = -1;
 
         public void SetTargetHighlight(int enemyIndex)
         {
+            _targetEnemyIdx = enemyIndex;
             if (_targetRing == null) return;
             if (enemyIndex >= 0 && enemyIndex < EnemyViews.Count && EnemyViews[enemyIndex].gameObject.activeSelf)
             {
+                var ev = EnemyViews[enemyIndex];
                 _targetRing.SetActive(true);
-                _targetRing.transform.position = EnemyViews[enemyIndex].HomePosition + new Vector3(0f, 0.045f, 0f);
-                _targetRingBaseSize = Mathf.Clamp(EnemyViews[enemyIndex].BillboardWidth * 1.24f, 1.10f, 1.85f);
+                _targetRing.transform.position = new Vector3(
+                    ev.HomePosition.x + ev.VisualFootOffsetX,
+                    ev.HomePosition.y + 0.045f,
+                    ev.HomePosition.z);
+                _targetRingBaseSize = Mathf.Clamp(ev.BillboardWidth * 1.24f, 1.10f, 1.85f);
             }
             else
             {
@@ -2426,6 +2459,7 @@ namespace RainbowEngine.Unity.Battle
 
         public void SetActiveHeroHighlight(int heroIndex)
         {
+            _activeHeroIdx = heroIndex;
             for (int i = 0; i < HeroViews.Count; i++)
             {
                 HeroViews[i].SetActiveTurn(i == heroIndex);
@@ -2433,8 +2467,12 @@ namespace RainbowEngine.Unity.Battle
             if (_activeHeroRing == null) return;
             if (heroIndex >= 0 && heroIndex < HeroViews.Count)
             {
+                var hv = HeroViews[heroIndex];
                 _activeHeroRing.SetActive(true);
-                _activeHeroRing.transform.position = HeroViews[heroIndex].HomePosition + new Vector3(-0.18f, 0.045f, 0f);
+                _activeHeroRing.transform.position = new Vector3(
+                    hv.transform.position.x + hv.VisualFootOffsetX,
+                    hv.HomePosition.y + 0.045f,
+                    hv.HomePosition.z);
             }
             else
             {
@@ -2609,11 +2647,27 @@ namespace RainbowEngine.Unity.Battle
             float pulse = 1f + Mathf.Sin(Time.time * 4.5f) * 0.06f;
             if (_targetRing != null && _targetRing.activeSelf)
             {
+                if (_targetEnemyIdx >= 0 && _targetEnemyIdx < EnemyViews.Count && EnemyViews[_targetEnemyIdx].gameObject.activeSelf)
+                {
+                    var ev = EnemyViews[_targetEnemyIdx];
+                    _targetRing.transform.position = new Vector3(
+                        ev.HomePosition.x + ev.VisualFootOffsetX,
+                        ev.HomePosition.y + 0.045f,
+                        ev.HomePosition.z);
+                }
                 _targetRing.transform.localScale = new Vector3(_targetRingBaseSize * pulse, _targetRingBaseSize * pulse, 1f);
                 _targetRing.transform.rotation = Quaternion.Euler(90f, Time.time * 32f, 0f);
             }
             if (_activeHeroRing != null && _activeHeroRing.activeSelf)
             {
+                if (_activeHeroIdx >= 0 && _activeHeroIdx < HeroViews.Count)
+                {
+                    var hv = HeroViews[_activeHeroIdx];
+                    _activeHeroRing.transform.position = new Vector3(
+                        hv.transform.position.x + hv.VisualFootOffsetX,
+                        hv.HomePosition.y + 0.045f,
+                        hv.HomePosition.z);
+                }
                 _activeHeroRing.transform.localScale = new Vector3(0.86f * pulse, 0.86f * pulse, 1f);
                 _activeHeroRing.transform.rotation = Quaternion.Euler(90f, -Time.time * 26f, 0f);
             }

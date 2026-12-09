@@ -259,6 +259,134 @@ namespace RainbowEngine.Unity.HD2D
         private static readonly System.Collections.Generic.Dictionary<(int texId, int col, int row), Vector2> _headTopCache
             = new System.Collections.Generic.Dictionary<(int, int, int), Vector2>();
 
+        private static readonly System.Collections.Generic.Dictionary<(int texId, int col, int row, int modeKey), float> _footOffsetCache
+            = new System.Collections.Generic.Dictionary<(int, int, int, int), float>();
+
+        /// <summary>
+        /// Returns normalized horizontal foot-center offset in [-0.22..+0.22] relative to the current facing direction's idle cell center,
+        /// so floor selection rings, contact shadows, and foot anchors sit dead-center beneath the sprite's actual shoes (Issue #94).
+        /// </summary>
+        public float GetFootCenterNormalizedOffsetX(float bottomBandFraction = 0.22f)
+        {
+            if (_tex == null || _cols <= 0 || _rows <= 0) return 0f;
+            int col = Mathf.Clamp(IdleCol, 0, _cols - 1);
+            int rowFromTop = Mathf.Clamp(MapDirToRow(Direction), 0, _rows - 1);
+            return MeasureTextureFootCenterOffsetX(_tex, _cols, _rows, col, rowFromTop, bottomBandFraction, useFullBody: false);
+        }
+
+        /// <summary>
+        /// Measures the horizontal centroid of opaque foot pixels (bottom band) or full body (for flying units)
+        /// inside a sprite sheet cell or single-frame fighter texture, normalized in [-0.22..+0.22] of cell width.
+        /// Cached per (Texture2D instanceId, col, row, modeKey) so scanning runs once per sprite.
+        /// </summary>
+        public static float MeasureTextureFootCenterOffsetX(
+            Texture2D tex, int cols, int rows, int col, int rowFromTop,
+            float bottomBandFraction = 0.22f, bool useFullBody = false)
+        {
+            if (tex == null || cols <= 0 || rows <= 0) return 0f;
+            int modeKey = useFullBody ? -1 : Mathf.Clamp(Mathf.RoundToInt(bottomBandFraction * 100f), 5, 100);
+            var key = (tex.GetInstanceID(), col, rowFromTop, modeKey);
+            if (_footOffsetCache.TryGetValue(key, out float cached)) return cached;
+
+            int cellW = tex.width / cols;
+            int cellH = tex.height / rows;
+            if (cellW <= 2 || cellH <= 2) return 0f;
+
+            int x0 = Mathf.Clamp(col, 0, cols - 1) * cellW;
+            int y0 = (rows - 1 - Mathf.Clamp(rowFromTop, 0, rows - 1)) * cellH;
+            Color32[] pixels = null;
+            Texture2D tempRead = null;
+            RenderTexture prevRt = null;
+            RenderTexture tmpRt = null;
+
+            try
+            {
+                if (tex.isReadable)
+                {
+                    pixels = tex.GetPixels32();
+                }
+                else
+                {
+                    tmpRt = RenderTexture.GetTemporary(tex.width, tex.height, 0, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+                    Graphics.Blit(tex, tmpRt);
+                    prevRt = RenderTexture.active;
+                    RenderTexture.active = tmpRt;
+                    tempRead = new Texture2D(tex.width, tex.height, TextureFormat.RGBA32, false);
+                    tempRead.ReadPixels(new Rect(0, 0, tex.width, tex.height), 0, 0);
+                    tempRead.Apply(false, false);
+                    pixels = tempRead.GetPixels32();
+                }
+            }
+            catch
+            {
+                return 0f;
+            }
+            finally
+            {
+                if (tmpRt != null)
+                {
+                    RenderTexture.active = prevRt;
+                    RenderTexture.ReleaseTemporary(tmpRt);
+                }
+                if (tempRead != null)
+                {
+                    if (Application.isPlaying) Destroy(tempRead);
+                    else DestroyImmediate(tempRead);
+                }
+            }
+
+            if (pixels == null || pixels.Length < tex.width * tex.height) return 0f;
+
+            int bottomLy = -1;
+            int topLy = -1;
+            for (int ly = 0; ly < cellH; ly++)
+            {
+                int rowOffset = (y0 + ly) * tex.width + x0;
+                for (int lx = 0; lx < cellW; lx++)
+                {
+                    if (pixels[rowOffset + lx].a > 32)
+                    {
+                        if (bottomLy < 0) bottomLy = ly;
+                        topLy = ly;
+                        break;
+                    }
+                }
+            }
+
+            if (bottomLy < 0 || topLy < bottomLy)
+            {
+                _footOffsetCache[key] = 0f;
+                return 0f;
+            }
+
+            int span = Mathf.Max(1, topLy - bottomLy);
+            int bandMaxLy = useFullBody
+                ? topLy
+                : Mathf.Min(topLy, bottomLy + Mathf.Max(2, Mathf.RoundToInt(span * Mathf.Clamp01(bottomBandFraction))));
+
+            double sumX = 0.0;
+            int count = 0;
+            for (int ly = bottomLy; ly <= bandMaxLy; ly++)
+            {
+                int rowOffset = (y0 + ly) * tex.width + x0;
+                for (int lx = 0; lx < cellW; lx++)
+                {
+                    if (pixels[rowOffset + lx].a > 32)
+                    {
+                        sumX += lx;
+                        count++;
+                    }
+                }
+            }
+
+            float normOffsetX = count > 0
+                ? (float)((sumX / count - (cellW - 1) * 0.5) / cellW)
+                : 0f;
+            normOffsetX = Mathf.Clamp(normOffsetX, -0.22f, 0.22f);
+            _footOffsetCache[key] = normOffsetX;
+            return normOffsetX;
+        }
+
         /// <summary>
         /// Returns the exact world-space position of this sprite's highest visible hair/head pixel
         /// (horizontally centered on the character's upper head pixels), automatically normalizing across
