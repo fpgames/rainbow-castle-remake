@@ -487,6 +487,7 @@ namespace RainbowEngine.Unity.Battle
                 _instanceMat.SetColor("_BaseColor", _baseColor);
                 if (_instanceMat.HasProperty(DesaturateAmtId))
                     _instanceMat.SetFloat(DesaturateAmtId, hasDedicatedKo ? 0.26f : 0f);
+                if (_heroSprite != null) _heroSprite.SetActiveTurnAura(false);
                 if (_instanceMat.HasProperty(ImpactFlashAmtId)) _instanceMat.SetFloat(ImpactFlashAmtId, 0f);
                 if (_instanceMat.HasProperty(ActionRimAmtId)) _instanceMat.SetFloat(ActionRimAmtId, 0f);
                 if (_instanceMat.HasProperty(ImpactShearId)) _instanceMat.SetFloat(ImpactShearId, 0f);
@@ -556,6 +557,11 @@ namespace RainbowEngine.Unity.Battle
                         float bobY = Mathf.Max(0f, breath) * (_isActiveTurn ? 0.030f : 0.014f);
                         transform.position = HomePosition + new Vector3(_activeStepOffset, bobY, 0f);
                     }
+                }
+
+                if (_heroSprite != null)
+                {
+                    _heroSprite.SetActiveTurnAura(_isActiveTurn && !_isActing);
                 }
 
                 if (_instanceMat != null && !_isActing)
@@ -2305,12 +2311,12 @@ namespace RainbowEngine.Unity.Battle
 
         private void BuildMagicFloorRings(Transform parent)
         {
-            // Sleek luminous golden double-ring floor target aura (controlled HDR to avoid Bloom blob)
-            _targetRing = CreateRuneRing("TargetMagicRing", parent, new Color(1.38f, 1.08f, 0.40f, 0.84f));
-            _activeHeroRing = CreateRuneRing("ActiveHeroMagicRing", parent, new Color(0.42f, 1.08f, 1.48f, 0.52f));
+            // Razor-sharp 512x512 anisotropic geometric double-ring floor indicators (controlled luminance so Bloom never blurs lines!)
+            _targetRing = CreateRuneRing("TargetMagicRing", parent, new Color(1.04f, 0.86f, 0.34f, 0.94f));
+            _activeHeroRing = CreateRuneRing("ActiveHeroMagicRing", parent, new Color(0.76f, 0.94f, 1.06f, 0.88f));
         }
 
-        private static GameObject CreateRuneRing(string name, Transform parent, Color hdrColor)
+        private static GameObject CreateRuneRing(string name, Transform parent, Color ringColor)
         {
             var go = new GameObject(name);
             go.transform.SetParent(parent, false);
@@ -2322,10 +2328,11 @@ namespace RainbowEngine.Unity.Battle
             var shader = Shader.Find("Universal Render Pipeline/Unlit") ?? Shader.Find("Sprites/Default");
             var mat = new Material(shader);
             mat.SetTexture("_BaseMap", JRPGUiArt.MagicRingTexture);
-            mat.SetColor("_BaseColor", hdrColor);
+            mat.SetColor("_BaseColor", ringColor);
             mat.SetFloat("_Surface", 1f);
+            mat.SetFloat("_Blend", 0f);
             mat.SetFloat("_SrcBlend", (float)BlendMode.SrcAlpha);
-            mat.SetFloat("_DstBlend", (float)BlendMode.One);
+            mat.SetFloat("_DstBlend", (float)BlendMode.OneMinusSrcAlpha);
             mat.SetFloat("_ZWrite", 0f);
             mat.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
             mat.renderQueue = (int)RenderQueue.Transparent;

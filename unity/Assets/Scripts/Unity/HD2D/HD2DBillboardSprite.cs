@@ -57,6 +57,11 @@ namespace RainbowEngine.Unity.HD2D
         private float _autoIdlePhase;
         private int _lastAppliedCol = -1;
         private int _lastAppliedRow = -1;
+        private bool _activeTurnAuraEnabled;
+        private GameObject _turnAuraGo;
+        private Mesh _turnAuraMesh;
+        private Material _turnAuraMat;
+        private Vector4 _lastCellRect = new Vector4(0f, 0f, 1f, 1f);
 
         public int Cols => _cols;
         public int Rows => _rows;
@@ -149,6 +154,106 @@ namespace RainbowEngine.Unity.HD2D
             WorldWidth = width;
             WorldHeight = height;
             UpdateQuadVertices();
+            SyncTurnAuraQuad();
+        }
+
+        /// <summary>
+        /// Toggles the FF / HD-2D glowing white-core + ice-cyan silhouette aura behind the active acting hero.
+        /// Expanded symmetrically beyond the sprite cell so hair crown and boots wrap cleanly with zero clipping or atlas bleed.
+        /// </summary>
+        public void SetActiveTurnAura(bool enabled)
+        {
+            _activeTurnAuraEnabled = enabled;
+            if (enabled) EnsureTurnAuraVisuals();
+            if (_turnAuraGo != null)
+            {
+                _turnAuraGo.SetActive(enabled);
+                if (enabled) SyncTurnAuraQuad();
+            }
+        }
+
+        private void EnsureTurnAuraVisuals()
+        {
+            if (_turnAuraGo != null) return;
+            var sh = Shader.Find("RainbowEngine/HD2DHeroTurnAura")
+                ?? Resources.Load<Shader>("Shaders/HD2DHeroTurnAura");
+            if (sh == null) return;
+
+            _turnAuraGo = new GameObject("ActiveTurnAura");
+            _turnAuraGo.transform.SetParent(transform, false);
+            _turnAuraGo.transform.localPosition = new Vector3(0f, 0f, 0.014f);
+            _turnAuraGo.transform.localRotation = Quaternion.identity;
+            _turnAuraGo.transform.localScale = Vector3.one;
+
+            var mf = _turnAuraGo.AddComponent<MeshFilter>();
+            _turnAuraMesh = new Mesh { name = $"HD2D_TurnAuraQuad_{SpriteId}" };
+            float hw = WorldWidth * 0.5f;
+            float pad = Mathf.Max(0.12f, WorldHeight * 0.18f);
+            _turnAuraMesh.vertices = new[]
+            {
+                new Vector3(-hw - pad, -pad, 0f),
+                new Vector3( hw + pad, -pad, 0f),
+                new Vector3( hw + pad, WorldHeight + pad, 0f),
+                new Vector3(-hw - pad, WorldHeight + pad, 0f),
+            };
+            _turnAuraMesh.normals = new[]
+            {
+                new Vector3(0f, 0.35f, -0.936f),
+                new Vector3(0f, 0.35f, -0.936f),
+                new Vector3(0f, 0.35f, -0.936f),
+                new Vector3(0f, 0.35f, -0.936f),
+            };
+            _turnAuraMesh.uv = new[]
+            {
+                new Vector2(0f, 0f),
+                new Vector2(1f, 0f),
+                new Vector2(1f, 1f),
+                new Vector2(0f, 1f),
+            };
+            _turnAuraMesh.triangles = new[] { 0, 2, 1, 0, 3, 2 };
+            mf.sharedMesh = _turnAuraMesh;
+
+            var mr = _turnAuraGo.AddComponent<MeshRenderer>();
+            _turnAuraMat = new Material(sh) { name = $"HD2D_TurnAuraMat_{SpriteId}" };
+            _turnAuraMat.SetColor("_CoreColor", new Color(1.75f, 1.92f, 2.25f, 1f));
+            _turnAuraMat.SetColor("_HaloColor", new Color(0.28f, 0.80f, 1.65f, 1f));
+            _turnAuraMat.SetFloat("_Intensity", 1.0f);
+            _turnAuraMat.SetFloat("_Cutoff", 0.40f);
+            mr.sharedMaterial = _turnAuraMat;
+            mr.shadowCastingMode = ShadowCastingMode.Off;
+            mr.receiveShadows = false;
+            _turnAuraGo.SetActive(false);
+        }
+
+        private void SyncTurnAuraQuad()
+        {
+            if (_turnAuraMesh == null || _turnAuraMat == null || _tex == null) return;
+            float hw = WorldWidth * 0.5f;
+            float pad = Mathf.Max(0.12f, WorldHeight * 0.18f);
+            _turnAuraMesh.vertices = new[]
+            {
+                new Vector3(-hw - pad, -pad, 0f),
+                new Vector3( hw + pad, -pad, 0f),
+                new Vector3( hw + pad, WorldHeight + pad, 0f),
+                new Vector3(-hw - pad, WorldHeight + pad, 0f),
+            };
+
+            float u0 = _lastCellRect.x;
+            float vBot = _lastCellRect.y;
+            float u1 = _lastCellRect.z;
+            float vTop = _lastCellRect.w;
+            float padU = (pad / Mathf.Max(0.01f, WorldWidth)) * (u1 - u0);
+            float padV = (pad / Mathf.Max(0.01f, WorldHeight)) * (vTop - vBot);
+            _turnAuraMesh.uv = new[]
+            {
+                new Vector2(u0 - padU, vBot - padV),
+                new Vector2(u1 + padU, vBot - padV),
+                new Vector2(u1 + padU, vTop + padV),
+                new Vector2(u0 - padU, vTop + padV),
+            };
+            _turnAuraMesh.RecalculateBounds();
+            _turnAuraMat.SetTexture("_BaseMap", _tex);
+            _turnAuraMat.SetVector("_CellRect", _lastCellRect);
         }
 
         private static readonly System.Collections.Generic.Dictionary<(int texId, int col, int row), Vector2> _headTopCache
@@ -317,6 +422,16 @@ namespace RainbowEngine.Unity.HD2D
             {
                 if (Application.isPlaying) Destroy(_mat);
                 else DestroyImmediate(_mat);
+            }
+            if (_turnAuraMesh != null)
+            {
+                if (Application.isPlaying) Destroy(_turnAuraMesh);
+                else DestroyImmediate(_turnAuraMesh);
+            }
+            if (_turnAuraMat != null)
+            {
+                if (Application.isPlaying) Destroy(_turnAuraMat);
+                else DestroyImmediate(_turnAuraMat);
             }
         }
 
@@ -852,6 +967,8 @@ namespace RainbowEngine.Unity.HD2D
                 new Vector2(u1, vTop),
                 new Vector2(u0, vTop),
             };
+            _lastCellRect = new Vector4(u0, vBot, u1, vTop);
+            if (_activeTurnAuraEnabled) SyncTurnAuraQuad();
         }
     }
 }

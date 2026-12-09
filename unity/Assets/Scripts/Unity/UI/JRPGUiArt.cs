@@ -39,6 +39,7 @@ namespace RainbowEngine.Unity.UI
         private static Font _editorialFont;
         private static Font _cinzelFont;
         private static Material _featheredBustMat;
+        private static Material _featheredBustActiveMat;
         private static Material _featheredBustDownMat;
         private static Sprite _panelFrame;
         private static Sprite _activeHeroFrame;
@@ -117,6 +118,8 @@ namespace RainbowEngine.Unity.UI
         private static Sprite _heroAuraGold;
         private static Sprite _heroAuraDanger;
         private static Sprite _heroAuraTarget;
+        private static Sprite _activeCardHighlight;
+        private static Sprite _heroLiftShadow;
         private static Sprite _keyMicroOutline;
         private static Sprite _wireDiamondGold;
         private static Sprite _wireDiamondTarget;
@@ -188,6 +191,49 @@ namespace RainbowEngine.Unity.UI
             }
         }
 
+        /// <summary>
+        /// Standard 1:1 HD cel bust UV crop (vMax = 1.00 preserves full hair/helmet plumes with zero top clipping).
+        /// </summary>
+        public static readonly Rect DefaultBustPortraitUv = new Rect(0.04f, 0.08f, 0.92f, 0.92f);
+
+        /// <summary>
+        /// Standard 1:1 square head-focus UV crop for diamond turn-order icons.
+        /// </summary>
+        public static readonly Rect DefaultHeadCropUv = new Rect(0.18f, 0.36f, 0.64f, 0.64f);
+
+        /// <summary>
+        /// Adjusts a normalized UV crop rectangle so the sampled pixel aspect ratio matches the target
+        /// RawImage rect aspect ratio (rectWidth / rectHeight) with zero horizontal/vertical distortion.
+        /// Horizontal excess is centered; vertical excess stays top-biased to preserve heads/faces.
+        /// </summary>
+        public static Rect ComputeAspectPreservingUvRect(Texture tex, Rect baseUv, float rectWidth, float rectHeight, float verticalBias = 0.85f)
+        {
+            if (tex == null || tex.width <= 0 || tex.height <= 0 || rectWidth <= 0.01f || rectHeight <= 0.01f)
+                return baseUv;
+            if (baseUv.width <= 0.0001f || baseUv.height <= 0.0001f)
+                return baseUv;
+
+            float texW = tex.width;
+            float texH = tex.height;
+            float cropAspect = (baseUv.width * texW) / (baseUv.height * texH);
+            float rectAspect = rectWidth / rectHeight;
+            if (Mathf.Abs(cropAspect - rectAspect) <= 0.001f)
+                return baseUv;
+
+            if (cropAspect > rectAspect)
+            {
+                float newW = Mathf.Min(baseUv.width, baseUv.height * (texH / texW) * rectAspect);
+                float newX = baseUv.x + (baseUv.width - newW) * 0.5f;
+                return new Rect(newX, baseUv.y, newW, baseUv.height);
+            }
+            else
+            {
+                float newH = Mathf.Min(baseUv.height, baseUv.width * (texW / texH) / rectAspect);
+                float newY = baseUv.y + (baseUv.height - newH) * Mathf.Clamp01(verticalBias);
+                return new Rect(baseUv.x, newY, baseUv.width, newH);
+            }
+        }
+
         public static Material FeatheredBustMaterial
         {
             get
@@ -197,11 +243,38 @@ namespace RainbowEngine.Unity.UI
                 if (sh == null) sh = Shader.Find("UI/RainbowFeatheredBust");
                 if (sh == null) return null;
                 _featheredBustMat = new Material(sh);
-                _featheredBustMat.SetFloat("_UvMinY", 0.14f);
-                _featheredBustMat.SetFloat("_UvMaxY", 0.98f);
-                _featheredBustMat.SetFloat("_FadeFraction", 0.30f);
+                _featheredBustMat.SetFloat("_UvMinY", 0.08f);
+                _featheredBustMat.SetFloat("_UvMaxY", 1.00f);
+                _featheredBustMat.SetFloat("_FadeFraction", 0.16f);
                 _featheredBustMat.SetFloat("_Desaturate", 0f);
+                _featheredBustMat.SetFloat("_OutlineStrength", 0f);
                 return _featheredBustMat;
+            }
+        }
+
+        /// <summary>
+        /// Active-turn cel bust portrait material with silky champagne-gold silhouette outline,
+        /// ethereal outer golden halo, and delicate warm inner rim kiss (FF / Octopath HD-2D style).
+        /// </summary>
+        public static Material FeatheredBustActiveMaterial
+        {
+            get
+            {
+                if (_featheredBustActiveMat != null) return _featheredBustActiveMat;
+                var sh = Resources.Load<Shader>("Shaders/RainbowUiFeatheredBust");
+                if (sh == null) sh = Shader.Find("UI/RainbowFeatheredBust");
+                if (sh == null) return null;
+                _featheredBustActiveMat = new Material(sh);
+                _featheredBustActiveMat.SetFloat("_UvMinY", 0.08f);
+                _featheredBustActiveMat.SetFloat("_UvMaxY", 1.00f);
+                _featheredBustActiveMat.SetFloat("_FadeFraction", 0.16f);
+                _featheredBustActiveMat.SetFloat("_Desaturate", 0f);
+                _featheredBustActiveMat.SetFloat("_OutlineStrength", 1.0f);
+                _featheredBustActiveMat.SetColor("_OutlineColorTop", new Color(1.00f, 0.99f, 0.96f, 1f));
+                _featheredBustActiveMat.SetColor("_OutlineColorBot", new Color(0.66f, 0.88f, 1.00f, 1f));
+                _featheredBustActiveMat.SetFloat("_OutlineRadius", 0.011f);
+                _featheredBustActiveMat.SetFloat("_GlowRadius", 0.022f);
+                return _featheredBustActiveMat;
             }
         }
 
@@ -214,10 +287,11 @@ namespace RainbowEngine.Unity.UI
                 if (sh == null) sh = Shader.Find("UI/RainbowFeatheredBust");
                 if (sh == null) return null;
                 _featheredBustDownMat = new Material(sh);
-                _featheredBustDownMat.SetFloat("_UvMinY", 0.14f);
-                _featheredBustDownMat.SetFloat("_UvMaxY", 0.98f);
-                _featheredBustDownMat.SetFloat("_FadeFraction", 0.30f);
+                _featheredBustDownMat.SetFloat("_UvMinY", 0.08f);
+                _featheredBustDownMat.SetFloat("_UvMaxY", 1.00f);
+                _featheredBustDownMat.SetFloat("_FadeFraction", 0.16f);
                 _featheredBustDownMat.SetFloat("_Desaturate", 0.92f);
+                _featheredBustDownMat.SetFloat("_OutlineStrength", 0f);
                 return _featheredBustDownMat;
             }
         }
@@ -284,9 +358,9 @@ namespace RainbowEngine.Unity.UI
         public static Sprite IconSparkleStar => _iconSparkleStar != null ? _iconSparkleStar : (_iconSparkleStar = CreatePixelIconSparkleStar());
 
         // Borderless Editorial Battle UI Accessors
-        public static Sprite BattleVeilCornerTL => _veilCornerTL != null ? _veilCornerTL : (_veilCornerTL = CreateRadialVeilSprite(256, 128, 0.14f, 1.00f, 0.92f, 0.92f, 0.84f));
-        public static Sprite BattleVeilCornerTR => _veilCornerTR != null ? _veilCornerTR : (_veilCornerTR = CreateRadialVeilSprite(224, 112, 0.90f, 0.96f, 0.90f, 0.92f, 0.88f));
-        public static Sprite BattleVeilCornerBL => _veilCornerBL != null ? _veilCornerBL : (_veilCornerBL = CreateRadialVeilSprite(256, 192, 0.16f, 0.08f, 0.90f, 0.86f, 0.88f));
+        public static Sprite BattleVeilCornerTL => _veilCornerTL != null ? _veilCornerTL : (_veilCornerTL = CreateRadialVeilSprite(256, 128, 0.16f, 1.00f, 0.94f, 0.94f, 0.91f));
+        public static Sprite BattleVeilCornerTR => _veilCornerTR != null ? _veilCornerTR : (_veilCornerTR = CreateRadialVeilSprite(224, 112, 0.90f, 0.96f, 0.90f, 0.92f, 0.90f));
+        public static Sprite BattleVeilCornerBL => _veilCornerBL != null ? _veilCornerBL : (_veilCornerBL = CreateRadialVeilSprite(256, 192, 0.16f, 0.08f, 0.92f, 0.88f, 0.93f));
         public static Sprite BattleVeilBottomStrip => _veilBottomStrip != null ? _veilBottomStrip : (_veilBottomStrip = CreateBottomInkStripSprite());
         public static Sprite BattleVeilLocalMist => _veilLocalMist != null ? _veilLocalMist : (_veilLocalMist = CreateRadialVeilSprite(160, 72, 0.50f, 0.48f, 0.49f, 0.48f, 0.88f));
         public static Sprite BattleVeilVictoryBand => _veilVictoryBand != null ? _veilVictoryBand : (_veilVictoryBand = CreateVictoryLetterboxVeilSprite());
@@ -302,9 +376,11 @@ namespace RainbowEngine.Unity.UI
         public static Sprite BattleBuffDiamondDef => _buffDiamondDef != null ? _buffDiamondDef : (_buffDiamondDef = CreateEtchedBuffDiamondSprite(new Color(0.50f, 0.74f, 0.94f, 0.92f)));
         public static Sprite BattleBuffDiamondSpd => _buffDiamondSpd != null ? _buffDiamondSpd : (_buffDiamondSpd = CreateEtchedBuffDiamondSprite(new Color(0.46f, 0.88f, 0.72f, 0.92f)));
         public static Sprite BattleVictoryOrnament => _victoryOrnament != null ? _victoryOrnament : (_victoryOrnament = CreateVictoryOrnamentSprite());
-        public static Sprite BattleHeroAuraGold => _heroAuraGold != null ? _heroAuraGold : (_heroAuraGold = CreateColoredRadialAuraSprite(new Color(0.95f, 0.81f, 0.48f, 0.19f)));
+        public static Sprite BattleHeroAuraGold => _heroAuraGold != null ? _heroAuraGold : (_heroAuraGold = CreateColoredRadialAuraSprite(new Color(0.96f, 0.82f, 0.48f, 0.23f)));
         public static Sprite BattleHeroAuraDanger => _heroAuraDanger != null ? _heroAuraDanger : (_heroAuraDanger = CreateColoredRadialAuraSprite(new Color(0.92f, 0.28f, 0.27f, 0.24f)));
         public static Sprite BattleHeroAuraTarget => _heroAuraTarget != null ? _heroAuraTarget : (_heroAuraTarget = CreateColoredRadialAuraSprite(new Color(0.32f, 0.92f, 0.76f, 0.26f)));
+        public static Sprite BattleActiveCardHighlight => _activeCardHighlight != null ? _activeCardHighlight : (_activeCardHighlight = CreateActiveCardHighlightSprite());
+        public static Sprite BattleHeroLiftShadow => _heroLiftShadow != null ? _heroLiftShadow : (_heroLiftShadow = CreateHeroLiftShadowSprite());
         public static Sprite BattleKeyMicroOutline => _keyMicroOutline != null ? _keyMicroOutline : (_keyMicroOutline = CreateHairlineMicroBoxSprite());
         public static Sprite BattleWireDiamondGold => _wireDiamondGold != null ? _wireDiamondGold : (_wireDiamondGold = CreateWireDiamondFrame(new Color(0.96f, 0.85f, 0.58f, 1f), new Color(0.96f, 0.82f, 0.50f, 0.45f), 2.4f, true));
         public static Sprite BattleWireDiamondTarget => _wireDiamondTarget != null ? _wireDiamondTarget : (_wireDiamondTarget = CreateWireDiamondFrame(new Color(0.95f, 0.44f, 0.39f, 1f), new Color(0.94f, 0.36f, 0.32f, 0.52f), 2.4f, false));
@@ -659,9 +735,24 @@ namespace RainbowEngine.Unity.UI
 
         private static Texture2D CreateMagicRingTexture()
         {
-            const int s = 128;
-            var tex = new Texture2D(s, s, TextureFormat.RGBA32, false) { filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp };
-            float half = s * 0.5f;
+            const int s = 512;
+            var tex = new Texture2D(s, s, TextureFormat.RGBA32, mipChain: true)
+            {
+                filterMode = FilterMode.Trilinear,
+                wrapMode = TextureWrapMode.Clamp,
+                anisoLevel = 16
+            };
+            float half = (s - 1) * 0.5f;
+            float SmoothStep01(float edge0, float edge1, float x)
+            {
+                float t = Mathf.Clamp01((x - edge0) / Mathf.Max(1e-5f, edge1 - edge0));
+                return t * t * (3f - 2f * t);
+            }
+            float SmoothBand(float d, float halfW, float feather)
+            {
+                return 1f - SmoothStep01(halfW, halfW + feather, Mathf.Abs(d));
+            }
+
             for (int y = 0; y < s; y++)
             {
                 for (int x = 0; x < s; x++)
@@ -669,15 +760,37 @@ namespace RainbowEngine.Unity.UI
                     float nx = (x - half) / half;
                     float ny = (y - half) / half;
                     float r = Mathf.Sqrt(nx * nx + ny * ny);
+                    if (r > 0.985f)
+                    {
+                        tex.SetPixel(x, y, Color.clear);
+                        continue;
+                    }
+
+                    // Razor-sharp geometric double-ring filigree (zero wide Gaussian fog smudge!)
+                    float outerRing = SmoothBand(r - 0.86f, 0.013f, 0.007f);
+                    float innerRing = SmoothBand(r - 0.74f, 0.006f, 0.005f) * 0.82f;
+
+                    // 4 crisp cardinal diamond compass markers on the outer ring
+                    float dxA = Mathf.Abs(nx), dyA = Mathf.Abs(ny);
+                    float dCard1 = Mathf.Abs(dxA - 0.86f) + dyA;
+                    float dCard2 = dxA + Mathf.Abs(dyA - 0.86f);
+                    float dCard = Mathf.Min(dCard1, dCard2);
+                    float cardinal = 1f - SmoothStep01(0.036f, 0.044f, dCard);
+
+                    // 8 crisp architectural compass tick bridges between inner & outer rings
                     float ang = Mathf.Atan2(ny, nx);
-                    float mainRing = Mathf.Exp(-Mathf.Pow((r - 0.82f) / 0.042f, 2f));
-                    float outerHalo = Mathf.Exp(-Mathf.Pow((r - 0.82f) / 0.16f, 2f)) * 0.42f;
-                    float sparks = Mathf.Exp(-Mathf.Pow((r - 0.72f) / 0.028f, 2f)) * Mathf.Pow(Mathf.Max(0f, Mathf.Sin(ang * 4f)), 6f);
-                    float alpha = r > 0.98f ? 0f : Mathf.Clamp01(mainRing + outerHalo + sparks);
+                    float sector = Mathf.Abs(Mathf.DeltaAngle(ang * Mathf.Rad2Deg, Mathf.Round(ang * Mathf.Rad2Deg / 45f) * 45f));
+                    float tickRadial = (1f - SmoothStep01(0.855f, 0.868f, r)) * SmoothStep01(0.735f, 0.748f, r);
+                    float ticks = (1f - SmoothStep01(1.0f, 1.7f, sector)) * tickRadial * 0.88f;
+
+                    // Tight subtle micro-halo right along the crisp ring (sigma=0.024 -> clean luminance, zero blur blob!)
+                    float tightHalo = Mathf.Exp(-Mathf.Pow((r - 0.86f) / 0.024f, 2f)) * 0.24f;
+
+                    float alpha = Mathf.Clamp01(Mathf.Max(Mathf.Max(outerRing, innerRing), Mathf.Max(cardinal, ticks)) + tightHalo * (1f - outerRing));
                     tex.SetPixel(x, y, new Color(1f, 1f, 1f, alpha));
                 }
             }
-            tex.Apply();
+            tex.Apply(updateMipmaps: true);
             return tex;
         }
 
@@ -1501,16 +1614,176 @@ namespace RainbowEngine.Unity.UI
         private static Sprite CreateBottomInkStripSprite()
         {
             const int w = 8;
-            const int h = 160;
+            const int h = 256;
             var tex = new Texture2D(w, h, TextureFormat.RGBA32, false) { filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp };
             for (int y = 0; y < h; y++)
             {
                 float ny = (float)y / (h - 1); // 0=bottom, 1=top
                 float a;
-                if (ny < 0.36f) a = Mathf.Lerp(0.91f, 0.72f, ny / 0.36f);
-                else if (ny < 0.68f) a = Mathf.Lerp(0.72f, 0.30f, (ny - 0.36f) / 0.32f);
-                else a = Mathf.Lerp(0.30f, 0f, Mathf.Pow((ny - 0.68f) / 0.32f, 1.2f));
-                Color c = new Color(0.024f, 0.036f, 0.056f, a);
+                if (ny < 0.45f)
+                {
+                    a = Mathf.Lerp(0.96f, 0.90f, ny / 0.45f);
+                }
+                else if (ny < 0.72f)
+                {
+                    float t = Mathf.SmoothStep(0f, 1f, (ny - 0.45f) / 0.27f);
+                    a = Mathf.Lerp(0.90f, 0.46f, t);
+                }
+                else
+                {
+                    float t = (ny - 0.72f) / 0.28f;
+                    a = Mathf.Lerp(0.46f, 0f, Mathf.Pow(t, 1.35f));
+                }
+                Color c = new Color(0.018f, 0.026f, 0.044f, a);
+                for (int x = 0; x < w; x++) tex.SetPixel(x, y, c);
+            }
+            tex.Apply();
+            return Sprite.Create(tex, new Rect(0, 0, w, h), new Vector2(0.5f, 0.5f), 100f);
+        }
+
+        /// <summary>
+        /// Bespoke 9-sliced Crystalline Astral Active Turn Card Frame directly echoing the active hero's
+        /// pure luminous white-core + electric ice-cyan silhouette aura (HD2DHeroTurnAura & FeatheredBustActiveMaterial):
+        /// - Razor-straight 1.4px pure ice-white architectural hairline border with reinforced luminous L-corners & inset filigree ticks
+        /// - Silky 15px outer electric ice-cyan/azure glow bloom fading smoothly to 0 alpha (zero chopped edge, zero curve illusion)
+        /// - Airy translucent nocturnal-sapphire interior (alpha ~0.24) + delicate inner crystalline edge rim (zero solid opaque box, zero muddy yellow-on-green!)
+        /// </summary>
+        private static Sprite CreateActiveCardHighlightSprite()
+        {
+            const int s = 160;
+            const float pad = 14f;
+            const float center = (s - 1) * 0.5f; // 79.5
+            const float halfExt = center - pad;   // 65.5 (crisp frame at [14..145])
+            var tex = new Texture2D(s, s, TextureFormat.RGBA32, false)
+            {
+                filterMode = FilterMode.Bilinear,
+                wrapMode = TextureWrapMode.Clamp
+            };
+
+            float SmoothStep01(float e0, float e1, float v)
+            {
+                float t = Mathf.Clamp01((v - e0) / Mathf.Max(1e-5f, e1 - e0));
+                return t * t * (3f - 2f * t);
+            }
+
+            Color coreWhite = new Color(0.96f, 0.99f, 1.00f, 1f);
+            Color iceCyan   = new Color(0.42f, 0.86f, 1.00f, 1f);
+            Color deepAzure = new Color(0.18f, 0.60f, 1.00f, 1f);
+            Color glassInk  = new Color(0.025f, 0.065f, 0.145f, 1f);
+
+            for (int y = 0; y < s; y++)
+            {
+                float ay = Mathf.Abs(y - center);
+                float qy = ay - halfExt;
+                float dyCorner = Mathf.Abs(ay - halfExt);
+
+                for (int x = 0; x < s; x++)
+                {
+                    float ax = Mathf.Abs(x - center);
+                    float qx = ax - halfExt;
+                    float dxCorner = Mathf.Abs(ax - halfExt);
+
+                    float outD = Mathf.Sqrt(Mathf.Max(qx, 0f) * Mathf.Max(qx, 0f) + Mathf.Max(qy, 0f) * Mathf.Max(qy, 0f));
+                    float inD = Mathf.Min(Mathf.Max(qx, qy), 0f);
+                    float sdf = outD + inD; // <0 inside, 0 on crisp frame border, >0 outside in glow halo
+
+                    // Detect whether this border pixel sits on a horizontal rail vs vertical side rail vs 16px L-corner bracket
+                    bool isHorizEdge = Mathf.Abs(qy) <= Mathf.Abs(qx);
+                    float cornerLen = 16f;
+                    float onCornerX = 1f - SmoothStep01(cornerLen - 2f, cornerLen, halfExt - ax);
+                    float onCornerY = 1f - SmoothStep01(cornerLen - 2f, cornerLen, halfExt - ay);
+                    float isCornerBracket = Mathf.Clamp01(Mathf.Max(
+                        (1f - SmoothStep01(1.0f, 1.9f, dyCorner)) * onCornerX,
+                        (1f - SmoothStep01(1.0f, 1.9f, dxCorner)) * onCornerY));
+
+                    // Delicate 1px inset inner corner filigree tick (4px inside corner, 8px long)
+                    float insetHalf = halfExt - 4.0f;
+                    float iqx = ax - insetHalf;
+                    float iqy = ay - insetHalf;
+                    float insetDist = Mathf.Abs(Mathf.Max(iqx, iqy));
+                    float onInsetCorner = Mathf.Clamp01(
+                        (1f - SmoothStep01(6.5f, 8.5f, insetHalf - ax)) * (1f - SmoothStep01(6.5f, 8.5f, insetHalf - ay)));
+                    float insetTick = (sdf < -2.0f ? 1f : 0f) * (1f - SmoothStep01(0.45f, 1.15f, insetDist)) * onInsetCorner * 0.58f;
+
+                    // 1) Airy nocturnal-sapphire interior glass + subtle inner ice-cyan crystal rim (NEVER a heavy solid box!)
+                    float insideMask = 1f - SmoothStep01(-0.5f, 0.5f, sdf);
+                    float inDepth = Mathf.Max(0f, -sdf);
+                    float innerRim = Mathf.Exp(-Mathf.Pow(inDepth / 4.4f, 2f)) * 0.20f * insideMask;
+                    float topGlass = Mathf.Pow(Mathf.Clamp01((y - pad) / (2f * halfExt)), 3.0f) * 0.05f * insideMask;
+                    float baseA = 0.24f * insideMask;
+
+                    // 2) Razor-sharp pure ice-white architectural frame hairline (laser-straight top/bottom + sleek sides + crisp L-corners)
+                    float lineHalfW = Mathf.Lerp(isHorizEdge ? 0.80f : 0.55f, 1.15f, isCornerBracket);
+                    float lineMask = 1f - SmoothStep01(lineHalfW, lineHalfW + 0.85f, Mathf.Abs(sdf));
+                    float railWeight = isHorizEdge ? 0.94f : 0.66f;
+                    float coreA = Mathf.Clamp01(lineMask * Mathf.Max(railWeight, isCornerBracket));
+
+                    // 3) Silky electric ice-cyan / astral azure outer bloom halo (direct echo of HD2DHeroTurnAura!)
+                    float outFade = 1f - SmoothStep01(pad - 3.0f, pad - 0.5f, outD);
+                    float tightHalo = Mathf.Exp(-Mathf.Pow(Mathf.Max(0f, sdf) / 2.4f, 2f)) * 0.60f * outFade;
+                    float wideHalo  = Mathf.Exp(-Mathf.Pow(Mathf.Max(0f, sdf) / 5.4f, 2f)) * 0.28f * outFade;
+                    float haloA = (sdf >= -0.5f ? Mathf.Clamp01(Mathf.Max(tightHalo, wideHalo)) : 0f);
+
+                    // Composite layers cleanly (premultiplied-safe over transparent background)
+                    float r = glassInk.r * baseA + iceCyan.r * (innerRim + topGlass);
+                    float g = glassInk.g * baseA + iceCyan.g * (innerRim + topGlass);
+                    float b = glassInk.b * baseA + iceCyan.b * (innerRim + topGlass);
+                    float a = Mathf.Clamp01(baseA + innerRim + topGlass);
+
+                    // Blend outer ice-cyan -> deep azure bloom halo behind crisp line
+                    if (haloA > 0.0001f)
+                    {
+                        float haloMix = Mathf.Clamp01(tightHalo / Mathf.Max(0.001f, tightHalo + wideHalo));
+                        Color hCol = Color.Lerp(deepAzure, iceCyan, haloMix);
+                        float addA = haloA * (1f - a);
+                        r += hCol.r * addA;
+                        g += hCol.g * addA;
+                        b += hCol.b * addA;
+                        a = Mathf.Clamp01(a + addA);
+                    }
+
+                    // Overlay inset filigree tick
+                    if (insetTick > 0.001f)
+                    {
+                        r = Mathf.Lerp(r, iceCyan.r, insetTick);
+                        g = Mathf.Lerp(g, iceCyan.g, insetTick);
+                        b = Mathf.Lerp(b, iceCyan.b, insetTick);
+                        a = Mathf.Max(a, insetTick);
+                    }
+
+                    // Overlay crisp luminous pure white-ice core frame line on top
+                    if (coreA > 0.001f)
+                    {
+                        Color lineCol = Color.Lerp(iceCyan, coreWhite, Mathf.Max(isHorizEdge ? 0.85f : 0.45f, isCornerBracket));
+                        r = Mathf.Lerp(r, lineCol.r, coreA);
+                        g = Mathf.Lerp(g, lineCol.g, coreA);
+                        b = Mathf.Lerp(b, lineCol.b, coreA);
+                        a = Mathf.Max(a, coreA);
+                    }
+
+                    if (a > 0.0005f)
+                        tex.SetPixel(x, y, new Color(Mathf.Clamp01(r / Mathf.Max(a, 0.25f)), Mathf.Clamp01(g / Mathf.Max(a, 0.25f)), Mathf.Clamp01(b / Mathf.Max(a, 0.25f)), a));
+                    else
+                        tex.SetPixel(x, y, Color.clear);
+                }
+            }
+            tex.Apply();
+            return Sprite.Create(tex, new Rect(0, 0, s, s), new Vector2(0.5f, 0.5f), 100f, 0, SpriteMeshType.FullRect, new Vector4(42, 42, 42, 42));
+        }
+
+        /// <summary>
+        /// Laser-straight horizontal drop-shadow directly under an elevated active hero card (+16px floating depth).
+        /// </summary>
+        private static Sprite CreateHeroLiftShadowSprite()
+        {
+            const int w = 8;
+            const int h = 24;
+            var tex = new Texture2D(w, h, TextureFormat.RGBA32, false) { filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp };
+            for (int y = 0; y < h; y++)
+            {
+                float ny = (float)y / (h - 1); // 0=bottom, 1=top (card underside)
+                float vMask = Mathf.Pow(ny, 1.6f);
+                Color c = new Color(0.005f, 0.008f, 0.016f, 0.74f * vMask);
                 for (int x = 0; x < w; x++) tex.SetPixel(x, y, c);
             }
             tex.Apply();

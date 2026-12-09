@@ -621,11 +621,11 @@ namespace RainbowEngine.Unity.UI
             StretchFull(dlgSafe.AddComponent<RectTransform>(), 0, 0, 0, 0);
             dlgSafe.AddComponent<HD2DSafeAreaFitter>();
 
-            // Rising 512x512 HD Cel Half-Body Portrait with GPU bottom alpha-feather (ZERO frame box!)
+            // Rising 512x512 HD Cel Half-Body Portrait with GPU bottom alpha-feather (strict 1:1 square, ZERO frame box!)
             var bustGo = new GameObject("PortraitBustHD");
             bustGo.transform.SetParent(dlgSafe.transform, false);
             var bustRt = bustGo.AddComponent<RectTransform>();
-            SetRect(bustRt, 0, 0, 0, 0, 56, 0, 348, 368, 0, 0);
+            SetRect(bustRt, 0, 0, 0, 0, 48, 0, 368, 368, 0, 0);
             _dlgBustPortrait = bustGo.AddComponent<RawImage>();
             _dlgBustPortrait.raycastTarget = false;
             if (JRPGUiArt.FeatheredBustMaterial != null) _dlgBustPortrait.material = JRPGUiArt.FeatheredBustMaterial;
@@ -1056,8 +1056,8 @@ namespace RainbowEngine.Unity.UI
             int hCount = _state.Party.Count;
             if (_partyDockRect != null)
             {
-                float w = hCount <= 1 ? 256f : (hCount == 2 ? 498f : (hCount == 3 ? 736f : 972f));
-                SetRect(_partyDockRect, 1, 0, 1, 0, -RightMarginX, 0, w, 122, 28, 0);
+                float w = hCount <= 1 ? 276f : (hCount == 2 ? 536f : (hCount == 3 ? 794f : 1048f));
+                SetRect(_partyDockRect, 1, 0, 1, 0, -RightMarginX, 0, w, 126, 28, 0);
             }
 
             for (int i = 0; i < hCount; i++)
@@ -1084,8 +1084,8 @@ namespace RainbowEngine.Unity.UI
                 _partyCardPool.Add(slot);
                 var le = slot.AddComponent<LayoutElement>();
                 le.flexibleWidth = 1f;
-                le.minWidth = 224f;
-                le.preferredHeight = 118f;
+                le.minWidth = 248f;
+                le.preferredHeight = 122f;
 
                 var actorDef = _db?.GetActor(member.ActorId);
                 int spId = actorDef != null && actorDef.SpriteId > 0
@@ -1093,18 +1093,18 @@ namespace RainbowEngine.Unity.UI
                     : (member.ActorId <= 5 ? member.ActorId : 1);
                 var hdPort = RainbowEngine.Unity.HD2D.HD2DSpriteSource.LoadPortrait(spId);
 
-                float statsLeft = 94f;
+                float statsLeft = 116f;
                 if (hdPort != null)
                 {
-                    // Borderless GPU bottom-feathered floating cel bust (1:1 same visual language as Battle HUD!)
+                    // Borderless GPU bottom-feathered floating cel bust (strict 1:1 square, same visual language as Battle HUD!)
                     var avGo = new GameObject("Portrait");
                     avGo.transform.SetParent(slot.transform, false);
                     var raw = avGo.AddComponent<RawImage>();
                     raw.texture = hdPort;
-                    raw.uvRect = new Rect(0.08f, 0.14f, 0.84f, 0.84f);
+                    raw.uvRect = JRPGUiArt.ComputeAspectPreservingUvRect(hdPort, JRPGUiArt.DefaultBustPortraitUv, 108f, 108f);
                     raw.raycastTarget = false;
                     if (JRPGUiArt.FeatheredBustMaterial != null) raw.material = JRPGUiArt.FeatheredBustMaterial;
-                    SetRect(raw.rectTransform, 0, 0, 0, 0, 4, 0, 86, 108, 2, 0);
+                    SetRect(raw.rectTransform, 0, 0, 0, 0, 4, 0, 108, 108, 4, 0);
                 }
                 else
                 {
@@ -1248,7 +1248,7 @@ namespace RainbowEngine.Unity.UI
             if (hdBust != null && _dlgBustPortrait != null)
             {
                 _dlgBustPortrait.texture = hdBust;
-                _dlgBustPortrait.uvRect = new Rect(0f, 0.04f, 1f, 0.96f);
+                _dlgBustPortrait.uvRect = JRPGUiArt.ComputeAspectPreservingUvRect(hdBust, JRPGUiArt.DefaultBustPortraitUv, 368f, 368f);
                 _dlgBustPortrait.color = Color.white;
                 if (JRPGUiArt.FeatheredBustMaterial != null) _dlgBustPortrait.material = JRPGUiArt.FeatheredBustMaterial;
                 _dlgBustPortrait.gameObject.SetActive(true);

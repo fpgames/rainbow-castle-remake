@@ -268,11 +268,11 @@ namespace RainbowEngine.Unity.UI
                 showcase.transform.SetParent(col2, false);
                 SetRect(showcase.AddComponent<RectTransform>(), 0, 1, 1, 1, 0, 0, 0, 224, 0, -56);
 
-                BuildHeroPortraitRaw(showcase.transform, selectedHero.ActorId, 0f, 192f, 214f);
+                BuildHeroPortraitRaw(showcase.transform, selectedHero.ActorId, 0f, 214f, 214f);
 
                 var coreGo = new GameObject("CoreStats");
                 coreGo.transform.SetParent(showcase.transform, false);
-                SetRect(coreGo.AddComponent<RectTransform>(), 0, 0, 1, 1, 214f, 0, 0, 0, 8, -6);
+                SetRect(coreGo.AddComponent<RectTransform>(), 0, 0, 1, 1, 224f, 0, 0, 0, 8, -6);
 
                 var hName = MakeText("HeroName", coreGo.transform, FormatSpacedName(selectedHero.Name), 30, TextAnchor.LowerLeft, IvoryBright, false);
                 AddShadow(hName.gameObject);
@@ -1019,9 +1019,9 @@ namespace RainbowEngine.Unity.UI
                     SetRect(beam.rectTransform, 0, 1, 1, 1, 0, -16, 0, 1.6f, 0, 0);
                 }
 
-                BuildHeroPortraitRaw(cardGo.transform, m.ActorId, 6f, 106f, 134f);
+                BuildHeroPortraitRaw(cardGo.transform, m.ActorId, 4f, 132f, 132f);
 
-                float sx = 122f;
+                float sx = 142f;
                 if (sel)
                 {
                     var st = new GameObject("Star4").AddComponent<Image>();
@@ -1068,7 +1068,7 @@ namespace RainbowEngine.Unity.UI
             if (hdPort != null)
             {
                 raw.texture = hdPort;
-                raw.uvRect = new Rect(0.08f, 0.14f, 0.84f, 0.84f);
+                raw.uvRect = JRPGUiArt.ComputeAspectPreservingUvRect(hdPort, JRPGUiArt.DefaultBustPortraitUv, width, height);
                 if (JRPGUiArt.FeatheredBustMaterial != null) raw.material = JRPGUiArt.FeatheredBustMaterial;
             }
             else
