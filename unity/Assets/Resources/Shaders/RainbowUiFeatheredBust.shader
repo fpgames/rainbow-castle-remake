@@ -8,7 +8,6 @@ Shader "UI/RainbowFeatheredBust"
         _UvMaxY ("UV Top Y", Float) = 0.98
         _FadeFraction ("Bottom Fade Fraction", Range(0, 0.6)) = 0.32
         _Desaturate ("Desaturate", Range(0, 1)) = 0.0
-        _SharpenStrength ("Micro Sharpen Strength", Range(0, 1)) = 0.55
 
         _StencilComp ("Stencil Comparison", Float) = 8
         _Stencil ("Stencil ID", Float) = 0
@@ -76,7 +75,6 @@ Shader "UI/RainbowFeatheredBust"
             float _UvMaxY;
             float _FadeFraction;
             float _Desaturate;
-            float _SharpenStrength;
 
             v2f vert(appdata_t v)
             {
@@ -88,41 +86,9 @@ Shader "UI/RainbowFeatheredBust"
                 return o;
             }
 
-            // 4-tap Rotated-Grid Supersampling (4x RGSS) with premultiplied-alpha weighting and
-            // branchless interior-only micro-sharpening: keeps cel portraits razor-crisp at any UI scale
-            // without Box mip blur, bilinear stair-stepping, or transparent-edge halo ringing.
-            inline fixed4 SampleBustCrisp(float2 uv)
-            {
-                float2 du = ddx(uv);
-                float2 dv = ddy(uv);
-
-                float4 s0 = tex2Dbias(_MainTex, float4(uv + du *  0.375 + dv *  0.125, 0, -0.65));
-                float4 s1 = tex2Dbias(_MainTex, float4(uv + du * -0.375 + dv * -0.125, 0, -0.65));
-                float4 s2 = tex2Dbias(_MainTex, float4(uv + du * -0.125 + dv *  0.375, 0, -0.65));
-                float4 s3 = tex2Dbias(_MainTex, float4(uv + du *  0.125 + dv * -0.375, 0, -0.65));
-                float4 c0 = tex2Dbias(_MainTex, float4(uv, 0, -0.85));
-
-                float aSum = s0.a + s1.a + s2.a + s3.a;
-                float avgA = aSum * 0.25;
-                float3 avgRgb = aSum > 0.0001
-                    ? (s0.rgb * s0.a + s1.rgb * s1.a + s2.rgb * s2.a + s3.rgb * s3.a) / aSum
-                    : c0.rgb;
-
-                // Interior-only clamped local contrast crispness (zero ringing on alpha silhouette!)
-                float minA = min(min(s0.a, s1.a), min(s2.a, s3.a));
-                float interiorMask = smoothstep(0.75, 0.96, minA) * saturate(_SharpenStrength);
-                float3 lo = min(min(s0.rgb, s1.rgb), min(s2.rgb, s3.rgb));
-                float3 hi = max(max(s0.rgb, s1.rgb), max(s2.rgb, s3.rgb));
-                float3 detail = c0.rgb - avgRgb;
-                float3 sharpened = clamp(c0.rgb + detail * 0.55, lo * 0.90, min(float3(1.0, 1.0, 1.0), hi * 1.06));
-                float3 finalRgb = lerp(avgRgb, sharpened, interiorMask);
-
-                return fixed4(saturate(finalRgb), saturate(avgA));
-            }
-
             fixed4 frag(v2f i) : SV_Target
             {
-                fixed4 col = SampleBustCrisp(i.texcoord) * i.color;
+                fixed4 col = tex2D(_MainTex, i.texcoord) * i.color;
 
                 // Soft bottom feather so transparent cel bust melts seamlessly into the bottom ink veil
                 float localY = saturate((i.texcoord.y - _UvMinY) / max(0.001, _UvMaxY - _UvMinY));
