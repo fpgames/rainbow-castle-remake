@@ -10,11 +10,11 @@ using UnityEngine.UI;
 namespace RainbowEngine.Unity.UI
 {
     /// <summary>
-    /// Issue #63 Borderless Editorial Title Screen over the Blood-Eclipse Floating Rainbow Castle KV.
-    /// - Asymmetric golden-ratio left editorial typography axis (SourceHanSerifSC-SemiBold, pure single-language, zero logo clutter)
+    /// Issue #63 / #85 Borderless Editorial Title Screen over the Blood-Eclipse Floating Rainbow Castle KV.
+    /// - Unified LXGWNeoZhiSong 5-tier typography scale (74/40/28/24/19) paired with Cinzel Bold numerals & keycaps
     /// - Full unobstructed right-side Blood-Eclipse Rainbow Castle KV with gentle Ken Burns breathing & drifting embers
     /// - Option #4 crisp 4-point star cursor in independent left gutter with full KB/M + Gamepad + Touch navigation
-    /// - Borderless hairline Save Slot drawer (Auto-Save + Slots 1..3)
+    /// - Dedicated left obsidian Save Slot drawer (hides title lockup to eliminate clutter; 3-column structured cards)
     /// </summary>
     public sealed class RainbowTitleOverlay : MonoBehaviour
     {
@@ -25,11 +25,14 @@ namespace RainbowEngine.Unity.UI
         public event Action<int> OnContinueSlot;
         public event Action<bool> OnVisibilityChanged;
 
-        private static readonly Color IvoryBright = new Color(1.00f, 0.98f, 0.92f, 1.00f);
-        private static readonly Color IvoryIdle   = new Color(0.94f, 0.91f, 0.86f, 0.70f);
-        private static readonly Color IvoryMuted  = new Color(0.86f, 0.83f, 0.77f, 0.48f);
-        private static readonly Color GoldFocus   = new Color(0.96f, 0.86f, 0.60f, 1.00f);
-        private static readonly Color GoldSub     = new Color(0.91f, 0.83f, 0.67f, 0.72f);
+        private static readonly Color IvoryBright = new Color(1.00f, 0.99f, 0.95f, 1.00f);
+        private static readonly Color IvoryIdle   = new Color(0.95f, 0.93f, 0.89f, 0.84f);
+        private static readonly Color IvoryMuted  = new Color(0.70f, 0.72f, 0.78f, 0.68f);
+        private static readonly Color GoldFocus   = new Color(0.97f, 0.87f, 0.58f, 1.00f);
+        private static readonly Color GoldSub     = new Color(0.91f, 0.82f, 0.58f, 0.90f);
+
+        private const string MainLegendCopy = "W/S  选择      回车  确认      F8  画面风格      F9  音效开关";
+        private const string SaveLegendCopy = "W / S  选择存档      ·      回车  读取进度      ·      Esc  返回标题";
 
         private sealed class MenuRow
         {
@@ -46,12 +49,17 @@ namespace RainbowEngine.Unity.UI
         private sealed class SlotRow
         {
             public GameObject Root;
+            public Image CardFrame;
+            public Image CardSheen;
             public Image StarCursor;
-            public Image ActiveRule;
+            public Image Divider;
             public Text TagText;
             public Text InfoText;
             public Text MetaText;
+            public Text GoldText;
+            public Text TimeText;
             public bool Exists;
+            public bool IsAuto;
             public int SlotIndex;
         }
 
@@ -69,10 +77,15 @@ namespace RainbowEngine.Unity.UI
         private GameObject _root;
         private RawImage _kvRaw;
         private RectTransform _kvRect;
+        private Image _leftInkVeil;
+        private GameObject _drawerSpineLine;
+        private GameObject _titleLockup;
         private GameObject _mainMenuGroup;
         private GameObject _slotDrawer;
         private Transform _slotContainer;
         private Text _continueMeta;
+        private Text _legendText;
+        private GameObject _editionMark;
         private Font _font;
         private string _saveDir;
 
@@ -98,12 +111,28 @@ namespace RainbowEngine.Unity.UI
         {
             if (_root == null) return;
             _root.SetActive(true);
-            if (_mainMenuGroup != null) _mainMenuGroup.SetActive(true);
-            if (_slotDrawer != null) _slotDrawer.SetActive(false);
+            ApplyDrawerModeChrome(false);
             _mainCursorIdx = 0;
             RefreshContinueAvailability();
             RefreshMainMenuVisuals();
             OnVisibilityChanged?.Invoke(true);
+        }
+
+        private void ApplyDrawerModeChrome(bool drawerOpen)
+        {
+            if (_titleLockup != null) _titleLockup.SetActive(!drawerOpen);
+            if (_mainMenuGroup != null) _mainMenuGroup.SetActive(!drawerOpen);
+            if (_slotDrawer != null) _slotDrawer.SetActive(drawerOpen);
+            if (_drawerSpineLine != null) _drawerSpineLine.SetActive(drawerOpen);
+            if (_editionMark != null) _editionMark.SetActive(!drawerOpen);
+            if (_leftInkVeil != null)
+                _leftInkVeil.sprite = drawerOpen ? JRPGUiArt.TitleSaveDrawerVeil : JRPGUiArt.TitleLeftInkVeil;
+            if (_legendText != null)
+            {
+                _legendText.text = drawerOpen ? SaveLegendCopy : MainLegendCopy;
+                var rt = _legendText.rectTransform;
+                rt.anchoredPosition = new Vector2(drawerOpen ? 84f : 116f, 30f);
+            }
         }
 
         public void Hide()
@@ -350,13 +379,13 @@ namespace RainbowEngine.Unity.UI
             // 2. Subtle floating golden dust motes over the storm sky
             BuildAmbientMotes(_root.transform);
 
-            // 3. Asymmetric silky left-side + bottom atmospheric ink veil (right castle 100% unobstructed!)
+            // 3. Asymmetric silky left-side + bottom atmospheric ink veil (swaps to deeper obsidian drawer veil in Save Select)
             var veilGo = new GameObject("TitleLeftInkVeil");
             veilGo.transform.SetParent(_root.transform, false);
-            var vImg = veilGo.AddComponent<Image>();
-            vImg.sprite = JRPGUiArt.TitleLeftInkVeil;
-            vImg.raycastTarget = false;
-            StretchFull(vImg.rectTransform, 0, 0, 0, 0);
+            _leftInkVeil = veilGo.AddComponent<Image>();
+            _leftInkVeil.sprite = JRPGUiArt.TitleLeftInkVeil;
+            _leftInkVeil.raycastTarget = false;
+            StretchFull(_leftInkVeil.rectTransform, 0, 0, 0, 0);
 
             // 4. SafeArea-fitted editorial layout container
             var safeGo = new GameObject("TitleSafeRoot");
@@ -364,60 +393,73 @@ namespace RainbowEngine.Unity.UI
             StretchFull(safeGo.AddComponent<RectTransform>(), 0, 0, 0, 0);
             safeGo.AddComponent<HD2DSafeAreaFitter>();
 
+            // Delicate vertical golden book-spine hairline separating the Save Drawer from the Blood-Eclipse Castle vista
+            var spineGo = new GameObject("DrawerSpineLine");
+            spineGo.transform.SetParent(safeGo.transform, false);
+            var spineImg = spineGo.AddComponent<Image>();
+            spineImg.sprite = JRPGUiArt.BattleHairlineVertical;
+            spineImg.color = new Color(0.90f, 0.80f, 0.56f, 0.32f);
+            spineImg.raycastTarget = false;
+            SetRect(spineImg.rectTransform, 0, 0, 0, 1, 798f, 0, 1.5f, 0, 82f, -66f);
+            spineGo.SetActive(false);
+            _drawerSpineLine = spineGo;
+
             const float leftAxis = 116f;
 
-            // --- Left Golden-Ratio Monumental Typography Lockup (Pure Typography, Zero Clutter Logo!) ---
+            // --- Left Golden-Ratio Monumental Typography Lockup (Pure Typography, hides gracefully in Save Select!) ---
             var titleBlock = new GameObject("TitleLockup");
             titleBlock.transform.SetParent(safeGo.transform, false);
             SetRect(titleBlock.AddComponent<RectTransform>(), 0, 1, 0, 1, leftAxis, 0, 520, 200, 0, -206);
+            _titleLockup = titleBlock;
 
-            var mainLogo = MakeText("TitleMain", titleBlock.transform, "彩 虹 城 堡", 86, TextAnchor.MiddleLeft, IvoryBright, false);
-            AddCinemaShadow(mainLogo.gameObject, 3.2f, -4.5f, 0.96f);
-            SetRect(mainLogo.rectTransform, 0, 1, 1, 1, 0, 0, 0, 108, 0, 0);
+            var mainLogo = MakeText("TitleMain", titleBlock.transform, "彩 虹 城 堡", JRPGUiArt.FontHero, TextAnchor.MiddleLeft, IvoryBright, false);
+            AddCinemaShadow(mainLogo.gameObject, 2.8f, -4.0f, 0.96f);
+            SetRect(mainLogo.rectTransform, 0, 1, 1, 1, 0, 0, 0, 96, 0, 0);
 
             var titleRule = new GameObject("TitleGoldRule").AddComponent<Image>();
             titleRule.transform.SetParent(titleBlock.transform, false);
             titleRule.sprite = JRPGUiArt.BattleHairlineFadeRight;
             titleRule.raycastTarget = false;
-            SetRect(titleRule.rectTransform, 0, 1, 0, 1, 0, 0, 446, 2.0f, 0, -124);
+            SetRect(titleRule.rectTransform, 0, 1, 0, 1, 0, 0, 412, 1.6f, 0, -112);
 
             var titlePin = new GameObject("TitleAnchorPin").AddComponent<Image>();
             titlePin.transform.SetParent(titleBlock.transform, false);
             titlePin.sprite = JRPGUiArt.BattleHairlineDiamond;
             titlePin.raycastTarget = false;
-            SetRect(titlePin.rectTransform, 0, 1, 0, 1, -3, 0, 7, 7, 0, -121.5f);
+            SetRect(titlePin.rectTransform, 0, 1, 0, 1, -3, 0, 6, 6, 0, -110f);
 
-            var subLogo = MakeText("TitleSub", titleBlock.transform, "七  彩  宝  石  篇", 29, TextAnchor.MiddleLeft, GoldFocus, false);
-            AddCinemaShadow(subLogo.gameObject, 2.0f, -2.6f, 0.96f);
-            SetRect(subLogo.rectTransform, 0, 1, 1, 1, 2, 0, 0, 42, 0, -142);
+            var subLogo = MakeText("TitleSub", titleBlock.transform, "七  彩  宝  石  篇", JRPGUiArt.FontBody, TextAnchor.MiddleLeft, GoldFocus, false);
+            AddCinemaShadow(subLogo.gameObject, 1.8f, -2.2f, 0.96f);
+            SetRect(subLogo.rectTransform, 0, 1, 1, 1, 2, 0, 0, 38, 0, -128);
 
             // --- Left-Aligned Minimalist Main Menu (x = 116px; ZERO permanent row dividers — ONLY active golden underline + 4-point star!) ---
             _mainMenuGroup = new GameObject("TitleMainMenu");
             _mainMenuGroup.transform.SetParent(safeGo.transform, false);
-            SetRect(_mainMenuGroup.AddComponent<RectTransform>(), 0, 1, 0, 1, leftAxis, 0, 460, 240, 0, -504);
+            SetRect(_mainMenuGroup.AddComponent<RectTransform>(), 0, 1, 0, 1, leftAxis, 0, 440, 216, 0, -512);
 
             _mainRows.Clear();
             _mainRows.Add(CreateMainRow(0, _mainMenuGroup.transform, "开始新冒险", "完整序章", 0f, () => OnNewGamePrologue?.Invoke()));
-            _mainRows.Add(CreateMainRow(1, _mainMenuGroup.transform, "直达彩虹城堡", "快速启程", -72f, () => OnQuickStartCastle?.Invoke()));
-            var contRow = CreateMainRow(2, _mainMenuGroup.transform, "继续冒险", "暂无存档", -144f, OpenSaveSlotDrawer);
+            _mainRows.Add(CreateMainRow(1, _mainMenuGroup.transform, "直达彩虹城堡", "快速启程", -66f, () => OnQuickStartCastle?.Invoke()));
+            var contRow = CreateMainRow(2, _mainMenuGroup.transform, "继续冒险", "暂无存档", -132f, OpenSaveSlotDrawer);
             _continueMeta = contRow.Meta;
             _mainRows.Add(contRow);
 
-            // --- Borderless Editorial Save Slot Drawer (replaces old blue modal box!) ---
-            BuildSaveSlotDrawer(safeGo.transform, leftAxis);
+            // --- Structured Obsidian 3-Column Save Slot Drawer (Issue #85) ---
+            BuildSaveSlotDrawer(safeGo.transform);
 
-            // --- Quiet Bottom-Left Single-Language Control Legend ---
-            var legend = MakeText("TitleLegend", safeGo.transform,
-                "W/S  选择      回车  确认      F8  画面风格      F9  音效开关",
-                18, TextAnchor.MiddleLeft, new Color(0.95f, 0.92f, 0.86f, 0.90f), false);
-            AddCinemaShadow(legend.gameObject, 1.5f, -2.0f, 0.96f);
-            SetRect(legend.rectTransform, 0, 0, 0, 0, leftAxis, 0, 820, 32, 26, 0);
+            // --- Context-Aware Bottom-Left Single-Language Control Legend (T4 = 19px crisp LXGWNeoZhiSong) ---
+            _legendText = MakeText("TitleLegend", safeGo.transform,
+                MainLegendCopy,
+                JRPGUiArt.FontLabel, TextAnchor.MiddleLeft, new Color(0.95f, 0.93f, 0.88f, 0.92f), false);
+            AddCinemaShadow(_legendText.gameObject, 1.2f, -1.6f, 0.95f);
+            SetRect(_legendText.rectTransform, 0, 0, 0, 0, leftAxis, 0, 820, 30, 30, 0);
 
             var verMark = MakeText("TitleEdition", safeGo.transform,
                 "重制典藏版 · 亚辛大陆编年",
-                17, TextAnchor.MiddleRight, new Color(0.92f, 0.89f, 0.83f, 0.80f), false);
-            AddCinemaShadow(verMark.gameObject, 1.5f, -2.0f, 0.96f);
-            SetRect(verMark.rectTransform, 1, 0, 1, 0, -76, 0, 360, 32, 26, 0);
+                JRPGUiArt.FontLabel, TextAnchor.MiddleRight, new Color(0.92f, 0.89f, 0.84f, 0.78f), false);
+            AddCinemaShadow(verMark.gameObject, 1.2f, -1.6f, 0.92f);
+            SetRect(verMark.rectTransform, 1, 0, 1, 0, -76, 0, 380, 30, 30, 0);
+            _editionMark = verMark.gameObject;
 
             RefreshContinueAvailability();
             RefreshMainMenuVisuals();
@@ -499,21 +541,21 @@ namespace RainbowEngine.Unity.UI
             starImg.transform.SetParent(rowGo.transform, false);
             starImg.sprite = JRPGUiArt.BattleCursorStar4;
             starImg.raycastTarget = false;
-            SetRect(starImg.rectTransform, 0, 0.5f, 0, 0.5f, -34f, 0, 20, 20, 0, 0);
+            SetRect(starImg.rectTransform, 0, 0.5f, 0, 0.5f, -30f, 0, 17, 17, 0, 0);
 
-            var lbl = MakeText("Label", rowGo.transform, label, 32, TextAnchor.MiddleLeft, IvoryIdle, false);
-            AddCinemaShadow(lbl.gameObject, 2.0f, -2.6f, 0.96f);
-            SetRect(lbl.rectTransform, 0, 0, 1, 1, 0, -210, 0, 0, 4, 0);
+            var lbl = MakeText("Label", rowGo.transform, label, JRPGUiArt.FontTitle, TextAnchor.MiddleLeft, IvoryIdle, false);
+            AddCinemaShadow(lbl.gameObject, 1.8f, -2.2f, 0.96f);
+            SetRect(lbl.rectTransform, 0, 0, 1, 1, 0, -196, 0, 0, 4, 0);
 
-            var metaTxt = MakeText("Meta", rowGo.transform, meta, 18, TextAnchor.MiddleRight, new Color(0.95f, 0.87f, 0.66f, 0.88f), false, bestFit: true, minBestFit: 14);
-            AddCinemaShadow(metaTxt.gameObject, 1.6f, -2.0f, 0.96f);
-            SetRect(metaTxt.rectTransform, 1, 0, 1, 1, -210, 0, 210, 0, 4, 0);
+            var metaTxt = MakeText("Meta", rowGo.transform, meta, JRPGUiArt.FontLabel, TextAnchor.MiddleRight, new Color(0.95f, 0.87f, 0.66f, 0.90f), false, bestFit: true, minBestFit: 15);
+            AddCinemaShadow(metaTxt.gameObject, 1.4f, -1.8f, 0.95f);
+            SetRect(metaTxt.rectTransform, 1, 0, 1, 1, -196, 0, 196, 0, 4, 0);
 
             var activeRule = new GameObject("ActiveRule").AddComponent<Image>();
             activeRule.transform.SetParent(rowGo.transform, false);
             activeRule.sprite = JRPGUiArt.BattleHairlineFadeRight;
             activeRule.raycastTarget = false;
-            SetRect(activeRule.rectTransform, 0, 0, 1, 0, 0, 0, 0, 1.8f, 4, 0);
+            SetRect(activeRule.rectTransform, 0, 0, 1, 0, 0, 0, 0, 1.5f, 6, 0);
 
             return new MenuRow
             {
@@ -527,32 +569,25 @@ namespace RainbowEngine.Unity.UI
             };
         }
 
-        private void BuildSaveSlotDrawer(Transform safeParent, float leftAxis)
+        private void BuildSaveSlotDrawer(Transform safeParent)
         {
+            const float drawerLeft = 84f;
+            const float drawerWidth = 666f;
+
             _slotDrawer = new GameObject("ContinueSlotDrawer");
             _slotDrawer.transform.SetParent(safeParent, false);
-            SetRect(_slotDrawer.AddComponent<RectTransform>(), 0, 1, 0, 1, leftAxis, 0, 560, 436, 0, -448);
+            SetRect(_slotDrawer.AddComponent<RectTransform>(), 0, 1, 0, 1, drawerLeft, 0, drawerWidth, 760, 0, -96);
 
-            var hdrTitle = MakeText("DrawerTitle", _slotDrawer.transform, "选择存档", 28, TextAnchor.LowerLeft, IvoryBright, false);
-            AddCinemaShadow(hdrTitle.gameObject, 1.6f, -2.0f, 0.96f);
-            SetRect(hdrTitle.rectTransform, 0, 1, 1, 1, 0, 0, 0, 38, 0, 0);
-
-            var listGo = new GameObject("SlotList");
-            listGo.transform.SetParent(_slotDrawer.transform, false);
-            SetRect(listGo.AddComponent<RectTransform>(), 0, 0, 1, 1, 0, 0, 0, 0, 54, -56);
-            var vl = listGo.AddComponent<VerticalLayoutGroup>();
-            vl.spacing = 12;
-            vl.childControlWidth = true;
-            vl.childControlHeight = false;
-            vl.childForceExpandWidth = true;
-            vl.childForceExpandHeight = false;
-            _slotContainer = listGo.transform;
+            // Top Header Row: "选择存档" (T2=28px) left, clickable "[Esc] 返回标题" right
+            var hdrTitle = MakeText("DrawerTitle", _slotDrawer.transform, "选择存档", JRPGUiArt.FontTitle, TextAnchor.MiddleLeft, IvoryBright, false);
+            AddCinemaShadow(hdrTitle.gameObject, 1.4f, -1.8f, 0.96f);
+            SetRect(hdrTitle.rectTransform, 0, 1, 0, 1, 0, 0, 260, 42, 0, 0);
 
             var backGo = new GameObject("BtnBackTitle");
             backGo.transform.SetParent(_slotDrawer.transform, false);
             var backHit = backGo.AddComponent<Image>();
             backHit.color = new Color(0f, 0f, 0f, 0.004f);
-            SetRect(backHit.rectTransform, 0, 0, 0, 0, 0, 0, 210, 38, 2, 0);
+            SetRect(backHit.rectTransform, 1, 1, 1, 1, 0, 0, 152, 34, 0, -5);
             var backBtn = backGo.AddComponent<Button>();
             backBtn.transition = Selectable.Transition.None;
             backBtn.onClick.AddListener(() =>
@@ -560,9 +595,51 @@ namespace RainbowEngine.Unity.UI
                 HD2DAudioManager.Instance?.PlayUiCancel();
                 CloseSaveSlotDrawer();
             });
-            var backTxt = MakeText("Lbl", backGo.transform, "←  返回标题", 19, TextAnchor.MiddleLeft, GoldSub, false);
-            AddCinemaShadow(backTxt.gameObject, 1.4f, -1.8f, 0.94f);
-            StretchFull(backTxt.rectTransform, 0, 0, 0, 0);
+
+            var keyFill = new GameObject("KeyFill").AddComponent<Image>();
+            keyFill.transform.SetParent(backGo.transform, false);
+            keyFill.color = new Color(0.06f, 0.08f, 0.14f, 0.84f);
+            keyFill.raycastTarget = false;
+            SetRect(keyFill.rectTransform, 0, 0.5f, 0, 0.5f, 0, 0, 46, 26, 0, 0);
+
+            var keyBorder = new GameObject("KeyBorder").AddComponent<Image>();
+            keyBorder.transform.SetParent(keyFill.transform, false);
+            keyBorder.sprite = JRPGUiArt.BattleKeyMicroOutline;
+            keyBorder.type = Image.Type.Sliced;
+            keyBorder.color = new Color(0.88f, 0.78f, 0.55f, 0.78f);
+            keyBorder.raycastTarget = false;
+            StretchFull(keyBorder.rectTransform, 0, 0, 0, 0);
+
+            var keyTxt = MakeText("KeyTxt", keyFill.transform, "Esc", JRPGUiArt.FontNumeralSmall, TextAnchor.MiddleCenter, GoldFocus, true, fontOverride: JRPGUiArt.CinzelFont);
+            StretchFull(keyTxt.rectTransform, 2, 2, 0, 0);
+
+            var backTxt = MakeText("Lbl", backGo.transform, "返回标题", JRPGUiArt.FontLabel, TextAnchor.MiddleRight, new Color(0.94f, 0.89f, 0.78f, 0.94f), false);
+            AddCinemaShadow(backTxt.gameObject, 1.2f, -1.6f, 0.94f);
+            SetRect(backTxt.rectTransform, 0, 0, 1, 1, 54, 0, 0, 0, 0, 0);
+
+            // Header tapering champagne-gold hairline + anchor diamond
+            var hdrRule = new GameObject("DrawerHeaderRule").AddComponent<Image>();
+            hdrRule.transform.SetParent(_slotDrawer.transform, false);
+            hdrRule.sprite = JRPGUiArt.BattleHairlineFadeRight;
+            hdrRule.raycastTarget = false;
+            SetRect(hdrRule.rectTransform, 0, 1, 1, 1, 0, 0, 0, 1.6f, 0, -52);
+
+            var hdrPin = new GameObject("DrawerHeaderPin").AddComponent<Image>();
+            hdrPin.transform.SetParent(_slotDrawer.transform, false);
+            hdrPin.sprite = JRPGUiArt.BattleHairlineDiamond;
+            hdrPin.raycastTarget = false;
+            SetRect(hdrPin.rectTransform, 0, 1, 0, 1, -3, 0, 6, 6, 0, -50f);
+
+            var listGo = new GameObject("SlotList");
+            listGo.transform.SetParent(_slotDrawer.transform, false);
+            SetRect(listGo.AddComponent<RectTransform>(), 0, 0, 1, 1, 0, 0, 0, 0, 0, -88);
+            var vl = listGo.AddComponent<VerticalLayoutGroup>();
+            vl.spacing = 21;
+            vl.childControlWidth = true;
+            vl.childControlHeight = false;
+            vl.childForceExpandWidth = true;
+            vl.childForceExpandHeight = false;
+            _slotContainer = listGo.transform;
 
             _slotDrawer.SetActive(false);
         }
@@ -585,13 +662,19 @@ namespace RainbowEngine.Unity.UI
                 var s = slots[i];
                 int rowIdx = i;
                 if (s.Exists && firstExisting < 0) firstExisting = i;
+                bool isAuto = s.SlotIndex == SaveSystem.AutoSaveSlot;
 
                 var rowGo = new GameObject($"Slot_{s.SlotIndex}");
                 rowGo.transform.SetParent(_slotContainer, false);
                 var rt = rowGo.AddComponent<RectTransform>();
-                rt.sizeDelta = new Vector2(560, 66);
-                var hit = rowGo.AddComponent<Image>();
-                hit.color = new Color(0f, 0f, 0f, 0.004f);
+                rt.sizeDelta = new Vector2(666, 112);
+
+                // 9-slice minimalist obsidian card frame (swaps between Selected / Idle / Empty)
+                var cardFrame = rowGo.AddComponent<Image>();
+                cardFrame.sprite = s.Exists ? JRPGUiArt.SaveCardIdleFrame : JRPGUiArt.SaveCardEmptyFrame;
+                cardFrame.type = Image.Type.Sliced;
+                cardFrame.color = Color.white;
+
                 var btn = rowGo.AddComponent<Button>();
                 btn.transition = Selectable.Transition.None;
                 btn.onClick.AddListener(() =>
@@ -610,60 +693,100 @@ namespace RainbowEngine.Unity.UI
                     }
                 });
 
+                // Seamless champagne horizontal sheen inside selected card
+                var sheen = new GameObject("CardSheen").AddComponent<Image>();
+                sheen.transform.SetParent(rowGo.transform, false);
+                sheen.sprite = JRPGUiArt.SaveCardSelectedSheen;
+                sheen.raycastTarget = false;
+                StretchFull(sheen.rectTransform, 4, 3, 3, 3);
+                sheen.gameObject.SetActive(false);
+
+                // Option #4 crisp 4-point star cursor in left gutter
                 var star = new GameObject("Star4").AddComponent<Image>();
                 star.transform.SetParent(rowGo.transform, false);
                 star.sprite = JRPGUiArt.BattleCursorStar4;
                 star.raycastTarget = false;
-                SetRect(star.rectTransform, 0, 0.5f, 0, 0.5f, -30f, 0, 18, 18, 0, 0);
+                SetRect(star.rectTransform, 0, 0.5f, 0, 0.5f, -30f, 0, 19, 19, 0, 0);
 
-                string tag = s.SlotIndex == SaveSystem.AutoSaveSlot ? "自动存档" : $"存档 {s.SlotIndex}";
-                var tagTxt = MakeText("Tag", rowGo.transform, tag, 20, TextAnchor.MiddleLeft, s.Exists ? GoldFocus : IvoryMuted, false);
-                AddCinemaShadow(tagTxt.gameObject, 1.4f, -1.8f, 0.95f);
-                SetRect(tagTxt.rectTransform, 0, 1, 0, 1, 0, 0, 108, 32, 0, -4);
+                // Column 1: Fixed-width badge ("自动" in LXGW T4=19px, or "01".."03" in Cinzel 20px)
+                string tag = isAuto ? "自动" : s.SlotIndex.ToString("00");
+                var tagTxt = MakeText("Tag", rowGo.transform, tag,
+                    isAuto ? JRPGUiArt.FontLabel : JRPGUiArt.FontNumeral,
+                    TextAnchor.MiddleCenter,
+                    s.Exists ? GoldFocus : IvoryMuted,
+                    bold: !isAuto,
+                    fontOverride: isAuto ? _font : JRPGUiArt.CinzelFont);
+                AddCinemaShadow(tagTxt.gameObject, 1.2f, -1.6f, 0.95f);
+                SetRect(tagTxt.rectTransform, 0, 0, 0, 1, 2, 0, 88, 0, 0, 0);
 
-                string mainInfo = s.Exists
-                    ? $"{RainbowUIManager.SanitizeDisplayLocation(s.SceneName)}"
-                    : "— 空存档 —";
-                var infoTxt = MakeText("Info", rowGo.transform, mainInfo, 21, TextAnchor.MiddleLeft, s.Exists ? IvoryBright : IvoryMuted, false, bestFit: true, minBestFit: 15);
-                AddCinemaShadow(infoTxt.gameObject, 1.4f, -1.8f, 0.95f);
-                SetRect(infoTxt.rectTransform, 0, 1, 1, 1, 114, -12, 0, 32, 0, -4);
+                // Delicate vertical divider between Column 1 and Column 2
+                var divImg = new GameObject("ColDivider").AddComponent<Image>();
+                divImg.transform.SetParent(rowGo.transform, false);
+                divImg.sprite = JRPGUiArt.BattleHairlineVertical;
+                divImg.color = new Color(0.90f, 0.80f, 0.56f, 0.36f);
+                divImg.raycastTarget = false;
+                SetRect(divImg.rectTransform, 0, 0, 0, 1, 90, 0, 1.5f, 0, 18, -18);
 
-                string metaInfo = s.Exists
-                    ? $"{s.LeadName} Lv.{s.LeadLevel}（{s.PartyCount}人） ·  {s.Gold:N0} 银币  ·  {FormatCompactSaveTime(s.SavedAtUtc)}"
-                    : "";
-                var metaTxt = MakeText("Meta", rowGo.transform, metaInfo, 16, TextAnchor.MiddleLeft, new Color(0.90f, 0.85f, 0.72f, 0.82f), false);
-                AddCinemaShadow(metaTxt.gameObject, 1.2f, -1.6f, 0.92f);
-                SetRect(metaTxt.rectTransform, 0, 0, 1, 0, 114, -12, 0, 24, 8, 0);
+                // Column 2: Primary location (T3=24px) & Party state (T4=19px), or clean single empty line
+                Text infoTxt;
+                Text metaTxt = null;
+                Text goldTxt = null;
+                Text timeTxt = null;
 
-                var rule = new GameObject("ActiveRule").AddComponent<Image>();
-                rule.transform.SetParent(rowGo.transform, false);
-                rule.sprite = JRPGUiArt.BattleHairlineFadeRight;
-                rule.raycastTarget = false;
-                SetRect(rule.rectTransform, 0, 0, 1, 0, 0, 0, 0, 1.6f, 0, 0);
+                if (s.Exists)
+                {
+                    string mainInfo = RainbowUIManager.SanitizeDisplayLocation(s.SceneName);
+                    infoTxt = MakeText("Info", rowGo.transform, mainInfo, JRPGUiArt.FontBody, TextAnchor.MiddleLeft, IvoryBright, false, bestFit: true, minBestFit: 19);
+                    AddCinemaShadow(infoTxt.gameObject, 1.2f, -1.6f, 0.95f);
+                    SetRect(infoTxt.rectTransform, 0, 1, 1, 1, 114, -196, 0, 34, 0, -18);
+
+                    string partyInfo = $"{s.LeadName} · Lv.{s.LeadLevel} · {s.PartyCount}人队伍";
+                    metaTxt = MakeText("Meta", rowGo.transform, partyInfo, JRPGUiArt.FontLabel, TextAnchor.MiddleLeft, new Color(0.93f, 0.93f, 0.95f, 0.94f), false);
+                    AddCinemaShadow(metaTxt.gameObject, 1.0f, -1.4f, 0.92f);
+                    SetRect(metaTxt.rectTransform, 0, 0, 1, 0, 114, -196, 0, 30, 18, 0);
+
+                    // Column 3: Right-aligned Gold & Compact Timestamp (T4=19px)
+                    goldTxt = MakeText("Gold", rowGo.transform, $"{s.Gold:N0} 银币", JRPGUiArt.FontLabel, TextAnchor.MiddleRight, GoldFocus, false);
+                    AddCinemaShadow(goldTxt.gameObject, 1.0f, -1.4f, 0.92f);
+                    SetRect(goldTxt.rectTransform, 1, 1, 1, 1, -24, 0, 176, 30, 0, -22);
+
+                    timeTxt = MakeText("Time", rowGo.transform, FormatCompactSaveTime(s.SavedAtUtc), JRPGUiArt.FontLabel, TextAnchor.MiddleRight, new Color(0.84f, 0.86f, 0.91f, 0.90f), false);
+                    AddCinemaShadow(timeTxt.gameObject, 1.0f, -1.4f, 0.90f);
+                    SetRect(timeTxt.rectTransform, 1, 0, 1, 0, -24, 0, 176, 30, 18, 0);
+                }
+                else
+                {
+                    infoTxt = MakeText("Info", rowGo.transform, "—  空白存档  —", JRPGUiArt.FontLabel, TextAnchor.MiddleLeft, IvoryMuted, false);
+                    AddCinemaShadow(infoTxt.gameObject, 1.0f, -1.4f, 0.80f);
+                    SetRect(infoTxt.rectTransform, 0, 0, 1, 1, 114, -24, 0, 0, 0, 0);
+                }
 
                 _slotRows.Add(new SlotRow
                 {
                     Root = rowGo,
+                    CardFrame = cardFrame,
+                    CardSheen = sheen,
                     StarCursor = star,
-                    ActiveRule = rule,
+                    Divider = divImg,
                     TagText = tagTxt,
                     InfoText = infoTxt,
                     MetaText = metaTxt,
+                    GoldText = goldTxt,
+                    TimeText = timeTxt,
                     Exists = s.Exists,
+                    IsAuto = isAuto,
                     SlotIndex = s.SlotIndex,
                 });
             }
 
             _slotCursorIdx = firstExisting >= 0 ? firstExisting : 0;
-            if (_mainMenuGroup != null) _mainMenuGroup.SetActive(false);
-            _slotDrawer.SetActive(true);
+            ApplyDrawerModeChrome(true);
             RefreshSlotVisuals();
         }
 
         private void CloseSaveSlotDrawer()
         {
-            if (_slotDrawer != null) _slotDrawer.SetActive(false);
-            if (_mainMenuGroup != null) _mainMenuGroup.SetActive(true);
+            ApplyDrawerModeChrome(false);
             RefreshMainMenuVisuals();
         }
 
@@ -706,20 +829,34 @@ namespace RainbowEngine.Unity.UI
                 var r = _slotRows[i];
                 bool sel = i == _slotCursorIdx;
                 if (r.StarCursor != null) r.StarCursor.gameObject.SetActive(sel);
-                if (r.ActiveRule != null) r.ActiveRule.gameObject.SetActive(sel && r.Exists);
+                if (r.CardFrame != null)
+                {
+                    r.CardFrame.sprite = sel
+                        ? JRPGUiArt.SaveCardSelectedFrame
+                        : (r.Exists ? JRPGUiArt.SaveCardIdleFrame : JRPGUiArt.SaveCardEmptyFrame);
+                }
+                if (r.CardSheen != null) r.CardSheen.gameObject.SetActive(sel);
+                if (r.Divider != null)
+                    r.Divider.color = new Color(0.90f, 0.80f, 0.56f, sel ? 0.56f : 0.28f);
                 if (r.InfoText != null)
-                    r.InfoText.color = !r.Exists ? IvoryMuted : (sel ? IvoryBright : IvoryIdle);
+                    r.InfoText.color = !r.Exists ? IvoryMuted : (sel ? IvoryBright : new Color(0.95f, 0.94f, 0.90f, 0.94f));
                 if (r.TagText != null)
                     r.TagText.color = !r.Exists ? IvoryMuted : (sel ? GoldFocus : GoldSub);
+                if (r.MetaText != null)
+                    r.MetaText.color = sel ? new Color(0.94f, 0.94f, 0.96f, 0.96f) : new Color(0.84f, 0.85f, 0.89f, 0.90f);
+                if (r.GoldText != null)
+                    r.GoldText.color = sel ? GoldFocus : new Color(0.91f, 0.82f, 0.58f, 0.92f);
+                if (r.TimeText != null)
+                    r.TimeText.color = sel ? new Color(0.86f, 0.87f, 0.91f, 0.92f) : new Color(0.76f, 0.78f, 0.84f, 0.86f);
             }
         }
 
-        private Text MakeText(string name, Transform parent, string txt, int fontSize, TextAnchor align, Color color, bool bold, bool bestFit = false, int minBestFit = 12)
+        private Text MakeText(string name, Transform parent, string txt, int fontSize, TextAnchor align, Color color, bool bold, bool bestFit = false, int minBestFit = 12, Font fontOverride = null)
         {
             var go = new GameObject(name);
             go.transform.SetParent(parent, false);
             var t = go.AddComponent<Text>();
-            t.font = _font != null ? _font : JRPGUiArt.EditorialFont;
+            t.font = fontOverride != null ? fontOverride : (_font != null ? _font : JRPGUiArt.EditorialFont);
             t.text = txt;
             t.fontSize = fontSize;
             t.alignment = align;

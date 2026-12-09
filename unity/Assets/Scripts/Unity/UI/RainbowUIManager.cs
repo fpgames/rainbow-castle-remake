@@ -338,32 +338,28 @@ namespace RainbowEngine.Unity.UI
             centerGo.transform.SetParent(bgGo.transform, false);
             SetRect(centerGo.AddComponent<RectTransform>(), 0.5f, 0.5f, 0.5f, 0.5f, 0, 0, 1020, 400, 0, 0);
 
-            _endingTitleText = MakeText("EndingTitle", centerGo.transform, "游  戏  通  关", 58, TextAnchor.MiddleCenter, IvoryBright, false);
-            AddOutline(_endingTitleText.gameObject);
+            _endingTitleText = MakeText("EndingTitle", centerGo.transform, "游  戏  通  关", JRPGUiArt.FontDisplay, TextAnchor.MiddleCenter, IvoryBright, false);
             AddShadow(_endingTitleText.gameObject);
-            SetRect(_endingTitleText.rectTransform, 0, 1, 1, 1, 0, 0, 0, 76, 0, -20);
+            SetRect(_endingTitleText.rectTransform, 0, 1, 1, 1, 0, 0, 0, 64, 0, -24);
 
             var orn = new GameObject("EndingOrnament").AddComponent<Image>();
             orn.transform.SetParent(centerGo.transform, false);
             orn.sprite = JRPGUiArt.BattleVictoryOrnament;
             orn.raycastTarget = false;
-            SetRect(orn.rectTransform, 0.5f, 1, 0.5f, 1, 0, 0, 640, 24, 0, -108);
+            SetRect(orn.rectTransform, 0.5f, 1, 0.5f, 1, 0, 0, 580, 22, 0, -104);
 
             _endingSubText = MakeText("EndingSub", centerGo.transform,
                 "七彩宝石重归天空，彩虹城堡再度守护亚辛大陆。\n感谢游玩《彩虹城堡 · 七彩宝石篇》！",
-                26, TextAnchor.MiddleCenter, IvoryBright, false, bestFit: true, minBestFit: 18);
+                JRPGUiArt.FontBody, TextAnchor.MiddleCenter, IvoryBright, false, bestFit: true, minBestFit: 19);
             _endingSubText.lineSpacing = 1.62f;
-            AddSoftOutline(_endingSubText.gameObject, 0.85f, 1.1f);
             AddShadow(_endingSubText.gameObject);
-            SetRect(_endingSubText.rectTransform, 0, 0, 1, 1, 36, -36, 0, 0, 112, -148);
+            SetRect(_endingSubText.rectTransform, 0, 0, 1, 1, 40, -40, 0, 0, 112, -144);
 
-            var ctaMain = MakeText("EndingCta", centerGo.transform, "✦   返回标题画面   ✦", 25, TextAnchor.MiddleCenter, GoldFocus, false);
-            AddOutline(ctaMain.gameObject);
+            var ctaMain = MakeText("EndingCta", centerGo.transform, "✦   返回标题画面   ✦", JRPGUiArt.FontBody, TextAnchor.MiddleCenter, GoldFocus, false);
             AddShadow(ctaMain.gameObject);
-            SetRect(ctaMain.rectTransform, 0, 0, 1, 0, 0, 0, 0, 38, 52, 0);
+            SetRect(ctaMain.rectTransform, 0, 0, 1, 0, 0, 0, 0, 34, 52, 0);
 
-            var ctaSub = MakeText("EndingCtaSub", centerGo.transform, "点击画面或按回车返回", 18, TextAnchor.MiddleCenter, new Color(0.95f, 0.92f, 0.85f, 0.90f), false);
-            AddSoftOutline(ctaSub.gameObject, 0.80f, 1.0f);
+            var ctaSub = MakeText("EndingCtaSub", centerGo.transform, "点击画面或按回车返回", JRPGUiArt.FontLabel, TextAnchor.MiddleCenter, new Color(0.95f, 0.93f, 0.87f, 0.92f), false);
             AddShadow(ctaSub.gameObject);
             SetRect(ctaSub.rectTransform, 0, 0, 1, 0, 0, 0, 0, 28, 16, 0);
 
@@ -375,42 +371,39 @@ namespace RainbowEngine.Unity.UI
             // Laser-aligned at LeftAxisX = 76px (identical vertical axis to Battle HUD!) — ZERO blue box!
             var locGo = new GameObject("LocationRibbon");
             locGo.transform.SetParent(root, false);
-            SetRect(locGo.AddComponent<RectTransform>(), 0, 1, 0, 1, LeftAxisX, 0, 590, 96, 0, -26);
+            SetRect(locGo.AddComponent<RectTransform>(), 0, 1, 0, 1, LeftAxisX, 0, 524, 92, 0, -26);
             _locationRibbonRoot = locGo;
 
-            _locationText = MakeText("LocationText", locGo.transform, "彩虹城堡", 30, TextAnchor.LowerLeft, IvoryBright, false, bestFit: true, minBestFit: 20);
-            AddOutline(_locationText.gameObject);
+            _locationText = MakeText("LocationText", locGo.transform, "彩虹城堡", JRPGUiArt.FontBody, TextAnchor.LowerLeft, IvoryBright, false, bestFit: true, minBestFit: 19);
             AddShadow(_locationText.gameObject);
-            SetRect(_locationText.rectTransform, 0, 1, 1, 1, 0, -182, 0, 40, 0, 0);
+            SetRect(_locationText.rectTransform, 0, 1, 1, 1, 0, -166, 0, 34, 0, 0);
 
-            _goldText = MakeText("GoldText", locGo.transform, "银币 0", 21, TextAnchor.LowerRight, GoldFocus, false);
-            AddOutline(_goldText.gameObject);
+            _goldText = MakeText("GoldText", locGo.transform, "银币 0", JRPGUiArt.FontLabel, TextAnchor.LowerRight, GoldFocus, false);
             AddShadow(_goldText.gameObject);
-            SetRect(_goldText.rectTransform, 1, 1, 1, 1, 0, 0, 176, 34, 0, -5);
+            SetRect(_goldText.rectTransform, 1, 1, 1, 1, 0, 0, 160, 30, 0, -3);
 
             var rule = new GameObject("LocationRule").AddComponent<Image>();
             rule.transform.SetParent(locGo.transform, false);
             rule.sprite = JRPGUiArt.BattleHairlineFadeRight;
             rule.raycastTarget = false;
-            SetRect(rule.rectTransform, 0, 1, 1, 1, 0, 0, 0, 2.0f, 0, -47);
+            SetRect(rule.rectTransform, 0, 1, 1, 1, 0, 0, 0, 1.6f, 0, -42);
 
             var pin = new GameObject("LocationPin").AddComponent<Image>();
             pin.transform.SetParent(locGo.transform, false);
             pin.sprite = JRPGUiArt.BattleHairlineDiamond;
             pin.raycastTarget = false;
-            SetRect(pin.rectTransform, 0, 1, 0, 1, -3.5f, 0, 7, 7, 0, -44.5f);
+            SetRect(pin.rectTransform, 0, 1, 0, 1, -3, 0, 6, 6, 0, -40f);
 
             var qDia = new GameObject("QuestDiamond").AddComponent<Image>();
             qDia.transform.SetParent(locGo.transform, false);
             qDia.sprite = JRPGUiArt.BattleHairlineDiamond;
             qDia.color = GoldFocus;
             qDia.raycastTarget = false;
-            SetRect(qDia.rectTransform, 0, 1, 0, 1, 0, 0, 8, 8, 0, -67);
+            SetRect(qDia.rectTransform, 0, 1, 0, 1, 0, 0, 6.5f, 6.5f, 0, -61);
 
-            _questObjectiveText = MakeText("QuestObjective", locGo.transform, "探寻七彩宝石线索", 20, TextAnchor.MiddleLeft, new Color(0.98f, 0.92f, 0.74f, 0.98f), false, bestFit: true, minBestFit: 15);
-            AddOutline(_questObjectiveText.gameObject);
+            _questObjectiveText = MakeText("QuestObjective", locGo.transform, "探寻七彩宝石线索", JRPGUiArt.FontLabel, TextAnchor.MiddleLeft, new Color(0.97f, 0.96f, 0.91f, 0.98f), false, bestFit: true, minBestFit: 16);
             AddShadow(_questObjectiveText.gameObject);
-            SetRect(_questObjectiveText.rectTransform, 0, 1, 1, 1, 18, 0, 0, 32, 0, -55);
+            SetRect(_questObjectiveText.rectTransform, 0, 1, 1, 1, 15, 0, 0, 30, 0, -49);
         }
 
         private void BuildTopRightMinimapAndToolbar(Transform root)
@@ -418,37 +411,36 @@ namespace RainbowEngine.Unity.UI
             // 1. Quiet Borderless Typographic Shortcuts left of the Octagonal Minimap (ZERO 6-button red/blue dev bar!)
             var navGo = new GameObject("QuickToolbar");
             navGo.transform.SetParent(root, false);
-            SetRect(navGo.AddComponent<RectTransform>(), 1, 1, 1, 1, -(RightMarginX + 172f), 0, 400, 76, 0, -34);
+            SetRect(navGo.AddComponent<RectTransform>(), 1, 1, 1, 1, -(RightMarginX + 172f), 0, 386, 74, 0, -34);
             _quickToolbarRoot = navGo;
 
             var linksRow = new GameObject("QuickLinksRow");
             linksRow.transform.SetParent(navGo.transform, false);
-            SetRect(linksRow.AddComponent<RectTransform>(), 0, 1, 1, 1, 0, 0, 0, 34, 0, 0);
+            SetRect(linksRow.AddComponent<RectTransform>(), 0, 1, 1, 1, 0, 0, 0, 30, 0, 0);
             var hlg = linksRow.AddComponent<HorizontalLayoutGroup>();
-            hlg.spacing = 14;
+            hlg.spacing = 12;
             hlg.childAlignment = TextAnchor.MiddleRight;
             hlg.childControlWidth = false;
             hlg.childControlHeight = false;
             hlg.childForceExpandWidth = false;
             hlg.childForceExpandHeight = false;
 
-            CreateQuickLinkItem(linksRow.transform, "BtnMenu", "Esc", "菜单", TogglePauseMenu, 104f, out _);
+            CreateQuickLinkItem(linksRow.transform, "BtnMenu", "Esc", "菜单", TogglePauseMenu, 98f, out _);
             CreateTinyDiamondSep(linksRow.transform);
-            CreateQuickLinkItem(linksRow.transform, "BtnMap", "M", "地图", ToggleMinimap, 88f, out _);
+            CreateQuickLinkItem(linksRow.transform, "BtnMap", "M", "地图", ToggleMinimap, 84f, out _);
             CreateTinyDiamondSep(linksRow.transform);
-            CreateQuickLinkItem(linksRow.transform, "BtnAudioMute", "F9", "音效", ToggleAudioMute, 96f, out _audioQuickLinkLabel);
+            CreateQuickLinkItem(linksRow.transform, "BtnAudioMute", "F9", "音效", ToggleAudioMute, 92f, out _audioQuickLinkLabel);
 
             var navRule = new GameObject("NavRule").AddComponent<Image>();
             navRule.transform.SetParent(navGo.transform, false);
             navRule.sprite = JRPGUiArt.BattleHairlineFadeLeft;
-            navRule.color = new Color(1f, 1f, 1f, 0.85f);
+            navRule.color = new Color(1f, 1f, 1f, 0.78f);
             navRule.raycastTarget = false;
-            SetRect(navRule.rectTransform, 1, 1, 1, 1, 0, 0, 364, 1.8f, 0, -42);
+            SetRect(navRule.rectTransform, 1, 1, 1, 1, 0, 0, 344, 1.5f, 0, -38);
 
-            _sprintBadge = MakeText("SprintBadge", navGo.transform, "Shift 疾跑 · 滚轮缩放视野", 18, TextAnchor.MiddleRight, new Color(0.98f, 0.96f, 0.90f, 0.96f), false);
-            AddOutline(_sprintBadge.gameObject);
+            _sprintBadge = MakeText("SprintBadge", navGo.transform, "Shift 疾跑 · 滚轮缩放视野", JRPGUiArt.FontLabel, TextAnchor.MiddleRight, new Color(0.96f, 0.94f, 0.89f, 0.95f), false);
             AddShadow(_sprintBadge.gameObject);
-            SetRect(_sprintBadge.rectTransform, 0, 1, 1, 1, 0, 0, 0, 28, 0, -48);
+            SetRect(_sprintBadge.rectTransform, 0, 1, 1, 1, 0, 0, 0, 28, 0, -45);
 
             // 2. Collapsible F1 Developer Quick Drawer (preserves Battle / Warp / Touch / HD QA controls cleanly!)
             BuildDevQuickDrawer(root);
@@ -506,8 +498,8 @@ namespace RainbowEngine.Unity.UI
             var nImg = northBg.AddComponent<Image>();
             nImg.color = new Color(0.025f, 0.036f, 0.062f, 0.92f);
             nImg.raycastTarget = false;
-            SetRect(nImg.rectTransform, 0.5f, 1, 0.5f, 1, 0, 0, 26, 20, 0, 7);
-            var nTxt = MakeText("N", northBg.transform, "北", 13, TextAnchor.MiddleCenter, GoldFocus, false);
+            SetRect(nImg.rectTransform, 0.5f, 1, 0.5f, 1, 0, 0, 30, 24, 0, 8);
+            var nTxt = MakeText("N", northBg.transform, "北", JRPGUiArt.FontLabel, TextAnchor.MiddleCenter, GoldFocus, false);
             StretchFull(nTxt.rectTransform, 0, 0, 0, 0);
 
             RefreshHdModeLabels();
@@ -520,7 +512,7 @@ namespace RainbowEngine.Unity.UI
             devGo.transform.SetParent(root, false);
             var devBg = devGo.AddComponent<Image>();
             devBg.color = new Color(0.03f, 0.042f, 0.072f, 0.90f);
-            SetRect(devBg.rectTransform, 1, 1, 1, 1, -(RightMarginX + 172f), 0, 250, 232, 0, -114);
+            SetRect(devBg.rectTransform, 1, 1, 1, 1, -(RightMarginX + 172f), 0, 268, 256, 0, -118);
             _devDrawerRoot = devGo;
 
             var topRule = new GameObject("Rule").AddComponent<Image>();
@@ -537,8 +529,8 @@ namespace RainbowEngine.Unity.UI
             vl.childForceExpandWidth = true;
             vl.childForceExpandHeight = true;
 
-            var hdr = MakeText("DevHdr", devGo.transform, "快捷调试（F1 收起）", 13, TextAnchor.MiddleLeft, GoldSub, false);
-            hdr.gameObject.AddComponent<LayoutElement>().preferredHeight = 22;
+            var hdr = MakeText("DevHdr", devGo.transform, "快捷调试（F1 收起）", JRPGUiArt.FontLabel, TextAnchor.MiddleLeft, GoldSub, false);
+            hdr.gameObject.AddComponent<LayoutElement>().preferredHeight = 26;
 
             CreateDevDrawerRow(devGo.transform, "BtnBattle", "◆ 快速遭遇战 [B]", () => OnQuickBattleClicked?.Invoke(), out _);
             CreateDevDrawerRow(devGo.transform, "BtnWarp", "◆ 场景跳转菜单", ToggleSceneJumpPopup, out _);
@@ -675,10 +667,9 @@ namespace RainbowEngine.Unity.UI
             var hdrGo = new GameObject("SpeakerHeader");
             hdrGo.transform.SetParent(contentGo.transform, false);
             _dlgHeaderRt = hdrGo.AddComponent<RectTransform>();
-            SetRect(_dlgHeaderRt, 0, 1, 0, 1, 0, 0, 480, 48, 0, 0);
+            SetRect(_dlgHeaderRt, 0, 1, 0, 1, 0, 0, 420, 42, 0, 0);
 
-            _dlgNameText = MakeText("SpeakerName", hdrGo.transform, "丽 莎", 35, TextAnchor.LowerLeft, GoldFocus, false);
-            AddSoftOutline(_dlgNameText.gameObject, 0.84f, 1.1f);
+            _dlgNameText = MakeText("SpeakerName", hdrGo.transform, "丽 莎", JRPGUiArt.FontTitle, TextAnchor.LowerLeft, GoldFocus, false);
             AddShadow(_dlgNameText.gameObject);
             SetRect(_dlgNameText.rectTransform, 0, 0, 1, 1, 0, 0, 0, 0, 10, 0);
 
@@ -686,38 +677,37 @@ namespace RainbowEngine.Unity.UI
             _dlgHeaderRule.transform.SetParent(hdrGo.transform, false);
             _dlgHeaderRule.sprite = JRPGUiArt.BattleHairlineFadeRight;
             _dlgHeaderRule.raycastTarget = false;
-            SetRect(_dlgHeaderRule.rectTransform, 0, 0, 1, 0, 0, 0, 0, 1.8f, 2, 0);
+            SetRect(_dlgHeaderRule.rectTransform, 0, 0, 1, 0, 0, 0, 0, 1.5f, 2, 0);
 
             _dlgHeaderPin = new GameObject("SpeakerPin").AddComponent<Image>();
             _dlgHeaderPin.transform.SetParent(hdrGo.transform, false);
             _dlgHeaderPin.sprite = JRPGUiArt.BattleHairlineDiamond;
             _dlgHeaderPin.raycastTarget = false;
-            SetRect(_dlgHeaderPin.rectTransform, 0, 0, 0, 0, -3.5f, 0, 7, 7, 0, 0);
+            SetRect(_dlgHeaderPin.rectTransform, 0, 0, 0, 0, -3f, 0, 6, 6, 0, 0);
 
-            _dlgBodyText = MakeText("BodyText", contentGo.transform, "", 29, TextAnchor.UpperLeft, IvoryBright, false);
+            _dlgBodyText = MakeText("BodyText", contentGo.transform, "", JRPGUiArt.FontBody, TextAnchor.UpperLeft, IvoryBright, false);
             _dlgBodyText.horizontalOverflow = HorizontalWrapMode.Wrap;
             _dlgBodyText.verticalOverflow = VerticalWrapMode.Overflow;
-            _dlgBodyText.lineSpacing = 1.42f;
-            AddSoftOutline(_dlgBodyText.gameObject, 0.72f, 1.0f);
+            _dlgBodyText.lineSpacing = 1.48f;
             AddShadow(_dlgBodyText.gameObject);
             _dlgBodyRt = _dlgBodyText.rectTransform;
-            SetRect(_dlgBodyRt, 0, 0, 1, 1, 0, -24, 0, 0, 34, -56);
+            SetRect(_dlgBodyRt, 0, 0, 1, 1, 0, -24, 0, 0, 36, -54);
 
             // Right-side Borderless Editorial Choice Stack (Option #4 crisp 4-point star + dark ink pill backing!)
             var chGo = new GameObject("ChoiceRow");
             chGo.transform.SetParent(contentGo.transform, false);
             _dlgChoicesRoot = chGo.AddComponent<RectTransform>();
-            SetRect(_dlgChoicesRoot, 1, 0, 1, 0, 0, 0, 372, 212, 14, 0);
+            SetRect(_dlgChoicesRoot, 1, 0, 1, 0, 0, 0, 328, 200, 14, 0);
             var chVl = chGo.AddComponent<VerticalLayoutGroup>();
-            chVl.spacing = 10;
+            chVl.spacing = 8;
             chVl.childAlignment = TextAnchor.LowerLeft;
             chVl.childControlWidth = true;
             chVl.childControlHeight = false;
             chVl.childForceExpandWidth = true;
             chVl.childForceExpandHeight = false;
 
-            // Quiet Bottom-Left Continue / Control Hint
-            _dlgContinueHint = MakeText("ContinueHint", contentGo.transform, "◆   点击画面或按空格继续", 18, TextAnchor.MiddleLeft, new Color(0.96f, 0.88f, 0.66f, 0.94f), false);
+            // Crisp Bottom-Left Continue / Control Hint (T4=19px LXGWNeoZhiSong, bright champagne-ivory, zero outline!)
+            _dlgContinueHint = MakeText("ContinueHint", contentGo.transform, "◆   点击画面或按空格继续", JRPGUiArt.FontLabel, TextAnchor.MiddleLeft, new Color(0.97f, 0.92f, 0.77f, 0.96f), false);
             AddShadow(_dlgContinueHint.gameObject);
             SetRect(_dlgContinueHint.rectTransform, 0, 0, 0, 0, 0, 0, 480, 28, 0, 0);
 
@@ -1109,8 +1099,8 @@ namespace RainbowEngine.Unity.UI
             int hCount = _state.Party.Count;
             if (_partyDockRect != null)
             {
-                float w = hCount <= 1 ? 298f : (hCount == 2 ? 584f : (hCount == 3 ? 870f : 1156f));
-                SetRect(_partyDockRect, 1, 0, 1, 0, -RightMarginX, 0, w, 148, 24, 0);
+                float w = hCount <= 1 ? 268f : (hCount == 2 ? 524f : (hCount == 3 ? 780f : 1036f));
+                SetRect(_partyDockRect, 1, 0, 1, 0, -RightMarginX, 0, w, 128, 22, 0);
             }
 
             Font cinzel = JRPGUiArt.CinzelFont != null ? JRPGUiArt.CinzelFont : UiFont;
@@ -1124,13 +1114,13 @@ namespace RainbowEngine.Unity.UI
                     _partyCardPool.Add(vDiv);
                     var vdImg = vDiv.AddComponent<Image>();
                     vdImg.sprite = JRPGUiArt.BattleHairlineVertical;
-                    vdImg.color = new Color(1f, 1f, 1f, 0.56f);
+                    vdImg.color = new Color(1f, 1f, 1f, 0.48f);
                     vdImg.raycastTarget = false;
                     var vdLe = vDiv.AddComponent<LayoutElement>();
-                    vdLe.minWidth = 1.5f;
-                    vdLe.preferredWidth = 1.5f;
+                    vdLe.minWidth = 1.2f;
+                    vdLe.preferredWidth = 1.2f;
                     vdLe.flexibleWidth = 0f;
-                    vdLe.preferredHeight = 108f;
+                    vdLe.preferredHeight = 92f;
                 }
 
                 var member = _state.Party[i];
@@ -1139,8 +1129,8 @@ namespace RainbowEngine.Unity.UI
                 _partyCardPool.Add(slot);
                 var le = slot.AddComponent<LayoutElement>();
                 le.flexibleWidth = 1f;
-                le.minWidth = 280f;
-                le.preferredHeight = 146f;
+                le.minWidth = 252f;
+                le.preferredHeight = 126f;
 
                 var actorDef = _db?.GetActor(member.ActorId);
                 int spId = actorDef != null && actorDef.SpriteId > 0
@@ -1148,7 +1138,7 @@ namespace RainbowEngine.Unity.UI
                     : (member.ActorId <= 5 ? member.ActorId : 1);
                 var hdPort = RainbowEngine.Unity.HD2D.HD2DSpriteSource.LoadPortrait(spId);
 
-                float statsLeft = 134f;
+                float statsLeft = 118f;
                 if (hdPort != null)
                 {
                     // Borderless GPU bottom-feathered floating cel bust (strict 1:1 square, same visual language as Battle HUD!)
@@ -1156,59 +1146,55 @@ namespace RainbowEngine.Unity.UI
                     avGo.transform.SetParent(slot.transform, false);
                     var raw = avGo.AddComponent<RawImage>();
                     raw.texture = hdPort;
-                    raw.uvRect = JRPGUiArt.ComputeAspectPreservingUvRect(hdPort, JRPGUiArt.DefaultBustPortraitUv, 124f, 124f);
+                    raw.uvRect = JRPGUiArt.ComputeAspectPreservingUvRect(hdPort, JRPGUiArt.DefaultBustPortraitUv, 110f, 110f);
                     raw.raycastTarget = false;
                     if (JRPGUiArt.FeatheredBustMaterial != null) raw.material = JRPGUiArt.FeatheredBustMaterial;
-                    SetRect(raw.rectTransform, 0, 0, 0, 0, 4, 0, 124, 124, 2, 0);
+                    SetRect(raw.rectTransform, 0, 0, 0, 0, 4, 0, 110, 110, 2, 0);
                 }
                 else
                 {
-                    statsLeft = 72f;
+                    statsLeft = 68f;
                     var avGo = new GameObject("Avatar");
                     avGo.transform.SetParent(slot.transform, false);
                     var raw = avGo.AddComponent<RawImage>();
                     raw.raycastTarget = false;
                     ApplyFrontStandingSprite(raw, spId);
-                    SetRect(raw.rectTransform, 0, 0, 0, 0, 8, 0, 56, 84, 14, 0);
+                    SetRect(raw.rectTransform, 0, 0, 0, 0, 8, 0, 52, 78, 12, 0);
                 }
 
-                var nm = MakeText("Name", slot.transform, member.Name, 22, TextAnchor.MiddleLeft, IvoryBright, false, bestFit: true, minBestFit: 16);
-                AddOutline(nm.gameObject);
+                var nm = MakeText("Name", slot.transform, member.Name, JRPGUiArt.FontLabel, TextAnchor.MiddleLeft, IvoryBright, false, bestFit: true, minBestFit: 16);
                 AddShadow(nm.gameObject);
-                SetRect(nm.rectTransform, 0, 1, 1, 1, statsLeft, -62, 0, 28, 0, -14);
+                SetRect(nm.rectTransform, 0, 1, 1, 1, statsLeft, -56, 0, 26, 0, -12);
 
-                var lv = MakeText("Lv", slot.transform, $"Lv.{member.Level}", 16, TextAnchor.MiddleRight, GoldFocus, true, fontOverride: cinzel);
-                AddOutline(lv.gameObject);
+                var lv = MakeText("Lv", slot.transform, $"Lv.{member.Level}", JRPGUiArt.FontNumeralSmall, TextAnchor.MiddleRight, GoldSub, true, fontOverride: cinzel);
                 AddShadow(lv.gameObject);
-                SetRect(lv.rectTransform, 1, 1, 1, 1, -12, 0, 58, 24, 0, -16);
+                SetRect(lv.rectTransform, 1, 1, 1, 1, -12, 0, 52, 22, 0, -14);
 
                 float hpRatio = member.MaxHp > 0 ? Mathf.Clamp01((float)member.CurrentHp / member.MaxHp) : 0f;
                 float mpRatio = member.MaxMp > 0 ? Mathf.Clamp01((float)member.CurrentMp / member.MaxMp) : 0f;
 
-                BuildEditorialMiniBar(slot.transform, statsLeft, -50, "HP", $"{member.CurrentHp} / {member.MaxHp}", hpRatio,
+                BuildEditorialMiniBar(slot.transform, statsLeft, -45, "HP", $"{member.CurrentHp} / {member.MaxHp}", hpRatio,
                     hpRatio < 0.28f ? HpLowRed : HpAmber, new Color(0.98f, 0.89f, 0.64f, 1f), cinzel, showEndCap: true);
-                BuildEditorialMiniBar(slot.transform, statsLeft, -92, "MP", $"{member.CurrentMp} / {member.MaxMp}", mpRatio,
+                BuildEditorialMiniBar(slot.transform, statsLeft, -80, "MP", $"{member.CurrentMp} / {member.MaxMp}", mpRatio,
                     MpCerulean, new Color(0.72f, 0.91f, 1.00f, 1f), cinzel, showEndCap: false);
             }
         }
 
         private void BuildEditorialMiniBar(Transform parent, float left, float topY, string key, string value, float ratio, Color fillCol, Color keyCol, Font numFont, bool showEndCap)
         {
-            var k = MakeText($"{key}K", parent, key, 14, TextAnchor.MiddleLeft, keyCol, true, fontOverride: numFont);
-            AddOutline(k.gameObject);
+            var k = MakeText($"{key}K", parent, key, JRPGUiArt.FontNumeralSmall, TextAnchor.MiddleLeft, keyCol, true, fontOverride: numFont);
             AddShadow(k.gameObject);
-            SetRect(k.rectTransform, 0, 1, 0, 1, left, 0, 36, 22, 0, topY);
+            SetRect(k.rectTransform, 0, 1, 0, 1, left, 0, 34, 20, 0, topY);
 
-            var v = MakeText($"{key}V", parent, value, 19, TextAnchor.MiddleRight, IvoryBright, true, bestFit: true, minBestFit: 15, fontOverride: numFont);
-            AddOutline(v.gameObject);
+            var v = MakeText($"{key}V", parent, value, JRPGUiArt.FontNumeral, TextAnchor.MiddleRight, IvoryBright, true, bestFit: true, minBestFit: 14, fontOverride: numFont);
             AddShadow(v.gameObject);
-            SetRect(v.rectTransform, 0, 1, 1, 1, left + 34f, -12, 0, 24, 0, topY + 1);
+            SetRect(v.rectTransform, 0, 1, 1, 1, left + 32f, -12, 0, 22, 0, topY + 2);
 
             var track = new GameObject($"{key}Track").AddComponent<Image>();
             track.transform.SetParent(parent, false);
-            track.color = new Color(0.96f, 0.94f, 0.89f, 0.24f);
+            track.color = new Color(0.96f, 0.94f, 0.89f, 0.22f);
             track.raycastTarget = false;
-            SetRect(track.rectTransform, 0, 1, 1, 1, left, -12, 0, 4.5f, 0, topY - 26f);
+            SetRect(track.rectTransform, 0, 1, 1, 1, left, -12, 0, 3.5f, 0, topY - 22f);
 
             var fill = new GameObject($"{key}Fill").AddComponent<Image>();
             fill.transform.SetParent(track.transform, false);
@@ -1414,8 +1400,8 @@ namespace RainbowEngine.Unity.UI
             bool hasChoices = yieldData.Kind == ScriptYieldKind.Choose && yieldData.ChoiceOptions != null && yieldData.ChoiceOptions.Length > 0;
             if (_dlgBodyRt != null)
             {
-                float rightInset = hasChoices ? -404f : -24f;
-                SetRect(_dlgBodyRt, 0, 0, 1, 1, 0, rightInset, 0, 0, 34, -56);
+                float rightInset = hasChoices ? -352f : -24f;
+                SetRect(_dlgBodyRt, 0, 0, 1, 1, 0, rightInset, 0, 0, 32, -52);
             }
             if (_dlgContinueHint != null)
             {
@@ -1442,7 +1428,7 @@ namespace RainbowEngine.Unity.UI
             var go = new GameObject($"Choice_{idx}");
             go.transform.SetParent(parent, false);
             var rt = go.AddComponent<RectTransform>();
-            rt.sizeDelta = new Vector2(372, 52);
+            rt.sizeDelta = new Vector2(320, 44);
             var hit = go.AddComponent<Image>();
             hit.color = new Color(0.025f, 0.038f, 0.072f, 0.72f);
 
@@ -1467,18 +1453,17 @@ namespace RainbowEngine.Unity.UI
             star.transform.SetParent(go.transform, false);
             star.sprite = JRPGUiArt.BattleCursorStar4;
             star.raycastTarget = false;
-            SetRect(star.rectTransform, 0, 0.5f, 0, 0.5f, 10, 0, 20, 20, 0, 0);
+            SetRect(star.rectTransform, 0, 0.5f, 0, 0.5f, 10, 0, 16, 16, 0, 0);
 
-            var lbl = MakeText("Lbl", go.transform, optionText, 24, TextAnchor.MiddleLeft, IvoryIdle, false, bestFit: true, minBestFit: 18);
-            AddSoftOutline(lbl.gameObject, 0.78f, 1.0f);
+            var lbl = MakeText("Lbl", go.transform, optionText, JRPGUiArt.FontLabel, TextAnchor.MiddleLeft, IvoryIdle, false, bestFit: true, minBestFit: 16);
             AddShadow(lbl.gameObject);
-            SetRect(lbl.rectTransform, 0, 0, 1, 1, 38, -10, 0, 0, 4, 0);
+            SetRect(lbl.rectTransform, 0, 0, 1, 1, 34, -10, 0, 0, 4, 0);
 
             var rule = new GameObject("ActiveRule").AddComponent<Image>();
             rule.transform.SetParent(go.transform, false);
             rule.sprite = JRPGUiArt.BattleHairlineFadeRight;
             rule.raycastTarget = false;
-            SetRect(rule.rectTransform, 0, 0, 1, 0, 38, -8, 0, 1.6f, 3, 0);
+            SetRect(rule.rectTransform, 0, 0, 1, 0, 34, -8, 0, 1.4f, 3, 0);
 
             return new DialogueChoiceRow
             {
@@ -1630,14 +1615,14 @@ namespace RainbowEngine.Unity.UI
             var go = new GameObject(name);
             go.transform.SetParent(parent, false);
             var rt = go.AddComponent<RectTransform>();
-            rt.sizeDelta = new Vector2(width, 32);
+            rt.sizeDelta = new Vector2(width, 28);
             var hit = go.AddComponent<Image>();
             hit.color = new Color(0f, 0f, 0f, 0.004f);
             var btn = go.AddComponent<Button>();
             btn.transition = Selectable.Transition.None;
             btn.onClick.AddListener(() => onClick?.Invoke());
 
-            float keyW = keycap.Length >= 3 ? 42f : (keycap.Length == 2 ? 34f : 28f);
+            float keyW = keycap.Length >= 3 ? 42f : (keycap.Length == 2 ? 34f : 26f);
             var keyFill = new GameObject("KeyFill").AddComponent<Image>();
             keyFill.transform.SetParent(go.transform, false);
             keyFill.color = new Color(0.025f, 0.038f, 0.070f, 0.86f);
@@ -1652,13 +1637,12 @@ namespace RainbowEngine.Unity.UI
             StretchFull(keyBg.rectTransform, 0, 0, 0, 0);
 
             Font keyFont = JRPGUiArt.CinzelFont != null ? JRPGUiArt.CinzelFont : UiFont;
-            var kTxt = MakeText("K", keyFill.transform, keycap, 13, TextAnchor.MiddleCenter, GoldFocus, true, fontOverride: keyFont);
+            var kTxt = MakeText("K", keyFill.transform, keycap, JRPGUiArt.FontNumeralSmall, TextAnchor.MiddleCenter, GoldFocus, true, fontOverride: keyFont);
             StretchFull(kTxt.rectTransform, 2, 2, 0, 0);
 
-            labelText = MakeText("Lbl", go.transform, label, 20, TextAnchor.MiddleLeft, IvoryBright, false);
-            AddOutline(labelText.gameObject);
+            labelText = MakeText("Lbl", go.transform, label, JRPGUiArt.FontLabel, TextAnchor.MiddleLeft, IvoryBright, false);
             AddShadow(labelText.gameObject);
-            SetRect(labelText.rectTransform, 0, 0, 1, 1, keyW + 8f, 0, 0, 0, 0, 0);
+            SetRect(labelText.rectTransform, 0, 0, 1, 1, keyW + 7f, 0, 0, 0, 0, 0);
         }
 
         private static void CreateTinyDiamondSep(Transform parent)
@@ -1682,7 +1666,7 @@ namespace RainbowEngine.Unity.UI
             btn.targetGraphic = hit;
             btn.onClick.AddListener(() => onClick?.Invoke());
 
-            labelText = MakeText("Lbl", go.transform, label, 15, TextAnchor.MiddleLeft, IvoryBright, false);
+            labelText = MakeText("Lbl", go.transform, label, JRPGUiArt.FontLabel, TextAnchor.MiddleLeft, IvoryBright, false);
             StretchFull(labelText.rectTransform, 12, 8, 2, 2);
         }
 
@@ -1702,8 +1686,8 @@ namespace RainbowEngine.Unity.UI
             btn.targetGraphic = img;
             btn.onClick.AddListener(() => onClick?.Invoke());
 
-            lblText = MakeText("Lbl", go.transform, label, diameter > 90f ? 18 : 14, TextAnchor.MiddleCenter, IvoryBright, false);
-            AddOutline(lblText.gameObject);
+            lblText = MakeText("Lbl", go.transform, label, diameter > 90f ? JRPGUiArt.FontBody : JRPGUiArt.FontLabel, TextAnchor.MiddleCenter, IvoryBright, false);
+            AddShadow(lblText.gameObject);
             StretchFull(lblText.rectTransform, 6, 6, 4, 4);
         }
 

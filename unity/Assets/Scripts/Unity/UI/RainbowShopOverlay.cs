@@ -451,7 +451,7 @@ namespace RainbowEngine.Unity.UI
 
                 // Col 1: Item Name (x = 30 .. 330)
                 Color nameCol = sel ? IvoryBright : (_mode == 0 && !entry.Affordable ? new Color(0.84f, 0.78f, 0.74f, 0.72f) : IvoryIdle);
-                var nameTxt = MakeText("Name", rowGo.transform, entry.Item.Name, sel ? 22 : 21, TextAnchor.MiddleLeft, nameCol, false);
+                var nameTxt = MakeText("Name", rowGo.transform, entry.Item.Name, JRPGUiArt.FontBody, TextAnchor.MiddleLeft, nameCol, false);
                 AddShadow(nameTxt.gameObject);
                 SetRect(nameTxt.rectTransform, 0, 0, 0, 1, 30, 0, 300, 0, 0, 0);
 
@@ -459,14 +459,14 @@ namespace RainbowEngine.Unity.UI
                 string brief = FormatItemBrief(entry.Item);
                 Color statCol = entry.Item.IsEquipment ? JadeUp : new Color(0.64f, 0.92f, 0.98f, 0.96f);
                 if (!sel) statCol = new Color(statCol.r, statCol.g, statCol.b, 0.84f);
-                var statTxt = MakeText("Stat", rowGo.transform, brief, 17, TextAnchor.MiddleRight, statCol, false);
+                var statTxt = MakeText("Stat", rowGo.transform, brief, JRPGUiArt.FontLabel, TextAnchor.MiddleRight, statCol, false);
                 AddShadow(statTxt.gameObject);
                 SetRect(statTxt.rectTransform, 0, 0, 0, 1, 336, 0, 224, 0, 0, 0);
 
                 // Col 3: Owned count (x = 574 .. 670)
                 string ownedStr = entry.OwnedCount > 0 ? $"持有 {entry.OwnedCount}" : "持有 0";
                 Color ownedCol = entry.OwnedCount > 0 ? GoldSub : new Color(0.82f, 0.79f, 0.74f, 0.72f);
-                var ownedTxt = MakeText("Owned", rowGo.transform, ownedStr, 16, TextAnchor.MiddleRight, ownedCol, false);
+                var ownedTxt = MakeText("Owned", rowGo.transform, ownedStr, JRPGUiArt.FontLabel, TextAnchor.MiddleRight, ownedCol, false);
                 AddShadow(ownedTxt.gameObject);
                 SetRect(ownedTxt.rectTransform, 0, 0, 0, 1, 574, 0, 96, 0, 0, 0);
 
@@ -475,7 +475,7 @@ namespace RainbowEngine.Unity.UI
                 Color priceCol = _mode == 0
                     ? (entry.Affordable ? GoldFocus : RoseWarn)
                     : JadeUp;
-                var priceTxt = MakeText("Price", rowGo.transform, priceStr, 19, TextAnchor.MiddleRight, priceCol, false);
+                var priceTxt = MakeText("Price", rowGo.transform, priceStr, JRPGUiArt.FontLabel, TextAnchor.MiddleRight, priceCol, false);
                 AddShadow(priceTxt.gameObject);
                 SetRect(priceTxt.rectTransform, 0, 0, 0, 1, 682, 0, 144, 0, 0, 0);
             }
@@ -487,9 +487,9 @@ namespace RainbowEngine.Unity.UI
 
             if (_entries.Count == 0 || _selectedIndex < 0 || _selectedIndex >= _entries.Count)
             {
-                var emptyTitle = MakeText("NoSelTitle", _detailRoot, _mode == 0 ? "商铺货架" : "背包寄售", 24, TextAnchor.UpperLeft, GoldFocus, false);
+                var emptyTitle = MakeText("NoSelTitle", _detailRoot, _mode == 0 ? "商铺货架" : "背包寄售", JRPGUiArt.FontBody, TextAnchor.UpperLeft, GoldFocus, false);
                 SetRect(emptyTitle.rectTransform, 0, 1, 1, 1, 0, 0, 0, 36, 0, -10);
-                var emptyHint = MakeText("NoSelHint", _detailRoot, "按 [Q/E] 可切换买卖页签，按 [Esc] 离开商铺返回冒险。", 18, TextAnchor.UpperLeft, IvorySub, false);
+                var emptyHint = MakeText("NoSelHint", _detailRoot, "按 [Q/E] 可切换买卖页签，按 [Esc] 离开商铺返回冒险。", JRPGUiArt.FontLabel, TextAnchor.UpperLeft, IvorySub, false);
                 SetRect(emptyHint.rectTransform, 0, 1, 1, 1, 0, 0, 0, 40, 0, -58);
                 return;
             }
@@ -501,22 +501,22 @@ namespace RainbowEngine.Unity.UI
             string catTag = item.IsEquipment
                 ? $"{SlotNames[Mathf.Clamp(item.Type - 10, 0, 4)]} · 背包持有 {entry.OwnedCount} 件"
                 : $"消耗道具 · 背包持有 {entry.OwnedCount} 件";
-            BuildColumnHeader(_detailRoot, FormatSpacedName(item.Name), catTag, titleColor: GoldFocus, titleSize: 27);
+            BuildColumnHeader(_detailRoot, FormatSpacedName(item.Name), catTag, titleColor: GoldFocus, titleSize: JRPGUiArt.FontTitle);
 
             // 2. Stat Readout + Unit Price Row (y = -58 .. -94)
-            var statMain = MakeText("StatMain", _detailRoot, FormatItemDetailedBonus(item), 20, TextAnchor.MiddleLeft,
+            var statMain = MakeText("StatMain", _detailRoot, FormatItemDetailedBonus(item), JRPGUiArt.FontBody, TextAnchor.MiddleLeft,
                 item.IsEquipment ? JadeUp : new Color(0.62f, 0.92f, 0.99f, 1f), false);
             AddShadow(statMain.gameObject);
             SetRect(statMain.rectTransform, 0, 1, 1, 1, 0, -240, 0, 32, 0, -56);
 
             string priceInfo = _mode == 0 ? $"售价 {entry.Price:N0} 银币" : $"回收价 +{entry.Price:N0} 银币";
-            var priceMain = MakeText("PriceMain", _detailRoot, priceInfo, 19, TextAnchor.MiddleRight,
+            var priceMain = MakeText("PriceMain", _detailRoot, priceInfo, JRPGUiArt.FontLabel, TextAnchor.MiddleRight,
                 _mode == 0 ? (entry.Affordable ? GoldFocus : RoseWarn) : JadeUp, false);
             AddShadow(priceMain.gameObject);
             SetRect(priceMain.rectTransform, 1, 1, 1, 1, 0, 0, 236, 32, 0, -56);
 
             // 3. Flavor Description (y = -96 .. -152)
-            var descTxt = MakeText("ItemDesc", _detailRoot, BuildItemDescription(item), 17, TextAnchor.UpperLeft, IvoryIdle, false);
+            var descTxt = MakeText("ItemDesc", _detailRoot, BuildItemDescription(item), JRPGUiArt.FontLabel, TextAnchor.UpperLeft, IvoryIdle, false);
             descTxt.horizontalOverflow = HorizontalWrapMode.Wrap;
             descTxt.lineSpacing = 1.45f;
             AddShadow(descTxt.gameObject);
@@ -528,12 +528,12 @@ namespace RainbowEngine.Unity.UI
             SetRect(secHeader.AddComponent<RectTransform>(), 0, 1, 1, 1, 0, 0, 0, 34, 0, -166);
 
             var secLbl = MakeText("Lbl", secHeader.transform,
-                item.IsEquipment ? "全队穿戴实时对比" : "当前队伍状态", 18, TextAnchor.LowerLeft, GoldSub, false);
+                item.IsEquipment ? "全队穿戴实时对比" : "当前队伍状态", JRPGUiArt.FontLabel, TextAnchor.LowerLeft, GoldSub, false);
             AddShadow(secLbl.gameObject);
             SetRect(secLbl.rectTransform, 0, 0, 1, 1, 0, -240, 0, 0, 6, 0);
 
             var secSub = MakeText("Sub", secHeader.transform,
-                item.IsEquipment ? "穿戴后属性变化预览" : "参考各成员生命与魔力状态", 14, TextAnchor.LowerRight, IvorySub, false);
+                item.IsEquipment ? "穿戴后属性变化预览" : "参考各成员生命与魔力状态", JRPGUiArt.FontLabel, TextAnchor.LowerRight, IvorySub, false);
             SetRect(secSub.rectTransform, 1, 0, 1, 1, -240, 0, 240, 0, 8, 0);
 
             var secRule = new GameObject("Rule").AddComponent<Image>();
@@ -565,15 +565,15 @@ namespace RainbowEngine.Unity.UI
                 BuildHeroPortraitRaw(cardGo.transform, m.ActorId, 4f, 84f, 84f);
 
                 // Name + Level
-                var nm = MakeText("Nm", cardGo.transform, m.Name, 20, TextAnchor.MiddleLeft,
+                var nm = MakeText("Nm", cardGo.transform, m.Name, JRPGUiArt.FontBody, TextAnchor.MiddleLeft,
                     item.IsEquipment && !canEquip ? IvorySub : IvoryBright, false);
                 AddShadow(nm.gameObject);
                 SetRect(nm.rectTransform, 0, 1, 0, 1, 98, 0, 110, 28, 0, -14);
 
                 Font cinzel = JRPGUiArt.CinzelFont != null ? JRPGUiArt.CinzelFont : _font;
-                var lv = MakeText("Lv", cardGo.transform, $"Lv.{m.Level}", 16, TextAnchor.MiddleLeft, GoldFocus, true, fontOverride: cinzel);
+                var lv = MakeText("Lv", cardGo.transform, $"Lv.{m.Level}", JRPGUiArt.FontNumeralSmall, TextAnchor.MiddleLeft, GoldFocus, true, fontOverride: cinzel);
                 AddShadow(lv.gameObject);
-                SetRect(lv.rectTransform, 0, 1, 0, 1, 98, 0, 86, 24, 0, -48);
+                SetRect(lv.rectTransform, 0, 1, 0, 1, 98, 0, 86, 22, 0, -46);
 
                 if (item.IsEquipment)
                 {
@@ -583,26 +583,26 @@ namespace RainbowEngine.Unity.UI
                         ? $"当前{SlotNames[equipSlot]}：{curEq.Name}"
                         : $"当前{SlotNames[equipSlot]}：未装备";
 
-                    var curLbl = MakeText("CurEq", cardGo.transform, curEqText, 16, TextAnchor.MiddleLeft, IvorySub, false);
+                    var curLbl = MakeText("CurEq", cardGo.transform, curEqText, JRPGUiArt.FontLabel, TextAnchor.MiddleLeft, IvorySub, false);
                     AddShadow(curLbl.gameObject);
-                    SetRect(curLbl.rectTransform, 0, 1, 0, 1, 210, 0, 280, 26, 0, -16);
+                    SetRect(curLbl.rectTransform, 0, 1, 0, 1, 210, 0, 280, 24, 0, -16);
 
                     if (canEquip)
                     {
                         var preview = ComputeEquipPreview(m, item);
                         var (deltaSummary, deltaCol) = FormatPrimaryDelta(m, preview);
 
-                        var diffTxt = MakeText("Diff", cardGo.transform, deltaSummary, 18, TextAnchor.MiddleRight, deltaCol, false);
+                        var diffTxt = MakeText("Diff", cardGo.transform, deltaSummary, JRPGUiArt.FontLabel, TextAnchor.MiddleRight, deltaCol, false);
                         AddShadow(diffTxt.gameObject);
-                        SetRect(diffTxt.rectTransform, 1, 1, 1, 1, -12, 0, 368, 28, 0, -15);
+                        SetRect(diffTxt.rectTransform, 1, 1, 1, 1, -12, 0, 368, 26, 0, -15);
 
-                        var badge = MakeText("EquipOk", cardGo.transform, "✦ 可装备", 17, TextAnchor.MiddleRight, JadeUp, false);
+                        var badge = MakeText("EquipOk", cardGo.transform, "✦ 可装备", JRPGUiArt.FontLabel, TextAnchor.MiddleRight, JadeUp, false);
                         AddShadow(badge.gameObject);
-                        SetRect(badge.rectTransform, 1, 1, 1, 1, -12, 0, 208, 24, 0, -48);
+                        SetRect(badge.rectTransform, 1, 1, 1, 1, -12, 0, 208, 22, 0, -46);
                     }
                     else
                     {
-                        var cant = MakeText("EquipNo", cardGo.transform, "职业不可装备", 16, TextAnchor.MiddleRight, RoseMuted, false);
+                        var cant = MakeText("EquipNo", cardGo.transform, "职业不可装备", JRPGUiArt.FontLabel, TextAnchor.MiddleRight, RoseMuted, false);
                         AddShadow(cant.gameObject);
                         SetRect(cant.rectTransform, 1, 0.5f, 1, 0.5f, -12, 0, 210, 28, 0, 0);
                     }
@@ -712,12 +712,12 @@ namespace RainbowEngine.Unity.UI
                 SetRect(star.rectTransform, 0, 0.5f, 0, 0.5f, 20, 0, 20, 20, 0, 0);
             }
 
-            var lbl = MakeText("CtaMain", go.transform, mainText, 23, TextAnchor.MiddleLeft,
+            var lbl = MakeText("CtaMain", go.transform, mainText, JRPGUiArt.FontBody, TextAnchor.MiddleLeft,
                 enabled ? IvoryBright : new Color(1f, 0.80f, 0.78f, 1f), false, bestFit: true, minBestFit: 16);
             AddShadow(lbl.gameObject);
             SetRect(lbl.rectTransform, 0, 0, 1, 1, enabled ? 50 : 22, -290, 0, 0, 0, 0);
 
-            var bal = MakeText("CtaBalance", go.transform, balanceText, 16, TextAnchor.MiddleRight,
+            var bal = MakeText("CtaBalance", go.transform, balanceText, JRPGUiArt.FontLabel, TextAnchor.MiddleRight,
                 enabled ? GoldFocus : IvorySub, false);
             AddShadow(bal.gameObject);
             SetRect(bal.rectTransform, 1, 0, 1, 1, -282, 0, 192, 0, 0, 0);
@@ -730,7 +730,7 @@ namespace RainbowEngine.Unity.UI
             keyBg.raycastTarget = false;
             SetRect(keyBg.rectTransform, 1, 0.5f, 1, 0.5f, -18, 0, 62, 28, 0, 0);
 
-            var keyTxt = MakeText("KeyTxt", keyBg.transform, "回车", 14, TextAnchor.MiddleCenter,
+            var keyTxt = MakeText("KeyTxt", keyBg.transform, "回车", JRPGUiArt.FontLabel, TextAnchor.MiddleCenter,
                 enabled ? GoldFocus : RoseMuted, false);
             StretchFull(keyTxt.rectTransform, 2, 2, 0, 0);
         }
@@ -758,7 +758,7 @@ namespace RainbowEngine.Unity.UI
             topBar.transform.SetParent(safeGo.transform, false);
             SetRect(topBar.AddComponent<RectTransform>(), 0, 1, 1, 1, 76, -76, 0, 56, 0, -40);
 
-            _shopTitleText = MakeText("ShopTitle", topBar.transform, "冒险商铺", 28, TextAnchor.MiddleLeft, IvoryBright, false);
+            _shopTitleText = MakeText("ShopTitle", topBar.transform, "冒险商铺", JRPGUiArt.FontTitle, TextAnchor.MiddleLeft, IvoryBright, false);
             AddShadow(_shopTitleText.gameObject);
             SetRect(_shopTitleText.rectTransform, 0, 0, 0, 1, 0, 0, 148, 0, 0, 0);
 
@@ -784,11 +784,11 @@ namespace RainbowEngine.Unity.UI
             rightCluster.transform.SetParent(topBar.transform, false);
             SetRect(rightCluster.AddComponent<RectTransform>(), 1, 0, 1, 1, -540, 0, 540, 0, 0, 0);
 
-            var goldLbl = MakeText("GoldLbl", rightCluster.transform, "持有银币", 16, TextAnchor.MiddleRight, GoldSub, false);
+            var goldLbl = MakeText("GoldLbl", rightCluster.transform, "持有银币", JRPGUiArt.FontLabel, TextAnchor.MiddleRight, GoldSub, false);
             AddShadow(goldLbl.gameObject);
             SetRect(goldLbl.rectTransform, 1, 0, 1, 1, -536, 0, 96, 0, 0, 0);
 
-            _goldValueText = MakeText("GoldVal", rightCluster.transform, "0", 28, TextAnchor.MiddleRight, GoldFocus, false);
+            _goldValueText = MakeText("GoldVal", rightCluster.transform, "0", JRPGUiArt.FontTitle, TextAnchor.MiddleRight, GoldFocus, false);
             AddShadow(_goldValueText.gameObject);
             SetRect(_goldValueText.rectTransform, 1, 0, 1, 1, -432, 0, 210, 0, 0, 0);
 
@@ -823,7 +823,7 @@ namespace RainbowEngine.Unity.UI
             exitBtn.transition = Selectable.Transition.None;
             exitBtn.onClick.AddListener(Close);
 
-            var exitTxt = MakeText("ExitLbl", exitGo.transform, "离开商铺 [Esc]", 17, TextAnchor.MiddleCenter, GoldFocus, false);
+            var exitTxt = MakeText("ExitLbl", exitGo.transform, "离开商铺 [Esc]", JRPGUiArt.FontLabel, TextAnchor.MiddleCenter, GoldFocus, false);
             AddShadow(exitTxt.gameObject);
             StretchFull(exitTxt.rectTransform, 6, 6, 0, 0);
 
@@ -849,13 +849,13 @@ namespace RainbowEngine.Unity.UI
             shelfHead.transform.SetParent(leftCol.transform, false);
             SetRect(shelfHead.AddComponent<RectTransform>(), 0, 1, 1, 1, 0, 0, 0, 42, 0, 0);
 
-            var hName = MakeText("HName", shelfHead.transform, "商品清单", 17, TextAnchor.LowerLeft, GoldSub, false);
+            var hName = MakeText("HName", shelfHead.transform, "商品清单", JRPGUiArt.FontLabel, TextAnchor.LowerLeft, GoldSub, false);
             SetRect(hName.rectTransform, 0, 0, 0, 1, 30, 0, 260, 0, 10, 0);
-            var hStat = MakeText("HStat", shelfHead.transform, "属性与效果", 17, TextAnchor.LowerRight, GoldSub, false);
+            var hStat = MakeText("HStat", shelfHead.transform, "属性与效果", JRPGUiArt.FontLabel, TextAnchor.LowerRight, GoldSub, false);
             SetRect(hStat.rectTransform, 0, 0, 0, 1, 336, 0, 224, 0, 10, 0);
-            var hOwn = MakeText("HOwn", shelfHead.transform, "已持有", 17, TextAnchor.LowerRight, GoldSub, false);
+            var hOwn = MakeText("HOwn", shelfHead.transform, "已持有", JRPGUiArt.FontLabel, TextAnchor.LowerRight, GoldSub, false);
             SetRect(hOwn.rectTransform, 0, 0, 0, 1, 574, 0, 96, 0, 10, 0);
-            _colHeaderPriceText = MakeText("HPrice", shelfHead.transform, "售价（银币）", 17, TextAnchor.LowerRight, GoldSub, false);
+            _colHeaderPriceText = MakeText("HPrice", shelfHead.transform, "售价（银币）", JRPGUiArt.FontLabel, TextAnchor.LowerRight, GoldSub, false);
             SetRect(_colHeaderPriceText.rectTransform, 0, 0, 0, 1, 682, 0, 144, 0, 10, 0);
 
             var hRule = new GameObject("Rule").AddComponent<Image>();
@@ -903,7 +903,7 @@ namespace RainbowEngine.Unity.UI
             _shelfScroll.scrollSensitivity = 36f;
             _shelfContent = cGo.transform;
 
-            _emptyShelfText = MakeText("EmptyShelf", leftCol.transform, "", 18, TextAnchor.UpperLeft, IvorySub, false);
+            _emptyShelfText = MakeText("EmptyShelf", leftCol.transform, "", JRPGUiArt.FontLabel, TextAnchor.UpperLeft, IvorySub, false);
             _emptyShelfText.horizontalOverflow = HorizontalWrapMode.Wrap;
             _emptyShelfText.lineSpacing = 1.5f;
             SetRect(_emptyShelfText.rectTransform, 0, 1, 1, 1, 24, -24, 0, 90, 0, -84);
@@ -928,22 +928,22 @@ namespace RainbowEngine.Unity.UI
             _detailRoot = detailGo.transform;
 
             // Live Transaction Toast directly above CTA bar (bottom = 104, h = 34)
-            _toastText = MakeText("ShopToast", rightCol.transform, "", 17, TextAnchor.MiddleLeft, JadeUp, false);
+            _toastText = MakeText("ShopToast", rightCol.transform, "", JRPGUiArt.FontLabel, TextAnchor.MiddleLeft, JadeUp, false);
             AddShadow(_toastText.gameObject);
             SetRect(_toastText.rectTransform, 0, 0, 1, 0, 4, -4, 0, 34, 102, 0);
 
-            // 3. High-Clarity 17pt Bottom Control Legend
+            // 3. Quiet Refined Bottom Control Legend
             var legend = MakeText("ShopLegend", safeGo.transform,
                 "[W/S] 挑选商品    [Q/E] 切换买卖    [回车] 确认交易    [Esc] 离开商铺",
-                17, TextAnchor.MiddleLeft, new Color(0.96f, 0.93f, 0.87f, 0.92f), false);
+                JRPGUiArt.FontLabel, TextAnchor.MiddleLeft, new Color(0.95f, 0.93f, 0.88f, 0.92f), false);
             AddShadow(legend.gameObject);
-            SetRect(legend.rectTransform, 0, 0, 0, 0, 76, 0, 980, 32, 26, 0);
+            SetRect(legend.rectTransform, 0, 0, 0, 0, 76, 0, 900, 28, 26, 0);
 
             var clickHint = MakeText("ShopClickHint", safeGo.transform,
                 "提示：单击选中对比，再次点击或按 [回车] 完成交易",
-                17, TextAnchor.MiddleRight, new Color(0.95f, 0.88f, 0.69f, 0.90f), false);
+                JRPGUiArt.FontLabel, TextAnchor.MiddleRight, new Color(0.95f, 0.90f, 0.74f, 0.90f), false);
             AddShadow(clickHint.gameObject);
-            SetRect(clickHint.rectTransform, 1, 0, 1, 0, -76, 0, 680, 32, 26, 0);
+            SetRect(clickHint.rectTransform, 1, 0, 1, 0, -76, 0, 580, 28, 26, 0);
 
             _root.SetActive(false);
         }
@@ -967,7 +967,7 @@ namespace RainbowEngine.Unity.UI
             star.raycastTarget = false;
             SetRect(star.rectTransform, 0, 0.5f, 0, 0.5f, 4, 0, 18, 18, 0, 0);
 
-            text = MakeText("Lbl", go.transform, label, 23, TextAnchor.MiddleLeft, IvoryIdle, false);
+            text = MakeText("Lbl", go.transform, label, JRPGUiArt.FontBody, TextAnchor.MiddleLeft, IvoryIdle, false);
             AddShadow(text.gameObject);
             SetRect(text.rectTransform, 0, 0, 1, 1, 28, 0, 0, 0, 2, 0);
 
@@ -1017,19 +1017,19 @@ namespace RainbowEngine.Unity.UI
 
             Font cinzel = JRPGUiArt.CinzelFont != null ? JRPGUiArt.CinzelFont : _font;
             Color keyCol = label == "HP" ? new Color(0.98f, 0.89f, 0.64f, 1f) : new Color(0.72f, 0.91f, 1.00f, 1f);
-            var k = MakeText("StatK", row.transform, label, 14, TextAnchor.LowerLeft, keyCol, true, fontOverride: cinzel);
+            var k = MakeText("StatK", row.transform, label, JRPGUiArt.FontNumeralSmall, TextAnchor.LowerLeft, keyCol, true, fontOverride: cinzel);
             AddShadow(k.gameObject);
-            SetRect(k.rectTransform, 0, 1, 0, 1, 0, 0, 46, 24, 0, 0);
+            SetRect(k.rectTransform, 0, 1, 0, 1, 0, 0, 42, 20, 0, 0);
 
-            var v = MakeText("StatV", row.transform, valText, 18, TextAnchor.LowerRight, IvoryBright, true, fontOverride: cinzel);
+            var v = MakeText("StatV", row.transform, valText, JRPGUiArt.FontNumeral, TextAnchor.LowerRight, IvoryBright, true, bestFit: true, minBestFit: 14, fontOverride: cinzel);
             AddShadow(v.gameObject);
-            SetRect(v.rectTransform, 0, 1, 1, 1, 46, 0, 0, 24, 0, 0);
+            SetRect(v.rectTransform, 0, 1, 1, 1, 42, 0, 0, 20, 0, 0);
 
             var track = new GameObject("Track").AddComponent<Image>();
             track.transform.SetParent(row.transform, false);
-            track.color = new Color(1f, 1f, 1f, 0.22f);
+            track.color = new Color(1f, 1f, 1f, 0.20f);
             track.raycastTarget = false;
-            SetRect(track.rectTransform, 0, 1, 1, 1, 0, 0, 0, 4.2f, 0, -29);
+            SetRect(track.rectTransform, 0, 1, 1, 1, 0, 0, 0, 3.6f, 0, -26);
 
             var fill = new GameObject("Fill").AddComponent<Image>();
             fill.transform.SetParent(track.transform, false);
@@ -1063,9 +1063,9 @@ namespace RainbowEngine.Unity.UI
             AddShadow(t.gameObject);
             SetRect(t.rectTransform, 0, 0, 1, 1, 0, -260, 0, 0, 10, 0);
 
-            var s = MakeText("Sub", go.transform, sub ?? "", 17, TextAnchor.LowerRight, GoldSub, false);
+            var s = MakeText("Sub", go.transform, sub ?? "", JRPGUiArt.FontLabel, TextAnchor.LowerRight, GoldSub, false);
             AddShadow(s.gameObject);
-            SetRect(s.rectTransform, 1, 0, 1, 1, -280, 0, 280, 0, 11, 0);
+            SetRect(s.rectTransform, 1, 0, 1, 1, -240, 0, 240, 0, 12, 0);
 
             var rule = new GameObject("Rule").AddComponent<Image>();
             rule.transform.SetParent(go.transform, false);
@@ -1089,7 +1089,7 @@ namespace RainbowEngine.Unity.UI
             bg.raycastTarget = false;
             SetRect(bg.rectTransform, 0, 0.5f, 0, 0.5f, leftX, 0, Mathf.Max(width, 28f), 25, yOff, 0);
             Font cinzel = JRPGUiArt.CinzelFont != null ? JRPGUiArt.CinzelFont : _font;
-            var txt = MakeText("K", bg.transform, label, 14, TextAnchor.MiddleCenter, GoldFocus, true, fontOverride: cinzel);
+            var txt = MakeText("K", bg.transform, label, JRPGUiArt.FontNumeralSmall, TextAnchor.MiddleCenter, GoldFocus, true, fontOverride: cinzel);
             StretchFull(txt.rectTransform, 2, 2, 0, 0);
         }
 
