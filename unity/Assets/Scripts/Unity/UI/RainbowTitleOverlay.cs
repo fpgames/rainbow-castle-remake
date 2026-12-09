@@ -128,9 +128,11 @@ namespace RainbowEngine.Unity.UI
                 }
                 if (best != null)
                 {
-                    string tag = best.SlotIndex == SaveSystem.AutoSaveSlot ? "自动存档" : $"存档 {best.SlotIndex}";
                     string cleanScene = RainbowUIManager.SanitizeDisplayLocation(best.SceneName);
-                    summary = $"{tag} · {cleanScene}";
+                    int dotIdx = cleanScene.IndexOf('·');
+                    summary = dotIdx >= 0 && dotIdx + 1 < cleanScene.Length
+                        ? cleanScene.Substring(dotIdx + 1).Trim()
+                        : cleanScene;
                 }
                 else
                 {
@@ -389,17 +391,15 @@ namespace RainbowEngine.Unity.UI
             AddCinemaShadow(subLogo.gameObject, 2.0f, -2.6f, 0.96f);
             SetRect(subLogo.rectTransform, 0, 1, 1, 1, 2, 0, 0, 42, 0, -142);
 
-            // --- Left-Aligned Borderless Main Menu (x = 116px, Option #4 4-point star in gutter x = -30px) ---
+            // --- Left-Aligned Minimalist Main Menu (x = 116px; ZERO permanent row dividers — ONLY active golden underline + 4-point star!) ---
             _mainMenuGroup = new GameObject("TitleMainMenu");
             _mainMenuGroup.transform.SetParent(safeGo.transform, false);
-            SetRect(_mainMenuGroup.AddComponent<RectTransform>(), 0, 1, 0, 1, leftAxis, 0, 520, 256, 0, -504);
+            SetRect(_mainMenuGroup.AddComponent<RectTransform>(), 0, 1, 0, 1, leftAxis, 0, 460, 240, 0, -504);
 
             _mainRows.Clear();
             _mainRows.Add(CreateMainRow(0, _mainMenuGroup.transform, "开始新冒险", "完整序章", 0f, () => OnNewGamePrologue?.Invoke()));
-            CreateSubtleRowDivider(_mainMenuGroup.transform, -72f, 508f);
-            _mainRows.Add(CreateMainRow(1, _mainMenuGroup.transform, "直达彩虹城堡", "快速启程", -78f, () => OnQuickStartCastle?.Invoke()));
-            CreateSubtleRowDivider(_mainMenuGroup.transform, -150f, 508f);
-            var contRow = CreateMainRow(2, _mainMenuGroup.transform, "继续冒险", "暂无存档", -156f, OpenSaveSlotDrawer);
+            _mainRows.Add(CreateMainRow(1, _mainMenuGroup.transform, "直达彩虹城堡", "快速启程", -72f, () => OnQuickStartCastle?.Invoke()));
+            var contRow = CreateMainRow(2, _mainMenuGroup.transform, "继续冒险", "暂无存档", -144f, OpenSaveSlotDrawer);
             _continueMeta = contRow.Meta;
             _mainRows.Add(contRow);
 
@@ -503,17 +503,17 @@ namespace RainbowEngine.Unity.UI
 
             var lbl = MakeText("Label", rowGo.transform, label, 32, TextAnchor.MiddleLeft, IvoryIdle, false);
             AddCinemaShadow(lbl.gameObject, 2.0f, -2.6f, 0.96f);
-            SetRect(lbl.rectTransform, 0, 0, 1, 1, 0, -286, 0, 0, 4, 0);
+            SetRect(lbl.rectTransform, 0, 0, 1, 1, 0, -210, 0, 0, 4, 0);
 
-            var metaTxt = MakeText("Meta", rowGo.transform, meta, 19, TextAnchor.MiddleRight, new Color(0.95f, 0.87f, 0.66f, 0.92f), false, bestFit: true, minBestFit: 14);
+            var metaTxt = MakeText("Meta", rowGo.transform, meta, 18, TextAnchor.MiddleRight, new Color(0.95f, 0.87f, 0.66f, 0.88f), false, bestFit: true, minBestFit: 14);
             AddCinemaShadow(metaTxt.gameObject, 1.6f, -2.0f, 0.96f);
-            SetRect(metaTxt.rectTransform, 1, 0, 1, 1, -284, 0, 284, 0, 4, 0);
+            SetRect(metaTxt.rectTransform, 1, 0, 1, 1, -210, 0, 210, 0, 4, 0);
 
             var activeRule = new GameObject("ActiveRule").AddComponent<Image>();
             activeRule.transform.SetParent(rowGo.transform, false);
             activeRule.sprite = JRPGUiArt.BattleHairlineFadeRight;
             activeRule.raycastTarget = false;
-            SetRect(activeRule.rectTransform, 0, 0, 1, 0, 0, -6, 0, 1.6f, 4, 0);
+            SetRect(activeRule.rectTransform, 0, 0, 1, 0, 0, 0, 0, 1.8f, 4, 0);
 
             return new MenuRow
             {
@@ -527,47 +527,21 @@ namespace RainbowEngine.Unity.UI
             };
         }
 
-        private void CreateSubtleRowDivider(Transform parent, float yOffset, float width)
-        {
-            var img = new GameObject("RowSep").AddComponent<Image>();
-            img.transform.SetParent(parent, false);
-            img.sprite = JRPGUiArt.BattleHairlineFadeRight;
-            img.color = new Color(1f, 1f, 1f, 0.20f);
-            img.raycastTarget = false;
-            SetRect(img.rectTransform, 0, 1, 0, 1, 0, 0, width, 1f, 0, yOffset);
-        }
-
         private void BuildSaveSlotDrawer(Transform safeParent, float leftAxis)
         {
             _slotDrawer = new GameObject("ContinueSlotDrawer");
             _slotDrawer.transform.SetParent(safeParent, false);
-            SetRect(_slotDrawer.AddComponent<RectTransform>(), 0, 1, 0, 1, leftAxis, 0, 580, 396, 0, -456);
+            SetRect(_slotDrawer.AddComponent<RectTransform>(), 0, 1, 0, 1, leftAxis, 0, 560, 436, 0, -448);
 
             var hdrTitle = MakeText("DrawerTitle", _slotDrawer.transform, "选择存档", 28, TextAnchor.LowerLeft, IvoryBright, false);
             AddCinemaShadow(hdrTitle.gameObject, 1.6f, -2.0f, 0.96f);
-            SetRect(hdrTitle.rectTransform, 0, 1, 1, 1, 0, -140, 0, 38, 0, 0);
-
-            var hdrSub = MakeText("DrawerSub", _slotDrawer.transform, "按回车读取", 18, TextAnchor.LowerRight, GoldFocus, false);
-            AddCinemaShadow(hdrSub.gameObject, 1.4f, -1.8f, 0.94f);
-            SetRect(hdrSub.rectTransform, 1, 1, 1, 1, 0, 0, 150, 34, 0, -3);
-
-            var hRule = new GameObject("DrawerRule").AddComponent<Image>();
-            hRule.transform.SetParent(_slotDrawer.transform, false);
-            hRule.sprite = JRPGUiArt.BattleHairlineFadeRight;
-            hRule.raycastTarget = false;
-            SetRect(hRule.rectTransform, 0, 1, 1, 1, 0, 0, 0, 1.8f, 0, -42);
-
-            var hPin = new GameObject("DrawerPin").AddComponent<Image>();
-            hPin.transform.SetParent(_slotDrawer.transform, false);
-            hPin.sprite = JRPGUiArt.BattleHairlineDiamond;
-            hPin.raycastTarget = false;
-            SetRect(hPin.rectTransform, 0, 1, 0, 1, -3, 0, 6, 6, 0, -40);
+            SetRect(hdrTitle.rectTransform, 0, 1, 1, 1, 0, 0, 0, 38, 0, 0);
 
             var listGo = new GameObject("SlotList");
             listGo.transform.SetParent(_slotDrawer.transform, false);
-            SetRect(listGo.AddComponent<RectTransform>(), 0, 0, 1, 1, 0, 0, 0, 0, 52, -56);
+            SetRect(listGo.AddComponent<RectTransform>(), 0, 0, 1, 1, 0, 0, 0, 0, 54, -56);
             var vl = listGo.AddComponent<VerticalLayoutGroup>();
-            vl.spacing = 6;
+            vl.spacing = 12;
             vl.childControlWidth = true;
             vl.childControlHeight = false;
             vl.childForceExpandWidth = true;
@@ -578,7 +552,7 @@ namespace RainbowEngine.Unity.UI
             backGo.transform.SetParent(_slotDrawer.transform, false);
             var backHit = backGo.AddComponent<Image>();
             backHit.color = new Color(0f, 0f, 0f, 0.004f);
-            SetRect(backHit.rectTransform, 0, 0, 0, 0, 0, 0, 180, 36, 4, 0);
+            SetRect(backHit.rectTransform, 0, 0, 0, 0, 0, 0, 210, 38, 2, 0);
             var backBtn = backGo.AddComponent<Button>();
             backBtn.transition = Selectable.Transition.None;
             backBtn.onClick.AddListener(() =>
@@ -586,7 +560,7 @@ namespace RainbowEngine.Unity.UI
                 HD2DAudioManager.Instance?.PlayUiCancel();
                 CloseSaveSlotDrawer();
             });
-            var backTxt = MakeText("Lbl", backGo.transform, "←  返回标题 [Esc]", 19, TextAnchor.MiddleLeft, GoldFocus, false);
+            var backTxt = MakeText("Lbl", backGo.transform, "←  返回标题", 19, TextAnchor.MiddleLeft, GoldSub, false);
             AddCinemaShadow(backTxt.gameObject, 1.4f, -1.8f, 0.94f);
             StretchFull(backTxt.rectTransform, 0, 0, 0, 0);
 
@@ -615,7 +589,7 @@ namespace RainbowEngine.Unity.UI
                 var rowGo = new GameObject($"Slot_{s.SlotIndex}");
                 rowGo.transform.SetParent(_slotContainer, false);
                 var rt = rowGo.AddComponent<RectTransform>();
-                rt.sizeDelta = new Vector2(580, 62);
+                rt.sizeDelta = new Vector2(560, 66);
                 var hit = rowGo.AddComponent<Image>();
                 hit.color = new Color(0f, 0f, 0f, 0.004f);
                 var btn = rowGo.AddComponent<Button>();
@@ -640,30 +614,32 @@ namespace RainbowEngine.Unity.UI
                 star.transform.SetParent(rowGo.transform, false);
                 star.sprite = JRPGUiArt.BattleCursorStar4;
                 star.raycastTarget = false;
-                SetRect(star.rectTransform, 0, 0.5f, 0, 0.5f, -28f, 0, 16, 16, 0, 0);
+                SetRect(star.rectTransform, 0, 0.5f, 0, 0.5f, -30f, 0, 18, 18, 0, 0);
 
                 string tag = s.SlotIndex == SaveSystem.AutoSaveSlot ? "自动存档" : $"存档 {s.SlotIndex}";
                 var tagTxt = MakeText("Tag", rowGo.transform, tag, 20, TextAnchor.MiddleLeft, s.Exists ? GoldFocus : IvoryMuted, false);
                 AddCinemaShadow(tagTxt.gameObject, 1.4f, -1.8f, 0.95f);
-                SetRect(tagTxt.rectTransform, 0, 1, 0, 1, 0, 0, 114, 30, 0, -3);
+                SetRect(tagTxt.rectTransform, 0, 1, 0, 1, 0, 0, 108, 32, 0, -4);
 
                 string mainInfo = s.Exists
-                    ? $"{RainbowUIManager.SanitizeDisplayLocation(s.SceneName)}  ·  {s.LeadName} Lv.{s.LeadLevel}（{s.PartyCount}人）"
-                    : "— 空存档槽 —";
+                    ? $"{RainbowUIManager.SanitizeDisplayLocation(s.SceneName)}"
+                    : "— 空存档 —";
                 var infoTxt = MakeText("Info", rowGo.transform, mainInfo, 21, TextAnchor.MiddleLeft, s.Exists ? IvoryBright : IvoryMuted, false, bestFit: true, minBestFit: 15);
                 AddCinemaShadow(infoTxt.gameObject, 1.4f, -1.8f, 0.95f);
-                SetRect(infoTxt.rectTransform, 0, 1, 1, 1, 120, -10, 0, 30, 0, -3);
+                SetRect(infoTxt.rectTransform, 0, 1, 1, 1, 114, -12, 0, 32, 0, -4);
 
-                string metaInfo = s.Exists ? $"银币 {s.Gold}   ·   {s.SavedAtUtc}" : "";
-                var metaTxt = MakeText("Meta", rowGo.transform, metaInfo, 16, TextAnchor.MiddleLeft, GoldSub, false);
+                string metaInfo = s.Exists
+                    ? $"{s.LeadName} Lv.{s.LeadLevel}（{s.PartyCount}人） ·  {s.Gold:N0} 银币  ·  {FormatCompactSaveTime(s.SavedAtUtc)}"
+                    : "";
+                var metaTxt = MakeText("Meta", rowGo.transform, metaInfo, 16, TextAnchor.MiddleLeft, new Color(0.90f, 0.85f, 0.72f, 0.82f), false);
                 AddCinemaShadow(metaTxt.gameObject, 1.2f, -1.6f, 0.92f);
-                SetRect(metaTxt.rectTransform, 0, 0, 1, 0, 120, -10, 0, 24, 6, 0);
+                SetRect(metaTxt.rectTransform, 0, 0, 1, 0, 114, -12, 0, 24, 8, 0);
 
                 var rule = new GameObject("ActiveRule").AddComponent<Image>();
                 rule.transform.SetParent(rowGo.transform, false);
                 rule.sprite = JRPGUiArt.BattleHairlineFadeRight;
                 rule.raycastTarget = false;
-                SetRect(rule.rectTransform, 0, 0, 1, 0, 0, 0, 0, 1.4f, 2, 0);
+                SetRect(rule.rectTransform, 0, 0, 1, 0, 0, 0, 0, 1.6f, 0, 0);
 
                 _slotRows.Add(new SlotRow
                 {
@@ -705,9 +681,22 @@ namespace RainbowEngine.Unity.UI
                 }
                 if (r.Meta != null)
                 {
-                    r.Meta.color = !r.Interactable ? new Color(0.75f, 0.72f, 0.66f, 0.40f) : (sel ? GoldFocus : GoldSub);
+                    // Minimalist calm: show right sub-label softly ONLY on the focused row (or muted "暂无存档" if disabled)
+                    bool showMeta = sel || !r.Interactable;
+                    r.Meta.gameObject.SetActive(showMeta);
+                    r.Meta.color = !r.Interactable ? new Color(0.75f, 0.72f, 0.66f, 0.45f) : new Color(0.95f, 0.87f, 0.66f, 0.86f);
                 }
             }
+        }
+
+        public static string FormatCompactSaveTime(string rawUtc)
+        {
+            if (string.IsNullOrWhiteSpace(rawUtc)) return "";
+            string s = rawUtc.Trim();
+            // Convert "2026-12-09 05:31:13" -> "12-09 05:31"
+            if (s.Length >= 16 && s[4] == '-' && s[7] == '-')
+                return s.Substring(5, 11);
+            return s;
         }
 
         private void RefreshSlotVisuals()

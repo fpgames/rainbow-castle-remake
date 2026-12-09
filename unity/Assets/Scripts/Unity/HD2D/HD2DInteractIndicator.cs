@@ -36,34 +36,48 @@ namespace RainbowEngine.Unity.HD2D
             _bubbleRt.anchorMin = Vector2.zero;
             _bubbleRt.anchorMax = Vector2.zero;
             _bubbleRt.pivot = new Vector2(0.5f, 0f);
-            _bubbleRt.sizeDelta = new Vector2(231f, 48f);
+            _bubbleRt.sizeDelta = new Vector2(216f, 44f);
 
+            // Unified Borderless Editorial obsidian veil + delicate 1px champagne-gold hairline frame
             var img = bgGo.AddComponent<Image>();
-            img.color = new Color(0.08f, 0.11f, 0.22f, 0.92f);
+            img.color = new Color(0.022f, 0.032f, 0.058f, 0.90f);
             img.raycastTarget = false;
-            var outline = bgGo.AddComponent<Outline>();
-            outline.effectColor = new Color(0.96f, 0.80f, 0.34f, 0.95f);
-            outline.effectDistance = new Vector2(2f, -2f);
+
+            var borderGo = new GameObject("HairlineBorder");
+            borderGo.transform.SetParent(bgGo.transform, false);
+            var bRt = borderGo.AddComponent<RectTransform>();
+            bRt.anchorMin = Vector2.zero;
+            bRt.anchorMax = Vector2.one;
+            bRt.offsetMin = Vector2.zero;
+            bRt.offsetMax = Vector2.zero;
+            var bImg = borderGo.AddComponent<Image>();
+            bImg.sprite = RainbowEngine.Unity.UI.JRPGUiArt.BattleKeyMicroOutline;
+            bImg.type = Image.Type.Sliced;
+            bImg.color = new Color(0.96f, 0.86f, 0.60f, 0.88f);
+            bImg.raycastTarget = false;
 
             var txtGo = new GameObject("Label");
             txtGo.transform.SetParent(bgGo.transform, false);
             var txtRt = txtGo.AddComponent<RectTransform>();
             txtRt.anchorMin = Vector2.zero;
             txtRt.anchorMax = Vector2.one;
-            txtRt.offsetMin = new Vector2(8, 2);
-            txtRt.offsetMax = new Vector2(-8, -2);
+            txtRt.offsetMin = new Vector2(12, 2);
+            txtRt.offsetMax = new Vector2(-12, -2);
 
             _label = txtGo.AddComponent<Text>();
-            _label.font = uiFont != null ? uiFont : RainbowEngine.Unity.UI.JRPGUiArt.GameFont;
-            _label.fontSize = 24;
+            _label.font = uiFont != null ? uiFont : RainbowEngine.Unity.UI.JRPGUiArt.EditorialFont;
+            _label.fontSize = 21;
             _label.fontStyle = FontStyle.Normal;
             _label.resizeTextForBestFit = true;
-            _label.resizeTextMinSize = 16;
-            _label.resizeTextMaxSize = 25;
+            _label.resizeTextMinSize = 15;
+            _label.resizeTextMaxSize = 21;
             _label.alignment = TextAnchor.MiddleCenter;
-            _label.color = new Color(1f, 0.94f, 0.68f, 1f);
+            _label.color = new Color(0.98f, 0.94f, 0.80f, 1f);
             _label.raycastTarget = false;
-            _label.text = "◆ [Space] 对话";
+            var sh = txtGo.AddComponent<Shadow>();
+            sh.effectColor = new Color(0.01f, 0.015f, 0.03f, 0.95f);
+            sh.effectDistance = new Vector2(1.2f, -1.5f);
+            _label.text = "✦ 空格  对话";
 
             gameObject.SetActive(false);
         }
@@ -93,7 +107,7 @@ namespace RainbowEngine.Unity.HD2D
                 _npcHeadWorldPos = npcWorldPos + new Vector3(0f, headLen * Mathf.Cos(tiltRad), headLen * Mathf.Sin(tiltRad));
             }
             string displayName = string.IsNullOrEmpty(npcName) ? "对话" : npcName;
-            if (_label != null) _label.text = $"◆ [Space] {displayName}";
+            if (_label != null) _label.text = $"✦ 空格  {displayName}";
             if (!_visible)
             {
                 _visible = true;
