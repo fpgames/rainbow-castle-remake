@@ -9,7 +9,7 @@ namespace RainbowEngine.Unity.UI
 {
     /// <summary>
     /// Full-screen cinema dark-ink narration overlay for ScriptYieldKind.BlackNarration (e.g. SC100..SC104 opening).
-    /// Issue #63 / #81: SourceHanSerifSC-SemiBold editorial typography, subtle gold framing hairlines, and borderless Skip prompt.
+    /// Issue #89: Pure minimalist cinema typography (zero redundant top/bottom framing rules) and unified [ESC] Skip prompt.
     /// </summary>
     public sealed class RainbowBlackNarrationOverlay : MonoBehaviour
     {
@@ -141,27 +141,6 @@ namespace RainbowEngine.Unity.UI
             safeRt.offsetMax = Vector2.zero;
             safeGo.AddComponent<HD2DSafeAreaFitter>();
 
-            // Delicate top & bottom editorial champagne-gold hairlines framing the narration prose
-            var topRule = new GameObject("NarrationTopRule").AddComponent<Image>();
-            topRule.transform.SetParent(safeGo.transform, false);
-            topRule.sprite = JRPGUiArt.BattleHairlineCenter;
-            topRule.color = new Color(1f, 1f, 1f, 0.52f);
-            topRule.raycastTarget = false;
-            var trRt = topRule.rectTransform;
-            trRt.anchorMin = new Vector2(0.5f, 0.70f);
-            trRt.anchorMax = new Vector2(0.5f, 0.70f);
-            trRt.sizeDelta = new Vector2(680f, 1.8f);
-
-            var botRule = new GameObject("NarrationBotRule").AddComponent<Image>();
-            botRule.transform.SetParent(safeGo.transform, false);
-            botRule.sprite = JRPGUiArt.BattleHairlineCenter;
-            botRule.color = new Color(1f, 1f, 1f, 0.52f);
-            botRule.raycastTarget = false;
-            var brRt = botRule.rectTransform;
-            brRt.anchorMin = new Vector2(0.5f, 0.34f);
-            brRt.anchorMax = new Vector2(0.5f, 0.34f);
-            brRt.sizeDelta = new Vector2(680f, 1.8f);
-
             var txtGo = new GameObject("NarrationText");
             txtGo.transform.SetParent(safeGo.transform, false);
             var tRt = txtGo.AddComponent<RectTransform>();
@@ -199,15 +178,15 @@ namespace RainbowEngine.Unity.UI
             hintSh.effectColor = new Color(0f, 0f, 0f, 0.90f);
             hintSh.effectDistance = new Vector2(1.2f, -1.5f);
 
-            // Borderless top-right Skip Cutscene editorial link (ZERO blue box!)
+            // Borderless top-right Skip Cutscene editorial link aligned to 96/36 safe margin + Cinzel Esc keycap
             _skipBtnGo = new GameObject("BtnSkipCutscene");
             _skipBtnGo.transform.SetParent(safeGo.transform, false);
             var sRt = _skipBtnGo.AddComponent<RectTransform>();
             sRt.anchorMin = new Vector2(1, 1);
             sRt.anchorMax = new Vector2(1, 1);
             sRt.pivot = new Vector2(1, 1);
-            sRt.anchoredPosition = new Vector2(-76, -34);
-            sRt.sizeDelta = new Vector2(240, 42);
+            sRt.anchoredPosition = new Vector2(-96, -36);
+            sRt.sizeDelta = new Vector2(216, 36);
             var sHit = _skipBtnGo.AddComponent<Image>();
             sHit.color = new Color(0f, 0f, 0f, 0.004f);
             var sBtn = _skipBtnGo.AddComponent<Button>();
@@ -218,31 +197,50 @@ namespace RainbowEngine.Unity.UI
                 OnSkipCutsceneRequested?.Invoke();
             });
 
+            var keyGo = new GameObject("KeyCap");
+            keyGo.transform.SetParent(_skipBtnGo.transform, false);
+            var keyImg = keyGo.AddComponent<Image>();
+            keyImg.sprite = JRPGUiArt.BattleKeyMicroOutline;
+            keyImg.type = Image.Type.Sliced;
+            keyImg.color = new Color(0.95f, 0.87f, 0.66f, 0.72f);
+            keyImg.raycastTarget = false;
+            var kRt = keyImg.rectTransform;
+            kRt.anchorMin = new Vector2(1, 0.5f);
+            kRt.anchorMax = new Vector2(1, 0.5f);
+            kRt.pivot = new Vector2(1, 0.5f);
+            kRt.anchoredPosition = Vector2.zero;
+            kRt.sizeDelta = new Vector2(46, 24);
+
+            var kTxtGo = new GameObject("K");
+            kTxtGo.transform.SetParent(keyGo.transform, false);
+            var ktRt = kTxtGo.AddComponent<RectTransform>();
+            ktRt.anchorMin = Vector2.zero;
+            ktRt.anchorMax = Vector2.one;
+            ktRt.offsetMin = Vector2.zero;
+            ktRt.offsetMax = Vector2.zero;
+            var kTxt = kTxtGo.AddComponent<Text>();
+            kTxt.font = JRPGUiArt.CinzelFont != null ? JRPGUiArt.CinzelFont : _font;
+            kTxt.fontSize = JRPGUiArt.FontNumeralSmall;
+            kTxt.fontStyle = FontStyle.Bold;
+            kTxt.color = new Color(0.96f, 0.88f, 0.68f, 0.90f);
+            kTxt.alignment = TextAnchor.MiddleCenter;
+            kTxt.text = "ESC";
+            kTxt.raycastTarget = false;
+
             var sLblGo = new GameObject("Lbl");
             sLblGo.transform.SetParent(_skipBtnGo.transform, false);
             var slRt = sLblGo.AddComponent<RectTransform>();
             slRt.anchorMin = Vector2.zero;
             slRt.anchorMax = Vector2.one;
-            slRt.offsetMin = new Vector2(0, 8);
-            slRt.offsetMax = Vector2.zero;
+            slRt.offsetMin = Vector2.zero;
+            slRt.offsetMax = new Vector2(-56, 0);
             var sTxt = sLblGo.AddComponent<Text>();
             sTxt.font = _font;
             sTxt.fontSize = JRPGUiArt.FontLabel;
-            sTxt.color = new Color(0.96f, 0.88f, 0.68f, 0.96f);
+            sTxt.color = new Color(0.94f, 0.89f, 0.78f, 0.84f);
             sTxt.alignment = TextAnchor.MiddleRight;
-            sTxt.text = "跳过开场剧情  [Esc]";
+            sTxt.text = "跳过开场剧情";
             sTxt.raycastTarget = false;
-
-            var sRule = new GameObject("SkipRule").AddComponent<Image>();
-            sRule.transform.SetParent(_skipBtnGo.transform, false);
-            sRule.sprite = JRPGUiArt.BattleHairlineFadeLeft;
-            sRule.color = new Color(1f, 1f, 1f, 0.72f);
-            sRule.raycastTarget = false;
-            var srRt = sRule.rectTransform;
-            srRt.anchorMin = new Vector2(0, 0);
-            srRt.anchorMax = new Vector2(1, 0);
-            srRt.offsetMin = new Vector2(24, 2);
-            srRt.offsetMax = new Vector2(0, 3.6f);
 
             _root.SetActive(false);
         }

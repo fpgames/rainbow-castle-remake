@@ -350,15 +350,33 @@ namespace RainbowEngine.Core.Tests
                 Assert.IsTrue(titleLegend.text.Contains("返回标题"), "Bottom legend must dynamically switch to save drawer context!");
                 ui.TitleOverlay.Hide();
 
-                var narrTxt = host.transform.Find("RainbowHUD_Canvas/RainbowBlackNarrationOverlay/NarrationSafeRoot/NarrationText")?.GetComponent<Text>();
-                var narrHint = host.transform.Find("RainbowHUD_Canvas/RainbowBlackNarrationOverlay/NarrationSafeRoot/NarrationHint")?.GetComponent<Text>();
+                var narrRoot = host.transform.Find("RainbowHUD_Canvas/RainbowBlackNarrationOverlay/NarrationSafeRoot");
+                var narrTxt = narrRoot?.Find("NarrationText")?.GetComponent<Text>();
+                var narrHint = narrRoot?.Find("NarrationHint")?.GetComponent<Text>();
+                var skipKey = narrRoot?.Find("BtnSkipCutscene/KeyCap/K")?.GetComponent<Text>();
                 Assert.IsNotNull(narrTxt);
                 Assert.IsNotNull(narrHint);
+                Assert.IsNotNull(skipKey, "Black narration Skip button must use unified Cinzel ESC micro-keycap!");
+                Assert.AreEqual("Cinzel", skipKey.font.name);
+                Assert.IsNull(narrRoot.Find("NarrationTopRule"), "Black narration overlay must omit redundant top framing rule (pure cinema minimalism)!");
+                Assert.IsNull(narrRoot.Find("NarrationBotRule"), "Black narration overlay must omit redundant bottom framing rule (pure cinema minimalism)!");
                 Assert.AreEqual(JRPGUiArt.FontDisplay, narrTxt.fontSize);
                 Assert.AreEqual(JRPGUiArt.FontLabel, narrHint.fontSize);
 
-                // 3. Director cutscene dialogue: balanced 304x304 portrait, clean top rule, 5-tier dialogue typography,
-                //    and bottom film letterbox bar suppressed while dialogue is open so gold trim never cuts across portrait
+                // 3. Director cutscene & field dialogue (Issue #89 Plan B):
+                //    - Zero redundant DialogueTopRule ceiling line crushing SpeakerName
+                //    - Spacious 96/36px exploration margins; dialogue auto-hides non-interactive top exploration chrome
+                //    - Balanced 304x304 portrait, 36px bottom breathing margin, and 148px golden reading band for narrator
+                var locRibbonRt = host.transform.Find("RainbowHUD_Canvas/SafeAreaRoot/LocationRibbon")?.GetComponent<RectTransform>();
+                var quickBarGo = host.transform.Find("RainbowHUD_Canvas/SafeAreaRoot/QuickToolbar")?.gameObject;
+                var minimapGo = host.transform.Find("RainbowHUD_Canvas/SafeAreaRoot/MinimapOctagonRoot")?.gameObject;
+                Assert.IsNotNull(locRibbonRt);
+                Assert.IsNotNull(quickBarGo);
+                Assert.IsNotNull(minimapGo);
+                Assert.AreEqual(96f, locRibbonRt.anchoredPosition.x, 0.1f, "LocationRibbon must sit at spacious 96px left safe margin!");
+                Assert.AreEqual(-36f, locRibbonRt.anchoredPosition.y, 0.1f, "LocationRibbon must sit at spacious 36px top safe margin!");
+                Assert.IsTrue(locRibbonRt.gameObject.activeSelf, "LocationRibbon must be visible during normal field exploration!");
+
                 ui.SetFilmBars(true);
                 ui.ShowDialogue(new ScriptYield
                 {
@@ -370,18 +388,21 @@ namespace RainbowEngine.Core.Tests
 
                 var filmBottom = host.transform.Find("RainbowHUD_Canvas/FilmLetterboxBottom");
                 var bustRt = host.transform.Find("RainbowHUD_Canvas/DialoguePanel/DialogueSafeArea/PortraitBustHD")?.GetComponent<RectTransform>();
-                var topRuleRt = host.transform.Find("RainbowHUD_Canvas/DialoguePanel/DialogueSafeArea/DialogueTopRule")?.GetComponent<RectTransform>();
+                var dlgColRt = host.transform.Find("RainbowHUD_Canvas/DialoguePanel/DialogueSafeArea/DialogueContentColumn")?.GetComponent<RectTransform>();
                 var spkTxt = host.transform.Find("RainbowHUD_Canvas/DialoguePanel/DialogueSafeArea/DialogueContentColumn/SpeakerHeader/SpeakerName")?.GetComponent<Text>();
                 var bodyTxt = host.transform.Find("RainbowHUD_Canvas/DialoguePanel/DialogueSafeArea/DialogueContentColumn/BodyText")?.GetComponent<Text>();
                 var contTxt = host.transform.Find("RainbowHUD_Canvas/DialoguePanel/DialogueSafeArea/DialogueContentColumn/ContinueHint")?.GetComponent<Text>();
 
                 Assert.IsNotNull(filmBottom);
                 Assert.IsFalse(filmBottom.gameObject.activeSelf, "FilmLetterboxBottom must be suppressed while DialoguePanel is active so BotGoldTrim never slices across portraits!");
+                Assert.IsNull(host.transform.Find("RainbowHUD_Canvas/DialoguePanel/DialogueSafeArea/DialogueTopRule"),
+                    "DialoguePanel must omit redundant DialogueTopRule ceiling line so SpeakerName never jams against a double-line sandwich!");
                 Assert.IsNotNull(bustRt);
                 Assert.AreEqual(304f, bustRt.sizeDelta.x, 0.5f, "Dialogue bust must keep harmonious 304x304 ratio");
                 Assert.AreEqual(304f, bustRt.sizeDelta.y, 0.5f);
-                Assert.IsNotNull(topRuleRt);
-                Assert.GreaterOrEqual(topRuleRt.offsetMin.x, 360f, "DialogueTopRule must begin to the right of the portrait bust!");
+                Assert.IsNotNull(dlgColRt);
+                Assert.GreaterOrEqual(dlgColRt.offsetMin.x, 400f, "Portrait dialogue text column must begin with generous clearance to the right of the 304px bust!");
+                Assert.AreEqual(36f, dlgColRt.offsetMin.y, 0.1f, "Dialogue column must maintain generous 36px bottom breathing margin!");
                 Assert.IsNotNull(spkTxt);
                 Assert.IsNotNull(bodyTxt);
                 Assert.IsNotNull(contTxt);
@@ -392,6 +413,40 @@ namespace RainbowEngine.Core.Tests
                 Assert.AreEqual(JRPGUiArt.FontLabel, contTxt.fontSize);
                 Assert.AreEqual(FontStyle.Normal, contTxt.fontStyle, "Dialogue ContinueHint must stay Regular!");
                 Assert.AreEqual("LXGWNeoZhiSong", bodyTxt.font.name);
+
+                // 3b. Field (non-film) narrator dialogue must auto-hide top exploration HUD and use 148px cinema reading band,
+                //     then cleanly restore exploration HUD upon HideDialogue()!
+                ui.SetFilmBars(false);
+                ui.ShowDialogue(new ScriptYield
+                {
+                    Kind = ScriptYieldKind.Info,
+                    SpeakerId = -1,
+                    SpeakerName = "",
+                    Text = "彩虹城堡",
+                }, scene);
+                Assert.IsFalse(locRibbonRt.gameObject.activeSelf, "Top-left LocationRibbon must auto-hide while field dialogue is open!");
+                Assert.IsFalse(quickBarGo.activeSelf, "Top-right QuickToolbar must auto-hide while field dialogue is open!");
+                Assert.IsFalse(minimapGo.activeSelf, "Top-right Minimap must auto-hide while field dialogue is open!");
+                Assert.AreEqual(148f, dlgColRt.offsetMin.x, 0.1f,
+                    "No-portrait narrator dialogue must sit in balanced 148px cinema reading zone!");
+                Assert.AreEqual(-148f, dlgColRt.offsetMax.x, 0.1f,
+                    "No-portrait narrator dialogue must keep symmetrical -148px right margin!");
+                Assert.AreEqual(36f, dlgColRt.offsetMin.y, 0.1f,
+                    "No-portrait narrator dialogue must keep generous 36px bottom margin!");
+
+                ui.HideDialogue();
+                Assert.IsTrue(locRibbonRt.gameObject.activeSelf, "LocationRibbon must restore cleanly after HideDialogue()!");
+                Assert.IsTrue(quickBarGo.activeSelf, "QuickToolbar must restore cleanly after HideDialogue()!");
+                Assert.IsTrue(minimapGo.activeSelf, "Minimap must restore cleanly after HideDialogue()!");
+
+                // Re-open dialogue to verify PauseMenu overlay isolation below
+                ui.ShowDialogue(new ScriptYield
+                {
+                    Kind = ScriptYieldKind.Info,
+                    SpeakerId = -1,
+                    SpeakerName = "",
+                    Text = "彩虹城堡",
+                }, scene);
 
                 // 4. Minimalism & overlay isolation checks (Issue #83):
                 //    - Zero permanent RowSep double-lines on Title main menu
