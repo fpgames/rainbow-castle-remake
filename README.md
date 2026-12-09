@@ -123,7 +123,7 @@ rainbow-castle-remake/
 │   │   │   ├── Unity/             #   HD-2D 渲染 / 战斗舞台 / 音频 / 正式 UGUI
 │   │   │   ├── Editor/            #   角色与技能演出工坊 / 建景与音频编辑器工具
 │   │   │   └── Tests/EditMode/    #   CoreRuntimeTests (NUnit)
-│   │   ├── Scenes/                #   VerticalSlice_SC1003.unity 主可玩垂直切片
+│   │   ├── Scenes/                #   Main.unity 独立启动场景 + BattleSandbox.unity 战斗沙盒
 │   │   ├── Resources/             #   HD(97) & Retro(97) 精灵 / VFX / Effekseer / Shaders / 思源宋体
 │   │   ├── StreamingAssets/       #   ContentPacks/rc1 + Harken 双平台 GeneratedPacks
 │   │   └── Effekseer/             #   Effekseer for Unity 1.80.8 插件
@@ -168,7 +168,7 @@ git lfs pull
 
 1. 使用 **Unity Hub** 安装 **Unity `6000.4.10f1`** 并打开 `unity/` 目录。
 2. 等待 UPM 解析完成并导入资产。
-3. 打开场景 `unity/Assets/Scenes/VerticalSlice_SC1003.unity`，点击 **Play** 即可进入 16:9 HD-2D 彩虹城堡实机体验：
+3. 打开独立启动场景 `unity/Assets/Scenes/Main.unity`，点击 **Play** 即可进入 16:9 HD-2D 彩虹城堡标题页与完整实机体验：
    - **移动 / 冲刺**：`WASD` 或方向键（按住 `Shift` 疾跑）
    - **交互 / 对话**：`Space` / `Enter` / `E`
    - **菜单 / 背包 / 七彩宝石**：`Esc`

@@ -76,7 +76,7 @@ namespace RainbowEngine.Editor
             string outDir = Path.GetDirectoryName(fullExePath);
             if (!string.IsNullOrEmpty(outDir)) Directory.CreateDirectory(outDir);
 
-            const string primaryGameScene = "Assets/Scenes/VerticalSlice_SC1003.unity";
+            const string primaryGameScene = RainbowSceneTools.MainStartupScenePath;
             string[] scenes;
             if (File.Exists(Path.Combine(projectRoot, primaryGameScene)))
             {

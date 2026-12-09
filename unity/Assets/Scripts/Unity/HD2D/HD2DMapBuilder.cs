@@ -1402,7 +1402,7 @@ namespace RainbowEngine.Unity.HD2D
             vol.sharedProfile = profile;
         }
 
-        public static void BuildSceneContentsInto(Transform root, ContentDatabase db, SceneDef scene, MapDef map, Vector3 heroWorldPos)
+        public static void BuildSceneContentsInto(Transform root, ContentDatabase db, SceneDef scene, MapDef map, Vector3 heroWorldPos, Transform heroTransform = null)
         {
             var waterTileCenters = BuildExtrudedTileMesh(root, db, scene, map, out var indoorLightCenters);
 
@@ -1420,7 +1420,7 @@ namespace RainbowEngine.Unity.HD2D
             }
 
             BuildPortalBeacons(root, scene, map);
-            BuildLightingAndAtmosphere(root, scene, map, heroWorldPos, waterTileCenters, indoorLightCenters);
+            BuildLightingAndAtmosphere(root, scene, map, heroWorldPos, waterTileCenters, indoorLightCenters, heroTransform);
         }
 
         private static void BuildPortalBeacons(Transform root, SceneDef scene, MapDef map)

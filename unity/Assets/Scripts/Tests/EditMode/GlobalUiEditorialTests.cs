@@ -204,5 +204,31 @@ namespace RainbowEngine.Core.Tests
                 Object.DestroyImmediate(host);
             }
         }
+
+        [Test]
+        public void MainStartupScene_ExistsLightweight_IsPrimaryBuildScene_AndContainsBootstrap()
+        {
+            string mainSceneFull = Path.Combine(Application.dataPath, "Scenes", "Main.unity");
+            Assert.IsTrue(File.Exists(mainSceneFull), "Standalone startup scene Assets/Scenes/Main.unity must exist!");
+
+            var info = new FileInfo(mainSceneFull);
+            Assert.Less(info.Length, 64 * 1024,
+                $"Main.unity must stay lightweight (<64KB) with zero pre-baked map bloat, but was {info.Length} bytes!");
+
+            string yaml = File.ReadAllText(mainSceneFull);
+            Assert.IsTrue(yaml.Contains("GameBootstrap"), "Main.unity must contain GameBootstrap root object!");
+            Assert.IsTrue(yaml.Contains("Main Camera"), "Main.unity must contain Main Camera!");
+            Assert.IsFalse(yaml.Contains("Tilemap_M3_Tileset2"),
+                "Main.unity must NOT contain statically baked vertical-slice tilemaps!");
+
+            var buildScenes = UnityEditor.EditorBuildSettings.scenes;
+            Assert.Greater(buildScenes.Length, 0, "EditorBuildSettings must have at least one enabled scene!");
+            Assert.IsTrue(buildScenes[0].enabled, "EditorBuildSettings[0] must be enabled!");
+            Assert.AreEqual("Assets/Scenes/Main.unity", buildScenes[0].path,
+                "EditorBuildSettings[0] must be Assets/Scenes/Main.unity!");
+
+            string sampleSceneFull = Path.Combine(Application.dataPath, "Scenes", "SampleScene.unity");
+            Assert.IsFalse(File.Exists(sampleSceneFull), "Obsolete empty SampleScene.unity must be removed!");
+        }
     }
 }
