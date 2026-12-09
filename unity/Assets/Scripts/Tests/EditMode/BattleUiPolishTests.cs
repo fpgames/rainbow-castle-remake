@@ -314,8 +314,8 @@ namespace RainbowEngine.Core.Tests
                 var hlTex = JRPGUiArt.BattleActiveCardHighlight.texture;
                 Assert.GreaterOrEqual(hlTex.width, 128, "Crystalline active card 9-slice sprite must be high-res (>= 128px)!");
                 Assert.Less(hlTex.GetPixel(0, 0).a, 0.02f, "Outer glow padding corner must fade cleanly to transparent!");
-                Color borderA = hlTex.GetPixel(hlTex.width / 2, hlTex.height - 17);
-                Color borderB = hlTex.GetPixel(hlTex.width / 2 - 20, hlTex.height - 17);
+                Color borderA = hlTex.GetPixel(hlTex.width / 2, hlTex.height - 15);
+                Color borderB = hlTex.GetPixel(hlTex.width / 2 - 20, hlTex.height - 15);
                 Color centerPx = hlTex.GetPixel(hlTex.width / 2, hlTex.height / 2);
                 Assert.AreEqual(borderA.a, borderB.a, 0.01f, "Crystalline active card top rail must stay laser-straight and horizontally uniform!");
                 Assert.GreaterOrEqual(borderA.a, 0.85f, "Crystalline active card hairline border must be crisp and luminous!");
@@ -351,6 +351,25 @@ namespace RainbowEngine.Core.Tests
                             "Active hero top edge must stay dead-straight without protruding center finial bump!");
                         Assert.AreSame(JRPGUiArt.FeatheredBustActiveMaterial, portrait.material,
                             "Active hero portrait must use FeatheredBustActiveMaterial with luminous silhouette outline!");
+
+                        // Generous symmetrical breathing room (>= 16px) between active frame crisp border (14px inside glow pad) and text/bars on all sides!
+                        var hlRt = cardHighlightImg.rectTransform;
+                        var lvRt = slot.Find("Lv") as RectTransform;
+                        var hpValRt = slot.Find("HpVal") as RectTransform;
+                        var mpTrackRt = slot.Find("MpTrack") as RectTransform;
+                        var nameRt = slot.Find("Name") as RectTransform;
+                        const float glowPad = 14f;
+                        float frameRight = hlRt.offsetMax.x - glowPad;
+                        float frameTop = cardH + hlRt.offsetMax.y - glowPad;
+                        float frameBottom = hlRt.offsetMin.y + glowPad;
+                        Assert.GreaterOrEqual(frameRight - lvRt.anchoredPosition.x, 16f,
+                            "Lv label must keep >= 16px inner padding from the active frame's right border!");
+                        Assert.GreaterOrEqual(frameRight - hpValRt.offsetMax.x, 16f,
+                            "HP value must keep >= 16px inner padding from the active frame's right border!");
+                        Assert.GreaterOrEqual(frameTop - (cardH + nameRt.offsetMax.y), 16f,
+                            "Hero Name must keep >= 16px inner padding from the active frame's top border!");
+                        Assert.GreaterOrEqual((cardH + mpTrackRt.offsetMin.y) - frameBottom, 16f,
+                            "MP bar must keep >= 16px inner padding from the active frame's bottom border!");
                     }
                     else
                     {

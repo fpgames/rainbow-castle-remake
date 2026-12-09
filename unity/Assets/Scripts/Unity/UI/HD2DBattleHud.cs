@@ -2369,18 +2369,19 @@ namespace RainbowEngine.Unity.UI
                 liftShadow.transform.SetParent(shiftGo.transform, false);
                 liftShadow.sprite = JRPGUiArt.BattleHeroLiftShadow;
                 liftShadow.raycastTarget = false;
-                SetRect(liftShadow.rectTransform, 0, 0, 1, 0, -4, 4, 0, 14f, -14f, 0);
+                SetRect(liftShadow.rectTransform, 0, 0, 1, 0, -6, 6, 0, 14f, -16f, 0);
                 liftShadow.gameObject.SetActive(false);
 
                 // Bespoke 9-sliced Crystalline Astral Frame echoing the active hero's pure white + electric ice-cyan aura!
-                // Expanded -14px outward so the 16px silky outer ice-cyan bloom radiates smoothly beyond the crisp 1.4px straight white hairline.
+                // Sprite has 14px outer glow padding, so (-20, -20, -16, -16) places the crisp 1.4px white frame symmetrically at
+                // left=-6, right=+6, top=+2, bottom=-2 -> dead-centered between HeroDividers with ~20px clean padding on ALL 4 sides!
                 var cardHighlight = new GameObject("ActiveCardHighlight").AddComponent<Image>();
                 cardHighlight.transform.SetParent(shiftGo.transform, false);
                 cardHighlight.sprite = JRPGUiArt.BattleActiveCardHighlight;
                 cardHighlight.type = Image.Type.Sliced;
                 cardHighlight.pixelsPerUnitMultiplier = 1f;
                 cardHighlight.raycastTarget = false;
-                StretchFull(cardHighlight.rectTransform, -14, -10, -14, -14);
+                StretchFull(cardHighlight.rectTransform, -20, -20, -16, -16);
                 cardHighlight.gameObject.SetActive(false);
 
                 // Soft atmospheric radial aura (reserved for low-HP danger pulse / ally eligibility so active card stays laser-straight!)
@@ -2488,12 +2489,12 @@ namespace RainbowEngine.Unity.UI
 
                 var nameTxt = MakeText("Name", shiftGo.transform, h.Name, 24, TextAnchor.MiddleLeft, IvoryMain, false, bestFit: true, minBestFit: 18);
                 AddShadow(nameTxt.gameObject);
-                SetRect(nameTxt.rectTransform, 0, 1, 1, 1, statsLeft, -62, 0, 30, 0, -18);
+                SetRect(nameTxt.rectTransform, 0, 1, 1, 1, statsLeft, -68, 0, 30, 0, -18);
 
                 int lv = h.SourceHero != null ? h.SourceHero.Level : 1;
                 var lvTxt = MakeText("Lv", shiftGo.transform, $"Lv.{lv}", 16, TextAnchor.MiddleRight, GoldSub, false);
                 AddShadow(lvTxt.gameObject);
-                SetRect(lvTxt.rectTransform, 1, 1, 1, 1, -12, 0, 56, 24, 0, -21);
+                SetRect(lvTxt.rectTransform, 1, 1, 1, 1, -16, 0, 56, 24, 0, -21);
 
                 // HP Row (recessed dark-ink trough + crisp 6px bar + diamond endcap + Cinzel Bold readouts!)
                 var hpKey = MakeText("HpKey", shiftGo.transform, "HP", 15, TextAnchor.MiddleLeft, new Color(0.98f, 0.89f, 0.64f, 1f), true, fontOverride: _cinzelFont);
@@ -2501,7 +2502,7 @@ namespace RainbowEngine.Unity.UI
                 SetRect(hpKey.rectTransform, 0, 1, 0, 1, statsLeft, 0, 32, 24, 0, -60);
                 var hpVal = MakeText("HpVal", shiftGo.transform, $"{h.Hp}/{h.MaxHp}", 20, TextAnchor.MiddleRight, IvoryMain, true, bestFit: true, minBestFit: 16, fontOverride: _cinzelFont);
                 AddShadow(hpVal.gameObject);
-                SetRect(hpVal.rectTransform, 0, 1, 1, 1, statsLeft + 30f, -12, 0, 26, 0, -59);
+                SetRect(hpVal.rectTransform, 0, 1, 1, 1, statsLeft + 30f, -16, 0, 26, 0, -59);
 
                 var hpTrack = new GameObject("HpTrack").AddComponent<Image>();
                 hpTrack.transform.SetParent(shiftGo.transform, false);
@@ -2510,7 +2511,7 @@ namespace RainbowEngine.Unity.UI
                 var hpTrackRim = hpTrack.gameObject.AddComponent<Outline>();
                 hpTrackRim.effectColor = new Color(0.96f, 0.94f, 0.89f, 0.28f);
                 hpTrackRim.effectDistance = new Vector2(1f, -1f);
-                SetRect(hpTrack.rectTransform, 0, 1, 1, 1, statsLeft, -12, 0, 6f, 0, -90);
+                SetRect(hpTrack.rectTransform, 0, 1, 1, 1, statsLeft, -16, 0, 6f, 0, -90);
 
                 var hpTrail = new GameObject("HpTrail").AddComponent<Image>();
                 hpTrail.transform.SetParent(hpTrack.transform, false);
@@ -2537,7 +2538,7 @@ namespace RainbowEngine.Unity.UI
                 SetRect(mpKey.rectTransform, 0, 1, 0, 1, statsLeft, 0, 32, 24, 0, -110);
                 var mpVal = MakeText("MpVal", shiftGo.transform, $"{h.Mp}/{h.MaxMp}", 20, TextAnchor.MiddleRight, IvoryMain, true, bestFit: true, minBestFit: 16, fontOverride: _cinzelFont);
                 AddShadow(mpVal.gameObject);
-                SetRect(mpVal.rectTransform, 0, 1, 1, 1, statsLeft + 30f, -12, 0, 26, 0, -109);
+                SetRect(mpVal.rectTransform, 0, 1, 1, 1, statsLeft + 30f, -16, 0, 26, 0, -109);
 
                 var mpTrack = new GameObject("MpTrack").AddComponent<Image>();
                 mpTrack.transform.SetParent(shiftGo.transform, false);
@@ -2546,7 +2547,7 @@ namespace RainbowEngine.Unity.UI
                 var mpTrackRim = mpTrack.gameObject.AddComponent<Outline>();
                 mpTrackRim.effectColor = new Color(0.96f, 0.94f, 0.89f, 0.28f);
                 mpTrackRim.effectDistance = new Vector2(1f, -1f);
-                SetRect(mpTrack.rectTransform, 0, 1, 1, 1, statsLeft, -12, 0, 6f, 0, -140);
+                SetRect(mpTrack.rectTransform, 0, 1, 1, 1, statsLeft, -16, 0, 6f, 0, -140);
 
                 var mpFill = new GameObject("MpFill").AddComponent<Image>();
                 mpFill.transform.SetParent(mpTrack.transform, false);
@@ -3095,7 +3096,7 @@ namespace RainbowEngine.Unity.UI
                 if (hc.AllyCursorArrow != null) hc.AllyCursorArrow.SetActive(hc.IsAllyFocused);
                 if (hc.TouchConfirmBadge != null)
                     hc.TouchConfirmBadge.SetActive(ActiveInputMode == BattleInputMode.Touch && _touchPendingAllyIdx == hc.Index && hc.IsAllyEligible);
-                SetRect(hc.NameText.rectTransform, 0, 1, 1, 1, statsLeft, -62, 0, 30, 0, -18);
+                SetRect(hc.NameText.rectTransform, 0, 1, 1, 1, statsLeft, -68, 0, 30, 0, -18);
                 hc.NameText.color = hc.IsAllyFocused ? ExpJade : (hc.IsAllyEligible ? IvoryMain : SlateDown);
                 if (!Application.isPlaying && hc.ShiftRect != null)
                 {
@@ -3110,7 +3111,7 @@ namespace RainbowEngine.Unity.UI
 
             bool showStar = hc.IsActiveTurn && !hc.IsDown;
             if (hc.ActiveStar != null) hc.ActiveStar.SetActive(showStar);
-            SetRect(hc.NameText.rectTransform, 0, 1, 1, 1, showStar ? statsLeft + 19f : statsLeft, -62, 0, 30, 0, -18);
+            SetRect(hc.NameText.rectTransform, 0, 1, 1, 1, showStar ? statsLeft + 19f : statsLeft, -68, 0, 30, 0, -18);
 
             // FF / Octopath HD-2D active turn highlight:
             // Active hero's aligned card smoothly rises +16px with illuminated champagne-gold pedestal & silhouette outline,

@@ -1651,9 +1651,9 @@ namespace RainbowEngine.Unity.UI
         private static Sprite CreateActiveCardHighlightSprite()
         {
             const int s = 160;
-            const float pad = 16f;
+            const float pad = 14f;
             const float center = (s - 1) * 0.5f; // 79.5
-            const float halfExt = center - pad;   // 63.5 (crisp frame at [16..143])
+            const float halfExt = center - pad;   // 65.5 (crisp frame at [14..145])
             var tex = new Texture2D(s, s, TextureFormat.RGBA32, false)
             {
                 filterMode = FilterMode.Bilinear,
@@ -1689,27 +1689,27 @@ namespace RainbowEngine.Unity.UI
 
                     // Detect whether this border pixel sits on a horizontal rail vs vertical side rail vs 16px L-corner bracket
                     bool isHorizEdge = Mathf.Abs(qy) <= Mathf.Abs(qx);
-                    float cornerLen = 17f;
+                    float cornerLen = 16f;
                     float onCornerX = 1f - SmoothStep01(cornerLen - 2f, cornerLen, halfExt - ax);
                     float onCornerY = 1f - SmoothStep01(cornerLen - 2f, cornerLen, halfExt - ay);
                     float isCornerBracket = Mathf.Clamp01(Mathf.Max(
                         (1f - SmoothStep01(1.0f, 1.9f, dyCorner)) * onCornerX,
                         (1f - SmoothStep01(1.0f, 1.9f, dxCorner)) * onCornerY));
 
-                    // Delicate 1px inset inner corner filigree tick (4px inside corner, 9px long)
-                    float insetHalf = halfExt - 4.5f;
+                    // Delicate 1px inset inner corner filigree tick (4px inside corner, 8px long)
+                    float insetHalf = halfExt - 4.0f;
                     float iqx = ax - insetHalf;
                     float iqy = ay - insetHalf;
                     float insetDist = Mathf.Abs(Mathf.Max(iqx, iqy));
                     float onInsetCorner = Mathf.Clamp01(
-                        (1f - SmoothStep01(7.5f, 9.5f, insetHalf - ax)) * (1f - SmoothStep01(7.5f, 9.5f, insetHalf - ay)));
-                    float insetTick = (sdf < -2.2f ? 1f : 0f) * (1f - SmoothStep01(0.45f, 1.15f, insetDist)) * onInsetCorner * 0.62f;
+                        (1f - SmoothStep01(6.5f, 8.5f, insetHalf - ax)) * (1f - SmoothStep01(6.5f, 8.5f, insetHalf - ay)));
+                    float insetTick = (sdf < -2.0f ? 1f : 0f) * (1f - SmoothStep01(0.45f, 1.15f, insetDist)) * onInsetCorner * 0.58f;
 
                     // 1) Airy nocturnal-sapphire interior glass + subtle inner ice-cyan crystal rim (NEVER a heavy solid box!)
                     float insideMask = 1f - SmoothStep01(-0.5f, 0.5f, sdf);
                     float inDepth = Mathf.Max(0f, -sdf);
-                    float innerRim = Mathf.Exp(-Mathf.Pow(inDepth / 4.8f, 2f)) * 0.22f * insideMask;
-                    float topGlass = Mathf.Pow(Mathf.Clamp01((y - pad) / (2f * halfExt)), 3.0f) * 0.06f * insideMask;
+                    float innerRim = Mathf.Exp(-Mathf.Pow(inDepth / 4.4f, 2f)) * 0.20f * insideMask;
+                    float topGlass = Mathf.Pow(Mathf.Clamp01((y - pad) / (2f * halfExt)), 3.0f) * 0.05f * insideMask;
                     float baseA = 0.24f * insideMask;
 
                     // 2) Razor-sharp pure ice-white architectural frame hairline (laser-straight top/bottom + sleek sides + crisp L-corners)
@@ -1719,9 +1719,9 @@ namespace RainbowEngine.Unity.UI
                     float coreA = Mathf.Clamp01(lineMask * Mathf.Max(railWeight, isCornerBracket));
 
                     // 3) Silky electric ice-cyan / astral azure outer bloom halo (direct echo of HD2DHeroTurnAura!)
-                    float outFade = 1f - SmoothStep01(pad - 3.5f, pad - 0.5f, outD);
-                    float tightHalo = Mathf.Exp(-Mathf.Pow(Mathf.Max(0f, sdf) / 2.6f, 2f)) * 0.62f * outFade;
-                    float wideHalo  = Mathf.Exp(-Mathf.Pow(Mathf.Max(0f, sdf) / 6.8f, 2f)) * 0.30f * outFade;
+                    float outFade = 1f - SmoothStep01(pad - 3.0f, pad - 0.5f, outD);
+                    float tightHalo = Mathf.Exp(-Mathf.Pow(Mathf.Max(0f, sdf) / 2.4f, 2f)) * 0.60f * outFade;
+                    float wideHalo  = Mathf.Exp(-Mathf.Pow(Mathf.Max(0f, sdf) / 5.4f, 2f)) * 0.28f * outFade;
                     float haloA = (sdf >= -0.5f ? Mathf.Clamp01(Mathf.Max(tightHalo, wideHalo)) : 0f);
 
                     // Composite layers cleanly (premultiplied-safe over transparent background)
