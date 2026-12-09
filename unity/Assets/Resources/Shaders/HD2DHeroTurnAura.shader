@@ -4,9 +4,10 @@ Shader "RainbowEngine/HD2DHeroTurnAura"
     {
         _BaseMap ("Sprite Sheet", 2D) = "white" {}
         _CellRect ("Frame Cell UV Rect (uMin, vMin, uMax, vMax)", Vector) = (0, 0, 1, 1)
-        [HDR] _CoreColor ("Inner Luminous Core Color", Color) = (1.62, 1.80, 2.10, 1)
-        [HDR] _HaloColor ("Outer Electric Glow Color", Color) = (0.30, 0.78, 1.55, 1)
-        _Intensity ("Aura Intensity", Range(0, 1.5)) = 1.0
+        [HDR] _CoreColor ("Inner Luminous Core Color", Color) = (1.18, 1.36, 1.44, 1)
+        [HDR] _HaloColor ("Outer Electric Glow Color", Color) = (0.38, 0.90, 1.18, 1)
+        _Intensity ("Aura Intensity", Range(0, 1.5)) = 0.86
+        _RadiusScale ("Aura Radius Scale", Range(0.2, 2.0)) = 0.62
         _Cutoff ("Sprite Alpha Cutoff", Range(0, 1)) = 0.40
     }
 
@@ -59,6 +60,7 @@ Shader "RainbowEngine/HD2DHeroTurnAura"
                 half4  _CoreColor;
                 half4  _HaloColor;
                 half   _Intensity;
+                float  _RadiusScale;
                 half   _Cutoff;
             CBUFFER_END
 
@@ -100,10 +102,11 @@ Shader "RainbowEngine/HD2DHeroTurnAura"
                 half sumMid = 0.0h;
                 half sumOuter = 0.0h;
 
-                // Crisp white silhouette core (~1.35 texels) + electric azure mid-ring (~2.5 texels) + soft bloom (~4.2 texels)
-                float2 rCore  = px * 1.35;
-                float2 rMid   = px * 2.55;
-                float2 rOuter = px * 4.25;
+                // Refined razor-thin crystalline silhouette core + pure ice-cyan bloom (Issue #96 Option 2A)
+                float rs = max(0.2, _RadiusScale);
+                float2 rCore  = px * (1.35 * rs);
+                float2 rMid   = px * (2.55 * rs);
+                float2 rOuter = px * (4.25 * rs);
 
                 UNITY_UNROLL
                 for (int k = 0; k < 16; k++)

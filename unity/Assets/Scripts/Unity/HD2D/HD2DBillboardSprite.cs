@@ -215,9 +215,11 @@ namespace RainbowEngine.Unity.HD2D
 
             var mr = _turnAuraGo.AddComponent<MeshRenderer>();
             _turnAuraMat = new Material(sh) { name = $"HD2D_TurnAuraMat_{SpriteId}" };
-            _turnAuraMat.SetColor("_CoreColor", new Color(1.75f, 1.92f, 2.25f, 1f));
-            _turnAuraMat.SetColor("_HaloColor", new Color(0.28f, 0.80f, 1.65f, 1f));
-            _turnAuraMat.SetFloat("_Intensity", 1.0f);
+            // Issue #96 (Option 2A): razor-thin pure crystalline white core + clean ice-cyan halo matching BattleActiveCardHighlight 1:1
+            _turnAuraMat.SetColor("_CoreColor", new Color(1.18f, 1.36f, 1.44f, 1f));
+            _turnAuraMat.SetColor("_HaloColor", new Color(0.38f, 0.90f, 1.18f, 1f));
+            _turnAuraMat.SetFloat("_Intensity", 0.86f);
+            _turnAuraMat.SetFloat("_RadiusScale", 0.62f);
             _turnAuraMat.SetFloat("_Cutoff", 0.40f);
             mr.sharedMaterial = _turnAuraMat;
             mr.shadowCastingMode = ShadowCastingMode.Off;
