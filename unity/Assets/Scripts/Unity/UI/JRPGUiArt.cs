@@ -154,6 +154,8 @@ namespace RainbowEngine.Unity.UI
         private static Sprite _virtualJoystickRing;
         private static Sprite _virtualJoystickKnob;
         private static Sprite _softGoldDustSprite;
+        private static Sprite _editorialGemLit;
+        private static Sprite _editorialGemEmpty;
 
         /// <summary>
         /// Unified game-wide default Chinese UI font: LXGW Neo ZhiSong (霞鹜新致宋, IPA Font License 1.0,
@@ -431,6 +433,8 @@ namespace RainbowEngine.Unity.UI
         public static Sprite VirtualJoystickRing => _virtualJoystickRing != null ? _virtualJoystickRing : (_virtualJoystickRing = CreateJoystickRingSprite());
         public static Sprite VirtualJoystickKnob => _virtualJoystickKnob != null ? _virtualJoystickKnob : (_virtualJoystickKnob = CreateJoystickKnobSprite());
         public static Sprite SoftGoldDustSprite => _softGoldDustSprite != null ? _softGoldDustSprite : (_softGoldDustSprite = CreateSoftGoldDustSprite());
+        public static Sprite EditorialGemLit => _editorialGemLit != null ? _editorialGemLit : (_editorialGemLit = CreateEditorialGemLitSprite());
+        public static Sprite EditorialGemEmpty => _editorialGemEmpty != null ? _editorialGemEmpty : (_editorialGemEmpty = CreateEditorialGemEmptySprite());
 
         private static Sprite LoadSprite(string resourcePath)
         {
@@ -2407,6 +2411,84 @@ namespace RainbowEngine.Unity.UI
                     float r = Mathf.Sqrt((x - half) * (x - half) + (y - half) * (y - half)) / half;
                     float a = r >= 1f ? 0f : Mathf.Pow(1f - r, 2.2f);
                     tex.SetPixel(x, y, new Color(1f, 0.93f, 0.72f, a));
+                }
+            }
+            tex.Apply();
+            return Sprite.Create(tex, new Rect(0, 0, s, s), new Vector2(0.5f, 0.5f), 100f);
+        }
+
+        /// <summary>
+        /// Minimalist Borderless Editorial faceted diamond jewel (64x64 pure white luminance map, tinted cleanly via Image.color).
+        /// Classic 4-facet beveled cut + crisp center table + hairline chamfer — zero noisy VFX texture clutter.
+        /// </summary>
+        private static Sprite CreateEditorialGemLitSprite()
+        {
+            const int s = 64;
+            var tex = new Texture2D(s, s, TextureFormat.RGBA32, false) { filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp };
+            float c = (s - 1) * 0.5f;
+            const float r = 21.5f;
+            const float tableR = 9.4f;
+            for (int y = 0; y < s; y++)
+            {
+                for (int x = 0; x < s; x++)
+                {
+                    float dx = x - c;
+                    float dy = y - c;
+                    float manh = Mathf.Abs(dx) + Mathf.Abs(dy);
+                    if (manh > r + 1.5f)
+                    {
+                        tex.SetPixel(x, y, Color.clear);
+                        continue;
+                    }
+
+                    float alpha = Mathf.Clamp01((r + 0.6f - manh) / 1.4f);
+                    float lum;
+                    if (manh <= tableR)
+                    {
+                        float sheen = Mathf.Clamp01(0.55f + (-dx + dy) / (tableR * 2.2f));
+                        lum = Mathf.Lerp(0.91f, 1.00f, sheen);
+                    }
+                    else
+                    {
+                        if (dx <= 0f && dy >= 0f) lum = 0.94f;
+                        else if (dx > 0f && dy >= 0f) lum = 0.78f;
+                        else if (dx <= 0f && dy < 0f) lum = 0.70f;
+                        else lum = 0.52f;
+
+                        float axisDist = Mathf.Min(Mathf.Abs(dx), Mathf.Abs(dy));
+                        if (axisDist < 1.1f)
+                            lum = Mathf.Min(1.0f, lum + (1f - axisDist / 1.1f) * 0.08f);
+                    }
+
+                    float tableEdge = Mathf.Clamp01(1f - Mathf.Abs(manh - tableR) / 1.0f);
+                    float outerEdge = Mathf.Clamp01(1f - Mathf.Abs(manh - (r - 0.8f)) / 1.1f);
+                    lum = Mathf.Min(1.0f, lum + tableEdge * 0.11f + outerEdge * 0.14f);
+                    tex.SetPixel(x, y, new Color(lum, lum, lum, alpha));
+                }
+            }
+            tex.Apply();
+            return Sprite.Create(tex, new Rect(0, 0, s, s), new Vector2(0.5f, 0.5f), 100f);
+        }
+
+        /// <summary>
+        /// Minimalist hollow hairline diamond socket (64x64 pure white alpha map, matches BattleHairlineDiamond / BattleWireDiamond style).
+        /// </summary>
+        private static Sprite CreateEditorialGemEmptySprite()
+        {
+            const int s = 64;
+            var tex = new Texture2D(s, s, TextureFormat.RGBA32, false) { filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp };
+            float c = (s - 1) * 0.5f;
+            const float r = 21.5f;
+            for (int y = 0; y < s; y++)
+            {
+                for (int x = 0; x < s; x++)
+                {
+                    float manh = Mathf.Abs(x - c) + Mathf.Abs(y - c);
+                    float ringDist = Mathf.Abs(manh - r);
+                    float ringA = ringDist <= 1.8f ? Mathf.Clamp01(1f - Mathf.Max(0f, ringDist - 0.55f) / 1.25f) : 0f;
+                    float dotA = manh <= 3.6f ? Mathf.Clamp01((3.6f - manh) / 1.4f) * 0.42f : 0f;
+                    float a = Mathf.Max(ringA, dotA);
+                    tex.SetPixel(x, y, a > 0.005f ? new Color(1f, 1f, 1f, a) : Color.clear);
                 }
             }
             tex.Apply();

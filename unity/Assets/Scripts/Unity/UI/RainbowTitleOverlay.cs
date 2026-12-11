@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using RainbowEngine.Core.State;
 using RainbowEngine.Unity.Audio;
+using RainbowEngine.Unity.HD2D;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.InputSystem;
@@ -31,8 +32,11 @@ namespace RainbowEngine.Unity.UI
         private static readonly Color GoldFocus   = new Color(0.97f, 0.87f, 0.58f, 1.00f);
         private static readonly Color GoldSub     = new Color(0.91f, 0.82f, 0.58f, 0.90f);
 
-        private const string MainLegendCopy = "W/S  选择      回车  确认      F8  画面风格      F9  音效开关";
-        private const string SaveLegendCopy = "W / S  选择存档      ·      回车  读取进度      ·      Esc  返回标题";
+        private const string MainLegendCopy     = "W/S  选择      回车  确认      F8  画面风格      F9  音效开关";
+        private const string SaveLegendCopy     = "W / S  选择存档      ·      回车  读取进度      ·      Esc  返回标题";
+        private const string SettingsLegendCopy = "";
+
+        private enum DrawerMode { None, SaveSlots, SettingsAndGuide }
 
         private sealed class MenuRow
         {
@@ -83,6 +87,15 @@ namespace RainbowEngine.Unity.UI
         private GameObject _mainMenuGroup;
         private GameObject _slotDrawer;
         private Transform _slotContainer;
+        private GameObject _settingsDrawer;
+        private Transform _settingsContent;
+        private Text _settingsSubTabAudioLabel;
+        private Text _settingsSubTabGuideLabel;
+        private Image _settingsSubTabAudioLine;
+        private Image _settingsSubTabGuideLine;
+        private DrawerMode _drawerMode = DrawerMode.None;
+        private int _settingsSubTab;
+        private int _guidePlatformTab;
         private Text _continueMeta;
         private Text _legendText;
         private GameObject _editionMark;
@@ -111,25 +124,30 @@ namespace RainbowEngine.Unity.UI
         {
             if (_root == null) return;
             _root.SetActive(true);
-            ApplyDrawerModeChrome(false);
+            ApplyDrawerModeChrome(DrawerMode.None);
             _mainCursorIdx = 0;
             RefreshContinueAvailability();
             RefreshMainMenuVisuals();
             OnVisibilityChanged?.Invoke(true);
         }
 
-        private void ApplyDrawerModeChrome(bool drawerOpen)
+        private void ApplyDrawerModeChrome(DrawerMode mode)
         {
+            _drawerMode = mode;
+            bool drawerOpen = mode != DrawerMode.None;
             if (_titleLockup != null) _titleLockup.SetActive(!drawerOpen);
             if (_mainMenuGroup != null) _mainMenuGroup.SetActive(!drawerOpen);
-            if (_slotDrawer != null) _slotDrawer.SetActive(drawerOpen);
+            if (_slotDrawer != null) _slotDrawer.SetActive(mode == DrawerMode.SaveSlots);
+            if (_settingsDrawer != null) _settingsDrawer.SetActive(mode == DrawerMode.SettingsAndGuide);
             if (_drawerSpineLine != null) _drawerSpineLine.SetActive(drawerOpen);
             if (_editionMark != null) _editionMark.SetActive(!drawerOpen);
             if (_leftInkVeil != null)
                 _leftInkVeil.sprite = drawerOpen ? JRPGUiArt.TitleSaveDrawerVeil : JRPGUiArt.TitleLeftInkVeil;
             if (_legendText != null)
             {
-                _legendText.text = drawerOpen ? SaveLegendCopy : MainLegendCopy;
+                _legendText.text = mode == DrawerMode.SaveSlots
+                    ? SaveLegendCopy
+                    : (mode == DrawerMode.SettingsAndGuide ? SettingsLegendCopy : MainLegendCopy);
                 var rt = _legendText.rectTransform;
                 rt.anchoredPosition = new Vector2(drawerOpen ? 84f : 116f, 30f);
             }
@@ -252,6 +270,25 @@ namespace RainbowEngine.Unity.UI
                 || (pad != null && pad.buttonEast.wasPressedThisFrame);
 
             if (upPressed || downPressed) _navCooldown = 0.20f;
+
+            if (_drawerMode == DrawerMode.SettingsAndGuide)
+            {
+                if (cancelPressed)
+                {
+                    HD2DAudioManager.Instance?.PlayUiCancel();
+                    CloseSettingsDrawer();
+                    return;
+                }
+                bool switchSub = (kb != null && (kb.qKey.wasPressedThisFrame || kb.eKey.wasPressedThisFrame || kb.aKey.wasPressedThisFrame || kb.dKey.wasPressedThisFrame || kb.leftArrowKey.wasPressedThisFrame || kb.rightArrowKey.wasPressedThisFrame))
+                    || (pad != null && (pad.leftShoulder.wasPressedThisFrame || pad.rightShoulder.wasPressedThisFrame || pad.dpad.left.wasPressedThisFrame || pad.dpad.right.wasPressedThisFrame));
+                if (switchSub)
+                {
+                    _settingsSubTab = (_settingsSubTab + 1) % 2;
+                    HD2DAudioManager.Instance?.PlayUiCursor();
+                    RefreshSettingsDrawerContent();
+                }
+                return;
+            }
 
             if (_slotDrawer != null && _slotDrawer.activeSelf)
             {
@@ -435,17 +472,19 @@ namespace RainbowEngine.Unity.UI
             // --- Left-Aligned Minimalist Main Menu (x = 116px; ZERO permanent row dividers — ONLY active golden underline + 4-point star!) ---
             _mainMenuGroup = new GameObject("TitleMainMenu");
             _mainMenuGroup.transform.SetParent(safeGo.transform, false);
-            SetRect(_mainMenuGroup.AddComponent<RectTransform>(), 0, 1, 0, 1, leftAxis, 0, 440, 216, 0, -512);
+            SetRect(_mainMenuGroup.AddComponent<RectTransform>(), 0, 1, 0, 1, leftAxis, 0, 440, 272, 0, -496);
 
             _mainRows.Clear();
             _mainRows.Add(CreateMainRow(0, _mainMenuGroup.transform, "开始新冒险", "完整序章", 0f, () => OnNewGamePrologue?.Invoke()));
-            _mainRows.Add(CreateMainRow(1, _mainMenuGroup.transform, "直达彩虹城堡", "快速启程", -66f, () => OnQuickStartCastle?.Invoke()));
-            var contRow = CreateMainRow(2, _mainMenuGroup.transform, "继续冒险", "暂无存档", -132f, OpenSaveSlotDrawer);
+            _mainRows.Add(CreateMainRow(1, _mainMenuGroup.transform, "直达彩虹城堡", "快速启程", -64f, () => OnQuickStartCastle?.Invoke()));
+            var contRow = CreateMainRow(2, _mainMenuGroup.transform, "继续冒险", "暂无存档", -128f, OpenSaveSlotDrawer);
             _continueMeta = contRow.Meta;
             _mainRows.Add(contRow);
+            _mainRows.Add(CreateMainRow(3, _mainMenuGroup.transform, "系统与指南", "声音 · 画面 · 操作", -192f, () => OpenSettingsDrawer(0)));
 
-            // --- Structured Obsidian 3-Column Save Slot Drawer (Issue #85) ---
+            // --- Structured Obsidian 3-Column Save Slot Drawer & Settings/Guide Drawer ---
             BuildSaveSlotDrawer(safeGo.transform);
+            BuildSettingsDrawer(safeGo.transform);
 
             // --- Context-Aware Bottom-Left Single-Language Control Legend (T4 = 19px crisp LXGWNeoZhiSong) ---
             _legendText = MakeText("TitleLegend", safeGo.transform,
@@ -780,14 +819,430 @@ namespace RainbowEngine.Unity.UI
             }
 
             _slotCursorIdx = firstExisting >= 0 ? firstExisting : 0;
-            ApplyDrawerModeChrome(true);
+            ApplyDrawerModeChrome(DrawerMode.SaveSlots);
             RefreshSlotVisuals();
         }
 
         private void CloseSaveSlotDrawer()
         {
-            ApplyDrawerModeChrome(false);
+            ApplyDrawerModeChrome(DrawerMode.None);
             RefreshMainMenuVisuals();
+        }
+
+        public void OpenSettingsDrawer(int subTab = 0)
+        {
+            if (_settingsDrawer == null) return;
+            _settingsSubTab = Mathf.Clamp(subTab, 0, 1);
+            ApplyDrawerModeChrome(DrawerMode.SettingsAndGuide);
+            RefreshSettingsDrawerContent();
+        }
+
+        private void CloseSettingsDrawer()
+        {
+            ApplyDrawerModeChrome(DrawerMode.None);
+            RefreshMainMenuVisuals();
+        }
+
+        private void BuildSettingsDrawer(Transform safeParent)
+        {
+            const float drawerLeft = 84f;
+            const float drawerWidth = 666f;
+
+            _settingsDrawer = new GameObject("TitleSettingsDrawer");
+            _settingsDrawer.transform.SetParent(safeParent, false);
+            SetRect(_settingsDrawer.AddComponent<RectTransform>(), 0, 1, 0, 1, drawerLeft, 0, drawerWidth, 820, 0, -96);
+
+            var hdrTitle = MakeText("DrawerTitle", _settingsDrawer.transform, "系统与指南", JRPGUiArt.FontTitle, TextAnchor.MiddleLeft, IvoryBright, true);
+            AddCinemaShadow(hdrTitle.gameObject, 1.4f, -1.8f, 0.96f);
+            SetRect(hdrTitle.rectTransform, 0, 1, 0, 1, 0, 0, 260, 42, 0, 0);
+
+            var backGo = new GameObject("BtnBackTitleFromSettings");
+            backGo.transform.SetParent(_settingsDrawer.transform, false);
+            var backHit = backGo.AddComponent<Image>();
+            backHit.color = new Color(0f, 0f, 0f, 0.004f);
+            SetRect(backHit.rectTransform, 1, 1, 1, 1, 0, 0, 152, 34, 0, -5);
+            var backBtn = backGo.AddComponent<Button>();
+            backBtn.transition = Selectable.Transition.None;
+            backBtn.onClick.AddListener(() =>
+            {
+                HD2DAudioManager.Instance?.PlayUiCancel();
+                CloseSettingsDrawer();
+            });
+
+            var keyFill = new GameObject("KeyFill").AddComponent<Image>();
+            keyFill.transform.SetParent(backGo.transform, false);
+            keyFill.color = new Color(0.06f, 0.08f, 0.14f, 0.84f);
+            keyFill.raycastTarget = false;
+            SetRect(keyFill.rectTransform, 0, 0.5f, 0, 0.5f, 0, 0, 48, 24, 0, 0);
+            var keyOutline = new GameObject("KeyOutline").AddComponent<Image>();
+            keyOutline.transform.SetParent(keyFill.transform, false);
+            keyOutline.sprite = JRPGUiArt.BattleKeyMicroOutline;
+            keyOutline.type = Image.Type.Sliced;
+            keyOutline.raycastTarget = false;
+            StretchFull(keyOutline.rectTransform, 0, 0, 0, 0);
+            var keyTxt = MakeText("KeyTxt", keyFill.transform, "ESC", JRPGUiArt.FontNumeralSmall, TextAnchor.MiddleCenter, GoldFocus, true, fontOverride: JRPGUiArt.CinzelFont);
+            StretchFull(keyTxt.rectTransform, 0, 0, 0, 0);
+
+            var backLbl = MakeText("BackLbl", backGo.transform, "返回标题", JRPGUiArt.FontLabel, TextAnchor.MiddleRight, IvoryIdle, false);
+            AddCinemaShadow(backLbl.gameObject, 1.0f, -1.4f, 0.90f);
+            SetRect(backLbl.rectTransform, 0, 0, 1, 1, 56, 0, 0, 0, 0, 0);
+
+            // Sub-tab bar: 声音与画面 | 操作指南
+            var tabBar = new GameObject("SettingsSubTabs");
+            tabBar.transform.SetParent(_settingsDrawer.transform, false);
+            SetRect(tabBar.AddComponent<RectTransform>(), 0, 1, 1, 1, 0, 0, 0, 44, 0, -56);
+
+            CreateDrawerSubTab(tabBar.transform, "声音与画面", 0f, 180f, 0, out _settingsSubTabAudioLabel, out _settingsSubTabAudioLine);
+            CreateDrawerSubTab(tabBar.transform, "操作指南", 204f, 160f, 1, out _settingsSubTabGuideLabel, out _settingsSubTabGuideLine);
+
+            var topRule = new GameObject("SettingsRule").AddComponent<Image>();
+            topRule.transform.SetParent(_settingsDrawer.transform, false);
+            topRule.sprite = JRPGUiArt.BattleHairlineFadeRight;
+            topRule.color = new Color(1f, 1f, 1f, 0.42f);
+            topRule.raycastTarget = false;
+            SetRect(topRule.rectTransform, 0, 1, 1, 1, 0, 0, 0, 1.4f, 0, -104);
+
+            var bodyGo = new GameObject("SettingsContent");
+            bodyGo.transform.SetParent(_settingsDrawer.transform, false);
+            SetRect(bodyGo.AddComponent<RectTransform>(), 0, 0, 1, 1, 0, 0, 0, 0, 0, -120);
+            _settingsContent = bodyGo.transform;
+
+            _settingsDrawer.SetActive(false);
+        }
+
+        private void CreateDrawerSubTab(Transform parent, string title, float x, float width, int tabIdx, out Text labelOut, out Image lineOut)
+        {
+            var go = new GameObject($"SubTab_{tabIdx}");
+            go.transform.SetParent(parent, false);
+            var hit = go.AddComponent<Image>();
+            hit.color = new Color(0f, 0f, 0f, 0.004f);
+            SetRect(hit.rectTransform, 0, 0, 0, 1, x, 0, width, 0, 0, 0);
+
+            var btn = go.AddComponent<Button>();
+            btn.transition = Selectable.Transition.None;
+            btn.onClick.AddListener(() =>
+            {
+                if (_settingsSubTab != tabIdx)
+                {
+                    _settingsSubTab = tabIdx;
+                    HD2DAudioManager.Instance?.PlayUiCursor();
+                    RefreshSettingsDrawerContent();
+                }
+            });
+
+            labelOut = MakeText("Lbl", go.transform, title, JRPGUiArt.FontBody, TextAnchor.MiddleLeft, IvoryIdle, false);
+            AddCinemaShadow(labelOut.gameObject, 1.2f, -1.6f, 0.92f);
+            StretchFull(labelOut.rectTransform, 0, 0, 4, 0);
+
+            lineOut = new GameObject("Line").AddComponent<Image>();
+            lineOut.transform.SetParent(go.transform, false);
+            lineOut.sprite = JRPGUiArt.BattleHairlineFadeRight;
+            lineOut.raycastTarget = false;
+            SetRect(lineOut.rectTransform, 0, 0, 1, 0, 0, 0, 0, 2.0f, 0, 0);
+        }
+
+        private void RefreshSettingsDrawerContent()
+        {
+            if (_settingsContent == null) return;
+            for (int i = _settingsContent.childCount - 1; i >= 0; i--)
+            {
+                var ch = _settingsContent.GetChild(i).gameObject;
+                if (Application.isPlaying) Destroy(ch);
+                else DestroyImmediate(ch);
+            }
+
+            bool isAudioTab = _settingsSubTab == 0;
+            if (_settingsSubTabAudioLabel != null)
+            {
+                _settingsSubTabAudioLabel.color = isAudioTab ? IvoryBright : IvoryMuted;
+                _settingsSubTabAudioLabel.fontStyle = isAudioTab ? FontStyle.Bold : FontStyle.Normal;
+            }
+            if (_settingsSubTabAudioLine != null) _settingsSubTabAudioLine.gameObject.SetActive(isAudioTab);
+            if (_settingsSubTabGuideLabel != null)
+            {
+                _settingsSubTabGuideLabel.color = !isAudioTab ? IvoryBright : IvoryMuted;
+                _settingsSubTabGuideLabel.fontStyle = !isAudioTab ? FontStyle.Bold : FontStyle.Normal;
+            }
+            if (_settingsSubTabGuideLine != null) _settingsSubTabGuideLine.gameObject.SetActive(!isAudioTab);
+
+            if (!isAudioTab)
+            {
+                RenderTitleVisualControlsGuide(_settingsContent);
+                return;
+            }
+
+            float y = -8f;
+            const float stride = 92f;
+            var audio = HD2DAudioManager.Instance;
+            bool muted = audio != null && audio.IsMuted;
+            float master = audio != null ? audio.MasterVolume : 0.85f;
+            float bgm = audio != null ? audio.BgmVolume : 0.85f;
+            float sfx = audio != null ? audio.SfxVolume : 0.90f;
+
+            BuildTitleSettingCycleRow(_settingsContent, y, "画面风格", HD2DSpriteSource.UseHDAssets ? "高清重制" : "经典复古像素", () =>
+            {
+                HD2DSpriteSource.ToggleAssetMode();
+                HD2DAudioManager.Instance?.PlayUiConfirm();
+                RefreshSettingsDrawerContent();
+            });
+            y -= stride;
+
+            BuildTitleVolumeRow(_settingsContent, y, "总音量", muted ? 0f : master, muted ? "已静音" : null,
+                v => { if (audio != null) { if (audio.IsMuted && v > 0f) audio.SetMuted(false); audio.SetMasterVolume(v); audio.PlayUiCursor(); RefreshSettingsDrawerContent(); } },
+                () => { audio?.ToggleMute(); RefreshSettingsDrawerContent(); });
+            y -= stride;
+
+            BuildTitleVolumeRow(_settingsContent, y, "背景音乐", bgm, null,
+                v => { if (audio != null) { audio.SetBgmVolume(v); audio.PlayUiCursor(); RefreshSettingsDrawerContent(); } },
+                null);
+            y -= stride;
+
+            BuildTitleVolumeRow(_settingsContent, y, "游戏音效", sfx, null,
+                v => { if (audio != null) { audio.SetSfxVolume(v); audio.PlayUiCursor(); RefreshSettingsDrawerContent(); } },
+                null);
+            y -= stride;
+
+            if (RainbowDisplaySettings.IsDesktopDisplaySupported)
+            {
+                BuildTitleSettingCycleRow(_settingsContent, y, "显示模式", RainbowDisplaySettings.CurrentDisplayLabel, () =>
+                {
+                    RainbowDisplaySettings.CycleDisplayPreset(1);
+                    HD2DAudioManager.Instance?.PlayUiConfirm();
+                    RefreshSettingsDrawerContent();
+                });
+            }
+        }
+
+        private void BuildTitleSettingCycleRow(Transform parent, float topY, string title, string valueText, Action onClick)
+        {
+            var rowGo = new GameObject($"TitleSet_{title}");
+            rowGo.transform.SetParent(parent, false);
+            var frame = rowGo.AddComponent<Image>();
+            frame.sprite = JRPGUiArt.SaveCardIdleFrame;
+            frame.type = Image.Type.Sliced;
+            SetRect(frame.rectTransform, 0, 1, 1, 1, 0, 0, 0, 74, 0, topY);
+
+            var btn = rowGo.AddComponent<Button>();
+            btn.transition = Selectable.Transition.None;
+            btn.onClick.AddListener(() => onClick?.Invoke());
+
+            var t = MakeText("Title", rowGo.transform, title, JRPGUiArt.FontBody, TextAnchor.MiddleLeft, IvoryBright, false);
+            AddCinemaShadow(t.gameObject, 1.2f, -1.6f, 0.92f);
+            SetRect(t.rectTransform, 0, 0, 0, 1, 22, 0, 200, 0, 0, 0);
+
+            var v = MakeText("Val", rowGo.transform, valueText, JRPGUiArt.FontLabel, TextAnchor.MiddleRight, GoldFocus, false);
+            AddCinemaShadow(v.gameObject, 1.2f, -1.6f, 0.92f);
+            SetRect(v.rectTransform, 1, 0, 1, 1, -344, 0, 320, 0, 0, 0);
+        }
+
+        private void BuildTitleVolumeRow(Transform parent, float topY, string title, float vol01, string mutedBadge, Action<float> onSetVolume, Action onMuteToggle)
+        {
+            var rowGo = new GameObject($"TitleVol_{title}");
+            rowGo.transform.SetParent(parent, false);
+            var frame = rowGo.AddComponent<Image>();
+            frame.sprite = JRPGUiArt.SaveCardIdleFrame;
+            frame.type = Image.Type.Sliced;
+            SetRect(frame.rectTransform, 0, 1, 1, 1, 0, 0, 0, 74, 0, topY);
+
+            var t = MakeText("Title", rowGo.transform, title, JRPGUiArt.FontBody, TextAnchor.MiddleLeft, IvoryBright, false);
+            AddCinemaShadow(t.gameObject, 1.2f, -1.6f, 0.92f);
+            SetRect(t.rectTransform, 0, 0, 0, 1, 22, 0, 148, 0, 0, 0);
+
+            // Interactive scrub track: click anywhere on the gold track bar to jump straight to that volume!
+            var trackHit = new GameObject("TrackHit").AddComponent<Image>();
+            trackHit.transform.SetParent(rowGo.transform, false);
+            trackHit.color = new Color(0f, 0f, 0f, 0.004f);
+            SetRect(trackHit.rectTransform, 0, 0.5f, 1, 0.5f, 174, -218, 0, 32, -16f, 0);
+
+            var track = new GameObject("Track").AddComponent<Image>();
+            track.transform.SetParent(trackHit.transform, false);
+            track.color = new Color(0.08f, 0.10f, 0.16f, 0.92f);
+            track.raycastTarget = false;
+            SetRect(track.rectTransform, 0, 0.5f, 1, 0.5f, 0, 0, 0, 7, -3.5f, 0);
+
+            float clamped = Mathf.Clamp01(vol01);
+            var fill = new GameObject("Fill").AddComponent<Image>();
+            fill.transform.SetParent(track.transform, false);
+            fill.color = string.IsNullOrEmpty(mutedBadge) ? GoldFocus : new Color(0.94f, 0.42f, 0.40f, 1f);
+            fill.raycastTarget = false;
+            fill.rectTransform.anchorMin = Vector2.zero;
+            fill.rectTransform.anchorMax = new Vector2(clamped, 1f);
+            fill.rectTransform.offsetMin = Vector2.zero;
+            fill.rectTransform.offsetMax = Vector2.zero;
+
+            var thumb = new GameObject("Thumb").AddComponent<Image>();
+            thumb.transform.SetParent(track.transform, false);
+            thumb.sprite = JRPGUiArt.BattleHairlineDiamond;
+            thumb.color = string.IsNullOrEmpty(mutedBadge) ? IvoryBright : new Color(0.94f, 0.42f, 0.40f, 1f);
+            thumb.raycastTarget = false;
+            SetRect(thumb.rectTransform, clamped, 0.5f, clamped, 0.5f, 0, 0, 13, 13, 0, 0);
+            thumb.rectTransform.pivot = new Vector2(0.5f, 0.5f);
+
+            var trackRt = trackHit.rectTransform;
+            var trigger = trackHit.gameObject.AddComponent<EventTrigger>();
+            void ApplyPointerVol(BaseEventData bed)
+            {
+                if (onSetVolume == null || !(bed is PointerEventData ped)) return;
+                if (RectTransformUtility.ScreenPointToLocalPointInRectangle(trackRt, ped.position, ped.pressEventCamera, out Vector2 lp))
+                {
+                    float w = Mathf.Max(1f, trackRt.rect.width);
+                    float u = Mathf.Clamp01((lp.x - trackRt.rect.xMin) / w);
+                    float snapped = Mathf.Round(u * 20f) / 20f;
+                    onSetVolume(snapped);
+                }
+            }
+            var pd = new EventTrigger.Entry { eventID = EventTriggerType.PointerDown };
+            pd.callback.AddListener(ApplyPointerVol);
+            trigger.triggers.Add(pd);
+
+            BuildTitleTinyStepBtn(rowGo.transform, "－", -158f, () => onSetVolume?.Invoke(Mathf.Clamp01(Mathf.Round((clamped - 0.1f) * 10f) / 10f)));
+
+            bool isMuted = !string.IsNullOrEmpty(mutedBadge);
+            string pct = isMuted ? mutedBadge : $"{Mathf.RoundToInt(clamped * 100f)}%";
+            var pctTxt = MakeText("Pct", rowGo.transform, pct, isMuted ? JRPGUiArt.FontLabel : JRPGUiArt.FontNumeral, TextAnchor.MiddleCenter,
+                isMuted ? new Color(0.94f, 0.46f, 0.44f, 1f) : GoldFocus, !isMuted, fontOverride: isMuted ? null : JRPGUiArt.CinzelFont);
+            AddCinemaShadow(pctTxt.gameObject, 1.0f, -1.4f, 0.90f);
+            SetRect(pctTxt.rectTransform, 1, 0, 1, 1, -152, 0, 82, 0, 0, 0);
+            if (onMuteToggle != null)
+            {
+                var muteBtn = pctTxt.gameObject.AddComponent<Button>();
+                muteBtn.transition = Selectable.Transition.None;
+                muteBtn.onClick.AddListener(() => onMuteToggle());
+            }
+
+            BuildTitleTinyStepBtn(rowGo.transform, "＋", -22f, () => onSetVolume?.Invoke(Mathf.Clamp01(Mathf.Round((clamped + 0.1f) * 10f) / 10f)));
+        }
+
+        private void BuildTitleTinyStepBtn(Transform parent, string symbol, float rightX, Action onClick)
+        {
+            var go = new GameObject($"Step_{symbol}");
+            go.transform.SetParent(parent, false);
+            var bg = go.AddComponent<Image>();
+            bg.color = new Color(0.18f, 0.15f, 0.08f, 0.78f);
+            SetRect(bg.rectTransform, 1, 0.5f, 1, 0.5f, rightX, 0, 44, 38, 0, 0);
+
+            var btn = go.AddComponent<Button>();
+            btn.transition = Selectable.Transition.None;
+            btn.onClick.AddListener(() => onClick?.Invoke());
+
+            var lbl = MakeText("Lbl", go.transform, symbol, JRPGUiArt.FontBody, TextAnchor.MiddleCenter, IvoryBright, false);
+            StretchFull(lbl.rectTransform, 0, 0, 0, 0);
+        }
+
+        private void RenderTitleVisualControlsGuide(Transform parent)
+        {
+            // Icon-first segmented platform switcher (键鼠 | 手柄 | 触屏) + crisp 2-column visual keycap grid (ZERO prose walls!)
+            string[] platforms = { "键鼠", "手柄", "触屏" };
+            for (int i = 0; i < platforms.Length; i++)
+            {
+                int capIdx = i;
+                bool active = _guidePlatformTab == i;
+                var pill = new GameObject($"Plat_{i}");
+                pill.transform.SetParent(parent, false);
+                var bg = pill.AddComponent<Image>();
+                bg.color = active ? new Color(0.24f, 0.19f, 0.09f, 0.72f) : new Color(0.08f, 0.10f, 0.15f, 0.44f);
+                SetRect(bg.rectTransform, 0, 1, 0, 1, i * 116f, 0, 104, 36, 0, -6f);
+
+                var btn = pill.AddComponent<Button>();
+                btn.transition = Selectable.Transition.None;
+                btn.onClick.AddListener(() =>
+                {
+                    if (_guidePlatformTab != capIdx)
+                    {
+                        _guidePlatformTab = capIdx;
+                        HD2DAudioManager.Instance?.PlayUiCursor();
+                        RefreshSettingsDrawerContent();
+                    }
+                });
+
+                var lbl = MakeText("Lbl", pill.transform, platforms[i], JRPGUiArt.FontLabel, TextAnchor.MiddleCenter,
+                    active ? GoldFocus : IvoryMuted, false);
+                StretchFull(lbl.rectTransform, 0, 0, 0, 0);
+
+                if (active)
+                {
+                    var line = new GameObject("ActiveLine").AddComponent<Image>();
+                    line.transform.SetParent(pill.transform, false);
+                    line.sprite = JRPGUiArt.BattleHairlineCenter;
+                    line.color = GoldFocus;
+                    line.raycastTarget = false;
+                    SetRect(line.rectTransform, 0, 0, 1, 0, 6, -6, 0, 1.8f, 0, 0);
+                }
+            }
+
+            (string keycap, bool ascii, string action)[] bindings;
+            if (_guidePlatformTab == 0)
+            {
+                bindings = new[]
+                {
+                    ("WASD", true, "移动"),
+                    ("SHIFT", true, "疾跑"),
+                    ("SPACE", true, "确认 / 交互"),
+                    ("ESC", true, "主菜单"),
+                    ("M", true, "小地图"),
+                    ("F8", true, "画面风格"),
+                    ("F9", true, "静音"),
+                };
+            }
+            else if (_guidePlatformTab == 1)
+            {
+                bindings = new[]
+                {
+                    ("LS", true, "移动"),
+                    ("A", true, "确认 / 交互"),
+                    ("B", true, "取消 / 返回"),
+                    ("LB / RB", true, "菜单切页"),
+                    ("START", true, "主菜单"),
+                    ("SELECT", true, "小地图"),
+                };
+            }
+            else
+            {
+                bindings = new[]
+                {
+                    ("左摇杆", false, "自由移动"),
+                    ("疾跑钮", false, "切换快走"),
+                    ("交互钮", false, "对话 / 宝箱"),
+                    ("双指", false, "缩放镜头"),
+                };
+            }
+
+            const float startY = -66f;
+            const float rowH = 68f;
+            const float colW = 316f;
+            for (int i = 0; i < bindings.Length; i++)
+            {
+                int col = i % 2;
+                int row = i / 2;
+                var b = bindings[i];
+
+                var cell = new GameObject($"Bind_{i}");
+                cell.transform.SetParent(parent, false);
+                var frame = cell.AddComponent<Image>();
+                frame.sprite = JRPGUiArt.SaveCardIdleFrame;
+                frame.type = Image.Type.Sliced;
+                frame.raycastTarget = false;
+                SetRect(frame.rectTransform, 0, 1, 0, 1, col * (colW + 16f), 0, colW, 56, 0, startY - row * rowH);
+
+                var capGo = new GameObject("KeyCap");
+                capGo.transform.SetParent(cell.transform, false);
+                var capImg = capGo.AddComponent<Image>();
+                capImg.sprite = JRPGUiArt.BattleKeyMicroOutline;
+                capImg.type = Image.Type.Sliced;
+                capImg.color = new Color(0.95f, 0.86f, 0.62f, 0.90f);
+                capImg.raycastTarget = false;
+                SetRect(capImg.rectTransform, 0, 0.5f, 0, 0.5f, 14, 0, 96, 32, 0, 0);
+
+                var capTxt = MakeText("CapTxt", capGo.transform, b.keycap,
+                    b.ascii ? JRPGUiArt.FontNumeralSmall : JRPGUiArt.FontLabel,
+                    TextAnchor.MiddleCenter, GoldFocus, b.ascii,
+                    fontOverride: b.ascii ? JRPGUiArt.CinzelFont : null);
+                StretchFull(capTxt.rectTransform, 2, 2, 0, 0);
+
+                var actTxt = MakeText("Act", cell.transform, b.action, JRPGUiArt.FontBody, TextAnchor.MiddleLeft, IvoryBright, false);
+                AddCinemaShadow(actTxt.gameObject, 1.0f, -1.4f, 0.90f);
+                SetRect(actTxt.rectTransform, 0, 0, 1, 1, 124, -12, 0, 0, 0, 0);
+            }
         }
 
         private void RefreshMainMenuVisuals()

@@ -384,13 +384,80 @@ namespace RainbowEngine.Unity.HD2D
                     break;
                 }
 
+                case "cast_magic":
+                {
+                    int casterIdx = index >= 0 ? index : 0;
+                    int targetIdx = target >= 0 ? target : 0;
+                    ok = SaveSystem.TryCastFieldMagic(state, db, casterIdx, id, targetIdx, out msg);
+                    ui?.RefreshPartyHud();
+                    ui?.PauseMenuOverlay?.Refresh();
+                    break;
+                }
+
+                case "open_title_settings":
+                    if (ui?.TitleOverlay != null)
+                    {
+                        ui.TitleOverlay.Show();
+                        ui.TitleOverlay.OpenSettingsDrawer(index >= 0 ? index : 0);
+                        ok = true; msg = $"Opened title settings drawer (subTab {(index >= 0 ? index : 0)})";
+                    }
+                    else msg = "TitleOverlay unavailable";
+                    break;
+
+                case "preview_gameover":
+                    if (index == 1 && ui?.GameOverOverlay != null && ui.GameOverOverlay.IsVisible)
+                    {
+                        ui.GameOverOverlay.BeginRevivalForSlot(SaveSystem.AutoSaveSlot);
+                        ok = true; msg = "Triggered formal Game Over revival ceremony";
+                    }
+                    else
+                    {
+                        bootstrap.TriggerFormalGameOver();
+                        ok = true; msg = "Displayed formal Game Over overlay";
+                    }
+                    break;
+
+                case "preview_ch1_finale":
+                    bootstrap.PlayChapter1FinaleForPreview(index);
+                    ok = true; msg = $"Started Chapter 1 Finale preview (act={index})";
+                    break;
+
+                case "trigger_phase1_gate":
+                    bootstrap.TriggerPhase1ChapterGateNotice();
+                    ok = true; msg = "Triggered Phase 1 Chapter Gate notice";
+                    break;
+
                 case "open_pause":
                     if (ui?.PauseMenuOverlay != null)
                     {
-                        ui.PauseMenuOverlay.Open(index >= 0 ? index : 0);
-                        ok = true; msg = $"Opened pause menu (tab {(index >= 0 ? index : 0)})";
+                        ui.PauseMenuOverlay.Open(index >= 0 ? index : 0, target);
+                        ok = true; msg = $"Opened pause menu (tab {(index >= 0 ? index : 0)}, hero {target})";
                     }
                     else msg = "Pause menu unavailable";
+                    break;
+
+                case "seed_ch1_party":
+                    if (state != null && db != null)
+                    {
+                        bootstrap.PlayChapter1FinaleForPreview(-1);
+                        ui?.Chapter1EndingOverlay?.Hide();
+                        ui?.SetFilmBars(false);
+                        // Give Lisa Lv.10 field heal + all-heal + revive & wound Akai/Leiman slightly to exercise field magic
+                        if (state.Party.Count >= 4)
+                        {
+                            var ak = state.Party[0];
+                            ak.CurrentHp = Mathf.Max(1, ak.MaxHp / 2);
+                            var ls = state.Party[1];
+                            if (!ls.KnownSkills.Contains(57)) ls.KnownSkills.Add(57);
+                            if (!ls.KnownSkills.Contains(61)) ls.KnownSkills.Add(61);
+                            if (!ls.KnownSkills.Contains(72)) ls.KnownSkills.Add(72);
+                            var lm = state.Party[2];
+                            lm.CurrentHp = Mathf.Max(1, (lm.MaxHp * 2) / 3);
+                        }
+                        ui?.RefreshPartyHud();
+                        ok = true; msg = $"Seeded 4-hero Ch1 party (count={state.Party.Count})";
+                    }
+                    else msg = "State or DB unavailable";
                     break;
 
                 case "close_pause":
@@ -548,6 +615,8 @@ namespace RainbowEngine.Unity.HD2D
             var ui = b.CurrentUi;
             if (ui != null)
             {
+                if (ui.IsGameOverVisible) return "GameOver";
+                if (ui.IsChapter1EndingVisible) return "Chapter1Finale";
                 if (ui.IsEndingVisible) return "Ending";
                 if (ui.IsTitleVisible) return "Title";
                 if (ui.IsShopOpen) return "Shop";
