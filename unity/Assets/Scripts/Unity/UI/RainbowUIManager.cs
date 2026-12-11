@@ -916,9 +916,11 @@ namespace RainbowEngine.Unity.UI
                 if (_filmBottomBar.gameObject.activeSelf != showFilmBottom)
                     _filmBottomBar.gameObject.SetActive(showFilmBottom);
             }
-            if (_filmTopBar != null && fullBleedFinale && _filmTopBar.gameObject.activeSelf)
+            if (_filmTopBar != null)
             {
-                _filmTopBar.gameObject.SetActive(false);
+                bool showFilmTop = _filmBarProgress > 0.005f && !fullBleedFinale;
+                if (_filmTopBar.gameObject.activeSelf != showFilmTop)
+                    _filmTopBar.gameObject.SetActive(showFilmTop);
             }
         }
 
@@ -951,15 +953,16 @@ namespace RainbowEngine.Unity.UI
                 _filmBarProgress = Mathf.MoveTowards(_filmBarProgress, targetFilm, Time.unscaledDeltaTime * 4.2f);
                 float h = Mathf.SmoothStep(0f, FilmBarTargetHeight, _filmBarProgress);
                 bool showBars = _filmBarProgress > 0.005f;
+                bool fullBleedFinale = IsChapter1EndingVisible && Chapter1EndingOverlay != null && Chapter1EndingOverlay.IsHorizonOpaque;
                 if (_filmTopBar != null)
                 {
-                    _filmTopBar.gameObject.SetActive(showBars);
+                    _filmTopBar.gameObject.SetActive(showBars && !fullBleedFinale);
                     _filmTopBar.sizeDelta = new Vector2(0f, h);
                 }
                 if (_filmBottomBar != null)
                 {
                     bool dialogueBandActive = _dialogueRoot != null && _dialogueRoot.activeSelf;
-                    _filmBottomBar.gameObject.SetActive(showBars && !dialogueBandActive);
+                    _filmBottomBar.gameObject.SetActive(showBars && !dialogueBandActive && !IsChapter1EndingVisible);
                     _filmBottomBar.sizeDelta = new Vector2(0f, h);
                 }
             }

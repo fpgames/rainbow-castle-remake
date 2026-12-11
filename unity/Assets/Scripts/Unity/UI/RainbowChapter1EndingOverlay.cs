@@ -26,7 +26,11 @@ namespace RainbowEngine.Unity.UI
     {
         public bool IsVisible => _root != null && _root.activeSelf;
         public int CurrentAct => _currentAct;
-        public bool IsHorizonOpaque => _currentAct >= 1;
+        // Only hide top letterbox bar once full-screen Act 1 Showcase or Act 2/3 Horizon has finished dissolving to full opacity!
+        public bool IsHorizonOpaque =>
+            _currentAct >= 3
+            || (_currentAct == 2 && _horizonCg != null && _horizonCg.alpha >= 0.99f)
+            || (_currentAct == 1 && _showcaseCg != null && _showcaseCg.alpha >= 0.99f);
         public bool IsTypewriterDone => _typewriterDone;
         public string ActiveNarrationText => _fullNarrationText ?? "";
 
@@ -122,6 +126,7 @@ namespace RainbowEngine.Unity.UI
         private int _currentAct = -1;
         private int _act2BeatIndex;
         private float _actElapsed;
+        private float _altarCameraElapsed;
         private float _beatElapsed;
         private float _animTime;
         private float _navCooldown;
@@ -272,30 +277,32 @@ namespace RainbowEngine.Unity.UI
             _act2BeatIndex = 0;
 
             bool useReadingBand = act <= 1;
-            // Keep Act 1 Showcase visible underneath during Act 1 -> Act 2 cross-dissolve so the naked 3D map NEVER flashes!
+            // Keep Act 1 Showcase + Reading Band visible underneath during Act 1 -> Act 2 cross-dissolve so neither the 3D map nor bottom band snaps!
             bool keepShowcaseForDissolve = act == 2 && !instant && _showcaseRoot != null && _showcaseRoot.activeSelf;
             if (_showcaseRoot != null) _showcaseRoot.SetActive(act == 1 || keepShowcaseForDissolve);
-            if (_cinemaBandRoot != null) _cinemaBandRoot.SetActive(useReadingBand);
+            if (_cinemaBandRoot != null) _cinemaBandRoot.SetActive(useReadingBand || keepShowcaseForDissolve);
             if (_horizonRoot != null) _horizonRoot.SetActive(act >= 2);
             if (_narrationGroup != null) _narrationGroup.SetActive(act == 2);
             if (_plaqueRoot != null) _plaqueRoot.SetActive(act == 3);
             if (_skipHintRoot != null) _skipHintRoot.SetActive(act < 3);
 
-            OnVisibilityChanged?.Invoke(true);
-
             if (act == 0)
             {
+                _altarCameraElapsed = instant ? 3.8f : 0f;
+                if (_showcaseCg != null) _showcaseCg.alpha = 0f;
+                if (_horizonCg != null) _horizonCg.alpha = 0f;
                 if (_bandSpeakerText != null) _bandSpeakerText.text = "第一章  ·  东亚大陆篇";
                 if (_cinemaBandCg != null) _cinemaBandCg.alpha = instant ? 1f : 0f;
                 StartTypewriter("东亚的战尘渐息，黄宝石与绿宝石在天穹神坛重燃璀璨虹辉。", instant);
-                _director?.UpdateChapter1AltarCamera(0, instant ? 0.68f : 0f);
+                _director?.UpdateChapter1AltarCamera(0, instant ? 0.85f : 0f);
             }
             else if (act == 1)
             {
                 if (instant) Cleanup3DCinematographyIfNeeded();
                 if (_showcaseCg != null) _showcaseCg.alpha = instant ? 1f : 0f;
                 if (_bandSpeakerText != null) _bandSpeakerText.text = "同行之誓  ·  四道身影";
-                if (_cinemaBandCg != null) _cinemaBandCg.alpha = instant ? 1f : 0f;
+                // Keep bottom reading veil continuously opaque across Act 0 -> Act 1 (zero 1-frame veil blink!)
+                if (_cinemaBandCg != null) _cinemaBandCg.alpha = 1f;
                 foreach (var c in _showcaseCards)
                 {
                     if (c.Group != null) c.Group.alpha = instant ? 1f : 0f;
@@ -306,7 +313,7 @@ namespace RainbowEngine.Unity.UI
             else if (act == 2)
             {
                 Cleanup3DCinematographyIfNeeded();
-                if (_horizonVeilImg != null) _horizonVeilImg.sprite = JRPGUiArt.TitleLeftInkVeil;
+                if (_horizonVeilImg != null) _horizonVeilImg.sprite = JRPGUiArt.TitleSaveDrawerVeil;
                 if (_horizonCg != null) _horizonCg.alpha = instant ? 1f : 0f;
                 EnterAct2Beat(0, instant);
             }
@@ -319,6 +326,9 @@ namespace RainbowEngine.Unity.UI
                 _typewriterDone = true;
                 RefreshChoiceVisuals();
             }
+
+            // Notify UIManager AFTER CanvasGroup alphas are initialized so IsHorizonOpaque never fires prematurely on Frame 0!
+            OnVisibilityChanged?.Invoke(true);
         }
 
         private void EnterAct2Beat(int beatIdx, bool instant)
@@ -405,8 +415,9 @@ namespace RainbowEngine.Unity.UI
 
             if (_currentAct == 0)
             {
-                float camDuration = 4.6f;
-                _director?.UpdateChapter1AltarCamera(0, Mathf.Clamp01(_actElapsed / camDuration));
+                _altarCameraElapsed += dt;
+                const float camDuration = 4.5f;
+                _director?.UpdateChapter1AltarCamera(0, Mathf.Clamp01(_altarCameraElapsed / camDuration));
                 if (_cinemaBandCg != null) _cinemaBandCg.alpha = Mathf.Clamp01(_actElapsed / 0.55f);
 
                 if (_typewriterDone && _postTypewriterHold >= Act0PostHoldSec)
@@ -416,12 +427,21 @@ namespace RainbowEngine.Unity.UI
             }
             else if (_currentAct == 1)
             {
-                float bgAlpha = Mathf.Clamp01(_actElapsed / 0.72f);
+                float bgAlpha = Mathf.Clamp01(_actElapsed / 0.80f);
                 if (_showcaseCg != null) _showcaseCg.alpha = bgAlpha;
-                if (bgAlpha >= 0.99f) Cleanup3DCinematographyIfNeeded();
-                else _director?.UpdateChapter1AltarCamera(1, Mathf.Clamp01(_actElapsed / 1.2f));
+                if (bgAlpha >= 0.99f)
+                {
+                    Cleanup3DCinematographyIfNeeded();
+                }
+                else
+                {
+                    // Continue the exact same monotonic camera glide underneath the dissolve — zero jump, zero reversal!
+                    _altarCameraElapsed += dt;
+                    const float camDuration = 4.5f;
+                    _director?.UpdateChapter1AltarCamera(1, Mathf.Clamp01(_altarCameraElapsed / camDuration));
+                }
 
-                if (_cinemaBandCg != null) _cinemaBandCg.alpha = Mathf.Clamp01(_actElapsed / 0.50f);
+                if (_cinemaBandCg != null) _cinemaBandCg.alpha = 1f;
 
                 // Subtle theatrical Ken Burns drift + staggered entrance on the 4 large lossless portraits
                 if (_showcaseStageRect != null)
@@ -450,9 +470,10 @@ namespace RainbowEngine.Unity.UI
             {
                 float hAlpha = Mathf.Clamp01(_actElapsed / 0.85f);
                 if (_horizonCg != null) _horizonCg.alpha = hAlpha;
-                if (hAlpha >= 0.99f && _showcaseRoot != null && _showcaseRoot.activeSelf)
+                if (hAlpha >= 0.99f)
                 {
-                    _showcaseRoot.SetActive(false);
+                    if (_showcaseRoot != null && _showcaseRoot.activeSelf) _showcaseRoot.SetActive(false);
+                    if (_cinemaBandRoot != null && _cinemaBandRoot.activeSelf) _cinemaBandRoot.SetActive(false);
                 }
                 if (_narrationCg != null) _narrationCg.alpha = Mathf.Clamp01(_beatElapsed / 0.45f);
 
@@ -1041,18 +1062,24 @@ namespace RainbowEngine.Unity.UI
 
             _horizonVeilImg = new GameObject("HorizonInkVeil").AddComponent<Image>();
             _horizonVeilImg.transform.SetParent(_horizonRoot.transform, false);
-            _horizonVeilImg.sprite = JRPGUiArt.TitleLeftInkVeil;
+            _horizonVeilImg.sprite = JRPGUiArt.TitleSaveDrawerVeil;
             _horizonVeilImg.raycastTarget = false;
             StretchFull(_horizonVeilImg.rectTransform, 0, 0, 0, 0);
+
+            // Persistent obsidian dim shared seamlessly across Act 2 Beats and Act 3 Plaque (zero brightness flash!)
+            var horizonDim = new GameObject("HorizonSceneDim").AddComponent<Image>();
+            horizonDim.transform.SetParent(_horizonRoot.transform, false);
+            horizonDim.color = new Color(0.010f, 0.012f, 0.025f, 0.60f);
+            horizonDim.raycastTarget = false;
+            StretchFull(horizonDim.rectTransform, 0, 0, 0, 0);
 
             // Act 2: Unified RainbowBlackNarrationOverlay Cinema Presentation
             _narrationGroup = new GameObject("HorizonNarration");
             _narrationGroup.transform.SetParent(_horizonRoot.transform, false);
             StretchFull(_narrationGroup.AddComponent<RectTransform>(), 0, 0, 0, 0);
-            _narrationCg = _narrationGroup.AddComponent<CanvasGroup>();
 
-            var narDim = _narrationGroup.AddComponent<Image>();
-            narDim.color = new Color(0.010f, 0.012f, 0.026f, 0.72f);
+            var narClickImg = _narrationGroup.AddComponent<Image>();
+            narClickImg.color = new Color(0f, 0f, 0f, 0.004f);
             var narClickBtn = _narrationGroup.AddComponent<Button>();
             narClickBtn.transition = Selectable.Transition.None;
             narClickBtn.onClick.AddListener(() => TryCompleteOrAdvance());
@@ -1061,6 +1088,7 @@ namespace RainbowEngine.Unity.UI
             narSafe.transform.SetParent(_narrationGroup.transform, false);
             StretchFull(narSafe.AddComponent<RectTransform>(), 0, 0, 0, 0);
             narSafe.AddComponent<HD2DSafeAreaFitter>();
+            _narrationCg = narSafe.AddComponent<CanvasGroup>();
 
             _narrationOverline = MakeText("NarOverline", narSafe.transform, "", JRPGUiArt.FontBody, TextAnchor.MiddleCenter, GoldFocus, bold: false);
             AddShadow(_narrationOverline.gameObject, 1.5f, -2.0f, 0.95f);
@@ -1083,10 +1111,6 @@ namespace RainbowEngine.Unity.UI
             _plaqueRoot.transform.SetParent(_horizonRoot.transform, false);
             StretchFull(_plaqueRoot.AddComponent<RectTransform>(), 0, 0, 0, 0);
             _plaqueCg = _plaqueRoot.AddComponent<CanvasGroup>();
-
-            var plaqueDim = _plaqueRoot.AddComponent<Image>();
-            plaqueDim.color = new Color(0.010f, 0.012f, 0.024f, 0.54f);
-            plaqueDim.raycastTarget = false;
 
             var safeGo = new GameObject("PlaqueSafeRoot");
             safeGo.transform.SetParent(_plaqueRoot.transform, false);

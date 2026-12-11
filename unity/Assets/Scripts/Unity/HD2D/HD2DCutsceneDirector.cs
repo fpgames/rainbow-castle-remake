@@ -4182,28 +4182,17 @@ namespace RainbowEngine.Unity.HD2D
         {
             if (_cameraRig == null || _map == null) return;
             float u = Mathf.Clamp01(t01);
-            float ease = u * u * (3f - 2f * u); // Smooth filmic cubic ease-in-out
+            // Single continuous smooth filmic ease-out curve across Act 0 and the Act 0 -> Act 1 cross-dissolve
+            // (zero endpoint jump, zero direction reversal when dissolving to Act 1!)
+            float ease = 1f - Mathf.Pow(1f - u, 3f);
 
-            if (act == 0)
-            {
-                // Act 0: Heroic low-angle crane-in framing all 4 3D pixel heroes comfortably above the unified reading band + blazing twin Yellow/Green sky pillars
-                Vector3 fromLook = TileFloatToWorld(7.0f, 9.35f, 0.72f);
-                Vector3 toLook   = TileFloatToWorld(7.0f, 8.20f, 1.15f);
-                _cameraRig.SetCutsceneUnclamped(true);
-                _cameraRig.SetCutsceneLookOverride(Vector3.Lerp(fromLook, toLook, ease), snap: u <= 0.001f);
-                _cameraRig.SetCutsceneDistanceOverride(Mathf.Lerp(19.2f, 14.2f, ease), snap: u <= 0.001f);
-                _cameraRig.SetCutscenePitchOverride(Mathf.Lerp(42f, 33f, ease), snap: u <= 0.001f);
-            }
-            else
-            {
-                // Smooth gentle drift while cross-dissolving into Act 1 Grand Portrait Showcase
-                Vector3 fromLook = TileFloatToWorld(7.0f, 8.20f, 1.15f);
-                Vector3 toLook   = TileFloatToWorld(7.0f, 7.85f, 1.32f);
-                _cameraRig.SetCutsceneUnclamped(true);
-                _cameraRig.SetCutsceneLookOverride(Vector3.Lerp(fromLook, toLook, ease), snap: false);
-                _cameraRig.SetCutsceneDistanceOverride(Mathf.Lerp(14.2f, 15.2f, ease), snap: false);
-                _cameraRig.SetCutscenePitchOverride(Mathf.Lerp(33f, 31f, ease), snap: false);
-            }
+            Vector3 fromLook = TileFloatToWorld(7.0f, 9.25f, 0.74f);
+            Vector3 toLook   = TileFloatToWorld(7.0f, 8.20f, 1.15f);
+            bool snapNow = act == 0 && u <= 0.001f;
+            _cameraRig.SetCutsceneUnclamped(true);
+            _cameraRig.SetCutsceneLookOverride(Vector3.Lerp(fromLook, toLook, ease), snap: snapNow);
+            _cameraRig.SetCutsceneDistanceOverride(Mathf.Lerp(18.8f, 14.3f, ease), snap: snapNow);
+            _cameraRig.SetCutscenePitchOverride(Mathf.Lerp(41f, 33f, ease), snap: snapNow);
         }
 
         public void EndChapter1AltarCinematography()
