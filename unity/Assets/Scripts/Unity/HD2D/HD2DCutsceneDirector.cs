@@ -103,6 +103,7 @@ namespace RainbowEngine.Unity.HD2D
         }
         private readonly List<Ch1FinaleCrystalOrb> _ch1FinaleOrbs = new List<Ch1FinaleCrystalOrb>();
         private readonly List<GameObject> _ch1FinaleHiddenNpcs = new List<GameObject>();
+        private readonly List<(MeshRenderer mr, Material origMat, Material cloneMat)> _ch1FinaleTintedPillars = new List<(MeshRenderer, Material, Material)>();
         private bool _ch1FinaleSavedLighting;
         private Light _ch1FinaleSunLight;
         private float _ch1FinaleOrigSunIntensity;
@@ -4124,26 +4125,52 @@ namespace RainbowEngine.Unity.HD2D
             // 3. Place ALL 4 3D pixel party members in heroic formation inside the Rainbow Altar facing the twin gems
             StageChapter1AltarPartyFormation(db);
 
-            // 4. Exact SC1003 Rainbow Altar pedestal coordinates (Yellow Gem left pedestal (6,5.45), Green Gem right pedestal (8,5.45))
-            Vector3 yellowPos = TileFloatToWorld(6.0f, 5.45f, 0.12f);
-            Vector3 greenPos  = TileFloatToWorld(8.0f, 5.45f, 0.12f);
-            Vector3 centerPos = TileFloatToWorld(7.0f, 7.10f, 0.45f);
+            // 4. Locate exact 3D SC1003 Rainbow Altar crystal pedestals (CastlePillar_6_6 = Yellow Gem, CastlePillar_8_6 = Green Gem)
+            Vector3 yellowBase = TileFloatToWorld(6.0f, 5.75f, 0.02f);
+            Vector3 greenBase  = TileFloatToWorld(8.0f, 5.75f, 0.02f);
+            Vector3 yellowCrown = TileFloatToWorld(6.0f, 5.05f, 1.80f);
+            Vector3 greenCrown  = TileFloatToWorld(8.0f, 5.05f, 1.80f);
+            Vector3 centerPos   = TileFloatToWorld(7.0f, 7.10f, 0.45f);
+
+            var yellowPillarGo = GameObject.Find("CastlePillar_6_6");
+            if (yellowPillarGo != null)
+            {
+                yellowBase = yellowPillarGo.transform.position;
+                // Pillar tilts +28 deg around X and unit quad goes y=0..1; crown sits right above top rim!
+                yellowCrown = yellowPillarGo.transform.TransformPoint(new Vector3(0f, 1.12f, -0.04f));
+                ApplyPillarResonanceTint(yellowPillarGo,
+                    baseTint: new Color(1.06f, 0.94f, 0.60f, 1f),
+                    emission: new Color(0.28f, 0.20f, 0.02f, 1f),
+                    rimColor: new Color(1.25f, 0.96f, 0.26f, 1f));
+            }
+            var greenPillarGo = GameObject.Find("CastlePillar_8_6");
+            if (greenPillarGo != null)
+            {
+                greenBase = greenPillarGo.transform.position;
+                greenCrown = greenPillarGo.transform.TransformPoint(new Vector3(0f, 1.12f, -0.04f));
+                ApplyPillarResonanceTint(greenPillarGo,
+                    baseTint: new Color(0.60f, 1.06f, 0.78f, 1f),
+                    emission: new Color(0.03f, 0.25f, 0.11f, 1f),
+                    rimColor: new Color(0.26f, 1.25f, 0.62f, 1f));
+            }
 
             SpawnAltarGemResonancePillar(
                 "CH1_YellowGemPillar",
-                yellowPos,
+                yellowBase,
+                yellowCrown,
                 mainHdr: new Color(1.08f, 0.76f, 0.10f, 1f),
                 coreHdr: new Color(1.30f, 1.06f, 0.42f, 1f),
-                crystalColor: new Color(1.00f, 0.80f, 0.14f, 1f),
+                crystalColor: new Color(1.00f, 0.84f, 0.16f, 1f),
                 lightColor: new Color(1.00f, 0.82f, 0.24f, 1f),
                 phaseOffset: 0f);
 
             SpawnAltarGemResonancePillar(
                 "CH1_GreenGemPillar",
-                greenPos,
+                greenBase,
+                greenCrown,
                 mainHdr: new Color(0.10f, 1.06f, 0.46f, 1f),
                 coreHdr: new Color(0.46f, 1.28f, 0.80f, 1f),
-                crystalColor: new Color(0.14f, 0.94f, 0.46f, 1f),
+                crystalColor: new Color(0.16f, 0.96f, 0.48f, 1f),
                 lightColor: new Color(0.20f, 0.95f, 0.52f, 1f),
                 phaseOffset: 1.85f);
 
@@ -4188,6 +4215,7 @@ namespace RainbowEngine.Unity.HD2D
                 else DestroyImmediate(_ch1FinaleVfxRoot);
                 _ch1FinaleVfxRoot = null;
             }
+            RestorePillarResonanceTints();
             RestoreAltarCourtyardBystanders();
             RestoreChapter1AltarLighting();
             if (_player != null)
@@ -4375,9 +4403,43 @@ namespace RainbowEngine.Unity.HD2D
             }
         }
 
+        private void ApplyPillarResonanceTint(GameObject pillarGo, Color baseTint, Color emission, Color rimColor)
+        {
+            if (pillarGo == null) return;
+            var mr = pillarGo.GetComponent<MeshRenderer>();
+            if (mr == null || mr.sharedMaterial == null) return;
+            var orig = mr.sharedMaterial;
+            var clone = new Material(orig) { name = $"{pillarGo.name}_ResonanceMat" };
+            if (clone.HasProperty("_BaseColor")) clone.SetColor("_BaseColor", baseTint);
+            if (clone.HasProperty("_Color")) clone.SetColor("_Color", baseTint);
+            if (clone.HasProperty("_EmissionColor")) clone.SetColor("_EmissionColor", emission);
+            if (clone.HasProperty("_ActionRimColor")) clone.SetColor("_ActionRimColor", rimColor);
+            if (clone.HasProperty("_ActionRimAmt")) clone.SetFloat("_ActionRimAmt", 0.85f);
+            mr.sharedMaterial = clone;
+            _ch1FinaleTintedPillars.Add((mr, orig, clone));
+        }
+
+        private void RestorePillarResonanceTints()
+        {
+            foreach (var entry in _ch1FinaleTintedPillars)
+            {
+                if (entry.mr != null && entry.origMat != null)
+                {
+                    entry.mr.sharedMaterial = entry.origMat;
+                }
+                if (entry.cloneMat != null)
+                {
+                    if (Application.isPlaying) Destroy(entry.cloneMat);
+                    else DestroyImmediate(entry.cloneMat);
+                }
+            }
+            _ch1FinaleTintedPillars.Clear();
+        }
+
         private void SpawnAltarGemResonancePillar(
             string name,
             Vector3 worldBase,
+            Vector3 worldCrown,
             Color mainHdr,
             Color coreHdr,
             Color crystalColor,
@@ -4389,32 +4451,36 @@ namespace RainbowEngine.Unity.HD2D
             var anchor = new GameObject(name);
             anchor.transform.SetParent(_ch1FinaleVfxRoot.transform, false);
             anchor.transform.position = worldBase;
+            Vector3 localCrown = worldCrown - worldBase;
 
-            // 1. Warm jewel-like HD-2D PointLight casting rich colored glow on the pedestal & nearby flagstones (zero whiteout!)
+            // 1. Warm jewel-like HD-2D PointLight positioned right at the pedestal crown illuminating both the pedestal & flagstones
             var lGo = new GameObject("GemLight");
             lGo.transform.SetParent(anchor.transform, false);
-            lGo.transform.localPosition = new Vector3(0f, 1.20f, 0.25f);
+            lGo.transform.localPosition = localCrown + new Vector3(0f, 0.15f, -0.20f);
             var lt = lGo.AddComponent<Light>();
             lt.type = LightType.Point;
             lt.color = lightColor;
-            lt.intensity = 3.6f;
+            lt.intensity = 3.5f;
             lt.range = 5.2f;
             lt.shadows = LightShadows.None;
 
-            // 2. Single whisper-delicate, translucent rising gem veil (soft aura rising ~4 units and dissolving gently, zero blinding laser!)
+            // 2. Single whisper-delicate, translucent rising gem veil emerging cleanly from the glowing pedestal crown
             var beamShader = Resources.Load<Shader>("Shaders/HD2DVolumetricBeam")
                 ?? Shader.Find("RainbowEngine/HD2DVolumetricBeam");
             if (beamShader != null)
             {
-                SpawnVolumetricBeamLayer(anchor.transform, "GentleGemVeil", beamShader, rBottom: 0.26f, rTop: 0.62f, height: 4.4f,
-                    mainHdr, coreHdr, intensity: 0.26f, fresnel: 2.45f, scrollSpeed: -0.95f, strands: 5.5f, godMode: 0.55f, queue: 3114);
+                var veilOrigin = new GameObject("VeilOrigin");
+                veilOrigin.transform.SetParent(anchor.transform, false);
+                veilOrigin.transform.localPosition = new Vector3(localCrown.x, localCrown.y - 0.55f, localCrown.z);
+                SpawnVolumetricBeamLayer(veilOrigin.transform, "GentleGemVeil", beamShader, rBottom: 0.24f, rTop: 0.58f, height: 3.8f,
+                    mainHdr, coreHdr, intensity: 0.22f, fresnel: 2.55f, scrollSpeed: -0.90f, strands: 5.5f, godMode: 0.55f, queue: 3114);
             }
 
             var vfxShader = Resources.Load<Shader>("Shaders/HD2DVfxBillboard")
                 ?? Shader.Find("RainbowEngine/HD2DVfxBillboard")
                 ?? Shader.Find("Sprites/Default");
 
-            // 3. Pedestal base delicate rotating rune halo + soft Gaussian radiance (zero flat solid circle!)
+            // 3. Pedestal base delicate rotating rune halo + soft Gaussian floor radiance
             Transform runeTf = null;
             if (vfxShader != null)
             {
@@ -4424,12 +4490,12 @@ namespace RainbowEngine.Unity.HD2D
                     var runeGo = GameObject.CreatePrimitive(PrimitiveType.Quad);
                     runeGo.name = "BaseRuneHalo";
                     runeGo.transform.SetParent(anchor.transform, false);
-                    runeGo.transform.localPosition = new Vector3(0f, 0.14f, 0f);
+                    runeGo.transform.localPosition = new Vector3(0f, 0.10f, 0f);
                     runeGo.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
-                    runeGo.transform.localScale = new Vector3(1.62f, 1.62f, 1f);
+                    runeGo.transform.localScale = new Vector3(1.55f, 1.55f, 1f);
                     var col = runeGo.GetComponent<Collider>();
                     if (col != null) Destroy(col);
-                    var mat = CreateAdditiveVfxMaterial(vfxShader, $"{name}_RuneMat", ringTex, new Color(mainHdr.r * 0.72f, mainHdr.g * 0.72f, mainHdr.b * 0.72f, 0.50f), 3110);
+                    var mat = CreateAdditiveVfxMaterial(vfxShader, $"{name}_RuneMat", ringTex, new Color(mainHdr.r * 0.68f, mainHdr.g * 0.68f, mainHdr.b * 0.68f, 0.48f), 3110);
                     var mr = runeGo.GetComponent<MeshRenderer>();
                     mr.sharedMaterial = mat;
                     mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
@@ -4437,34 +4503,32 @@ namespace RainbowEngine.Unity.HD2D
                     runeTf = runeGo.transform;
                 }
 
-                // Soft radial floor bloom pool right around the pedestal base
                 var poolGo = GameObject.CreatePrimitive(PrimitiveType.Quad);
                 poolGo.name = "BaseSoftGlow";
                 poolGo.transform.SetParent(anchor.transform, false);
-                poolGo.transform.localPosition = new Vector3(0f, 0.12f, 0f);
+                poolGo.transform.localPosition = new Vector3(0f, 0.08f, 0f);
                 poolGo.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
-                poolGo.transform.localScale = new Vector3(2.35f, 2.35f, 1f);
+                poolGo.transform.localScale = new Vector3(2.25f, 2.25f, 1f);
                 var pCol = poolGo.GetComponent<Collider>();
                 if (pCol != null) Destroy(pCol);
                 var poolMat = CreateAdditiveVfxMaterial(vfxShader, $"{name}_PoolMat", GetOrCreateSoftBokehTexture(),
-                    new Color(mainHdr.r * 0.65f, mainHdr.g * 0.65f, mainHdr.b * 0.65f, 0.36f), 3108);
+                    new Color(mainHdr.r * 0.62f, mainHdr.g * 0.62f, mainHdr.b * 0.62f, 0.34f), 3108);
                 var pMr = poolGo.GetComponent<MeshRenderer>();
                 pMr.sharedMaterial = poolMat;
                 pMr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
                 pMr.receiveShadows = false;
 
-                // 4. Crisp Floating Faceted Yellow / Green Gem Crystal hovering directly on the pedestal with soft colored halo
-                var orbRoot = new GameObject("FloatingGemCrystal");
+                // 4. Native HD-2D Pixel-Art Faceted Gem floating gracefully RIGHT ABOVE the pedestal crown (100% pixel-matched, zero pasted-vector mismatch!)
+                var orbRoot = new GameObject("FloatingPixelGem");
                 orbRoot.transform.SetParent(anchor.transform, false);
-                Vector3 orbBasePos = new Vector3(0f, 1.08f, 0.08f);
-                orbRoot.transform.localPosition = orbBasePos;
+                orbRoot.transform.localPosition = localCrown;
 
-                // Soft Gaussian jewel halo behind the crystal (smooth breathing aura, never blinding!)
+                // Soft warm crown halo cradling the hovering pixel gem & blending it seamlessly into the glowing pedestal rim
                 var haloGo = GameObject.CreatePrimitive(PrimitiveType.Quad);
                 haloGo.name = "CrystalSoftHalo";
                 haloGo.transform.SetParent(orbRoot.transform, false);
-                haloGo.transform.localPosition = new Vector3(0f, 0f, 0.05f);
-                haloGo.transform.localScale = Vector3.one * 2.15f;
+                haloGo.transform.localPosition = new Vector3(0f, -0.06f, 0.05f);
+                haloGo.transform.localScale = Vector3.one * 1.95f;
                 var hCol = haloGo.GetComponent<Collider>();
                 if (hCol != null) Destroy(hCol);
                 var haloMat = CreateAdditiveVfxMaterial(vfxShader, $"{name}_HaloMat", GetOrCreateSoftBokehTexture(),
@@ -4474,74 +4538,127 @@ namespace RainbowEngine.Unity.HD2D
                 hMr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
                 hMr.receiveShadows = false;
 
-                // Subtle 4-point specular star glint behind upper facet
+                // Delicate 4-point specular glint pulsing behind the gem facets
                 var glintGo = GameObject.CreatePrimitive(PrimitiveType.Quad);
                 glintGo.name = "CrystalStarGlint";
                 glintGo.transform.SetParent(orbRoot.transform, false);
-                glintGo.transform.localPosition = new Vector3(0f, 0.06f, 0.02f);
-                glintGo.transform.localScale = Vector3.one * 1.10f;
+                glintGo.transform.localPosition = new Vector3(0f, 0.04f, 0.02f);
+                glintGo.transform.localScale = Vector3.one * 1.05f;
                 var gCol = glintGo.GetComponent<Collider>();
                 if (gCol != null) Destroy(gCol);
                 var glintMat = CreateAdditiveVfxMaterial(vfxShader, $"{name}_GlintMat", GetOrCreateStarGlintTexture(),
-                    new Color(coreHdr.r * 0.72f, coreHdr.g * 0.72f, coreHdr.b * 0.72f, 0.48f), 3122);
+                    new Color(coreHdr.r * 0.72f, coreHdr.g * 0.72f, coreHdr.b * 0.72f, 0.46f), 3122);
                 var gMr = glintGo.GetComponent<MeshRenderer>();
                 gMr.sharedMaterial = glintMat;
                 gMr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
                 gMr.receiveShadows = false;
 
-                var gemTex = Resources.Load<Texture2D>("VFX/Particles/ult_gem_crystal_256")
-                    ?? Resources.Load<Texture2D>("HD/vfx/rainbow_gem_facet");
-                if (gemTex != null)
-                {
-                    var crysGo = GameObject.CreatePrimitive(PrimitiveType.Quad);
-                    crysGo.name = "CrystalSprite";
-                    crysGo.transform.SetParent(orbRoot.transform, false);
-                    crysGo.transform.localPosition = new Vector3(0f, 0f, -0.02f);
-                    crysGo.transform.localScale = new Vector3(0.92f, 0.92f, 1f);
-                    var cCol = crysGo.GetComponent<Collider>();
-                    if (cCol != null) Destroy(cCol);
+                // Crisp 20x24 Point-filtered pixel-art faceted gem sprite (exact texel density & sel-out aesthetic of HD-2D props & heroes!)
+                var pixelGemTex = BuildPixelArtGemTexture(crystalColor);
+                var crysGo = GameObject.CreatePrimitive(PrimitiveType.Quad);
+                crysGo.name = "PixelGemSprite";
+                crysGo.transform.SetParent(orbRoot.transform, false);
+                crysGo.transform.localPosition = new Vector3(0f, 0f, -0.02f);
+                crysGo.transform.localScale = new Vector3(0.56f, 0.68f, 1f);
+                var cCol = crysGo.GetComponent<Collider>();
+                if (cCol != null) Destroy(cCol);
 
-                    // Rich saturated jewel-cut crystal body + subtle inner luminous gloss so every facet gleams crisply!
-                    var bodyMat = new Material(vfxShader) { name = $"{name}_CrystalBodyMat" };
-                    bodyMat.mainTexture = gemTex;
-                    if (bodyMat.HasProperty("_BaseMap")) bodyMat.SetTexture("_BaseMap", gemTex);
-                    if (bodyMat.HasProperty("_BaseColor")) bodyMat.SetColor("_BaseColor", new Color(crystalColor.r * 1.42f, crystalColor.g * 1.38f, crystalColor.b * 1.25f, 1f));
-                    if (bodyMat.HasProperty("_SrcBlend")) bodyMat.SetFloat("_SrcBlend", (float)UnityEngine.Rendering.BlendMode.SrcAlpha);
-                    if (bodyMat.HasProperty("_DstBlend")) bodyMat.SetFloat("_DstBlend", (float)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
-                    bodyMat.renderQueue = 3124;
-                    var cMr = crysGo.GetComponent<MeshRenderer>();
-                    cMr.sharedMaterial = bodyMat;
-                    cMr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-                    cMr.receiveShadows = false;
-
-                    // Subtle additive crystal core sheen so the gem glows warmly from within like cut jewelry
-                    var sheenGo = GameObject.CreatePrimitive(PrimitiveType.Quad);
-                    sheenGo.name = "CrystalInnerSheen";
-                    sheenGo.transform.SetParent(orbRoot.transform, false);
-                    sheenGo.transform.localPosition = new Vector3(0f, 0f, -0.03f);
-                    sheenGo.transform.localScale = new Vector3(0.92f, 0.92f, 1f);
-                    var sCol = sheenGo.GetComponent<Collider>();
-                    if (sCol != null) Destroy(sCol);
-                    var sheenMat = CreateAdditiveVfxMaterial(vfxShader, $"{name}_CrystalSheenMat", gemTex,
-                        new Color(crystalColor.r * 0.72f, crystalColor.g * 0.72f, crystalColor.b * 0.55f, 0.42f), 3125);
-                    var sMr = sheenGo.GetComponent<MeshRenderer>();
-                    sMr.sharedMaterial = sheenMat;
-                    sMr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-                    sMr.receiveShadows = false;
-                }
+                var bodyMat = new Material(vfxShader) { name = $"{name}_PixelGemMat" };
+                bodyMat.mainTexture = pixelGemTex;
+                if (bodyMat.HasProperty("_BaseMap")) bodyMat.SetTexture("_BaseMap", pixelGemTex);
+                if (bodyMat.HasProperty("_BaseColor")) bodyMat.SetColor("_BaseColor", new Color(1.12f, 1.12f, 1.12f, 1f));
+                if (bodyMat.HasProperty("_SrcBlend")) bodyMat.SetFloat("_SrcBlend", (float)UnityEngine.Rendering.BlendMode.SrcAlpha);
+                if (bodyMat.HasProperty("_DstBlend")) bodyMat.SetFloat("_DstBlend", (float)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
+                bodyMat.renderQueue = 3124;
+                var cMr = crysGo.GetComponent<MeshRenderer>();
+                cMr.sharedMaterial = bodyMat;
+                cMr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                cMr.receiveShadows = false;
 
                 _ch1FinaleOrbs.Add(new Ch1FinaleCrystalOrb
                 {
                     Root = orbRoot.transform,
                     Flare = haloGo.transform,
                     RuneRing = runeTf,
-                    BasePos = orbBasePos,
+                    BasePos = localCrown,
                     Phase = phaseOffset,
                 });
             }
 
-            // 5. Exquisite dual-layer gem particles: delicate orbiting firefly motes + crisp tiny 4-point star glints
-            SpawnPillarStarSparkles(anchor.transform, $"{name}_Sparkles", crystalColor);
+            // 5. Exquisite dual-layer gem particles emerging right from the glowing pedestal crown
+            var sparkOrigin = new GameObject("SparkleOrigin");
+            sparkOrigin.transform.SetParent(anchor.transform, false);
+            sparkOrigin.transform.localPosition = localCrown - new Vector3(0f, 0.35f, 0f);
+            SpawnPillarStarSparkles(sparkOrigin.transform, $"{name}_Sparkles", crystalColor);
+        }
+
+        private static Texture2D BuildPixelArtGemTexture(Color gemHue)
+        {
+            // Crisp 20x24 Point-filtered HD-2D pixel-art faceted diamond gem with warm sel-out outline & distinct sunlit/shaded facets
+            const int W = 20;
+            const int H = 24;
+            var tex = new Texture2D(W, H, TextureFormat.RGBA32, false)
+            {
+                name = "CH1_PixelArtGemTex",
+                filterMode = FilterMode.Point,
+                wrapMode = TextureWrapMode.Clamp,
+            };
+
+            Color selOut    = new Color(gemHue.r * 0.42f, gemHue.g * 0.42f, gemHue.b * 0.46f, 1f);
+            Color deepFacet = new Color(gemHue.r * 0.72f, gemHue.g * 0.72f, gemHue.b * 0.76f, 1f);
+            Color midFacet  = new Color(Mathf.Min(1f, gemHue.r * 1.02f), Mathf.Min(1f, gemHue.g * 1.02f), Mathf.Min(1f, gemHue.b * 1.02f), 1f);
+            Color brightFac = Color.Lerp(gemHue, new Color(1f, 0.99f, 0.92f, 1f), 0.52f);
+            Color specWhite = Color.Lerp(gemHue, Color.white, 0.86f);
+
+            var pixels = new Color[W * H];
+            float cx = (W - 1) * 0.5f;
+            float cy = (H - 1) * 0.5f;
+            float rx = 6.8f;
+            float ry = 9.8f;
+
+            for (int y = 0; y < H; y++)
+            {
+                for (int x = 0; x < W; x++)
+                {
+                    float nx = (x - cx) / rx;
+                    float ny = (y - cy) / ry;
+                    float d = Mathf.Abs(nx) + Mathf.Abs(ny); // Diamond/octahedron distance
+                    if (d > 1.04f)
+                    {
+                        pixels[y * W + x] = Color.clear;
+                        continue;
+                    }
+
+                    if (d > 0.84f)
+                    {
+                        // Soft luminous sel-out pixel border (warmer at top, deeper at bottom — zero muddy black!)
+                        pixels[y * W + x] = ny > 0.15f ? midFacet : selOut;
+                    }
+                    else if (d < 0.44f)
+                    {
+                        // Inner table facet catching crisp upper-left light
+                        if (nx < 0.05f && ny > 0.0f) pixels[y * W + x] = specWhite;
+                        else if (ny > -0.15f) pixels[y * W + x] = brightFac;
+                        else pixels[y * W + x] = midFacet;
+                    }
+                    else
+                    {
+                        // 4 outer bevel facets (top-left bright, top-right mid, bottom-left mid-deep, bottom-right deep)
+                        if (nx <= 0f && ny >= 0f) pixels[y * W + x] = brightFac;
+                        else if (nx > 0f && ny >= 0f) pixels[y * W + x] = midFacet;
+                        else if (nx <= 0f && ny < 0f) pixels[y * W + x] = Color.Lerp(midFacet, deepFacet, 0.45f);
+                        else pixels[y * W + x] = deepFacet;
+                    }
+                }
+            }
+
+            // Crisp 2-pixel specular catchlight on top-left crown facet
+            pixels[15 * W + 8] = Color.white;
+            pixels[16 * W + 9] = Color.white;
+
+            tex.SetPixels(pixels);
+            tex.Apply(false, true);
+            return tex;
         }
 
         private static void SpawnVolumetricBeamLayer(
