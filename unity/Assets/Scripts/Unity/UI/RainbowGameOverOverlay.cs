@@ -202,6 +202,7 @@ namespace RainbowEngine.Unity.UI
                 _uiGroupCg.blocksRaycasts = false;
             }
             if (_dreamVeil != null) _dreamVeil.raycastTarget = true;
+            HD2DAudioManager.Instance?.StopBgm(650);
             HD2DAudioManager.Instance?.PlayUiConfirm();
         }
 

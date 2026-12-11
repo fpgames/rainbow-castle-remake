@@ -219,8 +219,13 @@ namespace RainbowEngine.Unity.HD2D
                     if (aud != null)
                     {
                         if (id == 1) aud.PlayBattleBgm(true);
-                        else if (id == 2) aud.PlayBattleBgm(false);
+                        else if (id == 2) aud.PlayBattleBgm(false, 1);
                         else if (id == 3) aud.PlayVictoryFanfare();
+                        else if (id == 20) aud.PlayBattleBgm(false, 8);
+                        else if (id == 21) aud.PlayBattleBgm(false, 2);
+                        else if (id == 22) aud.PlayBattleBgm(false, 3);
+                        else if (id == 23) aud.PlayBattleBgm(false, 6);
+                        else if (id == 24) aud.PlayGameOverBgm(250);
                         else aud.PlayFieldBgm(id, 250);
                         ok = aud.CurrentBgmTrackId == id;
                         msg = $"Triggered Play_BGM_{id} (active={aud.CurrentBgmTrackId}, harkenReady={aud.IsHarkenReady})";

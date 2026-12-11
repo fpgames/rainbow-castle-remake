@@ -9,13 +9,13 @@ namespace RainbowEngine.Core.Tests
 {
     public sealed class SymphonicAudioIntegrityTests
     {
-        private static readonly int[] AllBgmIds = { 0, 1, 2, 3, 4, 5, 7, 8, 10, 11, 12, 13, 15, 16, 17, 18 };
+        private static readonly int[] AllBgmIds = { 0, 1, 2, 3, 4, 5, 7, 8, 10, 11, 12, 13, 15, 16, 17, 18, 20, 21, 22, 23, 24 };
         private static readonly string[] Platforms = { "Windows", "macOS", "Android", "iOS" };
 
         private static string RepoRoot => Path.GetFullPath(Path.Combine(Application.dataPath, "..", ".."));
 
         [Test]
-        public void All16SymphonicBgmHarkenPacks_ExistAcrossAll4PlatformsWithRealSymphonicPayload()
+        public void All21SymphonicBgmHarkenPacks_ExistAcrossAll4PlatformsWithRealSymphonicPayload()
         {
             string packsRoot = Path.Combine(Application.streamingAssetsPath, "Audio", "GeneratedPacks");
             foreach (string platform in Platforms)
@@ -59,7 +59,7 @@ namespace RainbowEngine.Core.Tests
         }
 
         [Test]
-        public void HarkenBgmLoopFlags_KeepVictoryFanfareOneShotAndAll15OthersLooping()
+        public void HarkenBgmLoopFlags_KeepVictoryFanfareOneShotAndAll20OthersLooping()
         {
             string layersDir = Path.Combine(RepoRoot, "audio", "RainbowCastleAudio", "Layers");
             Assert.IsTrue(Directory.Exists(layersDir), $"Missing Harken Layers directory: {layersDir}");
@@ -78,7 +78,32 @@ namespace RainbowEngine.Core.Tests
                 {
                     Assert.IsTrue(hasInfiniteLoop, $"bgm_{id} must have loopCount: 0 for seamless looping.");
                 }
+                Assert.IsTrue(
+                    content.Contains(HD2DAudioManager.HarkenBgmBusGuid.ToString()),
+                    $"bgm_{id} must route to Harken BGM bus GUID ({HD2DAudioManager.HarkenBgmBusGuid})."
+                );
             }
+        }
+
+        [Test]
+        public void BattleBgmResolution_RoutesEveryBiomeToDedicatedTrackAndBossToBgm1()
+        {
+            // Boss/Forced battles always resolve to bgm_1 regardless of biome
+            Assert.AreEqual(1, HD2DAudioManager.ResolveBattleBgmTrackId(true, 1));
+            Assert.AreEqual(1, HD2DAudioManager.ResolveBattleBgmTrackId(true, 2));
+            Assert.AreEqual(1, HD2DAudioManager.ResolveBattleBgmTrackId(true, 3));
+            Assert.AreEqual(1, HD2DAudioManager.ResolveBattleBgmTrackId(true, 6));
+            Assert.AreEqual(1, HD2DAudioManager.ResolveBattleBgmTrackId(true, 7));
+            Assert.AreEqual(1, HD2DAudioManager.ResolveBattleBgmTrackId(true, 8));
+
+            // Normal battles resolve to biome-specific symphonic tracks
+            Assert.AreEqual(2,  HD2DAudioManager.ResolveBattleBgmTrackId(false, 1));  // Meadow Plains
+            Assert.AreEqual(20, HD2DAudioManager.ResolveBattleBgmTrackId(false, 8));  // Mist Forest
+            Assert.AreEqual(21, HD2DAudioManager.ResolveBattleBgmTrackId(false, 2));  // Crystal Cavern
+            Assert.AreEqual(22, HD2DAudioManager.ResolveBattleBgmTrackId(false, 3));  // Castle / Tower
+            Assert.AreEqual(23, HD2DAudioManager.ResolveBattleBgmTrackId(false, 6));  // Ancient Temple
+            Assert.AreEqual(23, HD2DAudioManager.ResolveBattleBgmTrackId(false, 7));  // Dark Altar
+            Assert.AreEqual(2,  HD2DAudioManager.ResolveBattleBgmTrackId(false, 99)); // Unknown fallback
         }
 
         [Test]

@@ -204,7 +204,8 @@ namespace RainbowEngine.Unity.HD2D
             _hud.PlayEncounterReveal(0.38f);
 
             HD2DAudioManager.Instance?.PlayBattleEncounter();
-            HD2DAudioManager.Instance?.PlayBattleBgm(!canRun);
+            int resolvedArenaId = _stage.ResolvedArenaId > 0 ? _stage.ResolvedArenaId : biomeMappicId;
+            HD2DAudioManager.Instance?.PlayBattleBgm(!canRun, resolvedArenaId);
 
             // Authentic 2006 CTB: advance immediately until the fastest hero's turn (or play faster enemies first!)
             StartCoroutine(CtbAdvanceLoopRoutine());
@@ -1419,6 +1420,7 @@ namespace RainbowEngine.Unity.HD2D
             }
             else if (_session.LoseIsGameOver)
             {
+                HD2DAudioManager.Instance?.PlayGameOverBgm(500);
                 title = "— GAME OVER —";
                 body = "队伍全灭……按确认键返回并恢复队伍状态。";
             }
@@ -1435,18 +1437,22 @@ namespace RainbowEngine.Unity.HD2D
         {
             if (_session == null) return;
             var outcome = _session.Outcome;
+            bool loseIsGameOver = _session.LoseIsGameOver;
             var cb = _onCompleted;
             _session = null;
             _outcomeShown = false;
             _isPlayingAction = false;
             _onCompleted = null;
-            StartCoroutine(FinishBattleTransitionRoutine(outcome, cb));
+            StartCoroutine(FinishBattleTransitionRoutine(outcome, loseIsGameOver, cb));
         }
 
-        private IEnumerator FinishBattleTransitionRoutine(BattleOutcome outcome, Action<BattleOutcome> cb)
+        private IEnumerator FinishBattleTransitionRoutine(BattleOutcome outcome, bool loseIsGameOver, Action<BattleOutcome> cb)
         {
             _hud?.PlayExitFadeOut(0.22f);
-            HD2DAudioManager.Instance?.RestoreFieldBgm(450);
+            if (!(outcome == BattleOutcome.Defeat && loseIsGameOver))
+            {
+                HD2DAudioManager.Instance?.RestoreFieldBgm(450);
+            }
             yield return new WaitForSeconds(0.22f);
             _hud?.ClearEncounterCurtain();
             _hud?.Hide();

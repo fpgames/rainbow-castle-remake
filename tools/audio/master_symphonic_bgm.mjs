@@ -15,7 +15,9 @@ import path from "node:path";
 import { execFileSync, spawnSync } from "node:child_process";
 
 const ROOT = process.cwd();
+const EXTRA_ONLY = process.argv.includes("--extra-only");
 const RAW_IN_DIR = path.join(ROOT, "audio", "mivo_raw_ch1");
+const EXTRA_IN_DIR = path.join(ROOT, "audio", "mivo_raw_extra");
 const OPENING_OGG_DIR = path.join(ROOT, "unity", "Assets", "Resources", "Audio", "OpeningCinema");
 const RAW_WAV_OUT = path.join(ROOT, "audio", "raw_wav");
 const HARKEN_SRC_DIR = path.join(ROOT, "audio", "RainbowCastleAudio", "AudioSources");
@@ -96,6 +98,15 @@ const NEW_BGM_SPECS = [
   { id: 10, label: "Mist Forest Dungeon",   src: "bgm_10_t2.mp3", trimStart: 0.10, trimEnd: 68.80, fadeIn: 0.12, fadeOut: 0.80, lufs: -15.5, loop: true },
 ];
 
+// Biome-specific Normal Battle BGMs (bg8/bg2/bg3/bg6-7) + Game Over Elegy
+const EXTRA_BGM_SPECS = [
+  { id: 20, label: "Mist Forest Battle",    dir: EXTRA_IN_DIR, src: "bgm_20_t2.mp3", trimStart: 0.14, trimEnd: 67.60, fadeIn: 0.04, fadeOut: 0.60, lufs: -14.5, loop: true },
+  { id: 21, label: "Crystal Cavern Battle", dir: EXTRA_IN_DIR, src: "bgm_21_t1.mp3", trimStart: 0.18, trimEnd: 67.80, fadeIn: 0.04, fadeOut: 0.65, lufs: -14.5, loop: true },
+  { id: 22, label: "Castle Tower Battle",   dir: EXTRA_IN_DIR, src: "bgm_22_t2.mp3", trimStart: 0.05, trimEnd: 67.15, fadeIn: 0.03, fadeOut: 0.60, lufs: -14.5, loop: true },
+  { id: 23, label: "Ancient Temple Battle", dir: EXTRA_IN_DIR, src: "bgm_23_t2.mp3", trimStart: 0.05, trimEnd: 67.75, fadeIn: 0.04, fadeOut: 0.65, lufs: -14.5, loop: true },
+  { id: 24, label: "Game Over Elegy",       dir: EXTRA_IN_DIR, src: "bgm_24_t2.mp3", trimStart: 0.05, trimEnd: 59.65, fadeIn: 0.12, fadeOut: 0.90, lufs: -16.0, loop: true },
+];
+
 const EXISTING_OPENING_IDS = [11, 15, 16, 17, 18];
 
 // 1. Seed existing SFX WAVs into audio/raw_wav/ so full raw_wav dir stays complete
@@ -109,25 +120,30 @@ for (const f of fs.readdirSync(HARKEN_SRC_DIR)) {
 console.log(`[Master] Preserved ${sfxCopied} existing SFX WAVs in audio/raw_wav/.`);
 
 // 2. Sync the 5 already-mastered OpeningCinema Suno V6 tracks into AudioSources & raw_wav
-console.log(`[Master] Syncing 5 existing OpeningCinema Suno V6 tracks into Harken AudioSources...`);
-for (const id of EXISTING_OPENING_IDS) {
-  const oggPath = path.join(OPENING_OGG_DIR, `bgm_${id}.ogg`);
-  if (!fs.existsSync(oggPath)) {
-    throw new Error(`Missing existing OpeningCinema OGG: ${oggPath}`);
+if (!EXTRA_ONLY) {
+  console.log(`[Master] Syncing 5 existing OpeningCinema Suno V6 tracks into Harken AudioSources...`);
+  for (const id of EXISTING_OPENING_IDS) {
+    const oggPath = path.join(OPENING_OGG_DIR, `bgm_${id}.ogg`);
+    if (!fs.existsSync(oggPath)) {
+      throw new Error(`Missing existing OpeningCinema OGG: ${oggPath}`);
+    }
+    const rawWav = path.join(RAW_WAV_OUT, `bgm_${id}.wav`);
+    const harkenWav = path.join(HARKEN_SRC_DIR, `bgm_${id}.wav`);
+    ffmpegRun(["-i", oggPath, "-ar", "44100", "-ac", "2", "-c:a", "pcm_s16le", rawWav]);
+    fs.copyFileSync(rawWav, harkenWav);
+    const v = probeStats(harkenWav);
+    console.log(`  SYNC bgm_${String(id).padEnd(2)} | ${v.rawDuration.toFixed(2).padStart(6)}s | I=${v.input_i.toFixed(2).padStart(6)} LUFS | TP=${v.input_tp.toFixed(2).padStart(6)} dBTP | LRA=${v.input_lra.toFixed(1)}`);
   }
-  const rawWav = path.join(RAW_WAV_OUT, `bgm_${id}.wav`);
-  const harkenWav = path.join(HARKEN_SRC_DIR, `bgm_${id}.wav`);
-  ffmpegRun(["-i", oggPath, "-ar", "44100", "-ac", "2", "-c:a", "pcm_s16le", rawWav]);
-  fs.copyFileSync(rawWav, harkenWav);
-  const v = probeStats(harkenWav);
-  console.log(`  SYNC bgm_${String(id).padEnd(2)} | ${v.rawDuration.toFixed(2).padStart(6)}s | I=${v.input_i.toFixed(2).padStart(6)} LUFS | TP=${v.input_tp.toFixed(2).padStart(6)} dBTP | LRA=${v.input_lra.toFixed(1)}`);
 }
 
-// 3. Master all 11 new symphonic BGMs with 2-pass linear EBU R128 loudnorm
-console.log(`[Master] Mastering 11 new symphonic BGMs (2-pass linear loudnorm -> 44.1kHz stereo PCM16)...`);
+// 3. Master selected symphonic BGMs with 2-pass linear EBU R128 loudnorm
+const activeSpecs = EXTRA_ONLY
+  ? EXTRA_BGM_SPECS
+  : [...NEW_BGM_SPECS, ...EXTRA_BGM_SPECS.filter((s) => fs.existsSync(path.join(s.dir, s.src)))];
+console.log(`[Master] Mastering ${activeSpecs.length} symphonic BGM tracks (2-pass linear loudnorm -> 44.1kHz stereo PCM16)...`);
 const summary = [];
-for (const spec of NEW_BGM_SPECS) {
-  const srcPath = path.join(RAW_IN_DIR, spec.src);
+for (const spec of activeSpecs) {
+  const srcPath = path.join(spec.dir || RAW_IN_DIR, spec.src);
   if (!fs.existsSync(srcPath)) {
     throw new Error(`Missing raw Mivo candidate: ${srcPath}`);
   }

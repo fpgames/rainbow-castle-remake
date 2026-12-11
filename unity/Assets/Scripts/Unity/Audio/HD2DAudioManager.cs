@@ -9,7 +9,7 @@ namespace RainbowEngine.Unity.Audio
 {
     /// <summary>
     /// Formal HD-2D Audio Manager powered by XD's Harken Audio Engine (com.harken.core 0.10.0).
-    /// - Drives all 16 authentic Rainbow Castle BGM tracks (Play_BGM_0..18) with smooth crossfading.
+    /// - Drives all 21 symphonic Rainbow Castle BGM tracks (16 authentic scenes + 4 biome normal battles + Game Over elegy) with smooth crossfading.
     /// - Preloads all 15 HD-2D JRPG SFX packs (UI / Footsteps / Combat / Magic) for zero-latency playback.
     /// - Supports Harken Studio live profiler connection & PlayerPrefs volume/mute persistence.
     /// </summary>
@@ -33,7 +33,8 @@ namespace RainbowEngine.Unity.Audio
 
         private static readonly HashSet<int> ValidBgmTracks = new HashSet<int>
         {
-            0, 1, 2, 3, 4, 5, 7, 8, 10, 11, 12, 13, 15, 16, 17, 18
+            0, 1, 2, 3, 4, 5, 7, 8, 10, 11, 12, 13, 15, 16, 17, 18,
+            20, 21, 22, 23, 24
         };
 
         private static readonly string[] PreloadSfxActions =
@@ -329,16 +330,44 @@ namespace RainbowEngine.Unity.Audio
             PlayBgmInternal(trackId, true, fadeMs);
         }
 
-        public void PlayBattleBgm(bool isBossBattle)
+        /// <summary>
+        /// Resolves the symphonic battle BGM track ID for a given battle type and 3D arena biome:
+        /// - Boss/Forced battles always use bgm_1 (Boss Battle).
+        /// - Normal battles adapt to the 3D arena biome:
+        ///   bgId 8 (Mist Forest) -> bgm_20, bgId 2 (Crystal Cavern) -> bgm_21,
+        ///   bgId 3 (Castle/Tower) -> bgm_22, bgId 6/7 (Ancient Temple / Dark Altar) -> bgm_23,
+        ///   bgId 1 (Meadow Plains) & fallback -> bgm_2.
+        /// </summary>
+        public static int ResolveBattleBgmTrackId(bool isBossBattle, int biomeBgId = 1)
         {
-            // Authentic Rainbow Castle 1: 1.mid = Boss/Forced Battle, 2.mid = Normal Battle
-            PlayBgmInternal(isBossBattle ? 1 : 2, false, 220);
+            if (isBossBattle) return 1;
+            switch (biomeBgId)
+            {
+                case 8: return 20; // Misty Forest Battle
+                case 2: return 21; // Crystal Cavern Battle
+                case 3: return 22; // Castle / Tower Battle
+                case 6:
+                case 7: return 23; // Ancient Temple / Dark Altar Battle
+                default: return 2; // Meadow Plains Battle (authentic 2.mid)
+            }
+        }
+
+        public void PlayBattleBgm(bool isBossBattle, int biomeBgId = 1)
+        {
+            int trackId = ResolveBattleBgmTrackId(isBossBattle, biomeBgId);
+            PlayBgmInternal(trackId, false, 220);
         }
 
         public void PlayVictoryFanfare()
         {
             // Authentic Rainbow Castle 1: 3.mid = Victory Fanfare (one-shot)
             PlayBgmInternal(3, false, 180);
+        }
+
+        public void PlayGameOverBgm(uint fadeMs = 550)
+        {
+            // Symphonic Game Over Elegy (solo cello & piano lament, loops softly on defeat overlay)
+            PlayBgmInternal(24, false, fadeMs);
         }
 
         public void RestoreFieldBgm(uint fadeMs = 450)

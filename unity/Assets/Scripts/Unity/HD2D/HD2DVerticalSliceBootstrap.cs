@@ -1008,7 +1008,7 @@ namespace RainbowEngine.Unity.HD2D
             _ui?.PauseMenuOverlay?.Close();
             _ui?.ShopOverlay?.Close();
             _ui?.SetFilmBars(false);
-            HD2DAudioManager.Instance?.StopBgm(500);
+            HD2DAudioManager.Instance?.PlayGameOverBgm(550);
             _ui?.RefreshPartyHud();
             _ui?.RefreshHeader();
             if (_ui?.GameOverOverlay != null)
