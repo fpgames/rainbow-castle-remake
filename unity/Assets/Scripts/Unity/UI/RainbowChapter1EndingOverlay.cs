@@ -287,7 +287,7 @@ namespace RainbowEngine.Unity.UI
             {
                 if (_bandSpeakerText != null) _bandSpeakerText.text = "第一章  ·  东亚大陆篇";
                 if (_cinemaBandCg != null) _cinemaBandCg.alpha = instant ? 1f : 0f;
-                StartTypewriter("东亚的战尘渐息，黄宝石与绿宝石在天穹神坛重燃冲天虹辉。", instant);
+                StartTypewriter("东亚的战尘渐息，黄宝石与绿宝石在天穹神坛重燃璀璨虹辉。", instant);
                 _director?.UpdateChapter1AltarCamera(0, instant ? 0.68f : 0f);
             }
             else if (act == 1)
