@@ -112,6 +112,7 @@ namespace RainbowEngine.Unity.UI
         private CanvasGroup _horizonCg;
         private RectTransform _kvRect;
         private Image _horizonVeilImg;
+        private Image _horizonSceneDim;
         private GameObject _narrationGroup;
         private CanvasGroup _narrationCg;
         private CanvasGroup _narrationOverlineCg;
@@ -331,6 +332,7 @@ namespace RainbowEngine.Unity.UI
             {
                 Cleanup3DCinematographyIfNeeded();
                 if (_horizonVeilImg != null) _horizonVeilImg.sprite = JRPGUiArt.TitleLeftInkVeil;
+                if (_horizonSceneDim != null) _horizonSceneDim.color = new Color(0.010f, 0.012f, 0.025f, 0.44f);
                 if (_horizonCg != null) _horizonCg.alpha = instant ? 1f : 0f;
                 EnterAct2Beat(0, instant);
             }
@@ -338,6 +340,7 @@ namespace RainbowEngine.Unity.UI
             {
                 Cleanup3DCinematographyIfNeeded();
                 if (_horizonVeilImg != null) _horizonVeilImg.sprite = JRPGUiArt.TitleLeftInkVeil;
+                if (_horizonSceneDim != null) _horizonSceneDim.color = new Color(0.010f, 0.012f, 0.025f, instant ? 0f : 0.44f);
                 if (_horizonCg != null) _horizonCg.alpha = 1f;
                 if (_plaqueCg != null) _plaqueCg.alpha = instant ? 1f : 0f;
                 _typewriterDone = true;
@@ -582,11 +585,12 @@ namespace RainbowEngine.Unity.UI
             }
             else if (_currentAct == 3)
             {
-                if (_plaqueCg != null)
-                {
-                    float u = Mathf.Clamp01(_actElapsed / Act3PlaqueFadeInSec);
-                    _plaqueCg.alpha = 1f - Mathf.Pow(1f - u, 3f);
-                }
+                float u = Mathf.Clamp01(_actElapsed / Act3PlaqueFadeInSec);
+                float ease = 1f - Mathf.Pow(1f - u, 3f);
+                if (_plaqueCg != null) _plaqueCg.alpha = ease;
+                // Smoothly lift Act 2's centered dim so the blood-moon castle illuminates to 100% Title-Screen glory!
+                if (_horizonSceneDim != null)
+                    _horizonSceneDim.color = new Color(0.010f, 0.012f, 0.025f, (1f - ease) * 0.44f);
                 HandlePlaqueNavigation(kb, pad);
             }
         }
@@ -1146,7 +1150,7 @@ namespace RainbowEngine.Unity.UI
             {
                 kvRaw.texture = kvTex;
                 kvRaw.uvRect = new Rect(0f, 0.155f, 1f, 0.845f);
-                kvRaw.color = new Color(0.92f, 0.90f, 0.94f, 1f);
+                kvRaw.color = Color.white;
             }
             else
             {
@@ -1161,12 +1165,12 @@ namespace RainbowEngine.Unity.UI
             _horizonVeilImg.raycastTarget = false;
             StretchFull(_horizonVeilImg.rectTransform, 0, 0, 0, 0);
 
-            // Persistent obsidian dim shared seamlessly across Act 2 Beats and Act 3 Monument (zero brightness flash!)
-            var horizonDim = new GameObject("HorizonSceneDim").AddComponent<Image>();
-            horizonDim.transform.SetParent(_horizonRoot.transform, false);
-            horizonDim.color = new Color(0.010f, 0.012f, 0.025f, 0.52f);
-            horizonDim.raycastTarget = false;
-            StretchFull(horizonDim.rectTransform, 0, 0, 0, 0);
+            // Soft dim active ONLY during Act 2 centered epilogue narration; lifts smoothly to 0 in Act 3 to match Title Screen lighting 1:1
+            _horizonSceneDim = new GameObject("HorizonSceneDim").AddComponent<Image>();
+            _horizonSceneDim.transform.SetParent(_horizonRoot.transform, false);
+            _horizonSceneDim.color = new Color(0.010f, 0.012f, 0.025f, 0.44f);
+            _horizonSceneDim.raycastTarget = false;
+            StretchFull(_horizonSceneDim.rectTransform, 0, 0, 0, 0);
 
             // Act 2: Pure Cinema Epilogue ("To Be Continued") — NO bottom UI hint, clean blood-moon sky + epic fade-in/out!
             _narrationGroup = new GameObject("HorizonNarration");
