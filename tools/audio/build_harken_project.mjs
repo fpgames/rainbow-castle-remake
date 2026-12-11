@@ -34,6 +34,108 @@ function runCli(args) {
   throw new Error(`Unexpected HarkenStudioCLI output:\n${out}`);
 }
 
+const BGM_IDS = [0, 1, 2, 3, 4, 5, 7, 8, 10, 11, 12, 13, 15, 16, 17, 18, 20, 21, 22, 23, 24];
+const NON_LOOP_BGM = new Set([3]); // 3.mid = Battle Victory Fanfare (one-shot)
+
+const REBUILD_PACKS_ONLY = process.argv.includes("--rebuild-packs");
+
+if (REBUILD_PACKS_ONLY) {
+  if (!fs.existsSync(PROJ_FILE)) {
+    throw new Error(`Missing existing Harken project: ${PROJ_FILE}`);
+  }
+  const cacheDir = path.join(PROJ_DIR, ".cache");
+  if (fs.existsSync(cacheDir)) {
+    fs.rmSync(cacheDir, { recursive: true, force: true });
+    console.log("[1/4] Cleared stale Harken .cache/ to force clean re-encode.");
+  }
+
+  // Register any newly added BGM tracks (e.g. bgm_20..24) in-place while preserving all existing Bus GUIDs!
+  const existingItems = runCli(["exec", "list_items", "--project", PROJ_FILE, "--json"]).result.items;
+  const existingSounds = new Set(existingItems.filter((it) => it.type === "Sound").map((it) => it.name));
+  const missingIds = BGM_IDS.filter((id) => !existingSounds.has(`bgm_${id}`));
+  if (missingIds.length > 0) {
+    const addBatch = [];
+    for (const id of missingIds) {
+      const soundName = `bgm_${id}`;
+      const actionName = `Play_BGM_${id}`;
+      const rawWav = path.join(WAV_DIR, `${soundName}.wav`);
+      const projAudioSrc = path.join(PROJ_DIR, "AudioSources", `${soundName}.wav`);
+      if (!fs.existsSync(rawWav)) throw new Error(`Missing WAV for new track: ${rawWav}`);
+      // Remove any pre-copied unreferenced WAV in AudioSources/ so Harken import_audio does not auto-suffix to bgm_X_1
+      if (fs.existsSync(projAudioSrc)) fs.unlinkSync(projAudioSrc);
+      addBatch.push({ cmd: "import_audio", args: { path: rawWav } });
+      if (!NON_LOOP_BGM.has(id)) {
+        addBatch.push({
+          cmd: "set_item_property",
+          args: { path: `Layers/${soundName}`, property: "loopCount", value: 0 },
+        });
+      }
+      addBatch.push({ cmd: "create_action", args: { name: actionName } });
+      addBatch.push({
+        cmd: "set_item_property",
+        args: {
+          path: `Actions/${actionName}`,
+          property: "steps",
+          value: [{ type: "Play", targetName: soundName }],
+        },
+      });
+    }
+    const tmpAdd = path.join(ROOT, "audio", "_harken_add.json");
+    fs.writeFileSync(tmpAdd, JSON.stringify(addBatch, null, 2));
+    console.log(`[2/4] Registering ${missingIds.length} new BGM tracks in-place (${missingIds.map((i) => "bgm_" + i).join(", ")})...`);
+    runCli(["run", "--project", PROJ_FILE, "--input", tmpAdd, "--save", "--json"]);
+    fs.unlinkSync(tmpAdd);
+
+    // Route newly added sounds to the existing BGM bus GUID
+    const updatedItems = runCli(["exec", "list_items", "--project", PROJ_FILE, "--json"]).result.items;
+    const buses = runCli(["exec", "list_buses", "--project", PROJ_FILE, "--json"]).result.buses;
+    const bgmBus = buses.find((b) => b.name === "BGM");
+    const routeBatch = [];
+    for (const id of missingIds) {
+      const it = updatedItems.find((x) => x.type === "Sound" && x.name === `bgm_${id}`);
+      if (it && bgmBus) {
+        routeBatch.push({
+          cmd: "set_field_group_field",
+          args: { definition_guid: it.runtime_stable_id, group: "output", scope: "Shared", field: "outputBusRef", value: bgmBus.bus_id },
+        });
+      }
+    }
+    if (routeBatch.length > 0) {
+      const tmpRoute = path.join(ROOT, "audio", "_harken_route_add.json");
+      fs.writeFileSync(tmpRoute, JSON.stringify(routeBatch, null, 2));
+      runCli(["run", "--project", PROJ_FILE, "--input", tmpRoute, "--save", "--json"]);
+      fs.unlinkSync(tmpRoute);
+      console.log(`  Routed ${routeBatch.length} new tracks to preserved BGM bus (${bgmBus.bus_id}).`);
+    }
+  }
+
+  const targets = runCli(["list-targets", "--project", PROJ_FILE, "--json"]).result;
+  const winPlat = targets.platforms.find((p) => p.basePlatform === "Windows");
+  const macPlat = targets.platforms.find((p) => p.basePlatform === "macOS");
+  const androidPlat = targets.platforms.find((p) => p.basePlatform === "Android");
+  const iosPlat = targets.platforms.find((p) => p.basePlatform === "iOS");
+  console.log(`[3/4] Preserving existing Harken Bus GUIDs; building 4-platform Vorbis Packs into ${PACK_OUT_DIR}...`);
+  fs.mkdirSync(PACK_OUT_DIR, { recursive: true });
+  const buildRes = runCli([
+    "build",
+    "--project", PROJ_FILE,
+    "--all",
+    "--platform-id", winPlat.id,
+    "--platform-id", macPlat.id,
+    "--platform-id", androidPlat.id,
+    "--platform-id", iosPlat.id,
+    "--self-clean", "on",
+    "--output", PACK_OUT_DIR,
+    "--json",
+  ]);
+  console.log("[4/4] In-place Pack Build Summary:");
+  for (const p of buildRes.result.platforms) {
+    const totalBytes = p.records.reduce((s, r) => s + (r.file_size || 0), 0);
+    console.log(`  Platform=${p.platform_name}: ${p.built_pack_count} packs built, ${(totalBytes / (1024 * 1024)).toFixed(2)} MB total, success=${p.success}`);
+  }
+  process.exit(0);
+}
+
 // 1. Re-init clean Harken Studio project
 if (fs.existsSync(PROJ_DIR)) {
   fs.rmSync(PROJ_DIR, { recursive: true, force: true });
@@ -50,9 +152,7 @@ const androidPlat = targets.platforms.find((p) => p.basePlatform === "Android");
 const iosPlat = targets.platforms.find((p) => p.basePlatform === "iOS");
 console.log(`  Platforms: Windows=${winPlat.id}, macOS=${macPlat.id}, Android=${androidPlat.id}, iOS=${iosPlat.id}`);
 
-// 3. Prepare asset manifest
-const BGM_IDS = [0, 1, 2, 3, 4, 5, 7, 8, 10, 11, 12, 13, 15, 16, 17, 18];
-const NON_LOOP_BGM = new Set([3]); // 3.mid = Battle Victory Fanfare (one-shot)
+// 3. Prepare asset manifest (BGM_IDS / NON_LOOP_BGM declared above)
 
 const SFX_MAP = [
   { wav: "sfx_ui_cursor", action: "Play_SFX_UI_Cursor", bus: "UI" },
@@ -82,7 +182,7 @@ const batch1 = [
   { cmd: "create_bus", args: { name: "BGM" } },
   { cmd: "create_bus", args: { name: "SFX" } },
   { cmd: "create_bus", args: { name: "UI" } },
-  { cmd: "set_bus_volume_db", args: { bus_name: "BGM", db: -3.5 } },
+  { cmd: "set_bus_volume_db", args: { bus_name: "BGM", db: -2.2 } },
   { cmd: "set_bus_volume_db", args: { bus_name: "SFX", db: 0.0 } },
   { cmd: "set_bus_volume_db", args: { bus_name: "UI", db: -1.5 } },
 ];

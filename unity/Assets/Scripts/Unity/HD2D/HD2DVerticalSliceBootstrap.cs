@@ -1008,7 +1008,7 @@ namespace RainbowEngine.Unity.HD2D
             _ui?.PauseMenuOverlay?.Close();
             _ui?.ShopOverlay?.Close();
             _ui?.SetFilmBars(false);
-            HD2DAudioManager.Instance?.StopBgm(500);
+            HD2DAudioManager.Instance?.PlayGameOverBgm(550);
             _ui?.RefreshPartyHud();
             _ui?.RefreshHeader();
             if (_ui?.GameOverOverlay != null)
@@ -1162,7 +1162,22 @@ namespace RainbowEngine.Unity.HD2D
             return 3; // Castle / Town / Tower stone hall
         }
 
-        public void LaunchCustomTestBattle(int[] heroActorIds, int[] enemyActorIds, int overrideBgId = 0, int minHeroLevel = 1)
+        public bool WarpSceneForPlaytest(int targetSceneId, int spawnX = -1, int spawnY = -1)
+        {
+            if (_db == null || _state == null) return false;
+            var targetScene = _db.GetScene(targetSceneId);
+            if (targetScene == null) return false;
+            var targetMap = _db.GetMap(targetScene.MapId);
+            int sx = spawnX >= 0 ? spawnX : (targetMap != null ? Mathf.Clamp(targetMap.Width / 2, 1, Math.Max(1, targetMap.Width - 2)) : 8);
+            int sy = spawnY >= 0 ? spawnY : (targetMap != null ? Mathf.Clamp(targetMap.Height / 2, 1, Math.Max(1, targetMap.Height - 2)) : 8);
+            ResetRuntimeBeforeSceneReload();
+            _ui?.TitleOverlay?.Hide();
+            TransitionToScene(targetSceneId, sx, sy, 2, autoSave: false, runEnterScripts: false);
+            PlayInitialSceneBgm(HD2DAudioManager.Instance, _scene);
+            return true;
+        }
+
+        public void LaunchCustomTestBattle(int[] heroActorIds, int[] enemyActorIds, int overrideBgId = 0, int minHeroLevel = 1, bool canRun = true)
         {
             if (_battlePresenter == null) return;
             ReloadContentDatabaseFromDisk();
@@ -1186,7 +1201,7 @@ namespace RainbowEngine.Unity.HD2D
             int[] enemies = (enemyActorIds != null && enemyActorIds.Length > 0) ? enemyActorIds : defaultEnemies;
             int bgId = overrideBgId > 0 ? overrideBgId : ResolveFallbackBattleBgId();
 
-            _battlePresenter.StartBattle(_db, _state, enemies, canRun: true, loseIsGameOver: false, (outcome) =>
+            _battlePresenter.StartBattle(_db, _state, enemies, canRun: canRun, loseIsGameOver: false, (outcome) =>
             {
                 if (outcome == BattleOutcome.Defeat) RestorePartyForPrototype();
                 _ui?.RefreshPartyHud();

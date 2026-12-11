@@ -50,8 +50,11 @@
         "sourceAssets": {
             "1097725705": "sfx_ui_cursor.wav",
             "1262911335": "bgm_11.wav",
+            "1412067804": "bgm_22.wav",
             "1530290720": "sfx_ui_cancel.wav",
             "1544038682": "bgm_8.wav",
+            "1578686828": "bgm_24.wav",
+            "163399755": "bgm_20.wav",
             "1810559707": "bgm_16.wav",
             "1843716991": "bgm_2.wav",
             "1930684634": "sfx_magic_explode.wav",
@@ -61,6 +64,7 @@
             "2048145293": "bgm_1.wav",
             "2165325924": "sfx_battle_hit.wav",
             "2194604862": "bgm_15.wav",
+            "2244649880": "bgm_23.wav",
             "2352975345": "bgm_5.wav",
             "2695616861": "sfx_footstep.wav",
             "2781222181": "bgm_3.wav",
@@ -78,7 +82,8 @@
             "556205300": "sfx_dialog_blip.wav",
             "689636917": "sfx_battle_encounter.wav",
             "721850599": "bgm_13.wav",
-            "825487325": "sfx_magic_fire.wav"
+            "825487325": "sfx_magic_fire.wav",
+            "93967668": "bgm_21.wav"
         }
     },
     "harkenDocument": {

@@ -9,7 +9,7 @@ namespace RainbowEngine.Unity.Audio
 {
     /// <summary>
     /// Formal HD-2D Audio Manager powered by XD's Harken Audio Engine (com.harken.core 0.10.0).
-    /// - Drives all 16 authentic Rainbow Castle BGM tracks (Play_BGM_0..18) with smooth crossfading.
+    /// - Drives all 21 symphonic Rainbow Castle BGM tracks (16 authentic scenes + 4 biome normal battles + Game Over elegy) with smooth crossfading.
     /// - Preloads all 15 HD-2D JRPG SFX packs (UI / Footsteps / Combat / Magic) for zero-latency playback.
     /// - Supports Harken Studio live profiler connection & PlayerPrefs volume/mute persistence.
     /// </summary>
@@ -21,16 +21,20 @@ namespace RainbowEngine.Unity.Audio
         public const string PrefMuted        = "RainbowCastle.Audio.Muted";
 
         // Stable Harken Project Bus GUIDs (audio/RainbowCastleAudio/Busses/*.vp)
-        private static readonly VnObjectId HarkenBgmBusId = VnObjectId.FromGuid(new Guid("96685572-05c4-4e4c-af71-aeb3cd3a2ca0"));
-        private static readonly VnObjectId HarkenSfxBusId = VnObjectId.FromGuid(new Guid("6f29f189-f8c6-498c-af88-b30a5f990944"));
-        private static readonly VnObjectId HarkenUiBusId  = VnObjectId.FromGuid(new Guid("deb6018d-90a9-40a1-8c0c-b4a9938c45bb"));
-        private const float BgmBusBaseDb = -3.5f;
+        public static readonly Guid HarkenBgmBusGuid = new Guid("96685572-05c4-4e4c-af71-aeb3cd3a2ca0");
+        public static readonly Guid HarkenSfxBusGuid = new Guid("6f29f189-f8c6-498c-af88-b30a5f990944");
+        public static readonly Guid HarkenUiBusGuid  = new Guid("deb6018d-90a9-40a1-8c0c-b4a9938c45bb");
+        private static readonly VnObjectId HarkenBgmBusId = VnObjectId.FromGuid(HarkenBgmBusGuid);
+        private static readonly VnObjectId HarkenSfxBusId = VnObjectId.FromGuid(HarkenSfxBusGuid);
+        private static readonly VnObjectId HarkenUiBusId  = VnObjectId.FromGuid(HarkenUiBusGuid);
+        private const float BgmBusBaseDb = -2.2f; // Matched to CinemaBgmBaseVolume (0.78 linear = -2.16 dB)
         private const float SfxBusBaseDb = 0.0f;
         private const float UiBusBaseDb  = -1.5f;
 
         private static readonly HashSet<int> ValidBgmTracks = new HashSet<int>
         {
-            0, 1, 2, 3, 4, 5, 7, 8, 10, 11, 12, 13, 15, 16, 17, 18
+            0, 1, 2, 3, 4, 5, 7, 8, 10, 11, 12, 13, 15, 16, 17, 18,
+            20, 21, 22, 23, 24
         };
 
         private static readonly string[] PreloadSfxActions =
@@ -87,6 +91,7 @@ namespace RainbowEngine.Unity.Audio
         private AudioSource _cinemaBgmSource;
         private AudioSource _cinemaSfxSource;
         private float _cinemaBgmFadeGain = 1f;
+        private float _cinemaBgmFadeTarget = 1f;
         private float _cinemaBgmFadeSpeed = 4f;
         private const float CinemaBgmBaseVolume = 0.78f;
 
@@ -147,12 +152,16 @@ namespace RainbowEngine.Unity.Audio
         private void Update()
         {
             if (_cinemaBgmSource == null) return;
-            if (_cinemaBgmFadeGain < 1f)
+            if (!Mathf.Approximately(_cinemaBgmFadeGain, _cinemaBgmFadeTarget))
             {
                 float dt = Time.unscaledDeltaTime;
                 if (dt <= 0f) dt = 1f / 60f;
-                _cinemaBgmFadeGain = Mathf.MoveTowards(_cinemaBgmFadeGain, 1f, dt * _cinemaBgmFadeSpeed);
+                _cinemaBgmFadeGain = Mathf.MoveTowards(_cinemaBgmFadeGain, _cinemaBgmFadeTarget, dt * _cinemaBgmFadeSpeed);
                 ApplyCinemaSourceVolumes();
+                if (_cinemaBgmFadeTarget <= 0.001f && _cinemaBgmFadeGain <= 0.001f && _cinemaBgmSource.isPlaying)
+                {
+                    _cinemaBgmSource.Stop();
+                }
             }
         }
 
@@ -321,16 +330,44 @@ namespace RainbowEngine.Unity.Audio
             PlayBgmInternal(trackId, true, fadeMs);
         }
 
-        public void PlayBattleBgm(bool isBossBattle)
+        /// <summary>
+        /// Resolves the symphonic battle BGM track ID for a given battle type and 3D arena biome:
+        /// - Boss/Forced battles always use bgm_1 (Boss Battle).
+        /// - Normal battles adapt to the 3D arena biome:
+        ///   bgId 8 (Mist Forest) -> bgm_20, bgId 2 (Crystal Cavern) -> bgm_21,
+        ///   bgId 3 (Castle/Tower) -> bgm_22, bgId 6/7 (Ancient Temple / Dark Altar) -> bgm_23,
+        ///   bgId 1 (Meadow Plains) & fallback -> bgm_2.
+        /// </summary>
+        public static int ResolveBattleBgmTrackId(bool isBossBattle, int biomeBgId = 1)
         {
-            // Authentic Rainbow Castle 1: 1.mid = Boss/Forced Battle, 2.mid = Normal Battle
-            PlayBgmInternal(isBossBattle ? 1 : 2, false, 220);
+            if (isBossBattle) return 1;
+            switch (biomeBgId)
+            {
+                case 8: return 20; // Misty Forest Battle
+                case 2: return 21; // Crystal Cavern Battle
+                case 3: return 22; // Castle / Tower Battle
+                case 6:
+                case 7: return 23; // Ancient Temple / Dark Altar Battle
+                default: return 2; // Meadow Plains Battle (authentic 2.mid)
+            }
+        }
+
+        public void PlayBattleBgm(bool isBossBattle, int biomeBgId = 1)
+        {
+            int trackId = ResolveBattleBgmTrackId(isBossBattle, biomeBgId);
+            PlayBgmInternal(trackId, false, 220);
         }
 
         public void PlayVictoryFanfare()
         {
             // Authentic Rainbow Castle 1: 3.mid = Victory Fanfare (one-shot)
             PlayBgmInternal(3, false, 180);
+        }
+
+        public void PlayGameOverBgm(uint fadeMs = 550)
+        {
+            // Symphonic Game Over Elegy (solo cello & piano lament, loops softly on defeat overlay)
+            PlayBgmInternal(24, false, fadeMs);
         }
 
         public void RestoreFieldBgm(uint fadeMs = 450)
@@ -350,7 +387,17 @@ namespace RainbowEngine.Unity.Audio
             }
             if (_cinemaBgmSource != null && _cinemaBgmSource.isPlaying)
             {
-                _cinemaBgmSource.Stop();
+                if (fadeMs > 0)
+                {
+                    _cinemaBgmFadeTarget = 0f;
+                    _cinemaBgmFadeSpeed = 1000f / Mathf.Max(80f, fadeMs);
+                }
+                else
+                {
+                    _cinemaBgmFadeGain = 0f;
+                    _cinemaBgmFadeTarget = 0f;
+                    _cinemaBgmSource.Stop();
+                }
             }
             _currentBgmTrackId = -1;
         }
@@ -365,7 +412,7 @@ namespace RainbowEngine.Unity.Audio
             var cinemaBgm = TryLoadCinemaClip($"bgm_{trackId}");
             if (cinemaBgm != null && _cinemaBgmSource != null)
             {
-                if (_currentBgmTrackId == trackId && _cinemaBgmSource.isPlaying && _cinemaBgmSource.clip == cinemaBgm)
+                if (_currentBgmTrackId == trackId && _cinemaBgmSource.isPlaying && _cinemaBgmSource.clip == cinemaBgm && _cinemaBgmFadeTarget > 0.5f)
                 {
                     return;
                 }
@@ -379,6 +426,7 @@ namespace RainbowEngine.Unity.Audio
                 _cinemaBgmSource.clip = cinemaBgm;
                 _cinemaBgmSource.loop = (trackId != 3);
                 _cinemaBgmFadeGain = fadeMs > 0 ? 0.05f : 1f;
+                _cinemaBgmFadeTarget = 1f;
                 _cinemaBgmFadeSpeed = fadeMs > 0 ? (1000f / Mathf.Max(80f, fadeMs)) : 100f;
                 ApplyCinemaSourceVolumes();
                 _cinemaBgmSource.Play();
@@ -390,7 +438,17 @@ namespace RainbowEngine.Unity.Audio
 
             if (_cinemaBgmSource != null && _cinemaBgmSource.isPlaying)
             {
-                _cinemaBgmSource.Stop();
+                if (fadeMs > 0)
+                {
+                    _cinemaBgmFadeTarget = 0f;
+                    _cinemaBgmFadeSpeed = 1000f / Mathf.Max(80f, fadeMs);
+                }
+                else
+                {
+                    _cinemaBgmFadeGain = 0f;
+                    _cinemaBgmFadeTarget = 0f;
+                    _cinemaBgmSource.Stop();
+                }
             }
 
             if (!IsHarkenReady)
