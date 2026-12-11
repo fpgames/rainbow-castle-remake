@@ -113,6 +113,7 @@ namespace RainbowEngine.Unity.HD2D
         private bool _ch1FinaleSavedPlayerPos;
         private Vector3 _ch1FinaleOrigPlayerPos;
         private int _ch1FinaleOrigPlayerDir;
+        private bool _ch1FinaleOrigPlayerOcclusion;
         private Canvas _sc101BubbleCanvas;
         private Canvas _montageFadeCanvas;
         private Image _montageFadeImage;
@@ -4194,7 +4195,11 @@ namespace RainbowEngine.Unity.HD2D
                 if (_ch1FinaleSavedPlayerPos)
                 {
                     _player.transform.position = _ch1FinaleOrigPlayerPos;
-                    _player.Billboard?.SetDirection(_ch1FinaleOrigPlayerDir);
+                    if (_player.Billboard != null)
+                    {
+                        _player.Billboard.SetDirection(_ch1FinaleOrigPlayerDir);
+                        _player.Billboard.SetOcclusionSilhouette(_ch1FinaleOrigPlayerOcclusion);
+                    }
                     _ch1FinaleSavedPlayerPos = false;
                 }
                 _player.CutsceneControlled = false;
@@ -4284,8 +4289,8 @@ namespace RainbowEngine.Unity.HD2D
             // Heroic 4-party crescent right inside the Rainbow Altar stone court, facing UP (dir=0) toward the twin gems
             Vector2[] formation =
             {
-                new Vector2(6.58f, 10.18f), // Lead (Akai): center-left
-                new Vector2(7.42f, 10.22f), // Companion 1 (Lisa): center-right beside Akai
+                new Vector2(6.66f, 10.18f), // Lead (Akai): center-left
+                new Vector2(7.34f, 10.22f), // Companion 1 (Lisa): center-right beside Akai
                 new Vector2(5.10f,  9.92f), // Companion 2 (Leiman): left flank clear stone tile
                 new Vector2(8.90f,  9.92f), // Companion 3 (Aiya): right flank clear stone tile
             };
@@ -4294,6 +4299,7 @@ namespace RainbowEngine.Unity.HD2D
             {
                 _ch1FinaleOrigPlayerPos = _player.transform.position;
                 _ch1FinaleOrigPlayerDir = _player.Billboard != null ? _player.Billboard.Direction : 0;
+                _ch1FinaleOrigPlayerOcclusion = _player.Billboard != null && _player.Billboard.EnableOcclusionSilhouette;
                 _ch1FinaleSavedPlayerPos = true;
                 _player.CutsceneControlled = true;
                 _player.transform.position = TileFloatToWorld(formation[0].x, formation[0].y, 0.02f);
@@ -4301,6 +4307,8 @@ namespace RainbowEngine.Unity.HD2D
                 {
                     _player.Billboard.IsWalking = false;
                     _player.Billboard.SetDirection(0);
+                    // Disable exploration wall-occlusion dither silhouette during the 4-hero ceremony so Akai matches his 3 companions cleanly
+                    _player.Billboard.SetOcclusionSilhouette(false);
                 }
             }
 
