@@ -48,7 +48,9 @@
             "name": "RainbowCastleAudio"
         },
         "sourceAssets": {
+            "1081454668": "sfx_portal_warp.wav",
             "1097725705": "sfx_ui_cursor.wav",
+            "1165004587": "sfx_revive_awaken.wav",
             "1262911335": "bgm_11.wav",
             "1412067804": "bgm_22.wav",
             "1530290720": "sfx_ui_cancel.wav",
@@ -66,7 +68,9 @@
             "2194604862": "bgm_15.wav",
             "2244649880": "bgm_23.wav",
             "2352975345": "bgm_5.wav",
+            "2658115108": "sfx_shop_coin.wav",
             "2695616861": "sfx_footstep.wav",
+            "2714011358": "sfx_level_up.wav",
             "2781222181": "bgm_3.wav",
             "2857763163": "sfx_ui_confirm.wav",
             "2951455206": "bgm_0.wav",
@@ -80,10 +84,12 @@
             "447004692": "bgm_4.wav",
             "532806508": "bgm_17.wav",
             "556205300": "sfx_dialog_blip.wav",
+            "569761596": "sfx_save_chime.wav",
             "689636917": "sfx_battle_encounter.wav",
             "721850599": "bgm_13.wav",
             "825487325": "sfx_magic_fire.wav",
-            "93967668": "bgm_21.wav"
+            "93967668": "bgm_21.wav",
+            "994149903": "sfx_equip_clink.wav"
         }
     },
     "harkenDocument": {

@@ -281,7 +281,7 @@ namespace RainbowEngine.Unity.UI
             if (!_reviveSfxPlayed && _reviveElapsed >= 0.06f)
             {
                 _reviveSfxPlayed = true;
-                HD2DAudioManager.Instance?.PlaySfx("Play_SFX_Magic_Heal");
+                HD2DAudioManager.Instance?.PlayReviveAwaken();
             }
 
             // 1. Briskly dissolve defeat typography first, then glide fallen heroes into center stage (zero text crossing!)

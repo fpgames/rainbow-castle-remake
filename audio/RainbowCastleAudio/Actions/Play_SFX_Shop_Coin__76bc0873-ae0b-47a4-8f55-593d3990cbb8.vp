@@ -1,0 +1,26 @@
+{
+    "content": {
+        "actions": [
+            {
+                "delay": 0,
+                "targetRef": {
+                    "documentId": "47237e90-bc38-4c1c-bb81-ee8733587ac8",
+                    "id": "47237e90-bc38-4c1c-bb81-ee8733587ac8"
+                },
+                "type": "Play"
+            }
+        ],
+        "guid": "76bc0873-ae0b-47a4-8f55-593d3990cbb8",
+        "name": "Play_SFX_Shop_Coin",
+        "parentRef": {
+            "kind": "root"
+        },
+        "type": "Action"
+    },
+    "harkenDocument": {
+        "id": "76bc0873-ae0b-47a4-8f55-593d3990cbb8",
+        "projectId": "4e8ca3de-204c-4cec-9066-692613ce0579",
+        "schemaVersion": 10,
+        "type": "project.action"
+    }
+}

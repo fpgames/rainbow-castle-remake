@@ -1,0 +1,26 @@
+{
+    "content": {
+        "actions": [
+            {
+                "delay": 0,
+                "targetRef": {
+                    "documentId": "ce30b660-b3a2-4ab3-b865-e2a97f19f94b",
+                    "id": "ce30b660-b3a2-4ab3-b865-e2a97f19f94b"
+                },
+                "type": "Play"
+            }
+        ],
+        "guid": "290df943-91ed-4502-a564-54c9d34d4b6e",
+        "name": "Play_SFX_Equip_Clink",
+        "parentRef": {
+            "kind": "root"
+        },
+        "type": "Action"
+    },
+    "harkenDocument": {
+        "id": "290df943-91ed-4502-a564-54c9d34d4b6e",
+        "projectId": "4e8ca3de-204c-4cec-9066-692613ce0579",
+        "schemaVersion": 10,
+        "type": "project.action"
+    }
+}

@@ -377,7 +377,7 @@ namespace RainbowEngine.Unity.UI
                         if (eq == null) return;
                         bool ok = SaveSystem.TryUnequipToInventory(_state, _db, _selectedHeroIdx, capturedSlot, out string msg);
                         SetToast(msg, ok);
-                        if (ok) { HD2DAudioManager.Instance?.PlayUiConfirm(); OnStateChanged?.Invoke(); }
+                        if (ok) { HD2DAudioManager.Instance?.PlayEquipClink(); OnStateChanged?.Invoke(); }
                         else HD2DAudioManager.Instance?.PlayUiCancel();
                         Refresh();
                     });
@@ -443,7 +443,7 @@ namespace RainbowEngine.Unity.UI
                 {
                     bool ok = SaveSystem.TryEquipFromInventory(_state, _db, _selectedHeroIdx, capturedId, out string msg);
                     SetToast(msg, ok);
-                    if (ok) { HD2DAudioManager.Instance?.PlayUiConfirm(); OnStateChanged?.Invoke(); }
+                    if (ok) { HD2DAudioManager.Instance?.PlayEquipClink(); OnStateChanged?.Invoke(); }
                     else HD2DAudioManager.Instance?.PlayUiCancel();
                     Refresh();
                 };
@@ -1141,7 +1141,7 @@ namespace RainbowEngine.Unity.UI
                     BuildInlineEditorialBtn(row.transform, "保存", -138f, 112f, canSaveHere, isAccent: true, () =>
                     {
                         if (!canSaveHere) { SetToast("当前场景不允许存档", false); return; }
-                        HD2DAudioManager.Instance?.PlayUiConfirm();
+                        HD2DAudioManager.Instance?.PlaySaveChime();
                         OnSaveSlotRequested?.Invoke(slotIdx);
                         SetToast($"已保存到【存档 {slotIdx}】", true);
                         Refresh();

@@ -1,0 +1,26 @@
+{
+    "content": {
+        "actions": [
+            {
+                "delay": 0,
+                "targetRef": {
+                    "documentId": "a451bdbc-2541-4313-be1b-a7397b0c0193",
+                    "id": "a451bdbc-2541-4313-be1b-a7397b0c0193"
+                },
+                "type": "Play"
+            }
+        ],
+        "guid": "94b6f276-ec8b-4adf-b0db-f39b6f20ac01",
+        "name": "Play_SFX_Level_Up",
+        "parentRef": {
+            "kind": "root"
+        },
+        "type": "Action"
+    },
+    "harkenDocument": {
+        "id": "94b6f276-ec8b-4adf-b0db-f39b6f20ac01",
+        "projectId": "4e8ca3de-204c-4cec-9066-692613ce0579",
+        "schemaVersion": 10,
+        "type": "project.action"
+    }
+}

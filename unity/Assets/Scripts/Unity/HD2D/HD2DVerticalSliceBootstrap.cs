@@ -921,6 +921,10 @@ namespace RainbowEngine.Unity.HD2D
                         TriggerPhase1ChapterGateNotice();
                         return;
                     }
+                    if (SceneId < 100 || SceneId > 104)
+                    {
+                        HD2DAudioManager.Instance?.PlayPortalWarp();
+                    }
                     TransitionToScene(y.TargetSceneId, y.TargetX, y.TargetY, y.TargetDir);
                     return;
                 }
