@@ -7,6 +7,7 @@ using RainbowEngine.Core.Models;
 using RainbowEngine.Core.Playtest;
 using RainbowEngine.Core.Scripting;
 using RainbowEngine.Core.State;
+using RainbowEngine.Unity.Audio;
 using RainbowEngine.Unity.UI;
 using UnityEngine;
 
@@ -91,6 +92,7 @@ namespace RainbowEngine.Unity.HD2D
                     ["warningCount"] = agent?.ConsoleWarningCount ?? 0,
                     ["recentErrors"] = agent != null ? agent.RecentConsoleErrors.ToArray() : Array.Empty<string>(),
                 },
+                ["audio"] = BuildAudioSummary(),
             };
 
             if (mode == "Title")
@@ -206,16 +208,41 @@ namespace RainbowEngine.Unity.HD2D
                     ok = true; msg = "Returned to Title Screen";
                     break;
 
+                case "warp_scene":
+                    ok = bootstrap.WarpSceneForPlaytest(id, x, y);
+                    msg = ok ? $"Warped to scene SC{id}" : $"Scene SC{id} not found";
+                    break;
+
+                case "test_bgm":
+                {
+                    var aud = HD2DAudioManager.Instance;
+                    if (aud != null)
+                    {
+                        if (id == 1) aud.PlayBattleBgm(true);
+                        else if (id == 2) aud.PlayBattleBgm(false);
+                        else if (id == 3) aud.PlayVictoryFanfare();
+                        else aud.PlayFieldBgm(id, 250);
+                        ok = aud.CurrentBgmTrackId == id;
+                        msg = $"Triggered Play_BGM_{id} (active={aud.CurrentBgmTrackId}, harkenReady={aud.IsHarkenReady})";
+                    }
+                    else
+                    {
+                        msg = "HD2DAudioManager unavailable";
+                    }
+                    break;
+                }
+
                 case "preview_battle_arena":
                 {
                     int bg = id > 0 ? id : 1;
+                    bool isBoss = bg == 6;
                     int[] heroes = { 1, 2, 3 };
                     int[] enemies = bg == 1 ? new[] { 31, 32 }      // Meadow: Field monsters
                         : bg == 2 ? new[] { 36, 37 }                // Cavern: Subterranean monsters
                         : bg == 6 ? new[] { 27 }                    // Ancient Temple: Guardian Boss
                         : new[] { 14, 15 };                         // Castle/Tower: Tower Boss / Guard
-                    bootstrap.LaunchCustomTestBattle(heroes, enemies, bg, minHeroLevel: 26);
-                    ok = true; msg = $"Launched live battle arena preview for bgId={bg}";
+                    bootstrap.LaunchCustomTestBattle(heroes, enemies, bg, minHeroLevel: 26, canRun: !isBoss);
+                    ok = true; msg = $"Launched live battle arena preview for bgId={bg} (boss={isBoss})";
                     break;
                 }
 
@@ -600,6 +627,22 @@ namespace RainbowEngine.Unity.HD2D
         private static HD2DVerticalSliceBootstrap FindBootstrap()
         {
             return UnityEngine.Object.FindFirstObjectByType<HD2DVerticalSliceBootstrap>();
+        }
+
+        private static Dictionary<string, object> BuildAudioSummary()
+        {
+            var audio = HD2DAudioManager.Instance;
+            return new Dictionary<string, object>
+            {
+                ["harkenReady"] = audio != null && audio.IsHarkenReady,
+                ["currentBgmTrackId"] = audio != null ? audio.CurrentBgmTrackId : -1,
+                ["fieldBgmTrackId"] = audio != null ? audio.FieldBgmTrackId : -1,
+                ["lastPlayedAction"] = audio?.LastPlayedAction ?? "",
+                ["masterVolume"] = audio != null ? audio.MasterVolume : 0f,
+                ["bgmVolume"] = audio != null ? audio.BgmVolume : 0f,
+                ["sfxVolume"] = audio != null ? audio.SfxVolume : 0f,
+                ["muted"] = audio != null && audio.IsMuted,
+            };
         }
 
         private static string ResolveMode(HD2DVerticalSliceBootstrap b)

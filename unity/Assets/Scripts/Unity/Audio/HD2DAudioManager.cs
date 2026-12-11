@@ -21,10 +21,13 @@ namespace RainbowEngine.Unity.Audio
         public const string PrefMuted        = "RainbowCastle.Audio.Muted";
 
         // Stable Harken Project Bus GUIDs (audio/RainbowCastleAudio/Busses/*.vp)
-        private static readonly VnObjectId HarkenBgmBusId = VnObjectId.FromGuid(new Guid("96685572-05c4-4e4c-af71-aeb3cd3a2ca0"));
-        private static readonly VnObjectId HarkenSfxBusId = VnObjectId.FromGuid(new Guid("6f29f189-f8c6-498c-af88-b30a5f990944"));
-        private static readonly VnObjectId HarkenUiBusId  = VnObjectId.FromGuid(new Guid("deb6018d-90a9-40a1-8c0c-b4a9938c45bb"));
-        private const float BgmBusBaseDb = -3.5f;
+        public static readonly Guid HarkenBgmBusGuid = new Guid("96685572-05c4-4e4c-af71-aeb3cd3a2ca0");
+        public static readonly Guid HarkenSfxBusGuid = new Guid("6f29f189-f8c6-498c-af88-b30a5f990944");
+        public static readonly Guid HarkenUiBusGuid  = new Guid("deb6018d-90a9-40a1-8c0c-b4a9938c45bb");
+        private static readonly VnObjectId HarkenBgmBusId = VnObjectId.FromGuid(HarkenBgmBusGuid);
+        private static readonly VnObjectId HarkenSfxBusId = VnObjectId.FromGuid(HarkenSfxBusGuid);
+        private static readonly VnObjectId HarkenUiBusId  = VnObjectId.FromGuid(HarkenUiBusGuid);
+        private const float BgmBusBaseDb = -2.2f; // Matched to CinemaBgmBaseVolume (0.78 linear = -2.16 dB)
         private const float SfxBusBaseDb = 0.0f;
         private const float UiBusBaseDb  = -1.5f;
 
@@ -87,6 +90,7 @@ namespace RainbowEngine.Unity.Audio
         private AudioSource _cinemaBgmSource;
         private AudioSource _cinemaSfxSource;
         private float _cinemaBgmFadeGain = 1f;
+        private float _cinemaBgmFadeTarget = 1f;
         private float _cinemaBgmFadeSpeed = 4f;
         private const float CinemaBgmBaseVolume = 0.78f;
 
@@ -147,12 +151,16 @@ namespace RainbowEngine.Unity.Audio
         private void Update()
         {
             if (_cinemaBgmSource == null) return;
-            if (_cinemaBgmFadeGain < 1f)
+            if (!Mathf.Approximately(_cinemaBgmFadeGain, _cinemaBgmFadeTarget))
             {
                 float dt = Time.unscaledDeltaTime;
                 if (dt <= 0f) dt = 1f / 60f;
-                _cinemaBgmFadeGain = Mathf.MoveTowards(_cinemaBgmFadeGain, 1f, dt * _cinemaBgmFadeSpeed);
+                _cinemaBgmFadeGain = Mathf.MoveTowards(_cinemaBgmFadeGain, _cinemaBgmFadeTarget, dt * _cinemaBgmFadeSpeed);
                 ApplyCinemaSourceVolumes();
+                if (_cinemaBgmFadeTarget <= 0.001f && _cinemaBgmFadeGain <= 0.001f && _cinemaBgmSource.isPlaying)
+                {
+                    _cinemaBgmSource.Stop();
+                }
             }
         }
 
@@ -350,7 +358,17 @@ namespace RainbowEngine.Unity.Audio
             }
             if (_cinemaBgmSource != null && _cinemaBgmSource.isPlaying)
             {
-                _cinemaBgmSource.Stop();
+                if (fadeMs > 0)
+                {
+                    _cinemaBgmFadeTarget = 0f;
+                    _cinemaBgmFadeSpeed = 1000f / Mathf.Max(80f, fadeMs);
+                }
+                else
+                {
+                    _cinemaBgmFadeGain = 0f;
+                    _cinemaBgmFadeTarget = 0f;
+                    _cinemaBgmSource.Stop();
+                }
             }
             _currentBgmTrackId = -1;
         }
@@ -365,7 +383,7 @@ namespace RainbowEngine.Unity.Audio
             var cinemaBgm = TryLoadCinemaClip($"bgm_{trackId}");
             if (cinemaBgm != null && _cinemaBgmSource != null)
             {
-                if (_currentBgmTrackId == trackId && _cinemaBgmSource.isPlaying && _cinemaBgmSource.clip == cinemaBgm)
+                if (_currentBgmTrackId == trackId && _cinemaBgmSource.isPlaying && _cinemaBgmSource.clip == cinemaBgm && _cinemaBgmFadeTarget > 0.5f)
                 {
                     return;
                 }
@@ -379,6 +397,7 @@ namespace RainbowEngine.Unity.Audio
                 _cinemaBgmSource.clip = cinemaBgm;
                 _cinemaBgmSource.loop = (trackId != 3);
                 _cinemaBgmFadeGain = fadeMs > 0 ? 0.05f : 1f;
+                _cinemaBgmFadeTarget = 1f;
                 _cinemaBgmFadeSpeed = fadeMs > 0 ? (1000f / Mathf.Max(80f, fadeMs)) : 100f;
                 ApplyCinemaSourceVolumes();
                 _cinemaBgmSource.Play();
@@ -390,7 +409,17 @@ namespace RainbowEngine.Unity.Audio
 
             if (_cinemaBgmSource != null && _cinemaBgmSource.isPlaying)
             {
-                _cinemaBgmSource.Stop();
+                if (fadeMs > 0)
+                {
+                    _cinemaBgmFadeTarget = 0f;
+                    _cinemaBgmFadeSpeed = 1000f / Mathf.Max(80f, fadeMs);
+                }
+                else
+                {
+                    _cinemaBgmFadeGain = 0f;
+                    _cinemaBgmFadeTarget = 0f;
+                    _cinemaBgmSource.Stop();
+                }
             }
 
             if (!IsHarkenReady)

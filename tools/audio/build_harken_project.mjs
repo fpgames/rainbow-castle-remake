@@ -34,6 +34,44 @@ function runCli(args) {
   throw new Error(`Unexpected HarkenStudioCLI output:\n${out}`);
 }
 
+const REBUILD_PACKS_ONLY = process.argv.includes("--rebuild-packs");
+
+if (REBUILD_PACKS_ONLY) {
+  if (!fs.existsSync(PROJ_FILE)) {
+    throw new Error(`Missing existing Harken project: ${PROJ_FILE}`);
+  }
+  const cacheDir = path.join(PROJ_DIR, ".cache");
+  if (fs.existsSync(cacheDir)) {
+    fs.rmSync(cacheDir, { recursive: true, force: true });
+    console.log("[1/3] Cleared stale Harken .cache/ to force clean re-encode.");
+  }
+  const targets = runCli(["list-targets", "--project", PROJ_FILE, "--json"]).result;
+  const winPlat = targets.platforms.find((p) => p.basePlatform === "Windows");
+  const macPlat = targets.platforms.find((p) => p.basePlatform === "macOS");
+  const androidPlat = targets.platforms.find((p) => p.basePlatform === "Android");
+  const iosPlat = targets.platforms.find((p) => p.basePlatform === "iOS");
+  console.log(`[2/3] Preserving existing Harken Bus GUIDs; building 4-platform Vorbis Packs into ${PACK_OUT_DIR}...`);
+  fs.mkdirSync(PACK_OUT_DIR, { recursive: true });
+  const buildRes = runCli([
+    "build",
+    "--project", PROJ_FILE,
+    "--all",
+    "--platform-id", winPlat.id,
+    "--platform-id", macPlat.id,
+    "--platform-id", androidPlat.id,
+    "--platform-id", iosPlat.id,
+    "--self-clean", "on",
+    "--output", PACK_OUT_DIR,
+    "--json",
+  ]);
+  console.log("[3/3] In-place Pack Build Summary:");
+  for (const p of buildRes.result.platforms) {
+    const totalBytes = p.records.reduce((s, r) => s + (r.file_size || 0), 0);
+    console.log(`  Platform=${p.platform_name}: ${p.built_pack_count} packs built, ${(totalBytes / (1024 * 1024)).toFixed(2)} MB total, success=${p.success}`);
+  }
+  process.exit(0);
+}
+
 // 1. Re-init clean Harken Studio project
 if (fs.existsSync(PROJ_DIR)) {
   fs.rmSync(PROJ_DIR, { recursive: true, force: true });
@@ -82,7 +120,7 @@ const batch1 = [
   { cmd: "create_bus", args: { name: "BGM" } },
   { cmd: "create_bus", args: { name: "SFX" } },
   { cmd: "create_bus", args: { name: "UI" } },
-  { cmd: "set_bus_volume_db", args: { bus_name: "BGM", db: -3.5 } },
+  { cmd: "set_bus_volume_db", args: { bus_name: "BGM", db: -2.2 } },
   { cmd: "set_bus_volume_db", args: { bus_name: "SFX", db: 0.0 } },
   { cmd: "set_bus_volume_db", args: { bus_name: "UI", db: -1.5 } },
 ];
