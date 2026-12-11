@@ -118,12 +118,11 @@ namespace RainbowEngine.Unity.UI
         private CanvasGroup _narrationMainCg;
         private Text _narrationOverline;
         private Text _narrationMain;
-        private Text _narrationHint;
 
-        // Act 3: Interactive Completion Plaque & Chapter 2 Teaser
+        // Act 3: Minimalist Borderless Completion Monument & Chapter 2 Teaser
         private GameObject _plaqueRoot;
         private CanvasGroup _plaqueCg;
-        private Transform _chronicleBody;
+        private Transform _gemCrestHost;
         private Transform _choiceContainer;
 
         // Unified Top-Right Skip Control (matches RainbowBlackNarrationOverlay at exact 96/36 safe margin)
@@ -247,7 +246,7 @@ namespace RainbowEngine.Unity.UI
             {
                 float leadIn = _act2BeatIndex == 0 ? Act2LeadInBeat0Sec : 0f;
                 _beatElapsed = Mathf.Max(_beatElapsed, leadIn + Act2FadeInSec);
-                ApplyAct2VisualState(masterAlpha: 1f, overlineAlpha: 1f, mainAlpha: 1f, overlineYOffset: 0f, mainYOffset: 0f, mainScale: 1f, hintAlpha: 0.92f);
+                ApplyAct2VisualState(masterAlpha: 1f, overlineAlpha: 1f, mainAlpha: 1f, overlineYOffset: 0f, mainYOffset: 0f, mainScale: 1f);
             }
         }
 
@@ -331,14 +330,14 @@ namespace RainbowEngine.Unity.UI
             else if (act == 2)
             {
                 Cleanup3DCinematographyIfNeeded();
-                if (_horizonVeilImg != null) _horizonVeilImg.sprite = JRPGUiArt.TitleSaveDrawerVeil;
+                if (_horizonVeilImg != null) _horizonVeilImg.sprite = JRPGUiArt.TitleLeftInkVeil;
                 if (_horizonCg != null) _horizonCg.alpha = instant ? 1f : 0f;
                 EnterAct2Beat(0, instant);
             }
             else if (act == 3)
             {
                 Cleanup3DCinematographyIfNeeded();
-                if (_horizonVeilImg != null) _horizonVeilImg.sprite = JRPGUiArt.TitleSaveDrawerVeil;
+                if (_horizonVeilImg != null) _horizonVeilImg.sprite = JRPGUiArt.TitleLeftInkVeil;
                 if (_horizonCg != null) _horizonCg.alpha = 1f;
                 if (_plaqueCg != null) _plaqueCg.alpha = instant ? 1f : 0f;
                 _typewriterDone = true;
@@ -375,12 +374,12 @@ namespace RainbowEngine.Unity.UI
             _typewriterDone = instant;
             ApplyActiveNarrationDisplay(_fullNarrationText);
             if (instant)
-                ApplyAct2VisualState(masterAlpha: 1f, overlineAlpha: 1f, mainAlpha: 1f, overlineYOffset: 0f, mainYOffset: 0f, mainScale: 1f, hintAlpha: 0.92f);
+                ApplyAct2VisualState(masterAlpha: 1f, overlineAlpha: 1f, mainAlpha: 1f, overlineYOffset: 0f, mainYOffset: 0f, mainScale: 1f);
             else
-                ApplyAct2VisualState(masterAlpha: 0f, overlineAlpha: 0f, mainAlpha: 0f, overlineYOffset: -10f, mainYOffset: -14f, mainScale: 0.982f, hintAlpha: 0f);
+                ApplyAct2VisualState(masterAlpha: 0f, overlineAlpha: 0f, mainAlpha: 0f, overlineYOffset: -10f, mainYOffset: -14f, mainScale: 0.982f);
         }
 
-        private void ApplyAct2VisualState(float masterAlpha, float overlineAlpha, float mainAlpha, float overlineYOffset, float mainYOffset, float mainScale, float hintAlpha)
+        private void ApplyAct2VisualState(float masterAlpha, float overlineAlpha, float mainAlpha, float overlineYOffset, float mainYOffset, float mainScale)
         {
             if (_narrationCg != null) _narrationCg.alpha = masterAlpha;
             if (_narrationOverlineCg != null) _narrationOverlineCg.alpha = overlineAlpha;
@@ -391,12 +390,6 @@ namespace RainbowEngine.Unity.UI
             {
                 _narrationMain.rectTransform.anchoredPosition = new Vector2(0f, NarMainBaseY + mainYOffset);
                 _narrationMain.rectTransform.localScale = new Vector3(mainScale, mainScale, 1f);
-            }
-            if (_narrationHint != null)
-            {
-                var c = _narrationHint.color;
-                c.a = hintAlpha;
-                _narrationHint.color = c;
             }
         }
 
@@ -532,11 +525,10 @@ namespace RainbowEngine.Unity.UI
                 float fadeOutStart = Act2FadeInSec + holdSec;
                 float fadeOutEnd = fadeOutStart + Act2FadeOutSec;
                 float totalDur = fadeOutEnd + Act2BreathSec;
-                float hintPulse = 0.72f + 0.28f * Mathf.Sin(_animTime * 3.0f);
 
                 if (t <= 0f)
                 {
-                    ApplyAct2VisualState(0f, 0f, 0f, -10f, -14f, 0.982f, 0f);
+                    ApplyAct2VisualState(0f, 0f, 0f, -10f, -14f, 0.982f);
                 }
                 else if (t < Act2FadeInSec)
                 {
@@ -544,15 +536,13 @@ namespace RainbowEngine.Unity.UI
                     float ovEase = 1f - Mathf.Pow(1f - ovU, 3f);
                     float mainU = Mathf.Clamp01((t - 0.18f) / (Act2FadeInSec - 0.18f));
                     float mainEase = 1f - Mathf.Pow(1f - mainU, 3f);
-                    float hintU = Mathf.Clamp01((t - 0.65f) / 0.40f);
                     ApplyAct2VisualState(
                         masterAlpha: 1f,
                         overlineAlpha: ovEase,
                         mainAlpha: mainEase,
                         overlineYOffset: Mathf.Lerp(-10f, 0f, ovEase),
                         mainYOffset: Mathf.Lerp(-14f, 0f, mainEase),
-                        mainScale: Mathf.Lerp(0.982f, 1.000f, mainEase),
-                        hintAlpha: hintPulse * hintU);
+                        mainScale: Mathf.Lerp(0.982f, 1.000f, mainEase));
                 }
                 else if (t < fadeOutStart)
                 {
@@ -564,8 +554,7 @@ namespace RainbowEngine.Unity.UI
                         mainAlpha: 1f,
                         overlineYOffset: 0f,
                         mainYOffset: 0f,
-                        mainScale: Mathf.Lerp(1.000f, 1.016f, holdU),
-                        hintAlpha: hintPulse);
+                        mainScale: Mathf.Lerp(1.000f, 1.016f, holdU));
                 }
                 else if (t < fadeOutEnd)
                 {
@@ -578,13 +567,12 @@ namespace RainbowEngine.Unity.UI
                         mainAlpha: 1f,
                         overlineYOffset: Mathf.Lerp(0f, 8f, foEase),
                         mainYOffset: Mathf.Lerp(0f, 10f, foEase),
-                        mainScale: Mathf.Lerp(1.016f, 1.025f, foEase),
-                        hintAlpha: hintPulse * (1f - foEase));
+                        mainScale: Mathf.Lerp(1.016f, 1.025f, foEase));
                 }
                 else if (t < totalDur)
                 {
                     _typewriterDone = true;
-                    ApplyAct2VisualState(0f, 1f, 1f, 8f, 10f, 1.025f, 0f);
+                    ApplyAct2VisualState(0f, 1f, 1f, 8f, 10f, 1.025f);
                 }
                 else
                 {
@@ -811,130 +799,87 @@ namespace RainbowEngine.Unity.UI
 
         private void RebuildAdventureChronicle()
         {
-            if (_chronicleBody == null) return;
-            ClearChildren(_chronicleBody);
-
-            // Visual 7-Gem Faceted Crystal Crest (Yellow & Green lit brightly, 5 remaining gems awaiting Chapter 2+)
-            BuildSevenGemCrest(_chronicleBody, 0f);
-
-            float y = -114f;
-            AddChronicleRow(_chronicleBody, "已归位彩虹宝石", "黄宝石  ·  绿宝石", "2 / 7", TopazYellow, y);
-            y -= 94f;
-
-            string partyNames = "阿凯  ·  丽莎  ·  雷曼  ·  艾亚";
-            if (_state?.Party != null && _state.Party.Count > 0)
-            {
-                var parts = new List<string>();
-                foreach (var p in _state.Party) parts.Add($"{p.Name} {p.Level}级");
-                partyNames = string.Join("  ·  ", parts);
-            }
-            AddChronicleRow(_chronicleBody, "同行冒险伙伴", partyNames, null, IvoryBright, y);
-            y -= 94f;
-
-            int gold = _state != null ? _state.Gold : 0;
-            AddChronicleRow(_chronicleBody, "累计持有银币", $"{gold:N0} 银币", null, GoldFocus, y);
-            y -= 94f;
-
-            int caveChests = 0;
-            bool caveUnlocked = _state != null && _state.GetFlag(46);
-            if (_state != null)
-            {
-                for (int fid = 40; fid <= 44; fid++) if (_state.GetFlag(fid)) caveChests++;
-            }
-            string caveStatus = caveChests >= 5
-                ? "◆  秘宝全收集"
-                : (caveUnlocked || caveChests > 0 ? $"已发掘 {caveChests} / 5 件秘宝（可继续探索）" : "待发掘（布兰卡花种支线开启）");
-            AddChronicleRow(_chronicleBody, "东亚秘闻  ·  藏宝山洞", caveStatus, caveChests >= 5 ? "5 / 5" : null, caveChests >= 5 ? JadeGreen : IvoryIdle, y);
+            if (_gemCrestHost == null) return;
+            ClearChildren(_gemCrestHost);
+            BuildSevenGemCrest(_gemCrestHost);
         }
 
-        private void BuildSevenGemCrest(Transform parent, float topY)
+        private void BuildSevenGemCrest(Transform parent)
         {
-            var crestGo = new GameObject("SevenGemCrest");
-            crestGo.transform.SetParent(parent, false);
-            SetRect(crestGo.AddComponent<RectTransform>(), 0, 1, 1, 1, 0, 0, 0, 88, 0, topY);
+            // Minimalist Borderless Editorial 7-Gem Crest in canonical rainbow spectrum order (红橙黄绿蓝靛紫)
+            // matching JRPGUiArt geometric hairline diamond language — zero noisy VFX shards or heavy glow blobs!
+            var line = new GameObject("CrestTrackLine").AddComponent<Image>();
+            line.transform.SetParent(parent, false);
+            line.sprite = JRPGUiArt.BattleHairlineCenter;
+            line.color = new Color(0.95f, 0.85f, 0.56f, 0.28f);
+            line.raycastTarget = false;
+            SetRect(line.rectTransform, 0, 1, 0, 1, 22, 0, 336, 1.2f, 0, -21.4f);
 
-            var hl = crestGo.AddComponent<HorizontalLayoutGroup>();
-            hl.spacing = 24;
-            hl.childAlignment = TextAnchor.MiddleLeft;
-            hl.childControlWidth = false;
-            hl.childControlHeight = false;
-
-            var gemTex = Resources.Load<Texture2D>("VFX/Particles/ult_gem_crystal_256")
-                ?? Resources.Load<Texture2D>("HD/vfx/rainbow_gem_facet");
-
-            // Canonical 7 Rainbow Gems: Yellow & Green awakened in Chapter 1; remaining 5 dimmed in twilight slate
             (string label, Color col, bool lit)[] gems =
             {
+                ("红", new Color(0.95f, 0.38f, 0.34f, 1f), false),
+                ("橙", new Color(0.96f, 0.62f, 0.30f, 1f), false),
                 ("黄", TopazYellow, true),
                 ("绿", JadeGreen, true),
-                ("红", new Color(0.58f, 0.30f, 0.34f, 0.42f), false),
-                ("紫", new Color(0.46f, 0.34f, 0.58f, 0.42f), false),
-                ("蓝", new Color(0.30f, 0.44f, 0.62f, 0.42f), false),
-                ("青", new Color(0.28f, 0.52f, 0.56f, 0.42f), false),
-                ("橙", new Color(0.58f, 0.42f, 0.28f, 0.42f), false),
+                ("蓝", new Color(0.36f, 0.78f, 0.98f, 1f), false),
+                ("靛", new Color(0.46f, 0.56f, 0.96f, 1f), false),
+                ("紫", new Color(0.74f, 0.48f, 0.95f, 1f), false),
             };
 
-            foreach (var g in gems)
+            const float stepX = 56f;
+            for (int i = 0; i < gems.Length; i++)
             {
+                var g = gems[i];
                 var slot = new GameObject($"Gem_{g.label}");
-                slot.transform.SetParent(crestGo.transform, false);
-                slot.AddComponent<RectTransform>().sizeDelta = new Vector2(64, 82);
+                slot.transform.SetParent(parent, false);
+                SetRect(slot.AddComponent<RectTransform>(), 0, 1, 0, 1, i * stepX, 0, 44, 68, 0, 0);
 
                 if (g.lit)
                 {
-                    var halo = new GameObject("Glow").AddComponent<Image>();
-                    halo.transform.SetParent(slot.transform, false);
-                    halo.sprite = JRPGUiArt.SoftGoldDustSprite;
-                    halo.color = new Color(g.col.r, g.col.g, g.col.b, 0.52f);
-                    halo.raycastTarget = false;
-                    SetRect(halo.rectTransform, 0.5f, 0.60f, 0.5f, 0.60f, 0, 0, 74, 74, 0, 0);
-                }
+                    // All concentric around y = -22 (pivot is top-center when anchorY == 1f)
+                    var sheen = new GameObject("Sheen").AddComponent<Image>();
+                    sheen.transform.SetParent(slot.transform, false);
+                    sheen.sprite = JRPGUiArt.SoftGoldDustSprite;
+                    sheen.color = new Color(g.col.r, g.col.g, g.col.b, 0.24f);
+                    sheen.raycastTarget = false;
+                    SetRect(sheen.rectTransform, 0.5f, 1f, 0.5f, 1f, 0, 0, 44, 44, 0, 0f);
 
-                if (gemTex != null)
+                    var ring = new GameObject("SocketRing").AddComponent<Image>();
+                    ring.transform.SetParent(slot.transform, false);
+                    ring.sprite = JRPGUiArt.EditorialGemEmpty;
+                    ring.color = new Color(0.97f, 0.88f, 0.62f, 0.58f);
+                    ring.raycastTarget = false;
+                    SetRect(ring.rectTransform, 0.5f, 1f, 0.5f, 1f, 0, 0, 36, 36, 0, -4f);
+
+                    var jewel = new GameObject("Jewel").AddComponent<Image>();
+                    jewel.transform.SetParent(slot.transform, false);
+                    jewel.sprite = JRPGUiArt.EditorialGemLit;
+                    jewel.color = g.col;
+                    jewel.raycastTarget = false;
+                    SetRect(jewel.rectTransform, 0.5f, 1f, 0.5f, 1f, 0, 0, 26, 26, 0, -9f);
+                }
+                else
                 {
-                    var raw = new GameObject("Crystal").AddComponent<RawImage>();
-                    raw.transform.SetParent(slot.transform, false);
-                    raw.texture = gemTex;
-                    raw.color = g.col;
-                    raw.raycastTarget = false;
-                    float sz = g.lit ? 54f : 42f;
-                    SetRect(raw.rectTransform, 0.5f, 0.60f, 0.5f, 0.60f, 0, 0, sz, sz, 0, 0);
+                    // Clean hollow hairline diamond socket centered at y = -22
+                    var socket = new GameObject("Socket").AddComponent<Image>();
+                    socket.transform.SetParent(slot.transform, false);
+                    socket.sprite = JRPGUiArt.EditorialGemEmpty;
+                    socket.color = new Color(0.84f, 0.84f, 0.88f, 0.40f);
+                    socket.raycastTarget = false;
+                    SetRect(socket.rectTransform, 0.5f, 1f, 0.5f, 1f, 0, 0, 24, 24, 0, -10f);
                 }
 
                 var lbl = MakeText("Lbl", slot.transform, g.label, JRPGUiArt.FontLabel, TextAnchor.MiddleCenter,
-                    g.lit ? IvoryBright : new Color(0.68f, 0.70f, 0.76f, 0.52f), bold: false);
+                    g.lit ? IvoryBright : new Color(0.76f, 0.77f, 0.82f, 0.46f), bold: false);
                 AddShadow(lbl.gameObject);
                 SetRect(lbl.rectTransform, 0, 0, 1, 0, 0, 0, 0, 24, 0, 0);
             }
-        }
 
-        private void AddChronicleRow(Transform parent, string label, string value, string numeralTag, Color valueColor, float topY)
-        {
-            var row = new GameObject($"Chron_{label}");
-            row.transform.SetParent(parent, false);
-            SetRect(row.AddComponent<RectTransform>(), 0, 1, 1, 1, 0, 0, 0, 74, 0, topY);
-
-            var k = MakeText("K", row.transform, label, JRPGUiArt.FontLabel, TextAnchor.MiddleLeft, GoldSub, bold: false);
-            AddShadow(k.gameObject);
-            SetRect(k.rectTransform, 0, 1, 1, 1, 0, 0, 0, 26, 0, 0);
-
-            var v = MakeText("V", row.transform, value, JRPGUiArt.FontBody, TextAnchor.MiddleLeft, valueColor, bold: false, bestFit: true, minBestFit: 19);
-            AddShadow(v.gameObject);
-            SetRect(v.rectTransform, 0, 1, 1, 1, 0, string.IsNullOrEmpty(numeralTag) ? 0f : -120f, 0, 36, 0, -30);
-
-            if (!string.IsNullOrEmpty(numeralTag))
-            {
-                var num = MakeText("NumTag", row.transform, numeralTag, JRPGUiArt.FontNumeral, TextAnchor.MiddleRight, valueColor, bold: true, fontOverride: JRPGUiArt.CinzelFont);
-                AddShadow(num.gameObject);
-                SetRect(num.rectTransform, 1, 1, 1, 1, -116, 0, 116, 36, 0, -30);
-            }
-
-            var sep = new GameObject("Sep").AddComponent<Image>();
-            sep.transform.SetParent(row.transform, false);
-            sep.sprite = JRPGUiArt.BattleHairlineFadeRight;
-            sep.color = new Color(1f, 1f, 1f, 0.24f);
-            sep.raycastTarget = false;
-            SetRect(sep.rectTransform, 0, 0, 1, 0, 0, 0, 0, 1.2f, 2, 0);
+            // Crisp Cinzel Bold counter centered vertically at y = -22 beside the 7-gem crest
+            var cnt = MakeText("NumTag", parent, "2 / 7", JRPGUiArt.FontNumeral, TextAnchor.MiddleLeft,
+                GoldSub, bold: true, fontOverride: JRPGUiArt.CinzelFont);
+            AddShadow(cnt.gameObject);
+            SetRect(cnt.rectTransform, 0, 1, 0, 1, gems.Length * stepX + 12f, 0, 96, 32, 0, -6f);
         }
 
         private void RebuildPlaqueChoices()
@@ -943,12 +888,12 @@ namespace RainbowEngine.Unity.UI
             ClearChildren(_choiceContainer);
             _choiceRows.Clear();
 
-            AddPlaqueChoiceRow("留在东亚大陆继续探索", "补完藏宝山洞与远古神殿", 0f, () =>
+            AddPlaqueChoiceRow("继续探索东亚", 0f, () =>
             {
                 Hide();
                 OnContinueExploringRequested?.Invoke();
             });
-            AddPlaqueChoiceRow("返回标题画面", "保存当前完结进度", -70f, () =>
+            AddPlaqueChoiceRow("返回标题画面", -66f, () =>
             {
                 Hide();
                 OnReturnToTitleRequested?.Invoke();
@@ -958,14 +903,14 @@ namespace RainbowEngine.Unity.UI
             RefreshChoiceVisuals();
         }
 
-        private void AddPlaqueChoiceRow(string label, string meta, float yOffset, Action onActivate)
+        private void AddPlaqueChoiceRow(string label, float yOffset, Action onActivate)
         {
             int idx = _choiceRows.Count;
             var rowGo = new GameObject($"FinaleChoice_{idx}");
             rowGo.transform.SetParent(_choiceContainer, false);
             var hit = rowGo.AddComponent<Image>();
             hit.color = new Color(0f, 0f, 0f, 0.004f);
-            SetRect(hit.rectTransform, 0, 1, 1, 1, 0, 0, 0, 58, 0, yOffset);
+            SetRect(hit.rectTransform, 0, 1, 1, 1, 0, 0, 0, 56, 0, yOffset);
 
             var btn = rowGo.AddComponent<Button>();
             btn.transition = Selectable.Transition.None;
@@ -993,11 +938,7 @@ namespace RainbowEngine.Unity.UI
 
             var lbl = MakeText("Lbl", rowGo.transform, label, JRPGUiArt.FontTitle, TextAnchor.MiddleLeft, IvoryIdle, bold: false);
             AddShadow(lbl.gameObject, 1.6f, -2.0f, 0.94f);
-            SetRect(lbl.rectTransform, 0, 0, 1, 1, 0, -250, 0, 0, 6, 0);
-
-            var mTxt = MakeText("Meta", rowGo.transform, meta, JRPGUiArt.FontLabel, TextAnchor.MiddleRight, GoldSub, bold: false);
-            AddShadow(mTxt.gameObject);
-            SetRect(mTxt.rectTransform, 1, 0, 1, 1, -264, 0, 264, 0, 6, 0);
+            SetRect(lbl.rectTransform, 0, 0, 1, 1, 0, 0, 0, 0, 6, 0);
 
             var rule = new GameObject("ActiveRule").AddComponent<Image>();
             rule.transform.SetParent(rowGo.transform, false);
@@ -1011,7 +952,7 @@ namespace RainbowEngine.Unity.UI
                 Star = star,
                 ActiveRule = rule,
                 Label = lbl,
-                Meta = mTxt,
+                Meta = null,
                 OnActivate = onActivate,
             });
         }
@@ -1174,18 +1115,18 @@ namespace RainbowEngine.Unity.UI
 
             _horizonVeilImg = new GameObject("HorizonInkVeil").AddComponent<Image>();
             _horizonVeilImg.transform.SetParent(_horizonRoot.transform, false);
-            _horizonVeilImg.sprite = JRPGUiArt.TitleSaveDrawerVeil;
+            _horizonVeilImg.sprite = JRPGUiArt.TitleLeftInkVeil;
             _horizonVeilImg.raycastTarget = false;
             StretchFull(_horizonVeilImg.rectTransform, 0, 0, 0, 0);
 
-            // Persistent obsidian dim shared seamlessly across Act 2 Beats and Act 3 Plaque (zero brightness flash!)
+            // Persistent obsidian dim shared seamlessly across Act 2 Beats and Act 3 Monument (zero brightness flash!)
             var horizonDim = new GameObject("HorizonSceneDim").AddComponent<Image>();
             horizonDim.transform.SetParent(_horizonRoot.transform, false);
-            horizonDim.color = new Color(0.010f, 0.012f, 0.025f, 0.60f);
+            horizonDim.color = new Color(0.010f, 0.012f, 0.025f, 0.52f);
             horizonDim.raycastTarget = false;
             StretchFull(horizonDim.rectTransform, 0, 0, 0, 0);
 
-            // Act 2: Unified RainbowBlackNarrationOverlay Cinema Presentation
+            // Act 2: Pure Cinema Epilogue ("To Be Continued") — NO bottom UI hint, clean blood-moon sky + epic fade-in/out!
             _narrationGroup = new GameObject("HorizonNarration");
             _narrationGroup.transform.SetParent(_horizonRoot.transform, false);
             StretchFull(_narrationGroup.AddComponent<RectTransform>(), 0, 0, 0, 0);
@@ -1213,13 +1154,9 @@ namespace RainbowEngine.Unity.UI
             SetRect(_narrationMain.rectTransform, 0.5f, 0.52f, 0.5f, 0.52f, 0, 0, 1440, 220, NarMainBaseY, NarMainBaseY);
             _narrationMainCg = _narrationMain.gameObject.AddComponent<CanvasGroup>();
 
-            _narrationHint = MakeText("NarHint", narSafe.transform, "◆   点击画面或按空格继续",
-                JRPGUiArt.FontLabel, TextAnchor.MiddleCenter, new Color(0.97f, 0.91f, 0.74f, 0.95f), bold: false);
-            AddShadow(_narrationHint.gameObject, 1.2f, -1.5f, 0.90f);
-            SetRect(_narrationHint.rectTransform, 0.5f, 0.09f, 0.5f, 0.09f, 0, 0, 560, 36, 0, 0);
-
             // =================================================================
-            // LAYER 4: Act 3 Interactive Completion Plaque & Chapter 2 Teaser
+            // LAYER 4: Act 3 Minimalist Borderless Completion Screen (Title-Screen-Grade Restraint)
+            // Left monumental column ONLY; right half leaves the blood-moon floating castle 100% unobstructed!
             // =================================================================
             _plaqueRoot = new GameObject("Chapter1FinalePlaque");
             _plaqueRoot.transform.SetParent(_horizonRoot.transform, false);
@@ -1231,12 +1168,12 @@ namespace RainbowEngine.Unity.UI
             StretchFull(safeGo.AddComponent<RectTransform>(), 0, 0, 0, 0);
             safeGo.AddComponent<HD2DSafeAreaFitter>();
 
-            // Left Monument Column (x = 96, w = 880)
+            // Single Left Editorial Column (x = 96, w = 560) — generous sky & castle breathing room
             var leftCol = new GameObject("LeftFinaleMonument");
             leftCol.transform.SetParent(safeGo.transform, false);
-            SetRect(leftCol.AddComponent<RectTransform>(), 0, 0, 0, 1, 96, 0, 880, 0, 76, -80);
+            SetRect(leftCol.AddComponent<RectTransform>(), 0, 0, 0, 1, 96, 0, 560, 0, 48, -104);
 
-            var overline = MakeText("Overline", leftCol.transform, "第一期主线完结   ·   东亚大陆篇", JRPGUiArt.FontBody, TextAnchor.MiddleLeft, GoldFocus, bold: false);
+            var overline = MakeText("Overline", leftCol.transform, "第一章完结   ·   东亚大陆", JRPGUiArt.FontBody, TextAnchor.MiddleLeft, GoldFocus, bold: false);
             AddShadow(overline.gameObject);
             SetRect(overline.rectTransform, 0, 1, 1, 1, 0, 0, 0, 34, 0, 0);
 
@@ -1248,96 +1185,56 @@ namespace RainbowEngine.Unity.UI
             goldRule.transform.SetParent(leftCol.transform, false);
             goldRule.sprite = JRPGUiArt.BattleHairlineFadeRight;
             goldRule.raycastTarget = false;
-            SetRect(goldRule.rectTransform, 0, 1, 0, 1, 0, 0, 560, 1.8f, 0, -156);
+            SetRect(goldRule.rectTransform, 0, 1, 0, 1, 0, 0, 496, 1.8f, 0, -158);
 
             var pin = new GameObject("TitlePin").AddComponent<Image>();
             pin.transform.SetParent(leftCol.transform, false);
             pin.sprite = JRPGUiArt.BattleHairlineDiamond;
             pin.raycastTarget = false;
-            SetRect(pin.rectTransform, 0, 1, 0, 1, -3, 0, 6, 6, 0, -154);
+            SetRect(pin.rectTransform, 0, 1, 0, 1, -3, 0, 6, 6, 0, -156);
 
-            var subHero = MakeText("FinaleSub", leftCol.transform, "《彩虹城堡 · 七彩宝石篇》第一篇章圆满达成", JRPGUiArt.FontBody, TextAnchor.MiddleLeft, GoldSub, bold: false);
-            AddShadow(subHero.gameObject);
-            SetRect(subHero.rectTransform, 0, 1, 1, 1, 0, 0, 0, 36, 0, -176);
+            // Minimalist 7-Gem Geometric Crest directly beneath the gold rule
+            var gemHostGo = new GameObject("SevenGemCrest");
+            gemHostGo.transform.SetParent(leftCol.transform, false);
+            SetRect(gemHostGo.AddComponent<RectTransform>(), 0, 1, 1, 1, 0, 0, 0, 74, 0, -196);
+            _gemCrestHost = gemHostGo.transform;
 
-            // Chapter 2 Teaser ("敬请期待") with delicate champagne-gold vertical spine & true 4-point star sprite
+            // Ultra-clean 2-line "To Be Continued" Teaser (NO spoiler wall of text!)
             var teaserGo = new GameObject("Chapter2Teaser");
             teaserGo.transform.SetParent(leftCol.transform, false);
-            SetRect(teaserGo.AddComponent<RectTransform>(), 0, 1, 1, 1, 0, 0, 0, 260, 0, -256);
+            SetRect(teaserGo.AddComponent<RectTransform>(), 0, 1, 1, 1, 0, 0, 0, 88, 0, -326);
 
             var tSpine = new GameObject("Spine").AddComponent<Image>();
             tSpine.transform.SetParent(teaserGo.transform, false);
             tSpine.sprite = JRPGUiArt.BattleHairlineVertical;
             tSpine.color = GoldFocus;
             tSpine.raycastTarget = false;
-            SetRect(tSpine.rectTransform, 0, 0, 0, 1, 0, 0, 2.4f, 0, 10, -8);
+            SetRect(tSpine.rectTransform, 0, 0, 0, 1, 0, 0, 2.2f, 0, 6, -4);
 
             var tStar = new GameObject("TeaserStar").AddComponent<Image>();
             tStar.transform.SetParent(teaserGo.transform, false);
             tStar.sprite = JRPGUiArt.BattleCursorStar4;
             tStar.raycastTarget = false;
-            SetRect(tStar.rectTransform, 0, 1, 0, 1, 22, 0, 18, 18, 0, -10);
+            SetRect(tStar.rectTransform, 0, 1, 0, 1, 20, 0, 15, 15, 0, -10);
 
-            var tBadge = MakeText("TeaserBadge", teaserGo.transform, "下一篇章预告  ·  敬请期待", JRPGUiArt.FontBody, TextAnchor.MiddleLeft, GoldFocus, bold: false);
+            var tBadge = MakeText("TeaserBadge", teaserGo.transform, "敬请期待", JRPGUiArt.FontLabel, TextAnchor.MiddleLeft, GoldFocus, bold: false);
             AddShadow(tBadge.gameObject);
-            SetRect(tBadge.rectTransform, 0, 1, 1, 1, 48, 0, 0, 32, 0, -4);
+            SetRect(tBadge.rectTransform, 0, 1, 1, 1, 44, 0, 0, 28, 0, -3);
 
-            var tTitle = MakeText("TeaserTitle", teaserGo.transform, "第二章 · 西北大陆《双国战云与魔塔迷影》", JRPGUiArt.FontTitle, TextAnchor.MiddleLeft, IvoryBright, bold: false);
+            var tTitle = MakeText("TeaserTitle", teaserGo.transform, "第二章  ·  西北大陆", JRPGUiArt.FontTitle, TextAnchor.MiddleLeft, IvoryBright, bold: false);
             AddShadow(tTitle.gameObject, 1.6f, -2.0f, 0.94f);
-            SetRect(tTitle.rectTransform, 0, 1, 1, 1, 24, 0, 0, 42, 0, -48);
+            SetRect(tTitle.rectTransform, 0, 1, 1, 1, 20, 0, 0, 42, 0, -40);
 
-            var tDesc = MakeText("TeaserDesc", teaserGo.transform,
-                "穿过西北大陆传送阵，调停安多鲁与索比伊两国的烽火内乱，潜入王城暗道与巴拉姆魔塔，夺回紫宝石与红宝石——阿达失踪背后的魔界阴谋即将浮出水面。",
-                JRPGUiArt.FontBody, TextAnchor.UpperLeft, IvoryIdle, bold: false);
-            tDesc.horizontalOverflow = HorizontalWrapMode.Wrap;
-            tDesc.lineSpacing = 1.54f;
-            AddShadow(tDesc.gameObject);
-            SetRect(tDesc.rectTransform, 0, 1, 1, 1, 24, 0, 0, 152, 0, -104);
-
-            // Interactive Choices Container
+            // Clean Borderless Actions (matching Title Screen restraint)
             var choicesGo = new GameObject("PlaqueChoices");
             choicesGo.transform.SetParent(leftCol.transform, false);
-            SetRect(choicesGo.AddComponent<RectTransform>(), 0, 0, 0, 0, 0, 0, 720, 148, 30, 0);
+            SetRect(choicesGo.AddComponent<RectTransform>(), 0, 0, 0, 0, 0, 0, 420, 134, 82, 0);
             _choiceContainer = choicesGo.transform;
 
-            // Vertical divider between Left Monument & Right Chronicle
-            var vRule = new GameObject("FinaleVerticalRule").AddComponent<Image>();
-            vRule.transform.SetParent(safeGo.transform, false);
-            vRule.sprite = JRPGUiArt.BattleHairlineVertical;
-            vRule.color = new Color(0.95f, 0.85f, 0.56f, 0.34f);
-            vRule.raycastTarget = false;
-            SetRect(vRule.rectTransform, 0, 0, 0, 1, 996, 0, 1.5f, 0, 90, -86);
-
-            // Right East Asia Adventure Chronicle Column with soft obsidian readability veil
-            var rightBackdrop = new GameObject("RightChronicleVeil").AddComponent<Image>();
-            rightBackdrop.transform.SetParent(safeGo.transform, false);
-            rightBackdrop.color = new Color(0.012f, 0.014f, 0.028f, 0.56f);
-            rightBackdrop.raycastTarget = false;
-            SetRect(rightBackdrop.rectTransform, 1, 0, 1, 1, -876, 0, 816, 0, 76, -64);
-
-            var rightCol = new GameObject("RightAdventureChronicle");
-            rightCol.transform.SetParent(safeGo.transform, false);
-            SetRect(rightCol.AddComponent<RectTransform>(), 1, 0, 1, 1, -844, 0, 752, 0, 96, -92);
-
-            var chronTitle = MakeText("ChronTitle", rightCol.transform, "东亚冒险纪要", JRPGUiArt.FontTitle, TextAnchor.MiddleLeft, IvoryBright, bold: false);
-            AddShadow(chronTitle.gameObject);
-            SetRect(chronTitle.rectTransform, 0, 1, 1, 1, 0, 0, 0, 38, 0, 0);
-
-            var chronRule = new GameObject("ChronRule").AddComponent<Image>();
-            chronRule.transform.SetParent(rightCol.transform, false);
-            chronRule.sprite = JRPGUiArt.BattleHairlineFadeRight;
-            chronRule.raycastTarget = false;
-            SetRect(chronRule.rectTransform, 0, 1, 1, 1, 0, 0, 0, 1.6f, 0, -48);
-
-            var bodyGo = new GameObject("ChronicleBody");
-            bodyGo.transform.SetParent(rightCol.transform, false);
-            SetRect(bodyGo.AddComponent<RectTransform>(), 0, 0, 1, 1, 0, 0, 0, 0, 0, -70);
-            _chronicleBody = bodyGo.transform;
-
-            var legend = MakeText("FinaleLegend", safeGo.transform, "方向键  选择      ·      回车  确认      ·      已自动保存完结进度",
-                JRPGUiArt.FontLabel, TextAnchor.MiddleLeft, new Color(0.90f, 0.87f, 0.82f, 0.86f), bold: false);
-            AddShadow(legend.gameObject);
-            SetRect(legend.rectTransform, 0, 0, 0, 0, 96, 0, 840, 30, 36, 0);
+            var autoSaveNote = MakeText("AutoSaveNote", leftCol.transform, "已自动保存进度",
+                JRPGUiArt.FontLabel, TextAnchor.MiddleLeft, new Color(0.86f, 0.84f, 0.80f, 0.62f), bold: false);
+            AddShadow(autoSaveNote.gameObject);
+            SetRect(autoSaveNote.rectTransform, 0, 0, 0, 0, 0, 0, 320, 28, 0, 0);
 
             // =================================================================
             // LAYER 5: Unified Top-Right Skip Cutscene Control (96/36 safe margin, matching RainbowBlackNarrationOverlay!)
