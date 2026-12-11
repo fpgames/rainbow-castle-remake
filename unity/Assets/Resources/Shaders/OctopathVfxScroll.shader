@@ -11,6 +11,8 @@ Shader "RainbowEngine/OctopathVfxScroll"
         _FresnelPower ("Fresnel Power (0=Off)", Float) = 1.6
         _FresnelInvert ("Fresnel Invert (0=RimGlow, 1=CoreGlow)", Float) = 0.0
         _EdgeFade ("UV Edge Softness (X=VBot, Y=VTop, Z=UEdge, W=Intensity)", Vector) = (0.14, 0.25, 0.0, 1.0)
+        _PixelGrid ("HD-2D Pixel Grain Grid (0=Smooth)", Float) = 44.0
+        _CelBands ("Stepped Cel Color Bands", Float) = 4.0
         _SrcBlend ("Src Blend", Float) = 5 // SrcAlpha
         _DstBlend ("Dst Blend", Float) = 1 // One (Additive)
         _ZTest ("ZTest", Float) = 4 // LEqual
@@ -69,6 +71,8 @@ Shader "RainbowEngine/OctopathVfxScroll"
                 float _FresnelPower;
                 float _FresnelInvert;
                 float4 _EdgeFade;
+                float _PixelGrid;
+                float _CelBands;
             CBUFFER_END
 
             float hash21(float2 p)
@@ -118,12 +122,21 @@ Shader "RainbowEngine/OctopathVfxScroll"
                 float2 baseUv = i.uv;
                 baseUv.x += baseUv.y * _NoiseScale.z;
 
-                float2 uv1 = baseUv * _NoiseScale.xy + _ScrollSpeed.xy * t;
-                float2 uv2 = baseUv * (_NoiseScale.xy * 1.65) + _ScrollSpeed.zw * t;
+                // Subtle HD-2D pixel-grid quantization blends crisp pixel-art grain into silky 60fps 3D motion
+                float2 effUv = baseUv;
+                if (_PixelGrid > 2.0)
+                {
+                    float2 qUv = floor(baseUv * _PixelGrid) / _PixelGrid;
+                    effUv = lerp(baseUv, qUv, 0.68);
+                }
+
+                float2 uv1 = effUv * _NoiseScale.xy + _ScrollSpeed.xy * t;
+                float2 uv2 = effUv * (_NoiseScale.xy * 1.65) + _ScrollSpeed.zw * t;
 
                 float n1 = fbm3(uv1);
-                float n2 = fbm3(uv2 + float2(n1 * 0.6, -n1 * 0.4));
-                float energy = saturate(n1 * 0.62 + n2 * 0.58);
+                float n2 = fbm3(uv2 + float2(n1 * 0.65, -n1 * 0.45));
+                // Sculpted high-contrast carving so flames, god-rays, and energy rings show crisp pixel-cel gaps instead of flat solid tubes
+                float energy = saturate((n1 * 0.58 + n2 * 0.54 - 0.18) * 1.62);
 
                 // Smooth UV vertical/horizontal edge fade to prevent polygon seams
                 float vFade = smoothstep(0.0, max(0.001, _EdgeFade.x), i.uv.y)
@@ -139,16 +152,22 @@ Shader "RainbowEngine/OctopathVfxScroll"
                     float ndotv = abs(dot(normalize(i.normalWS), normalize(i.viewDirWS)));
                     float rim = pow(saturate(1.0 - ndotv), _FresnelPower);
                     float core = pow(saturate(ndotv), _FresnelPower);
-                    fres = lerp(lerp(0.32, 1.35, rim), lerp(0.18, 1.30, core), saturate(_FresnelInvert));
+                    fres = lerp(lerp(0.24, 1.25, rim), lerp(0.14, 1.18, core), saturate(_FresnelInvert));
                 }
 
                 float field = energy * vFade * uFade * fres;
-                float mask = smoothstep(_Dissolve, _Dissolve + 0.24, field);
-                if (mask <= 0.002) discard;
+                // Crisper FF/Octopath cutout edge (less muddy smooth fog!)
+                float mask = smoothstep(_Dissolve, _Dissolve + 0.17, field);
+                if (mask <= 0.003) discard;
 
-                float heat = saturate((field - _Dissolve) * 1.85);
-                half3 col = lerp(_RimColor.rgb, _MainColor.rgb, smoothstep(0.05, 0.52, heat));
-                col = lerp(col, _CoreColor.rgb, smoothstep(0.55, 0.94, heat));
+                // Spread color heat cleanly across full dynamic range so rich Rim -> Main elemental hues dominate,
+                // reserving CoreColor highlights strictly for the hottest top crests (zero ACES white-out!)
+                float rawHeat = saturate((field - _Dissolve) * 1.22);
+                float bands = max(2.0, _CelBands);
+                float heat = lerp(rawHeat, floor(rawHeat * bands + 0.35) / bands, 0.62);
+
+                half3 col = lerp(_RimColor.rgb, _MainColor.rgb, smoothstep(0.05, 0.56, heat));
+                col = lerp(col, _CoreColor.rgb, smoothstep(0.70, 0.96, heat));
 
                 float intensity = _EdgeFade.w * i.color.a;
                 half alpha = saturate(mask * intensity);

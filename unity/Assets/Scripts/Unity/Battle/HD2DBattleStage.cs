@@ -80,10 +80,14 @@ namespace RainbowEngine.Unity.Battle
         public bool IsUsingDedicatedKoSprite => IsPlayer && !_isAlive && _heroSprite != null && _heroSprite.HasLoadedBattleKoTexture;
 
         /// <summary>
-        /// World-space horizontal offset from quad geometric center to actual sprite foot centroid (Issue #94).
-        /// Keeps floor selection rings, contact shadows, cast shadows, and footplates dead-centered under the shoes.
+        /// World-space horizontal offset from quad geometric center to actual sprite foot centroid (Issue #94 / Universal Anchor).
+        /// For heroes with AutoAnchorFeetToOrigin enabled, boots are auto-centered on local X=0 across ALL poses so this is 0.0f;
+        /// for enemies/custom sprites, tracks the measured foot centroid dynamically.
         /// </summary>
-        public float VisualFootOffsetX { get; private set; }
+        public float VisualFootOffsetX => (IsPlayer && _heroSprite != null)
+            ? _heroSprite.CurrentVisualFootWorldOffsetX
+            : _enemyVisualFootOffsetX;
+        private float _enemyVisualFootOffsetX;
 
         public Vector3 FootWorldPos => transform.position + new Vector3(VisualFootOffsetX, 0.04f, 0f);
         public Vector3 CenterWorldPos => transform.position + new Vector3(0f, BillboardHeight * 0.52f, 0f);
@@ -114,12 +118,12 @@ namespace RainbowEngine.Unity.Battle
             _heroSprite.WorldWidth = BillboardWidth;
             _heroSprite.WorldHeight = BillboardHeight;
             // dir 3 = facing Left toward enemies on the left side of the 16:9 stage
+            _heroSprite.AutoAnchorFeetToOrigin = true;
             _heroSprite.Initialize(spriteId > 0 ? spriteId : 1, 3, $"BattleHero_{index}", customBattleSprite, gridCols, gridRows);
 
             float frameAspect = Mathf.Clamp(_heroSprite.FrameAspect, 0.35f, 2.2f);
             BillboardWidth = BillboardHeight * frameAspect;
             _heroSprite.SetWorldSize(BillboardWidth, BillboardHeight);
-            VisualFootOffsetX = _heroSprite.GetFootCenterNormalizedOffsetX(0.22f) * BillboardWidth;
 
             _renderer = GetComponent<MeshRenderer>();
             if (_renderer != null)
@@ -215,7 +219,6 @@ namespace RainbowEngine.Unity.Battle
             {
                 if (_heroSprite != null)
                 {
-                    VisualFootOffsetX = _heroSprite.GetFootCenterNormalizedOffsetX(0.22f) * BillboardWidth;
                     SyncContactShadowAltitude(0f);
                 }
                 return;
@@ -226,7 +229,7 @@ namespace RainbowEngine.Unity.Battle
             {
                 f.Texture.filterMode = FilterMode.Point;
                 _instanceMat.SetTexture("_BaseMap", f.Texture);
-                VisualFootOffsetX = HD2DBillboardSprite.MeasureTextureFootCenterOffsetX(
+                _enemyVisualFootOffsetX = HD2DBillboardSprite.MeasureTextureFootCenterOffsetX(
                     f.Texture, 1, 1, 0, 0, bottomBandFraction: 0.18f, useFullBody: _isFlying) * BillboardWidth;
                 SyncContactShadowAltitude(0f);
             }
@@ -281,7 +284,7 @@ namespace RainbowEngine.Unity.Battle
             BillboardHeight = targetH;
             float targetW = targetH * aspect;
             BillboardWidth = targetW;
-            VisualFootOffsetX = fighterTex != null
+            _enemyVisualFootOffsetX = fighterTex != null
                 ? HD2DBillboardSprite.MeasureTextureFootCenterOffsetX(
                     fighterTex, 1, 1, 0, 0, bottomBandFraction: 0.18f, useFullBody: _isFlying) * targetW
                 : 0f;
@@ -640,11 +643,14 @@ namespace RainbowEngine.Unity.Battle
             float t = Time.time;
             if (IsPlayer)
             {
-                bool hasHero16Sheet = _heroSprite != null && _heroSprite.Cols == 16 && _heroSprite.Rows == 4;
+                bool hasHero16Sheet = _heroSprite != null
+                    && ((_heroSprite.Cols == 16 && _heroSprite.Rows == 4)
+                        || _heroSprite.HasLoadedBattlePoseTexture
+                        || _heroSprite.HasLoadedBattleKoTexture);
                 if (hasHero16Sheet)
                 {
-                    // 16x4 HD heroes already have pixel-locked belt-line breath + continuous 8f cape/drape idle baked in:
-                    // keep transform scale 1:1 and feet planted (zero rubber squash/stretch or floating boots!)
+                    // 16x4 HD heroes AND 8x1 HD battle pose sheets MUST stay 1:1 pixel-locked with feet planted
+                    // (NEVER fall back to rubber squash/stretch pulsing while casting or attacking!)
                     transform.localScale = Vector3.one;
                     _heroSprite.BattleIdleAnim = !_isActing;
                     _heroSprite.Hero16IdleFrameRate = _isActiveTurn ? 8.4f : (_isLowHp ? 5.2f : 7.2f);
@@ -802,6 +808,67 @@ namespace RainbowEngine.Unity.Battle
             }
         }
 
+        private bool _guardPoseHeld;
+        private Coroutine _rimPulseCo;
+
+        /// <summary>
+        /// Switch a player hero to one of their dedicated 8-pose HD-2D battle sprites (battle_{id}.png)
+        /// with exact 1:1 world pixel density and grounded boots.
+        /// </summary>
+        public void SetBattlePose(HeroBattlePose pose)
+        {
+            if (!IsPlayer || !_isAlive || _heroSprite == null) return;
+            _heroSprite.SetBattlePose(pose);
+        }
+
+        public void SetGuardPoseHeld(bool held)
+        {
+            _guardPoseHeld = held;
+            if (!IsPlayer || !_isAlive || _heroSprite == null) return;
+            _heroSprite.SetBattlePose(held ? HeroBattlePose.Guard : HeroBattlePose.Idle);
+        }
+
+        public void RestoreIdleOrGuardPose()
+        {
+            if (!IsPlayer || !_isAlive || _heroSprite == null) return;
+            _heroSprite.SetBattlePose(_guardPoseHeld ? HeroBattlePose.Guard : HeroBattlePose.Idle);
+        }
+
+        /// <summary>
+        /// Drives a directional chromatic rim-light bounce on this combatant (preserving true albedo)
+        /// when an elemental VFX blooms nearby!
+        /// </summary>
+        public void PulseVfxRim(Color rimCol, float duration, float peakStrength)
+        {
+            if (!_isAlive || _instanceMat == null || peakStrength <= 0.01f) return;
+            if (_rimPulseCo != null) StopCoroutine(_rimPulseCo);
+            _rimPulseCo = StartCoroutine(PulseVfxRimRoutine(rimCol, Mathf.Max(0.12f, duration), peakStrength));
+        }
+
+        private IEnumerator PulseVfxRimRoutine(Color rimCol, float duration, float peakStrength)
+        {
+            float t = 0f;
+            Color hdrRim = new Color(rimCol.r * 1.45f, rimCol.g * 1.45f, rimCol.b * 1.45f, 1f);
+            while (t < duration && _isAlive && _instanceMat != null)
+            {
+                float u = Mathf.Clamp01(t / duration);
+                float env = u < 0.22f ? (u / 0.22f) : Mathf.Pow(1f - (u - 0.22f) / 0.78f, 1.45f);
+                if (!_isActing)
+                {
+                    SetCombatMaterialFx(Color.white, 0f, hdrRim, peakStrength * env, 0f);
+                }
+                else if (_instanceMat.HasProperty(ActionRimColorId) && _instanceMat.HasProperty(ActionRimAmtId))
+                {
+                    _instanceMat.SetColor(ActionRimColorId, hdrRim);
+                    _instanceMat.SetFloat(ActionRimAmtId, Mathf.Max(_instanceMat.GetFloat(ActionRimAmtId), peakStrength * env));
+                }
+                t += Time.deltaTime;
+                yield return null;
+            }
+            if (!_isActing && _isAlive) ResetCombatMaterialFx();
+            _rimPulseCo = null;
+        }
+
         public IEnumerator DashToStrikePos(Vector3 targetPos, bool isJumpSlam, float speedScale)
         {
             return DashToStrikePos(targetPos, isJumpSlam, speedScale, null);
@@ -811,6 +878,7 @@ namespace RainbowEngine.Unity.Battle
         {
             _isActing = true;
             IsPerformingAction = true;
+            SetBattlePose(HeroBattlePose.AttackWindup);
             float fwdX = IsPlayer ? -1f : 1f;
             Color rimCol = accentColor ?? new Color(1.0f, 0.90f, 0.54f, 1f);
             Vector3 startPos = transform.position;
@@ -1007,8 +1075,8 @@ namespace RainbowEngine.Unity.Battle
                         Vector3 p = Vector3.Lerp(startPos, poisePos, ease);
                         transform.position = p;
                         float shear = IsArrowAttacker ? (-fwdX * 0.14f * ease) : (fwdX * 0.05f * ease);
-                        float rimAmt = Mathf.Lerp(0.30f, 1.85f, ease);
-                        SetCombatMaterialFx(arcaneRim * 1.45f, ease * 0.18f, arcaneRim * 1.30f, rimAmt, shear);
+                        float rimAmt = Mathf.Lerp(0.25f, 1.05f, ease);
+                        SetCombatMaterialFx(Color.white, 0f, arcaneRim * 1.15f, rimAmt, shear);
                         float lift = Mathf.Max(0f, p.y - HomePosition.y);
                         SyncContactShadowAltitude(lift);
                         SyncDirectionalCastShadow(lift);
@@ -1089,6 +1157,7 @@ namespace RainbowEngine.Unity.Battle
         public IEnumerator PlayCollisionImpactThrust(Vector3 targetPos, Color accentCol, bool isCrit, float hitstop, float speedScale)
         {
             if (!_isAlive) yield break;
+            SetBattlePose(HeroBattlePose.AttackStrike);
             float fwdX = IsPlayer ? -1f : 1f;
             Vector3 contactBase = transform.position;
             Vector3 ramPos = contactBase + new Vector3(fwdX * (isCrit ? 0.34f : 0.24f), isCrit ? 0.04f : 0f, 0f);
@@ -1141,58 +1210,69 @@ namespace RainbowEngine.Unity.Battle
             IsPerformingAction = true;
             float fwdX = IsPlayer ? -1f : 1f;
             Color rimCol = accentColor ?? new Color(0.55f, 0.88f, 1.0f, 1f);
-            Vector3 startPos = transform.position;
-            Vector3 castPos = HomePosition + new Vector3(fwdX * 0.68f, isUltimate ? 0.09f : 0.04f, 0f);
-            float dur = (isUltimate ? 0.18f : 0.14f) / speedScale;
-            bool spawnedGhost = false;
+            Vector3 startPos = new Vector3(transform.position.x, HomePosition.y, HomePosition.z);
+            // Clean compact step forward (0.40u) so casters stay in their own lane without overlapping Akai,
+            // strictly planted at HomePosition.y (0f hop, 0f shear, real walk stride into locked CastChant pose!).
+            Vector3 castPos = HomePosition + new Vector3(fwdX * 0.40f, 0f, 0f);
+            float dur = (isUltimate ? 0.16f : 0.13f) / speedScale;
+
+            if (IsPlayer && _heroSprite != null)
+            {
+                _heroSprite.SetBattlePose(HeroBattlePose.Idle);
+                _heroSprite.BattleIdleAnim = false;
+                _heroSprite.IsWalking = true;
+            }
+
             float t = 0f;
             while (t < dur)
             {
                 float u = Mathf.Clamp01(t / dur);
                 float ease = Mathf.SmoothStep(0f, 1f, u);
                 Vector3 p = Vector3.Lerp(startPos, castPos, ease);
+                p.y = HomePosition.y;
                 transform.position = p;
-                float rimAmt = Mathf.Lerp(0.25f, isUltimate ? 2.05f : 1.45f, ease);
-                float shear = fwdX * 0.06f * ease;
-                SetCombatMaterialFx(rimCol * 1.5f, ease * (isUltimate ? 0.18f : 0.08f), rimCol * 1.25f, rimAmt, shear);
-                float lift = Mathf.Max(0f, p.y - HomePosition.y);
-                SyncContactShadowAltitude(lift);
-                SyncDirectionalCastShadow(lift);
-                if (!spawnedGhost && u >= 0.45f)
-                {
-                    spawnedGhost = true;
-                    SpawnAfterimageGhost(rimCol, 0.18f / speedScale, shear, 0.44f);
-                }
+                float rimAmt = Mathf.Lerp(0.18f, isUltimate ? 1.05f : 0.78f, ease);
+                SetCombatMaterialFx(Color.white, 0f, rimCol * 1.18f, rimAmt, 0f);
+                SyncContactShadowAltitude(0f);
+                SyncDirectionalCastShadow(0f);
                 t += Time.deltaTime;
                 yield return null;
             }
             transform.position = castPos;
+            if (IsPlayer && _heroSprite != null)
+            {
+                _heroSprite.IsWalking = false;
+            }
+            SetBattlePose(HeroBattlePose.CastChant);
+            SetCombatMaterialFx(Color.white, 0f, rimCol * 1.18f, isUltimate ? 1.05f : 0.78f, 0f);
+            SyncContactShadowAltitude(0f);
+            SyncDirectionalCastShadow(0f);
         }
 
         /// <summary>
-        /// Elemental release surge + subtle kinetic recoil when unleashing a spell/skill/ultimate.
+        /// Grounded elemental release surge when unleashing a spell/skill/ultimate —
+        /// boots remain 100% locked on the floor (zero back-and-forth sliding or shear jitter!).
         /// </summary>
         public IEnumerator PlayCastReleasePulse(Color accentCol, bool isUltimate, float speedScale)
         {
             if (!_isAlive) yield break;
-            float fwdX = IsPlayer ? -1f : 1f;
-            Vector3 basePos = transform.position;
-            Vector3 kickPos = basePos + new Vector3(-fwdX * (isUltimate ? 0.18f : 0.11f), 0f, 0f);
+            SetBattlePose(HeroBattlePose.CastRelease);
+            Vector3 lockedPos = new Vector3(transform.position.x, HomePosition.y, HomePosition.z);
+            transform.position = lockedPos;
             float dur = (isUltimate ? 0.22f : 0.16f) / speedScale;
             float t = 0f;
             while (t < dur)
             {
                 float u = Mathf.Clamp01(t / dur);
-                float kick = Mathf.Sin(u * Mathf.PI);
-                transform.position = Vector3.Lerp(basePos, kickPos, kick);
-                float flash = Mathf.Lerp(isUltimate ? 0.44f : 0.26f, 0f, u);
-                float rim = Mathf.Lerp(isUltimate ? 2.2f : 1.5f, 0.25f, u);
-                SetCombatMaterialFx(Color.Lerp(accentCol, Color.white, 0.55f) * 2.0f, flash, accentCol * 1.3f, rim, -fwdX * 0.09f * kick);
+                transform.position = lockedPos;
+                float flash = Mathf.Lerp(isUltimate ? 0.05f : 0.03f, 0f, u);
+                float rim = Mathf.Lerp(isUltimate ? 1.20f : 0.88f, 0.18f, u);
+                SetCombatMaterialFx(Color.Lerp(accentCol, Color.white, 0.35f) * 1.15f, flash, accentCol * 1.22f, rim, 0f);
                 t += Time.deltaTime;
                 yield return null;
             }
-            transform.position = basePos;
-            SetCombatMaterialFx(Color.white, 0f, accentCol, 0.2f, 0f);
+            transform.position = lockedPos;
+            SetCombatMaterialFx(Color.white, 0f, accentCol, 0.16f, 0f);
         }
 
         public IEnumerator ReturnHome(float speedScale)
@@ -1202,6 +1282,7 @@ namespace RainbowEngine.Unity.Battle
             {
                 transform.position = HomePosition;
                 ResetCombatMaterialFx();
+                RestoreIdleOrGuardPose();
                 SyncContactShadowAltitude(0f);
                 SyncDirectionalCastShadow(0f);
                 _isActing = false;
@@ -1210,9 +1291,19 @@ namespace RainbowEngine.Unity.Battle
             }
 
             float dist = Vector3.Distance(startPos, HomePosition);
-            float retTime = (dist > 1.2f ? 0.18f : 0.14f) / speedScale;
-            float arcHeight = dist > 1.2f ? 0.20f : 0.0f;
+            bool isMeleeLeapBack = dist > 1.2f;
+            float retTime = (isMeleeLeapBack ? 0.18f : 0.13f) / speedScale;
+            float arcHeight = isMeleeLeapBack ? 0.20f : 0.0f;
             float fwdX = IsPlayer ? -1f : 1f;
+
+            // For grounded StepCast returns, cleanly drop the cast pose and walk back with planted feet (no frozen sliding!)
+            if (!isMeleeLeapBack && IsPlayer && _heroSprite != null)
+            {
+                RestoreIdleOrGuardPose();
+                _heroSprite.BattleIdleAnim = false;
+                _heroSprite.IsWalking = true;
+            }
+
             float t = 0f;
             while (t < retTime)
             {
@@ -1221,14 +1312,19 @@ namespace RainbowEngine.Unity.Battle
                 float lift = Mathf.Sin(u * Mathf.PI) * arcHeight;
                 p.y = HomePosition.y + lift;
                 transform.position = p;
-                SetCombatMaterialFx(Color.white, 0f, Color.white, 0f, -fwdX * 0.06f * (1f - u));
+                SetCombatMaterialFx(Color.white, 0f, Color.white, 0f, isMeleeLeapBack ? (-fwdX * 0.06f * (1f - u)) : 0f);
                 SyncContactShadowAltitude(lift);
                 SyncDirectionalCastShadow(lift);
                 t += Time.deltaTime;
                 yield return null;
             }
             transform.position = HomePosition;
+            if (IsPlayer && _heroSprite != null)
+            {
+                _heroSprite.IsWalking = false;
+            }
             ResetCombatMaterialFx();
+            RestoreIdleOrGuardPose();
             SyncContactShadowAltitude(0f);
             SyncDirectionalCastShadow(0f);
             _isActing = false;
@@ -1256,6 +1352,7 @@ namespace RainbowEngine.Unity.Battle
             if (_instanceMat == null) yield break;
             bool wasActing = _isActing;
             _isActing = true;
+            SetBattlePose(HeroBattlePose.Hurt);
             float knockDir = IsPlayer ? 1f : -1f;
             float knockAmt = isCrit ? 0.44f : 0.25f;
             float hopH = isCrit ? 0.12f : 0.045f;
@@ -1324,6 +1421,7 @@ namespace RainbowEngine.Unity.Battle
             SyncContactShadowAltitude(0f);
             SyncDirectionalCastShadow(0f);
             ResetCombatMaterialFx();
+            RestoreIdleOrGuardPose();
             _isActing = wasActing;
         }
 
@@ -1641,6 +1739,33 @@ namespace RainbowEngine.Unity.Battle
         private float _savedVigSmoothness;
         private bool _hasSavedVignette;
 
+        private ChromaticAberration _globalChromatic;
+        private bool _savedChromaticActive;
+        private float _savedChromaticIntensity;
+        private bool _hasSavedChromatic;
+
+        // Baseline arena PostFX values for dynamic cinematic spell Bloom / ChromaticAberration / Vignette breathing
+        private float _arenaBloomBaseIntensity = 0.45f;
+        private float _arenaBloomBaseScatter = 0.65f;
+        private float _arenaVigBaseIntensity = 0.25f;
+        private float _postFxPulseElapsed;
+        private float _postFxPulseDuration;
+        private float _postFxBloomBoost;
+        private float _postFxScatterBoost;
+        private float _postFxChromaticBoost;
+        private float _postFxVignetteBoost;
+
+        private struct DynamicVfxLightSlot
+        {
+            public bool Active;
+            public Vector3 WorldPos;
+            public Color Color;
+            public float Intensity;
+            public float Range;
+            public float ExpireAt;
+        }
+        private readonly DynamicVfxLightSlot[] _dynamicVfxLights = new DynamicVfxLightSlot[2];
+
         // Global shader property IDs for Convallaria-grade Battle Stage Lighting Director
         private static readonly int BattleStageFxEnabledId     = Shader.PropertyToID("_BattleStageFxEnabled");
         private static readonly int BattleStageOriginId        = Shader.PropertyToID("_BattleStageOrigin");
@@ -1652,6 +1777,10 @@ namespace RainbowEngine.Unity.Battle
         private static readonly int BattleHorizonHazeParamsId  = Shader.PropertyToID("_BattleHorizonHazeParams");
         private static readonly int BattleSpriteRimColorId     = Shader.PropertyToID("_BattleSpriteRimColor");
         private static readonly int BattleSpriteRimBoostId     = Shader.PropertyToID("_BattleSpriteRimBoost");
+        private static readonly int BattleVfxLight0PosId       = Shader.PropertyToID("_BattleVfxLight0Pos");
+        private static readonly int BattleVfxLight0ColorId     = Shader.PropertyToID("_BattleVfxLight0Color");
+        private static readonly int BattleVfxLight1PosId       = Shader.PropertyToID("_BattleVfxLight1Pos");
+        private static readonly int BattleVfxLight1ColorId     = Shader.PropertyToID("_BattleVfxLight1Color");
         private Vector4 _arenaHorizonHazeParamsBase = new Vector4(2.8f, 8.4f, 3.4f, 1f);
 
         private Vector4 _savedSpriteDirectTint;
@@ -1884,14 +2013,19 @@ namespace RainbowEngine.Unity.Battle
         private void OnBeginCameraRendering(ScriptableRenderContext context, Camera cam)
         {
             if (!_active || _mainCam == null || cam != _mainCam || _fgFrameProps.Count == 0) return;
-            Vector3 lookDir = _camBaseLook - _camBasePos;
-            Quaternion baseRot = lookDir.sqrMagnitude > 0.0001f
-                ? Quaternion.LookRotation(lookDir.normalized, Vector3.up)
+            // Anchor foreground bokeh corner props strictly to the FIXED default wide camera pose & FOV
+            // (adapting only to viewport aspect ratio), NEVER to dynamic skill/ultimate camera zoom or pan!
+            // That way foreground vines/chains stay physically grounded in 3D space and naturally glide out
+            // of frame during camera push-ins instead of creeping inward like a scaling overlay border.
+            Vector3 defaultDir = _defaultCamLook - _defaultCamPos;
+            Quaternion defaultRot = defaultDir.sqrMagnitude > 0.0001f
+                ? Quaternion.LookRotation(defaultDir.normalized, Vector3.up)
                 : cam.transform.rotation;
             float aspect = cam.targetTexture != null && cam.targetTexture.height > 0
                 ? (float)cam.targetTexture.width / cam.targetTexture.height
                 : cam.aspect;
-            UpdateForegroundFramePropAnchors(_camBasePos, baseRot, cam.fieldOfView, aspect);
+            float anchorFov = _defaultFov > 5f ? _defaultFov : cam.fieldOfView;
+            UpdateForegroundFramePropAnchors(_defaultCamPos, defaultRot, anchorFov, aspect);
         }
 
         private sealed class VfxPulseLightEntry
@@ -2019,7 +2153,11 @@ namespace RainbowEngine.Unity.Battle
                 _mainCam.transform.position = _defaultCamPos + new Vector3(0f, 0.24f, -0.55f);
                 _mainCam.transform.LookAt(_defaultCamLook);
                 _mainCam.fieldOfView = _camDesiredFov + 1.6f;
-                UpdateForegroundFramePropAnchors(_mainCam.transform.position, _mainCam.transform.rotation, _mainCam.fieldOfView, _mainCam.aspect);
+                Vector3 defDir = _defaultCamLook - _defaultCamPos;
+                Quaternion defRot = defDir.sqrMagnitude > 0.0001f
+                    ? Quaternion.LookRotation(defDir.normalized, Vector3.up)
+                    : _mainCam.transform.rotation;
+                UpdateForegroundFramePropAnchors(_defaultCamPos, defRot, _defaultFov, _mainCam.aspect);
             }
 
             _savedSpriteDirectTint = Shader.GetGlobalVector(NeoPixelSpriteLightScope.DirectTintId);
@@ -2110,6 +2248,12 @@ namespace RainbowEngine.Unity.Battle
             _globalBloom = null;
             _hasSavedVignette = false;
             _globalVignette = null;
+            _hasSavedChromatic = false;
+            _globalChromatic = null;
+            _postFxPulseDuration = 0f;
+            _postFxPulseElapsed = 0f;
+            _dynamicVfxLights[0].Active = false;
+            _dynamicVfxLights[1].Active = false;
             var volumes = FindObjectsByType<Volume>(FindObjectsSortMode.None);
             for (int i = 0; i < volumes.Length; i++)
             {
@@ -2129,8 +2273,8 @@ namespace RainbowEngine.Unity.Battle
                     dof.active = true;
                     dof.mode.Override(DepthOfFieldMode.Bokeh);
                     dof.focusDistance.Override(Vector3.Distance(_defaultCamPos, StageOrigin + new Vector3(0f, 0.55f, 0.0f)));
-                    dof.focalLength.Override(42f);
-                    dof.aperture.Override(5.4f);
+                    dof.focalLength.Override(40f);
+                    dof.aperture.Override(7.4f);
                 }
                 if (!_hasSavedSplitToning && v.sharedProfile.TryGet(out SplitToning st))
                 {
@@ -2167,7 +2311,14 @@ namespace RainbowEngine.Unity.Battle
                     _savedVigSmoothness = vig.smoothness.value;
                     _hasSavedVignette = true;
                 }
-                if (_hasSavedDof && _hasSavedSplitToning && _hasSavedColorAdj && _hasSavedBloom && _hasSavedVignette) return;
+                if (!_hasSavedChromatic && v.sharedProfile.TryGet(out ChromaticAberration ca2))
+                {
+                    _globalChromatic = ca2;
+                    _savedChromaticActive = ca2.active;
+                    _savedChromaticIntensity = ca2.intensity.value;
+                    _hasSavedChromatic = true;
+                }
+                if (_hasSavedDof && _hasSavedSplitToning && _hasSavedColorAdj && _hasSavedBloom && _hasSavedVignette && _hasSavedChromatic) return;
             }
         }
 
@@ -2179,6 +2330,10 @@ namespace RainbowEngine.Unity.Battle
             Shader.SetGlobalVector(BattleHorizonHazeColorId, Vector4.zero);
             Shader.SetGlobalVector(BattleGoboParamsId, Vector4.zero);
             Shader.SetGlobalVector(BattleGoboAccentColorId, Vector4.zero);
+            Shader.SetGlobalVector(BattleVfxLight0PosId, Vector4.zero);
+            Shader.SetGlobalVector(BattleVfxLight0ColorId, Vector4.zero);
+            Shader.SetGlobalVector(BattleVfxLight1PosId, Vector4.zero);
+            Shader.SetGlobalVector(BattleVfxLight1ColorId, Vector4.zero);
         }
 
         private void ApplyHD2DArenaAtmosphere(int arenaId)
@@ -2365,6 +2520,8 @@ namespace RainbowEngine.Unity.Battle
             }
             if (_hasSavedBloom && _globalBloom != null)
             {
+                _arenaBloomBaseIntensity = bloomInt;
+                _arenaBloomBaseScatter = bloomScat;
                 _globalBloom.active = true;
                 _globalBloom.threshold.Override(bloomThresh);
                 _globalBloom.intensity.Override(bloomInt);
@@ -2373,10 +2530,16 @@ namespace RainbowEngine.Unity.Battle
             }
             if (_hasSavedVignette && _globalVignette != null)
             {
+                _arenaVigBaseIntensity = vigInt;
                 _globalVignette.active = vigInt > 0.01f;
                 _globalVignette.intensity.Override(vigInt);
                 _globalVignette.color.Override(vigColor);
                 _globalVignette.smoothness.Override(vigSmooth);
+            }
+            if (_hasSavedChromatic && _globalChromatic != null)
+            {
+                _globalChromatic.active = false;
+                _globalChromatic.intensity.Override(0f);
             }
         }
 
@@ -2431,6 +2594,17 @@ namespace RainbowEngine.Unity.Battle
             }
             _hasSavedVignette = false;
             _globalVignette = null;
+
+            if (_hasSavedChromatic && _globalChromatic != null)
+            {
+                _globalChromatic.active = _savedChromaticActive;
+                _globalChromatic.intensity.Override(_savedChromaticIntensity);
+            }
+            _hasSavedChromatic = false;
+            _globalChromatic = null;
+            _postFxPulseDuration = 0f;
+            _dynamicVfxLights[0].Active = false;
+            _dynamicVfxLights[1].Active = false;
         }
 
         private float _targetRingBaseSize = 2.05f;
@@ -2482,20 +2656,66 @@ namespace RainbowEngine.Unity.Battle
 
         public void FocusCameraOnAction(Vector3 attackerPos, Vector3 targetPos, bool isCrit)
         {
-            _camDesiredPos = _defaultCamPos;
-            _camDesiredLook = _defaultCamLook;
-            _camDesiredFov = isCrit ? _critFov : _skillFov;
+            float midX = Mathf.Lerp(attackerPos.x, targetPos.x, 0.65f);
+            float biasX = Mathf.Clamp((midX - StageOrigin.x) * (isCrit ? 0.14f : 0.09f), -0.42f, 0.42f);
+            float pushZ = isCrit ? 0.36f : 0.20f;
+            float dropY = isCrit ? -0.07f : -0.04f;
+            _camDesiredPos = _defaultCamPos + new Vector3(biasX * 0.50f, dropY, pushZ);
+            _camDesiredLook = _defaultCamLook + new Vector3(biasX, isCrit ? 0.08f : 0.04f, 0f);
+            _camDesiredFov = isCrit
+                ? Mathf.Max(25.2f, _defaultFov - 1.5f)
+                : Mathf.Max(26.0f, _defaultFov - 0.9f);
         }
 
         /// <summary>
-        /// Octopath Traveler II-style Ultimate Camera Push: tightens framing smoothly without drunk sway.
+        /// FF × Octopath HD-2D Wide-Spectacle Skill Framing:
+        /// Large spells (Meteor, Triple Thunder) & Ultimates (Dark Singularity, Rainbow Nova) pull slightly
+        /// WIDER (+FOV, negative pushZ) instead of zooming in so 100% of towering VFX, sky descents,
+        /// orbiting 3D gems, all 4 heroes, and all enemies stay completely unclipped inside the 16:9 frame!
+        /// </summary>
+        public void FocusCameraOnSkillImpact(Vector3 focusWorldPos, bool isAoe, bool isUltimate)
+        {
+            if (isUltimate || isAoe)
+            {
+                float biasX = Mathf.Clamp((focusWorldPos.x - StageOrigin.x) * 0.06f, -0.22f, 0.22f);
+                float pullBackZ = isUltimate ? -0.36f : -0.24f;
+                float liftLookY = isUltimate ? 0.24f : 0.16f;
+                _camDesiredPos = _defaultCamPos + new Vector3(biasX * 0.45f, 0.06f, pullBackZ);
+                _camDesiredLook = _defaultCamLook + new Vector3(biasX, liftLookY, 0f);
+                _camDesiredFov = _defaultFov + (isUltimate ? 1.8f : 1.1f);
+                return;
+            }
+
+            // Single-target Tier 1-3 magic: hold wide neutral framing so neither target VFX nor far-right heroes clip!
+            float targetBiasX = Mathf.Clamp((focusWorldPos.x - StageOrigin.x) * 0.07f, -0.26f, 0.26f);
+            _camDesiredPos = _defaultCamPos + new Vector3(targetBiasX * 0.45f, 0.02f, -0.10f);
+            _camDesiredLook = _defaultCamLook + new Vector3(targetBiasX, 0.10f, 0f);
+            _camDesiredFov = _defaultFov + 0.5f;
+        }
+
+        /// <summary>
+        /// Support & Holy Revive Framing: gentle hero-side framing keeping all 4 party members cleanly in frame.
+        /// </summary>
+        public void FocusCameraOnSupport(Vector3 targetWorldPos, bool isRevive)
+        {
+            float biasX = Mathf.Clamp((targetWorldPos.x - StageOrigin.x) * (isRevive ? 0.12f : 0.08f), -0.24f, 0.36f);
+            float pushZ = isRevive ? -0.06f : 0.08f;
+            float lookLiftY = isRevive ? 0.16f : 0.06f;
+            _camDesiredPos = _defaultCamPos + new Vector3(biasX * 0.50f, 0.02f, pushZ);
+            _camDesiredLook = _defaultCamLook + new Vector3(biasX, lookLiftY, 0f);
+            _camDesiredFov = isRevive ? (_defaultFov + 0.6f) : Mathf.Max(26.4f, _defaultFov - 0.6f);
+        }
+
+        /// <summary>
+        /// Wide Cinematic Ultimate Chant Framing: stays wide (+0.9° FOV) with subtle heroic tilt toward the
+        /// caster so both the casting hero + magic circle AND the target arena remain fully visible with zero jump.
         /// </summary>
         public void FocusCameraOnUltimate(Vector3 focusWorldPos)
         {
-            Vector3 bias = new Vector3(Mathf.Clamp((focusWorldPos.x - StageOrigin.x) * 0.22f, -0.75f, 0.75f), 0.12f, 0f);
-            _camDesiredPos = _defaultCamPos + new Vector3(bias.x * 0.65f, -0.18f, 0.72f);
+            Vector3 bias = new Vector3(Mathf.Clamp((focusWorldPos.x - StageOrigin.x) * 0.08f, -0.26f, 0.26f), 0.14f, 0f);
+            _camDesiredPos = _defaultCamPos + new Vector3(bias.x * 0.48f, 0.03f, -0.18f);
             _camDesiredLook = _defaultCamLook + bias;
-            _camDesiredFov = Mathf.Max(22.5f, _defaultFov - 4.2f);
+            _camDesiredFov = _defaultFov + 0.9f;
         }
 
         /// <summary>
@@ -2546,13 +2766,178 @@ namespace RainbowEngine.Unity.Battle
             });
         }
 
+        /// <summary>
+        /// Drives a real-time tracked VFX light slot (0 or 1) directly into _BattleVfxLight0/1 globals,
+        /// bypassing URP's 4-additional-light per-object limit so spells, meteors, slashes, and orbiting gems
+        /// authentically illuminate 3D flagstones, wet stone highlights, and character normal rims every frame!
+        /// </summary>
+        public void SetDynamicVfxLight(int slot, Vector3 worldPos, Color color, float intensity, float range = 10.5f, float ttlSeconds = 0.28f)
+        {
+            if (!_active || slot < 0 || slot >= _dynamicVfxLights.Length) return;
+            if (intensity <= 0.01f)
+            {
+                _dynamicVfxLights[slot].Active = false;
+                return;
+            }
+            _dynamicVfxLights[slot] = new DynamicVfxLightSlot
+            {
+                Active = true,
+                WorldPos = worldPos,
+                Color = color,
+                Intensity = Mathf.Clamp(intensity, 0f, 32f),
+                Range = Mathf.Max(3.2f, range),
+                ExpireAt = Time.time + Mathf.Clamp(ttlSeconds, 0.08f, 1.5f),
+            };
+        }
+
+        public void ClearDynamicVfxLight(int slot)
+        {
+            if (slot < 0 || slot >= _dynamicVfxLights.Length) return;
+            _dynamicVfxLights[slot].Active = false;
+        }
+
+        /// <summary>
+        /// Triggers a controlled FF/Octopath cinematic post-processing impact pulse (luminous Bloom swell,
+        /// razor-subtle Chromatic Aberration lens shock, and theatrical Vignette framing) that decays smoothly to baseline.
+        /// </summary>
+        public void PulseCinematicPostFx(
+            float bloomIntensityBoost = 0.14f,
+            float bloomScatterBoost = 0.02f,
+            float chromaticBoost = 0.10f,
+            float vignetteBoost = 0.10f,
+            float duration = 0.36f)
+        {
+            if (!_active) return;
+            // Tight, crisp HDR bloom accent only — NEVER crank scatter into foggy vaseline blur!
+            _postFxBloomBoost = Mathf.Max(_postFxBloomBoost * 0.35f, Mathf.Clamp(bloomIntensityBoost, 0f, 0.22f));
+            _postFxScatterBoost = Mathf.Max(_postFxScatterBoost * 0.35f, Mathf.Clamp(bloomScatterBoost, 0f, 0.04f));
+            _postFxChromaticBoost = Mathf.Max(_postFxChromaticBoost * 0.35f, Mathf.Clamp(chromaticBoost, 0f, 0.16f));
+            _postFxVignetteBoost = Mathf.Max(_postFxVignetteBoost * 0.35f, Mathf.Clamp(vignetteBoost, 0f, 0.18f));
+            _postFxPulseDuration = Mathf.Clamp(duration, 0.12f, 1.20f);
+            _postFxPulseElapsed = 0f;
+        }
+
+        /// <summary>
+        /// Drives directional chromatic edge-rim bounce on all nearby combatants (preserving character albedo!)
+        /// when an elemental VFX explodes or blooms at worldPos.
+        /// </summary>
+        public void PulseVfxRimAround(Vector3 worldPos, Color rimCol, float radius = 4.2f, float duration = 0.55f, float peakStrength = 1.65f)
+        {
+            if (!_active || peakStrength <= 0.01f) return;
+            float r = Mathf.Max(1.2f, radius);
+            void ApplyToList(List<HD2DBattleActorView> list)
+            {
+                for (int i = 0; i < list.Count; i++)
+                {
+                    var v = list[i];
+                    if (v == null || !v.gameObject.activeSelf) continue;
+                    float dist = Vector3.Distance(v.CenterWorldPos, worldPos);
+                    if (dist <= r)
+                    {
+                        float atten = Mathf.Clamp01(1f - (dist / r) * 0.65f);
+                        v.PulseVfxRim(rimCol, duration, peakStrength * atten);
+                    }
+                }
+            }
+            ApplyToList(HeroViews);
+            ApplyToList(EnemyViews);
+        }
+
+        private Coroutine _vfxDimCo;
+
+        /// <summary>
+        /// Smoothly engages Octopath-style arena spotlight dimming for a VFX burst and releases cleanly afterward.
+        /// </summary>
+        public void RequestVfxArenaDim(float dimAmount, float holdSeconds, float fadeSeconds = 0.25f)
+        {
+            if (!_active || dimAmount <= 0.02f) return;
+            if (_vfxDimCo != null) StopCoroutine(_vfxDimCo);
+            _vfxDimCo = StartCoroutine(VfxArenaDimRoutine(Mathf.Clamp(dimAmount, 0f, 0.78f), Mathf.Max(0.15f, holdSeconds)));
+        }
+
+        private IEnumerator VfxArenaDimRoutine(float dimAmount, float holdSeconds)
+        {
+            float prevTarget = _dimTarget;
+            SetArenaDimming(Mathf.Max(prevTarget, dimAmount));
+            yield return new WaitForSeconds(holdSeconds);
+            SetArenaDimming(prevTarget);
+            _vfxDimCo = null;
+        }
+
+        private Coroutine _skyFlashCo;
+
+        /// <summary>
+        /// Brief high-altitude directional & ambient illumination flash (lightning strike, mega-explosion, boss shatter).
+        /// </summary>
+        public void PulseSkyFlash(Color flashColor, float intensity, float duration = 0.14f)
+        {
+            if (!_active || intensity <= 0.05f) return;
+            if (_skyFlashCo != null) StopCoroutine(_skyFlashCo);
+            _skyFlashCo = StartCoroutine(SkyFlashRoutine(flashColor, Mathf.Clamp(intensity, 0.1f, 3.0f), Mathf.Clamp(duration, 0.06f, 0.45f)));
+        }
+
+        private IEnumerator SkyFlashRoutine(Color flashColor, float intensity, float duration)
+        {
+            // Keep sky/sun pulse subtle & cool-neutral so fire/meteor impacts NEVER wash the whole screen muddy yellow!
+            Color safeCol = Color.Lerp(flashColor, Color.white, 0.72f);
+            float cappedInt = Mathf.Clamp(intensity, 0.1f, 1.0f);
+            float t = 0f;
+            while (t < duration)
+            {
+                float u = Mathf.Clamp01(t / duration);
+                float env = (1f - u) * (1f - u);
+                if (_arenaSunLight != null)
+                {
+                    float baseInt = _arenaSunBaseIntensity * Mathf.Lerp(0.16f, 1f, 1f - _dimCurrent);
+                    _arenaSunLight.intensity = baseInt + cappedInt * 0.75f * env;
+                }
+                if (_arenaSkyMat != null)
+                {
+                    Color baseCol = Color.Lerp(
+                        new Color(_arenaSkyBaseColor.r * 0.14f, _arenaSkyBaseColor.g * 0.16f, _arenaSkyBaseColor.b * 0.28f, _arenaSkyBaseColor.a),
+                        _arenaSkyBaseColor,
+                        1f - _dimCurrent);
+                    Color flashTint = Color.Lerp(baseCol, new Color(
+                        Mathf.Clamp01(baseCol.r + safeCol.r * 0.22f),
+                        Mathf.Clamp01(baseCol.g + safeCol.g * 0.22f),
+                        Mathf.Clamp01(baseCol.b + safeCol.b * 0.24f),
+                        baseCol.a), Mathf.Clamp01(env * cappedInt * 0.28f));
+                    _arenaSkyMat.SetColor("_BaseColor", flashTint);
+                }
+                t += Time.deltaTime;
+                yield return null;
+            }
+            // Restore clean lighting based on current dimming
+            float k = 1f - _dimCurrent;
+            if (_arenaSunLight != null) _arenaSunLight.intensity = _arenaSunBaseIntensity * Mathf.Lerp(0.16f, 1f, k);
+            if (_arenaSkyMat != null)
+            {
+                Color skyDimmed = new Color(_arenaSkyBaseColor.r * 0.14f, _arenaSkyBaseColor.g * 0.16f, _arenaSkyBaseColor.b * 0.28f, _arenaSkyBaseColor.a);
+                _arenaSkyMat.SetColor("_BaseColor", Color.Lerp(skyDimmed, _arenaSkyBaseColor, k));
+            }
+            _skyFlashCo = null;
+        }
+
+        public void SetAllAliveHeroesVictoryPose()
+        {
+            for (int i = 0; i < HeroViews.Count; i++)
+            {
+                var hv = HeroViews[i];
+                if (hv != null)
+                {
+                    hv.SetGuardPoseHeld(false);
+                    hv.SetBattlePose(HeroBattlePose.Victory);
+                }
+            }
+        }
+
         private void LateUpdate()
         {
             if (!_active || _mainCam == null) return;
 
             float dt = Time.deltaTime;
-            // Rock-steady HD-2D theatrical diorama framing (zero drunk swaying!)
-            float smoothPos = 1f - Mathf.Exp(-5.0f * dt);
+            // Crisp theatrical HD-2D diorama camera easing (snappy impact arrival, zero sway!)
+            float smoothPos = 1f - Mathf.Exp(-6.8f * dt);
             _camBasePos = Vector3.Lerp(_camBasePos, _camDesiredPos, smoothPos);
             _camBaseLook = Vector3.Lerp(_camBaseLook, _camDesiredLook, smoothPos);
             _mainCam.fieldOfView = Mathf.Lerp(_mainCam.fieldOfView, _camDesiredFov, smoothPos);
@@ -2571,13 +2956,13 @@ namespace RainbowEngine.Unity.Battle
                 if (_arenaSkyMat != null)
                 {
                     Color skyDimmed = new Color(
-                        _arenaSkyBaseColor.r * 0.24f,
-                        _arenaSkyBaseColor.g * 0.27f,
-                        _arenaSkyBaseColor.b * 0.42f,
+                        _arenaSkyBaseColor.r * 0.14f,
+                        _arenaSkyBaseColor.g * 0.16f,
+                        _arenaSkyBaseColor.b * 0.28f,
                         _arenaSkyBaseColor.a);
                     _arenaSkyMat.SetColor("_BaseColor", Color.Lerp(skyDimmed, _arenaSkyBaseColor, k));
                 }
-                float ptScale = Mathf.Lerp(0.42f, 1f, k);
+                float ptScale = Mathf.Lerp(0.16f, 1f, k);
                 for (int i = 0; i < _arenaPointLights.Count; i++)
                 {
                     var entry = _arenaPointLights[i];
@@ -2587,8 +2972,8 @@ namespace RainbowEngine.Unity.Battle
                     _arenaHorizonHazeParamsBase.x,
                     _arenaHorizonHazeParamsBase.y,
                     _arenaHorizonHazeParamsBase.z,
-                    Mathf.Lerp(0.18f, 1f, k)));
-                float rayScale = Mathf.Lerp(0.10f, 1f, k);
+                    Mathf.Lerp(0.12f, 1f, k)));
+                float rayScale = Mathf.Lerp(0.06f, 1f, k);
                 for (int i = 0; i < _arenaGodRayMats.Count; i++)
                 {
                     var gr = _arenaGodRayMats[i];
@@ -2600,6 +2985,12 @@ namespace RainbowEngine.Unity.Battle
             UpdateAmbientMotion(dt);
 
             // Update NeoPixel transient dynamic skill VFX point lights (fast punchy flash -> smooth decay!)
+            // AND broadcast top-2 brightest active spell lights via decoupled shader globals so combatants & stage
+            // genuinely receive rich directional orange/cyan/gold spell bounce even when static braziers stay color-preserved!
+            Vector4 best0Pos = Vector4.zero, best0Col = Vector4.zero;
+            Vector4 best1Pos = Vector4.zero, best1Col = Vector4.zero;
+            float best0Score = 0f, best1Score = 0f;
+
             for (int i = _vfxPulseLights.Count - 1; i >= 0; i--)
             {
                 var p = _vfxPulseLights[i];
@@ -2619,7 +3010,109 @@ namespace RainbowEngine.Unity.Battle
                 float env = u < 0.16f
                     ? Mathf.Lerp(0.45f, 1f, u / 0.16f)
                     : Mathf.Pow(1f - (u - 0.16f) / 0.84f, 1.8f);
-                p.Light.intensity = p.PeakIntensity * env;
+                float curInt = p.PeakIntensity * env;
+                p.Light.intensity = curInt;
+
+                float normInt = Mathf.Clamp(curInt / 10.5f, 0f, 2.35f);
+                if (normInt > best0Score)
+                {
+                    best1Score = best0Score; best1Pos = best0Pos; best1Col = best0Col;
+                    best0Score = normInt;
+                    Vector3 lp = p.Light.transform.position;
+                    Color lc = p.Light.color;
+                    best0Pos = new Vector4(lp.x, lp.y, lp.z, Mathf.Max(4.0f, p.Light.range));
+                    best0Col = new Vector4(lc.r, lc.g, lc.b, normInt);
+                }
+                else if (normInt > best1Score)
+                {
+                    best1Score = normInt;
+                    Vector3 lp = p.Light.transform.position;
+                    Color lc = p.Light.color;
+                    best1Pos = new Vector4(lp.x, lp.y, lp.z, Mathf.Max(4.0f, p.Light.range));
+                    best1Col = new Vector4(lc.r, lc.g, lc.b, normInt);
+                }
+            }
+
+            // Merge live tracked dynamic VFX lights (moving meteors, orbiting rainbow gems, slashes, spatial rifts)
+            float nowT = Time.time;
+            for (int d = 0; d < _dynamicVfxLights.Length; d++)
+            {
+                var dl = _dynamicVfxLights[d];
+                if (!dl.Active) continue;
+                if (nowT > dl.ExpireAt)
+                {
+                    _dynamicVfxLights[d].Active = false;
+                    continue;
+                }
+                float normInt = Mathf.Clamp(dl.Intensity / 9.2f, 0f, 2.55f);
+                if (normInt > best0Score)
+                {
+                    best1Score = best0Score; best1Pos = best0Pos; best1Col = best0Col;
+                    best0Score = normInt;
+                    best0Pos = new Vector4(dl.WorldPos.x, dl.WorldPos.y, dl.WorldPos.z, dl.Range);
+                    best0Col = new Vector4(dl.Color.r, dl.Color.g, dl.Color.b, normInt);
+                }
+                else if (normInt > best1Score)
+                {
+                    best1Score = normInt;
+                    best1Pos = new Vector4(dl.WorldPos.x, dl.WorldPos.y, dl.WorldPos.z, dl.Range);
+                    best1Col = new Vector4(dl.Color.r, dl.Color.g, dl.Color.b, normInt);
+                }
+            }
+
+            Shader.SetGlobalVector(BattleVfxLight0PosId, best0Pos);
+            Shader.SetGlobalVector(BattleVfxLight0ColorId, best0Col);
+            Shader.SetGlobalVector(BattleVfxLight1PosId, best1Pos);
+            Shader.SetGlobalVector(BattleVfxLight1ColorId, best1Col);
+
+            // Smooth FF/Octopath cinematic post-processing impact pulse (Bloom swell + subtle lens Chromatic Aberration + Vignette)
+            if (_postFxPulseDuration > 0.001f)
+            {
+                _postFxPulseElapsed += dt;
+                float pu = Mathf.Clamp01(_postFxPulseElapsed / _postFxPulseDuration);
+                float env = pu < 0.14f
+                    ? Mathf.SmoothStep(0f, 1f, pu / 0.14f)
+                    : Mathf.Pow(1f - (pu - 0.14f) / 0.86f, 1.85f);
+                if (_hasSavedBloom && _globalBloom != null)
+                {
+                    _globalBloom.intensity.Override(_arenaBloomBaseIntensity + _postFxBloomBoost * env);
+                    _globalBloom.scatter.Override(Mathf.Clamp(_arenaBloomBaseScatter + _postFxScatterBoost * env, 0.25f, 0.88f));
+                }
+                if (_hasSavedChromatic && _globalChromatic != null)
+                {
+                    float caVal = _postFxChromaticBoost * Mathf.Pow(1f - pu, 2.3f);
+                    _globalChromatic.active = caVal > 0.004f;
+                    _globalChromatic.intensity.Override(caVal);
+                }
+                if (_hasSavedVignette && _globalVignette != null)
+                {
+                    float vVal = Mathf.Clamp(_arenaVigBaseIntensity + _postFxVignetteBoost * env, 0f, 0.58f);
+                    _globalVignette.active = vVal > 0.01f;
+                    _globalVignette.intensity.Override(vVal);
+                }
+                if (pu >= 1f)
+                {
+                    _postFxPulseDuration = 0f;
+                    _postFxBloomBoost = 0f;
+                    _postFxScatterBoost = 0f;
+                    _postFxChromaticBoost = 0f;
+                    _postFxVignetteBoost = 0f;
+                    if (_hasSavedBloom && _globalBloom != null)
+                    {
+                        _globalBloom.intensity.Override(_arenaBloomBaseIntensity);
+                        _globalBloom.scatter.Override(_arenaBloomBaseScatter);
+                    }
+                    if (_hasSavedChromatic && _globalChromatic != null)
+                    {
+                        _globalChromatic.active = false;
+                        _globalChromatic.intensity.Override(0f);
+                    }
+                    if (_hasSavedVignette && _globalVignette != null)
+                    {
+                        _globalVignette.active = _arenaVigBaseIntensity > 0.01f;
+                        _globalVignette.intensity.Override(_arenaVigBaseIntensity);
+                    }
+                }
             }
 
             // 100% rock-steady idle camera (ZERO sinusoidal swaying or bobbing; parallax only during deliberate skill/ultimate pushes!)
@@ -2642,7 +3135,13 @@ namespace RainbowEngine.Unity.Battle
 
             _mainCam.transform.position = _camBasePos + shakeOffset;
             _mainCam.transform.rotation = baseRot;
-            UpdateForegroundFramePropAnchors(_camBasePos, baseRot, _mainCam.fieldOfView, _mainCam.aspect);
+            // Keep foreground corner props anchored to the fixed default wide camera (only adapting to aspect changes),
+            // so camera zoom/pan never drags foreground chains/vines inward across characters or VFX!
+            Vector3 fgDir = _defaultCamLook - _defaultCamPos;
+            Quaternion fgRot = fgDir.sqrMagnitude > 0.0001f
+                ? Quaternion.LookRotation(fgDir.normalized, Vector3.up)
+                : baseRot;
+            UpdateForegroundFramePropAnchors(_defaultCamPos, fgRot, _defaultFov, _mainCam.aspect);
 
             float pulse = 1f + Mathf.Sin(Time.time * 4.5f) * 0.06f;
             if (_targetRing != null && _targetRing.activeSelf)
@@ -4138,72 +4637,28 @@ namespace RainbowEngine.Unity.Battle
             }
         }
 
-        private static Texture2D _lightningForkTex;
-        private static Texture2D GetLightningForkTexture()
+        /// <summary>
+        /// Soft atmospheric cloud sheet-lightning glow synchronized to DemonDistantThunderRimLight,
+        /// illuminating the crisp hand-painted violet lightning already inside arena_sky_demon.png
+        /// without superimposing a mismatched low-res procedural lightning polyline.
+        /// </summary>
+        private void SpawnDemonSkySheetFlash(Transform parent, Shader unlitShader, Vector3 localPos, Vector2 size, Color flashTint, float phase)
         {
-            if (_lightningForkTex != null) return _lightningForkTex;
-            const int w = 96, h = 128;
-            var tex = new Texture2D(w, h, TextureFormat.RGBA32, false) { filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp };
-            // Pre-build a crisp jagged hand-drawn cel lightning fork silhouette
-            Color[] buf = new Color[w * h];
-            Vector2[] mainPts =
-            {
-                new Vector2(46, 124), new Vector2(40, 102), new Vector2(52, 86),
-                new Vector2(43, 66), new Vector2(55, 48), new Vector2(48, 24), new Vector2(54, 6)
-            };
-            Vector2[] branchA = { new Vector2(52, 86), new Vector2(68, 70), new Vector2(78, 52) };
-            Vector2[] branchB = { new Vector2(43, 66), new Vector2(26, 50), new Vector2(20, 32) };
-
-            float DistToSeg(Vector2 p, Vector2 a, Vector2 b)
-            {
-                Vector2 ab = b - a;
-                float t = Mathf.Clamp01(Vector2.Dot(p - a, ab) / Mathf.Max(ab.sqrMagnitude, 1e-4f));
-                return Vector2.Distance(p, a + ab * t);
-            }
-
-            for (int y = 0; y < h; y++)
-            {
-                for (int x = 0; x < w; x++)
-                {
-                    Vector2 p = new Vector2(x, y);
-                    float dMain = 999f;
-                    for (int s = 0; s < mainPts.Length - 1; s++)
-                        dMain = Mathf.Min(dMain, DistToSeg(p, mainPts[s], mainPts[s + 1]));
-                    float dBr = 999f;
-                    for (int s = 0; s < branchA.Length - 1; s++)
-                        dBr = Mathf.Min(dBr, DistToSeg(p, branchA[s], branchA[s + 1]));
-                    for (int s = 0; s < branchB.Length - 1; s++)
-                        dBr = Mathf.Min(dBr, DistToSeg(p, branchB[s], branchB[s + 1]));
-                    float core = Mathf.Max(Mathf.Exp(-dMain * dMain * 0.24f), Mathf.Exp(-dBr * dBr * 0.42f) * 0.72f);
-                    float glow = Mathf.Max(Mathf.Exp(-dMain * 0.22f) * 0.42f, Mathf.Exp(-dBr * 0.28f) * 0.24f);
-                    float a = Mathf.Clamp01(core + glow) * Mathf.SmoothStep(0f, 16f, y);
-                    Color col = Color.Lerp(new Color(0.86f, 0.34f, 1.00f, a), new Color(1.00f, 0.90f, 0.98f, a), Mathf.Clamp01(core * 1.4f));
-                    buf[y * w + x] = col;
-                }
-            }
-            tex.SetPixels(buf);
-            tex.Apply();
-            _lightningForkTex = tex;
-            return _lightningForkTex;
-        }
-
-        private void SpawnDemonLightningFork(Transform parent, Shader unlitShader, Vector3 localPos, Vector2 size, float phase)
-        {
-            var go = new GameObject("DemonSkyLightningFork");
+            var go = new GameObject("DemonSkySheetFlash");
             go.transform.SetParent(parent, false);
             go.transform.localPosition = localPos;
             go.transform.localScale = new Vector3(size.x, size.y, 1f);
             go.AddComponent<MeshFilter>().sharedMesh = HD2DBattleActorView.BuildCenteredUnitQuad();
             var mr = go.AddComponent<MeshRenderer>();
-            Color c = new Color(1.00f, 0.68f, 0.96f, 0f);
-            var mat = CreateAmbientTransparentMat(unlitShader, "DemonSkyLightningMat", GetLightningForkTexture(), c, Vector2.one, true, -14);
+            Color c = new Color(flashTint.r, flashTint.g, flashTint.b, 0f);
+            var mat = CreateAmbientTransparentMat(unlitShader, "DemonSkySheetFlashMat", GetSoftRadialGlowTexture(), c, Vector2.one, true, -14);
             mr.sharedMaterial = mat;
             mr.shadowCastingMode = ShadowCastingMode.Off;
             mr.receiveShadows = false;
             _ambientLightnings.Add(new AmbientLightningEntry
             {
                 Mat = mat,
-                BaseColor = new Color(1.00f, 0.68f, 0.96f, 0.85f),
+                BaseColor = flashTint,
                 Phase = phase,
                 Period = 6.4f,
             });
@@ -4212,8 +4667,8 @@ namespace RainbowEngine.Unity.Battle
         private void UpdateAmbientMotion(float dt)
         {
             float t = Time.time;
-            float dimFade = Mathf.Lerp(1f, 0.28f, _dimCurrent);
-            float ptDimScale = Mathf.Lerp(0.42f, 1f, 1f - _dimCurrent);
+            float dimFade = Mathf.Lerp(1f, 0.14f, _dimCurrent);
+            float ptDimScale = Mathf.Lerp(0.16f, 1f, 1f - _dimCurrent);
 
             // Living dynamic arena point lights (organic brazier/lantern fire flicker, crystal harmonic pulse, distant thunder rim!)
             for (int i = 0; i < _arenaPointLights.Count; i++)
@@ -5102,11 +5557,11 @@ namespace RainbowEngine.Unity.Battle
             SpawnDemonObsidianShard("DemonChainedShard_L", new Vector3(-5.30f, -0.06f, 3.55f),  2.75f, 3.80f, 13f);
             SpawnDemonObsidianShard("DemonChainedShard_R", new Vector3( 6.40f, -0.06f, 2.80f), -2.35f, 3.15f, 14f);
 
-            // LAYER 0 FOREGROUND BOKEH FRAME: Heavy hanging forged-iron cursed chains & dark obsidian arch spikes!
+            // LAYER 0 FOREGROUND BOKEH FRAME: Heavy hanging forged-iron cursed chains & dark obsidian arch spikes (tucked cleanly in outer corners)!
             SpawnForegroundFrameProp(parent, "DemonFgChains_L", "BattleArt/DarkDemonHall/arena_prop_demon_fg_chains",
-                false, 2.35f, 2.20f, -0.06f, -0.08f);
+                false, 1.85f, 1.75f, -0.14f, -0.10f);
             SpawnForegroundFrameProp(parent, "DemonFgChains_R", "BattleArt/DarkDemonHall/arena_prop_demon_fg_chains",
-                true,  1.62f, 1.56f, -0.04f, -0.10f);
+                true,  1.42f, 1.38f, -0.10f, -0.10f);
 
             // 4. TWO ASYMMETRIC INNER CURSED SOUL-FIRE BEACONS + LIVING VIOLET-CRIMSON CEL FLAMES!
             void SpawnDemonBrazier(string name, Vector3 pos, float scale)
@@ -5178,7 +5633,7 @@ namespace RainbowEngine.Unity.Battle
             SpawnDemonBrazier("DemonBrazier_InnerL", new Vector3(-5.45f, 0.0f, 2.10f), 1.04f);
             SpawnDemonBrazier("DemonBrazier_Right",  new Vector3( 4.95f, 0.0f, 2.35f), 1.02f);
 
-            // Distant apocalyptic sky-thunder rim pulse + SYNCHRONIZED jagged sky lightning fork!
+            // Distant apocalyptic sky-thunder rim pulse + soft atmospheric cloud-flash aligned to the painted sky lightning!
             {
                 var thGo = new GameObject("DemonDistantThunderRimLight");
                 thGo.transform.SetParent(parent, false);
@@ -5191,22 +5646,20 @@ namespace RainbowEngine.Unity.Battle
                 tPt.range = 16.5f;
                 tPt.intensity = 5.5f;
                 RegisterDynamicLight(tPt, thA, thB, 5.5f, 0f, 1f, 1.8f, 0f, null, default, true);
-                SpawnDemonLightningFork(parent, unlitShader, new Vector3(-0.65f, 5.45f, 12.6f), new Vector2(3.6f, 5.4f), 1.8f);
+                SpawnDemonSkySheetFlash(parent, unlitShader, new Vector3(2.35f, 4.95f, 12.8f), new Vector2(10.5f, 5.8f),
+                    new Color(0.84f, 0.42f, 1.00f, 0.24f), 1.8f);
             }
 
             // 5. APOCALYPTIC BLACK-GOLD SOLAR ECLIPSE & FLOATING DEMON CITADEL HORIZON (pure open 4-rule sky!)
             BuildHorizonQuad(parent, unlitShader, skyTex, 7, ToColor(theme?.SkyTint, new Color(0.96f, 0.92f, 0.98f, 1f)), 1.60f, 35.5f, 15.6f);
 
-            // 5b. SUBTLE DISTANT ABYSSAL LIVING MOTION (drifting void mist + levitating obsidian fragments + calm eclipse/rift shimmer)
+            // 5b. SUBTLE DISTANT ABYSSAL LIVING MOTION (drifting void mist + calm eclipse/rift shimmer; pure painted citadel horizon)
             SpawnDistantScrollLayer(parent, unlitShader, "DemonVoidMist_Near", GetSoftCloudBandTexture(),
                 new Vector3(0f, 1.05f, 8.8f), new Vector2(32.0f, 3.6f), new Color(0.42f, 0.14f, 0.56f, 0.28f),
                 new Vector2(2.2f, 1.0f), new Vector2(-0.012f, 0f), false, 0.14f, 0.42f, 0.6f);
             SpawnDistantScrollLayer(parent, unlitShader, "DemonVoidMist_Deep", GetSoftCloudBandTexture(),
                 new Vector3(0f, 2.55f, 11.4f), new Vector2(36.0f, 4.2f), new Color(0.68f, 0.16f, 0.44f, 0.18f),
                 new Vector2(1.9f, 1.0f), new Vector2(0.010f, 0f), false, 0.10f, 0.30f, 2.4f);
-            SpawnFloatingDistantShard(parent, unlitShader, "DemonFloatingRock_0", new Vector3(-1.35f, 3.40f, 11.2f), new Vector2(0.95f, 0.72f), new Color(0.18f, 0.08f, 0.26f, 0.72f), 0.20f, 0.46f, 0.3f);
-            SpawnFloatingDistantShard(parent, unlitShader, "DemonFloatingRock_1", new Vector3( 1.95f, 4.10f, 12.0f), new Vector2(1.15f, 0.85f), new Color(0.22f, 0.09f, 0.30f, 0.66f), 0.22f, 0.40f, 2.2f);
-            SpawnFloatingDistantShard(parent, unlitShader, "DemonFloatingRock_2", new Vector3(-3.10f, 4.85f, 12.4f), new Vector2(0.72f, 0.56f), new Color(0.26f, 0.10f, 0.34f, 0.60f), 0.16f, 0.54f, 4.1f);
             SpawnDistantRiftPulse(parent, unlitShader, "DemonEclipseHaloPulse", new Vector3(-3.4f, 5.15f, 13.0f), new Vector2(9.0f, 9.0f), new Color(1.0f, 0.48f, 0.76f, 1f), 0.04f, 0.16f, 7.6f, 0.0f);
             SpawnDistantRiftPulse(parent, unlitShader, "DemonSkyRiftShimmer",   new Vector3( 2.8f, 4.65f, 13.1f), new Vector2(8.0f, 5.2f), new Color(0.78f, 0.36f, 1.0f, 1f), 0.02f, 0.14f, 9.4f, 3.8f);
 

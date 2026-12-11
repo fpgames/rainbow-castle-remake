@@ -3,6 +3,70 @@
   "defaultPresetId": "arena_castle_boss",
   "presets": [
     {
+      "id": "vfx_pilot_4combo_showcase",
+      "category": "qa",
+      "label": "演示 · 旗舰战斗特效四连招 (#50)",
+      "description": "普攻/暴击斩 → 二级火焰 vs 四级天降陨石 → 三级雷电全屏风暴 → 二级治疗 & 灵魂召唤复活黑白阿凯",
+      "bgId": 8,
+      "canRun": true,
+      "loseIsGameOver": false,
+      "heroIds": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "heroLevel": 24,
+      "enemyIds": [
+        34,
+        38,
+        48,
+        42
+      ],
+      "fallenHeroIndices": [
+        0
+      ],
+      "woundedHeroIndices": [
+        1
+      ],
+      "enemyHpOverride": 3200,
+      "giveAllBattleItems": true,
+      "extraHeroSkills": {
+        "0": [
+          173,
+          41,
+          43,
+          49,
+          58,
+          72
+        ],
+        "1": [
+          173,
+          41,
+          43,
+          49,
+          58,
+          72
+        ],
+        "2": [
+          173,
+          41,
+          43,
+          49,
+          58,
+          72
+        ],
+        "3": [
+          173,
+          41,
+          43,
+          49,
+          58,
+          72
+        ]
+      }
+    },
+    {
       "id": "archetype_dissolve_showcase",
       "category": "qa",
       "label": "演示 · 四生态招式 × 像素消散 (#49)",
@@ -528,7 +592,16 @@
       "fallenHeroIndices": [],
       "enemyHpOverride": 0,
       "giveAllBattleItems": true,
-      "extraHeroSkills": {}
+      "extraHeroSkills": {
+        "1": [
+          200,
+          175
+        ],
+        "2": [
+          200,
+          175
+        ]
+      }
     }
   ]
 }

@@ -80,6 +80,10 @@ Shader "RainbowEngine/NeoPixelStageLit"
             half4  _BattleGoboAccentColor;   // rgb = accent glow (e.g. demon rift / warm rim), a = strength
             half4  _BattleHorizonHazeColor;  // rgb = air haze color, a = maxStrength
             float4 _BattleHorizonHazeParams; // x = zStart, y = zEnd, z = yFadeMax, w = dimmingScale (1 = normal, 0..1 when dimmed)
+            float4 _BattleVfxLight0Pos;      // xyz = worldPos, w = range
+            half4  _BattleVfxLight0Color;    // rgb = spell light hue, a = normalized intensity
+            float4 _BattleVfxLight1Pos;
+            half4  _BattleVfxLight1Color;
 
             CBUFFER_START(UnityPerMaterial)
                 float4 _BaseMap_ST;
@@ -138,6 +142,29 @@ Shader "RainbowEngine/NeoPixelStageLit"
                     float sp = pow(saturate(dot(N, H)), specPow);
                     half velvet = (half)(sp * atten) * specMask * _SpecStrength * (0.28h + 0.62h * fresnel);
                     specAccum += addLight.color * velvet;
+                }
+            }
+
+            // Dedicated Battle Spell Dynamic Light on 3D Battle Floor (rich ground bounce + damp-stone specular!)
+            void EvalStageBattleVfxLight(
+                float4 lightPos, half4 lightCol, float3 posWS, float3 N, float3 V, half specMask, half fresnel, float specPow,
+                inout half3 diffAccum, inout half3 specAccum)
+            {
+                if (lightCol.a <= 0.005h || lightPos.w <= 0.1) return;
+                float3 toL = lightPos.xyz - posWS;
+                float dist = length(toL);
+                if (dist >= lightPos.w) return;
+                float3 L = toL / max(dist, 0.001);
+                float falloff = pow(saturate(1.0 - dist / lightPos.w), 1.32);
+                half atten = (half)falloff * lightCol.a;
+                float ndotl = saturate(dot(N, L));
+                // Rich HD-2D micro-relief flagstone & grass dynamic spell bounce (sculpts normal ridges cleanly!)
+                diffAccum += lightCol.rgb * (atten * (half)(0.26 + 0.74 * ndotl) * 1.48h);
+                if (_SpecStrength > 0.01h)
+                {
+                    float3 H = normalize(L + V);
+                    float sp = pow(saturate(dot(N, H)), max(8.0, specPow * 0.68));
+                    specAccum += lightCol.rgb * ((half)sp * atten * specMask * _SpecStrength * (0.42h + 0.58h * fresnel) * 1.35h);
                 }
             }
 
@@ -342,6 +369,12 @@ Shader "RainbowEngine/NeoPixelStageLit"
                     EvalStageAdditionalLight(addLight, N, V, specMask, fresnel, specPow, directLight, specAccum);
                 LIGHT_LOOP_END
                 #endif
+
+                if (_BattleStageFxEnabled > 0.5h)
+                {
+                    EvalStageBattleVfxLight(_BattleVfxLight0Pos, _BattleVfxLight0Color, IN.positionWS, N, V, specMask, fresnel, specPow, directLight, specAccum);
+                    EvalStageBattleVfxLight(_BattleVfxLight1Pos, _BattleVfxLight1Color, IN.positionWS, N, V, specMask, fresnel, specPow, directLight, specAccum);
+                }
 
                 half3 lit = albedo * (ambientLight + directLight) + specAccum * (0.45h + 0.55h * albedo) + goboEmissive * crackMask;
 

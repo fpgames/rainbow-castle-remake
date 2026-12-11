@@ -686,10 +686,20 @@ namespace RainbowEngine.Core.Tests
                 var lisaView = heroGo.AddComponent<HD2DBattleActorView>();
                 Vector3 lisaHome = new Vector3(2.2f, 0f, 0f);
                 lisaView.InitHero(index: 1, spriteId: 2, homePos: lisaHome, customWorldHeight: 0.96f);
-                Assert.Less(lisaView.VisualFootOffsetX, -0.05f,
-                    $"Lisa (HD/sprite/2 row 3) feet sit left of cell center; expected VisualFootOffsetX < -0.05, got {lisaView.VisualFootOffsetX:F4}");
-                Assert.AreEqual(lisaHome.x + lisaView.VisualFootOffsetX, lisaView.FootWorldPos.x, 0.001f,
-                    "Lisa FootWorldPos.x must include VisualFootOffsetX!");
+                var lisaSprite = heroGo.GetComponent<HD2DBillboardSprite>();
+                Assert.IsNotNull(lisaSprite);
+                Assert.IsTrue(lisaSprite.AutoAnchorFeetToOrigin, "Battle heroes must enable universal AutoAnchorFeetToOrigin!");
+                var rawLisaFoot = lisaSprite.GetLiveFrameFootMetrics(0.22f);
+                Assert.Less(rawLisaFoot.normX, -0.05f,
+                    $"Raw Lisa (HD/sprite/2 row 3) feet sit left of cell center; expected normX < -0.05, got {rawLisaFoot.normX:F4}");
+                Assert.AreEqual(0f, lisaView.VisualFootOffsetX, 0.001f,
+                    "Universal AutoAnchorFeetToOrigin shifts quad vertices so boots stay dead-centered at local X=0!");
+                Assert.AreEqual(lisaHome.x, lisaView.FootWorldPos.x, 0.001f,
+                    "Lisa FootWorldPos.x must stay dead-centered on lisaHome.x across Idle/CastChant/CastRelease!");
+                lisaView.SetBattlePose(HeroBattlePose.CastChant);
+                Assert.AreEqual(lisaHome.x, lisaView.FootWorldPos.x, 0.001f);
+                lisaView.SetBattlePose(HeroBattlePose.CastRelease);
+                Assert.AreEqual(lisaHome.x, lisaView.FootWorldPos.x, 0.001f);
                 var lisaShadow = heroGo.transform.Find("ContactShadow");
                 Assert.IsNotNull(lisaShadow);
                 Assert.AreEqual(lisaView.VisualFootOffsetX, lisaShadow.localPosition.x, 0.001f,

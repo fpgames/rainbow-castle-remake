@@ -4,6 +4,23 @@ using UnityEngine.Rendering;
 namespace RainbowEngine.Unity.HD2D
 {
     /// <summary>
+    /// Dedicated HD-2D hero battle action poses (Resources/HD/sprite/battle_{id}.png, 8x1 @ 96x88).
+    /// Idle returns to the 16x4 breathing/cape idle sheet; Ko uses ko_{id}.png.
+    /// </summary>
+    public enum HeroBattlePose
+    {
+        Idle = -1,
+        AttackWindup = 0,
+        AttackStrike = 1,
+        CastChant = 2,
+        CastRelease = 3,
+        Guard = 4,
+        Hurt = 5,
+        Victory = 6,
+        BattleReady = 7,
+    }
+
+    /// <summary>
     /// Classic HD-2D pixel character/NPC billboard:
     /// - Crops a crisp 16x24 frame from original sprite sheets (48x96 hero / 32x96 NPC / 80x24 special)
     /// - Uses URP Lit + Alpha Clipping + Double-Sided so 2D sprites receive dynamic lights & cast real 3D shadows
@@ -54,6 +71,9 @@ namespace RainbowEngine.Unity.HD2D
         private bool _wasWalking;
         private bool _isBattleKo;
         private bool _hasLoadedBattleKoTexture;
+        private HeroBattlePose _battlePose = HeroBattlePose.Idle;
+        private bool _hasLoadedBattlePoseTexture;
+        private float _baseWorldHeight = -1f;
         private float _autoIdlePhase;
         private int _lastAppliedCol = -1;
         private int _lastAppliedRow = -1;
@@ -68,6 +88,8 @@ namespace RainbowEngine.Unity.HD2D
         public int CurrentCol => _currentFrame;
         public bool IsBattleKo => _isBattleKo;
         public bool HasLoadedBattleKoTexture => _hasLoadedBattleKoTexture;
+        public HeroBattlePose CurrentBattlePose => _battlePose;
+        public bool HasLoadedBattlePoseTexture => _hasLoadedBattlePoseTexture;
         public Texture2D ActiveTexture => _tex;
         public Mesh ActiveQuadMesh => _quadMesh;
 
@@ -153,6 +175,7 @@ namespace RainbowEngine.Unity.HD2D
         {
             WorldWidth = width;
             WorldHeight = height;
+            if (!_hasLoadedBattlePoseTexture) _baseWorldHeight = Mathf.Max(0.4f, height);
             UpdateQuadVertices();
             SyncTurnAuraQuad();
         }
@@ -232,12 +255,14 @@ namespace RainbowEngine.Unity.HD2D
             if (_turnAuraMesh == null || _turnAuraMat == null || _tex == null) return;
             float hw = WorldWidth * 0.5f;
             float pad = Mathf.Max(0.12f, WorldHeight * 0.18f);
+            float sx = _quadFootShiftX;
+            float sy = _quadFootShiftY;
             _turnAuraMesh.vertices = new[]
             {
-                new Vector3(-hw - pad, -pad, 0f),
-                new Vector3( hw + pad, -pad, 0f),
-                new Vector3( hw + pad, WorldHeight + pad, 0f),
-                new Vector3(-hw - pad, WorldHeight + pad, 0f),
+                new Vector3(-hw - pad + sx, -pad + sy, 0f),
+                new Vector3( hw + pad + sx, -pad + sy, 0f),
+                new Vector3( hw + pad + sx, WorldHeight + pad + sy, 0f),
+                new Vector3(-hw - pad + sx, WorldHeight + pad + sy, 0f),
             };
 
             float u0 = _lastCellRect.x;
@@ -268,8 +293,37 @@ namespace RainbowEngine.Unity.HD2D
         /// Returns normalized horizontal foot-center offset in [-0.22..+0.22] relative to the current facing direction's idle cell center,
         /// so floor selection rings, contact shadows, and foot anchors sit dead-center beneath the sprite's actual shoes (Issue #94).
         /// </summary>
+        public bool AutoAnchorFeetToOrigin = false;
+        private float _quadFootShiftX;
+        private float _quadFootShiftY;
+        private static readonly System.Collections.Generic.Dictionary<(int, int, int, int), (float normX, float botPadNorm)> _footMetricsCache
+            = new System.Collections.Generic.Dictionary<(int, int, int, int), (float, float)>();
+
+        /// <summary>
+        /// Exact world-space horizontal offset from transform.position.x to the currently displayed frame's foot centroid.
+        /// When AutoAnchorFeetToOrigin is enabled, the quad vertices are shifted automatically so boots stay dead-centered at 0.0f.
+        /// </summary>
+        public float CurrentVisualFootWorldOffsetX => AutoAnchorFeetToOrigin
+            ? 0f
+            : (GetLiveFrameFootMetrics().normX * WorldWidth + _quadFootShiftX);
+
+        public (float normX, float botPadNorm) GetLiveFrameFootMetrics(float bottomBandFraction = 0.22f)
+        {
+            if (_tex == null || _cols <= 0 || _rows <= 0) return (0f, 0f);
+            // For multi-frame Idle/Walk sheets, lock to the facing direction's IdleCol so subtle cape/stride pixels never jiggle the anchor;
+            // for dedicated BattlePose (8x1) or KO (1x1) sheets, measure the exact currently displayed pose column!
+            int col = (_hasLoadedBattlePoseTexture || _hasLoadedBattleKoTexture)
+                ? Mathf.Clamp(_currentFrame, 0, _cols - 1)
+                : Mathf.Clamp(IdleCol, 0, _cols - 1);
+            int rowFromTop = (_hasLoadedBattlePoseTexture || _hasLoadedBattleKoTexture)
+                ? 0
+                : Mathf.Clamp(MapDirToRow(Direction), 0, _rows - 1);
+            return MeasureTextureFootMetrics(_tex, _cols, _rows, col, rowFromTop, bottomBandFraction, useFullBody: false);
+        }
+
         public float GetFootCenterNormalizedOffsetX(float bottomBandFraction = 0.22f)
         {
+            if (AutoAnchorFeetToOrigin) return 0f;
             if (_tex == null || _cols <= 0 || _rows <= 0) return 0f;
             int col = Mathf.Clamp(IdleCol, 0, _cols - 1);
             int rowFromTop = Mathf.Clamp(MapDirToRow(Direction), 0, _rows - 1);
@@ -277,22 +331,21 @@ namespace RainbowEngine.Unity.HD2D
         }
 
         /// <summary>
-        /// Measures the horizontal centroid of opaque foot pixels (bottom band) or full body (for flying units)
-        /// inside a sprite sheet cell or single-frame fighter texture, normalized in [-0.22..+0.22] of cell width.
-        /// Cached per (Texture2D instanceId, col, row, modeKey) so scanning runs once per sprite.
+        /// Measures both horizontal foot centroid offset (normX in [-0.30..+0.30] of cellW) and transparent bottom foot padding
+        /// (botPadNorm = bottomLy / cellH) inside any sprite sheet cell. Cached once per (texId, col, row, modeKey).
         /// </summary>
-        public static float MeasureTextureFootCenterOffsetX(
+        public static (float normX, float botPadNorm) MeasureTextureFootMetrics(
             Texture2D tex, int cols, int rows, int col, int rowFromTop,
             float bottomBandFraction = 0.22f, bool useFullBody = false)
         {
-            if (tex == null || cols <= 0 || rows <= 0) return 0f;
+            if (tex == null || cols <= 0 || rows <= 0) return (0f, 0f);
             int modeKey = useFullBody ? -1 : Mathf.Clamp(Mathf.RoundToInt(bottomBandFraction * 100f), 5, 100);
             var key = (tex.GetInstanceID(), col, rowFromTop, modeKey);
-            if (_footOffsetCache.TryGetValue(key, out float cached)) return cached;
+            if (_footMetricsCache.TryGetValue(key, out var cached)) return cached;
 
             int cellW = tex.width / cols;
             int cellH = tex.height / rows;
-            if (cellW <= 2 || cellH <= 2) return 0f;
+            if (cellW <= 2 || cellH <= 2) return (0f, 0f);
 
             int x0 = Mathf.Clamp(col, 0, cols - 1) * cellW;
             int y0 = (rows - 1 - Mathf.Clamp(rowFromTop, 0, rows - 1)) * cellH;
@@ -321,7 +374,7 @@ namespace RainbowEngine.Unity.HD2D
             }
             catch
             {
-                return 0f;
+                return (0f, 0f);
             }
             finally
             {
@@ -337,7 +390,7 @@ namespace RainbowEngine.Unity.HD2D
                 }
             }
 
-            if (pixels == null || pixels.Length < tex.width * tex.height) return 0f;
+            if (pixels == null || pixels.Length < tex.width * tex.height) return (0f, 0f);
 
             int bottomLy = -1;
             int topLy = -1;
@@ -357,8 +410,9 @@ namespace RainbowEngine.Unity.HD2D
 
             if (bottomLy < 0 || topLy < bottomLy)
             {
+                _footMetricsCache[key] = (0f, 0f);
                 _footOffsetCache[key] = 0f;
-                return 0f;
+                return (0f, 0f);
             }
 
             int span = Mathf.Max(1, topLy - bottomLy);
@@ -384,9 +438,24 @@ namespace RainbowEngine.Unity.HD2D
             float normOffsetX = count > 0
                 ? (float)((sumX / count - (cellW - 1) * 0.5) / cellW)
                 : 0f;
-            normOffsetX = Mathf.Clamp(normOffsetX, -0.22f, 0.22f);
+            normOffsetX = Mathf.Clamp(normOffsetX, -0.30f, 0.30f);
+            float botPadNorm = Mathf.Clamp((float)bottomLy / cellH, 0f, 0.25f);
+            var res = (normOffsetX, botPadNorm);
+            _footMetricsCache[key] = res;
             _footOffsetCache[key] = normOffsetX;
-            return normOffsetX;
+            return res;
+        }
+
+        /// <summary>
+        /// Measures the horizontal centroid of opaque foot pixels (bottom band) or full body (for flying units)
+        /// inside a sprite sheet cell or single-frame fighter texture, normalized in [-0.30..+0.30] of cell width.
+        /// Cached per (Texture2D instanceId, col, row, modeKey) so scanning runs once per sprite.
+        /// </summary>
+        public static float MeasureTextureFootCenterOffsetX(
+            Texture2D tex, int cols, int rows, int col, int rowFromTop,
+            float bottomBandFraction = 0.22f, bool useFullBody = false)
+        {
+            return MeasureTextureFootMetrics(tex, cols, rows, col, rowFromTop, bottomBandFraction, useFullBody).normX;
         }
 
         /// <summary>
@@ -507,13 +576,26 @@ namespace RainbowEngine.Unity.HD2D
         private void UpdateQuadVertices()
         {
             if (_quadMesh == null) return;
+            if (AutoAnchorFeetToOrigin && _tex != null && _cols > 0 && _rows > 0)
+            {
+                var (normX, botPadNorm) = GetLiveFrameFootMetrics(0.22f);
+                _quadFootShiftX = -normX * WorldWidth;
+                _quadFootShiftY = -botPadNorm * WorldHeight;
+            }
+            else
+            {
+                _quadFootShiftX = 0f;
+                _quadFootShiftY = 0f;
+            }
             float hw = WorldWidth * 0.5f;
+            float sx = _quadFootShiftX;
+            float sy = _quadFootShiftY;
             _quadMesh.vertices = new[]
             {
-                new Vector3(-hw, 0f, 0f),
-                new Vector3( hw, 0f, 0f),
-                new Vector3( hw, WorldHeight, 0f),
-                new Vector3(-hw, WorldHeight, 0f),
+                new Vector3(-hw + sx, sy, 0f),
+                new Vector3( hw + sx, sy, 0f),
+                new Vector3( hw + sx, WorldHeight + sy, 0f),
+                new Vector3(-hw + sx, WorldHeight + sy, 0f),
             };
             _quadMesh.RecalculateBounds();
         }
@@ -570,6 +652,11 @@ namespace RainbowEngine.Unity.HD2D
             // Subtle pitch tilt toward HD-2D camera + optional battle stance roll
             transform.rotation = Quaternion.Euler(BillboardTiltDegrees, 0f, BillboardRollDegrees);
             UpdateContactShadowPose();
+
+            if (_hasLoadedBattleKoTexture || _hasLoadedBattlePoseTexture)
+            {
+                return;
+            }
 
             if (Application.isPlaying && IsWalking && _cols > 1)
             {
@@ -710,6 +797,7 @@ namespace RainbowEngine.Unity.HD2D
             _isBattleKo = isKo;
             if (isKo)
             {
+                _battlePose = HeroBattlePose.Idle;
                 BattleIdleAnim = false;
                 IsWalking = false;
             }
@@ -720,6 +808,41 @@ namespace RainbowEngine.Unity.HD2D
             ApplyFrame(_currentFrame, _hasLoadedBattleKoTexture ? 0 : MapDirToRow(Direction));
         }
 
+        /// <summary>
+        /// Switch a battle hero billboard to a dedicated HD-2D 8-pose combat frame (Resources/HD/sprite/battle_{SpriteId})
+        /// while strictly preserving 1:1 world pixel density and ground foot baseline. Pass HeroBattlePose.Idle to return
+        /// to the 16x4 breathing/cape idle sheet.
+        /// </summary>
+        public void SetBattlePose(HeroBattlePose pose)
+        {
+            if (_isBattleKo && pose != HeroBattlePose.Idle) return;
+            bool wasPose = _hasLoadedBattlePoseTexture;
+            bool wantPose = pose != HeroBattlePose.Idle;
+            if (_battlePose == pose && _tex != null && wasPose == wantPose) return;
+
+            bool needsTextureSwap = (wasPose != wantPose) || _tex == null;
+            _battlePose = pose;
+            if (needsTextureSwap)
+            {
+                EnsureVisuals(forceReloadTexture: true);
+            }
+
+            if (_hasLoadedBattlePoseTexture)
+            {
+                _currentFrame = Mathf.Clamp((int)_battlePose, 0, Mathf.Max(0, _cols - 1));
+                _lastAppliedCol = -1;
+                _lastAppliedRow = -1;
+                ApplyFrame(_currentFrame, 0);
+            }
+            else
+            {
+                _currentFrame = IdleCol;
+                _lastAppliedCol = -1;
+                _lastAppliedRow = -1;
+                ApplyFrame(_currentFrame, MapDirToRow(Direction));
+            }
+        }
+
         private void EnsureVisuals(bool forceReloadTexture = false)
         {
             if (_mf == null) _mf = GetComponent<MeshFilter>();
@@ -727,13 +850,24 @@ namespace RainbowEngine.Unity.HD2D
             if (_mr == null) _mr = GetComponent<MeshRenderer>();
             if (_mr == null) _mr = gameObject.AddComponent<MeshRenderer>();
 
+            if (!_hasLoadedBattlePoseTexture && WorldHeight > 0.1f)
+            {
+                _baseWorldHeight = WorldHeight;
+            }
+            if (_baseWorldHeight <= 0.01f)
+            {
+                _baseWorldHeight = Mathf.Max(0.4f, WorldHeight);
+            }
+
             if (forceReloadTexture || _tex == null || _loadedSpriteId != SpriteId)
             {
                 _hasLoadedBattleKoTexture = false;
+                _hasLoadedBattlePoseTexture = false;
                 Texture2D loaded = null;
                 Texture2D loadedNrm = null;
                 bool usedCustom = false;
                 bool usedKo = false;
+                bool usedBattlePose = false;
                 HD2DSpriteSource.Sheet walk = default;
 
                 if (_isBattleKo && string.IsNullOrEmpty(_customTexturePath))
@@ -747,8 +881,19 @@ namespace RainbowEngine.Unity.HD2D
                         _hasLoadedBattleKoTexture = true;
                     }
                 }
+                else if (_battlePose != HeroBattlePose.Idle && string.IsNullOrEmpty(_customTexturePath))
+                {
+                    var poseSheet = HD2DSpriteSource.LoadHeroBattlePoseSheet(SpriteId);
+                    if (poseSheet.Texture != null)
+                    {
+                        loaded = poseSheet.Texture;
+                        loadedNrm = poseSheet.NormalMap;
+                        usedBattlePose = true;
+                        _hasLoadedBattlePoseTexture = true;
+                    }
+                }
 
-                if (!usedKo)
+                if (!usedKo && !usedBattlePose)
                 {
                     loaded = !string.IsNullOrEmpty(_customTexturePath)
                         ? Resources.Load<Texture2D>(_customTexturePath)
@@ -771,6 +916,11 @@ namespace RainbowEngine.Unity.HD2D
                     if (usedKo)
                     {
                         _cols = 1;
+                        _rows = 1;
+                    }
+                    else if (usedBattlePose)
+                    {
+                        _cols = 8;
                         _rows = 1;
                     }
                     else if (!usedCustom && walk.IsHd && (walk.Cols == 16 || walk.Cols == 4) && walk.Rows == 4)
@@ -797,12 +947,26 @@ namespace RainbowEngine.Unity.HD2D
                         _rows = Mathf.Max(1, walk.Rows);
                     }
 
-                    // Keep pixel aspect strictly 1:1 across 16x4 wide-cell HD hero sheets, 80x56 KO sprites, and F8 Retro toggles
-                    if (usedKo || (!usedCustom && _rows == 4 && (_cols == 16 || _cols == 4 || _cols == 3 || _cols == 2)))
+                    // Keep pixel density strictly 1:1 across 64x56 Idle, 80x56 KO, and 96x88 BattlePose sheets!
+                    if (usedBattlePose)
                     {
-                        float expectedW = WorldHeight * Mathf.Clamp(FrameAspect, 0.35f, 2.2f);
-                        if (Mathf.Abs(WorldWidth - expectedW) > 0.01f)
+                        float cellH = Mathf.Max(1f, (float)_tex.height / Mathf.Max(1, _rows));
+                        float targetH = _baseWorldHeight * (cellH / 56f);
+                        float targetW = targetH * Mathf.Clamp(FrameAspect, 0.35f, 2.5f);
+                        if (Mathf.Abs(WorldHeight - targetH) > 0.005f || Mathf.Abs(WorldWidth - targetW) > 0.005f)
                         {
+                            WorldHeight = targetH;
+                            WorldWidth = targetW;
+                            UpdateQuadVertices();
+                        }
+                    }
+                    else if (usedKo || (!usedCustom && _rows == 4 && (_cols == 16 || _cols == 4 || _cols == 3 || _cols == 2)))
+                    {
+                        float targetH = _baseWorldHeight;
+                        float expectedW = targetH * Mathf.Clamp(FrameAspect, 0.35f, 2.2f);
+                        if (Mathf.Abs(WorldHeight - targetH) > 0.005f || Mathf.Abs(WorldWidth - expectedW) > 0.01f)
+                        {
+                            WorldHeight = targetH;
                             WorldWidth = expectedW;
                             UpdateQuadVertices();
                         }
@@ -1005,7 +1169,8 @@ namespace RainbowEngine.Unity.HD2D
             }
 
             _contactShadowTf.gameObject.SetActive(true);
-            float bodyW = (_cols == 16 && _rows == 4) ? (WorldHeight * (16f / 24f)) : WorldWidth;
+            float refH = _baseWorldHeight > 0.1f ? _baseWorldHeight : WorldHeight;
+            float bodyW = ((_cols == 16 && _rows == 4) || _hasLoadedBattlePoseTexture) ? (refH * (16f / 24f)) : WorldWidth;
             float sx = Mathf.Clamp(bodyW * 0.88f, 0.52f, 1.15f);
             float sz = sx * 0.56f;
             _contactShadowTf.localScale = new Vector3(sx, sz, 1f);
@@ -1098,6 +1263,10 @@ namespace RainbowEngine.Unity.HD2D
                 new Vector2(u0, vTop),
             };
             _lastCellRect = new Vector4(u0, vBot, u1, vTop);
+            if (AutoAnchorFeetToOrigin)
+            {
+                UpdateQuadVertices();
+            }
             if (_activeTurnAuraEnabled) SyncTurnAuraQuad();
         }
     }

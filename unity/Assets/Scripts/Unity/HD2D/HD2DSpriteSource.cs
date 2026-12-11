@@ -185,6 +185,27 @@ namespace RainbowEngine.Unity.HD2D
             };
         }
 
+        /// <summary>
+        /// Load dedicated HD-2D 8-pose hero battle action sheet (Resources/HD/sprite/battle_{spriteId}, 768x88 = 8x 96x88)
+        /// and its baked NeoPixel normal map. Columns: 0=Windup, 1=Strike, 2=Chant, 3=Release, 4=Guard, 5=Hurt, 6=Victory, 7=Ready.
+        /// </summary>
+        public static Sheet LoadHeroBattlePoseSheet(int spriteId)
+        {
+            if (!UseHDAssets || spriteId <= 0) return default;
+            string path = $"HD/sprite/battle_{spriteId}";
+            var tex = Load(path);
+            if (tex == null) return default;
+            return new Sheet
+            {
+                Texture = tex,
+                NormalMap = LoadNormal(path, false),
+                Cols = 8,
+                Rows = 1,
+                PixelScale = tex.height > 0 ? (float)tex.height / RetroFrameH : 2f,
+                IsHd = true,
+            };
+        }
+
         /// <summary>Walking / overworld sprite sheet for a sprite id; honors UseHDAssets toggle.</summary>
         public static Sheet LoadWalkSheet(int spriteId, string explicitPath = null)
         {

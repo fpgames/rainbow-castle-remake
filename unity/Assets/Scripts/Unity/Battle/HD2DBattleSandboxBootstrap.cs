@@ -42,6 +42,7 @@ namespace RainbowEngine.Unity.Battle
         [JsonProperty("heroLevel")] public int HeroLevel = 10;
         [JsonProperty("enemyIds")] public List<int> EnemyIds = new List<int>();
         [JsonProperty("fallenHeroIndices")] public List<int> FallenHeroIndices = new List<int>();
+        [JsonProperty("woundedHeroIndices")] public List<int> WoundedHeroIndices = new List<int>();
         [JsonProperty("enemyHpOverride")] public int EnemyHpOverride;
         [JsonProperty("giveAllBattleItems")] public bool GiveAllBattleItems = true;
         [JsonProperty("extraHeroSkills")] public Dictionary<string, List<int>> ExtraHeroSkills = new Dictionary<string, List<int>>();
@@ -59,6 +60,7 @@ namespace RainbowEngine.Unity.Battle
                 HeroLevel = Mathf.Clamp(HeroLevel, 1, 28),
                 EnemyIds = EnemyIds != null && EnemyIds.Count > 0 ? new List<int>(EnemyIds) : new List<int> { 14 },
                 FallenHeroIndices = FallenHeroIndices != null ? new List<int>(FallenHeroIndices) : new List<int>(),
+                WoundedHeroIndices = WoundedHeroIndices != null ? new List<int>(WoundedHeroIndices) : new List<int>(),
                 EnemyHpOverride = Math.Max(0, EnemyHpOverride),
                 GiveAllBattleItems = GiveAllBattleItems,
                 ExtraHeroSkills = new Dictionary<int, List<int>>(),
@@ -88,6 +90,7 @@ namespace RainbowEngine.Unity.Battle
         public int HeroLevel = 10;
         public List<int> EnemyIds = new List<int> { 14 };
         public List<int> FallenHeroIndices = new List<int>();
+        public List<int> WoundedHeroIndices = new List<int>();
         public int EnemyHpOverride;
         public bool GiveAllBattleItems = true;
         public bool GrantReviveSkillToAll;
@@ -148,7 +151,8 @@ namespace RainbowEngine.Unity.Battle
         private bool _customGrantReviveSkill;
         private int _enemyFilterMode; // 0=All, 1=Boss, 2=Wild
         private int _presetCategoryFilter; // 0=All, 1=arenas, 2=bosses, 3=formations, 4=qa
-        private int _activeTab; // 0=Presets, 1=Custom
+        private int _vfxGroupFilter; // 0=All, 1..8=groups
+        private int _activeTab; // 0=Presets, 1=Custom, 2=VfxLab
 
         // Overlay UGUI references
         private Canvas _overlayCanvas;
@@ -158,6 +162,7 @@ namespace RainbowEngine.Unity.Battle
         private RectTransform _drawerBodyContainer;
         private Button _tabPresetsBtn;
         private Button _tabCustomBtn;
+        private Button _tabVfxLabBtn;
         private Text _statusFooterText;
         private GameObject _postBattleBanner;
         private Text _postBattleText;
@@ -360,6 +365,10 @@ namespace RainbowEngine.Unity.Battle
                     member.CurrentHp = 0;
                     member.CurrentMp = 0;
                 }
+                else if (spec.WoundedHeroIndices != null && spec.WoundedHeroIndices.Contains(i))
+                {
+                    member.CurrentHp = Mathf.Max(1, Mathf.RoundToInt(member.MaxHp * 0.52f));
+                }
                 _state.Party.Add(member);
             }
 
@@ -401,11 +410,12 @@ namespace RainbowEngine.Unity.Battle
                 bgId,
                 exploreCamRig: null);
 
-            // Apply optional enemy HP override for quick Victory/Level-Up testing
+            // Apply optional enemy HP override for quick Victory/Level-Up OR high-HP VFX showcase testing
             if (spec.EnemyHpOverride > 0 && _battlePresenter.ActiveSession != null)
             {
                 foreach (var e in _battlePresenter.ActiveSession.Enemies)
                 {
+                    if (spec.EnemyHpOverride > e.MaxHp) e.MaxHp = spec.EnemyHpOverride;
                     e.Hp = Mathf.Clamp(spec.EnemyHpOverride, 1, e.MaxHp);
                 }
                 var hud = _battlePresenter.GetComponent<HD2DBattleHud>();
@@ -760,9 +770,10 @@ namespace RainbowEngine.Unity.Battle
             MakeSmallButton(header.transform, "收起", 68f, AccentRed, () => SetDrawerOpen(false));
 
             // Tabs row (fixed height, flexibleHeight = 0)
-            var tabs = MakeHRow("Tabs", _drawerRoot.transform, 38f, 8f);
-            _tabPresetsBtn = MakeFlexButton(tabs.transform, "预设场次 (19)", CardActiveBg, () => { _activeTab = 0; RebuildDrawerBody(); });
-            _tabCustomBtn = MakeFlexButton(tabs.transform, "自由配阵器", CardBg, () => { _activeTab = 1; RebuildDrawerBody(); });
+            var tabs = MakeHRow("Tabs", _drawerRoot.transform, 38f, 6f);
+            _tabPresetsBtn = MakeFlexButton(tabs.transform, "预设场次", CardActiveBg, () => { _activeTab = 0; RebuildDrawerBody(); });
+            _tabCustomBtn = MakeFlexButton(tabs.transform, "自由配阵", CardBg, () => { _activeTab = 1; RebuildDrawerBody(); });
+            _tabVfxLabBtn = MakeFlexButton(tabs.transform, "⚡ 50特效", CardBg, () => { _activeTab = 2; RebuildDrawerBody(); });
 
             // Scrollable body takes ALL remaining vertical space
             var scrollGo = new GameObject("DrawerScroll");
@@ -859,11 +870,111 @@ namespace RainbowEngine.Unity.Battle
             }
             if (_tabCustomBtn != null)
                 _tabCustomBtn.GetComponent<Image>().color = _activeTab == 1 ? CardActiveBg : CardBg;
+            if (_tabVfxLabBtn != null)
+                _tabVfxLabBtn.GetComponent<Image>().color = _activeTab == 2 ? CardActiveBg : CardBg;
 
             if (_activeTab == 0)
                 PopulatePresetsTab();
-            else
+            else if (_activeTab == 1)
                 PopulateCustomBuilderTab();
+            else
+                PopulateVfxLabTab();
+        }
+
+        private void PopulateVfxLabTab()
+        {
+            MakeSectionTitle("主角战斗动作测试（5主角 8姿势 1:1像素）");
+            var poseRow1 = MakeHRow("PoseRow1", _drawerBodyContainer, 32f, 4f);
+            MakeFlexButton(poseRow1.transform, "蓄力", CardBg, () => TriggerHeroPosePreview(HeroBattlePose.AttackWindup));
+            MakeFlexButton(poseRow1.transform, "挥击", CardBg, () => TriggerHeroPosePreview(HeroBattlePose.AttackStrike));
+            MakeFlexButton(poseRow1.transform, "咏唱", CardBg, () => TriggerHeroPosePreview(HeroBattlePose.CastChant));
+            MakeFlexButton(poseRow1.transform, "释放", CardBg, () => TriggerHeroPosePreview(HeroBattlePose.CastRelease));
+            var poseRow2 = MakeHRow("PoseRow2", _drawerBodyContainer, 32f, 4f);
+            MakeFlexButton(poseRow2.transform, "格挡", CardBg, () => TriggerHeroPosePreview(HeroBattlePose.Guard));
+            MakeFlexButton(poseRow2.transform, "受击", CardBg, () => TriggerHeroPosePreview(HeroBattlePose.Hurt));
+            MakeFlexButton(poseRow2.transform, "胜利", CardBg, () => TriggerHeroPosePreview(HeroBattlePose.Victory));
+            MakeFlexButton(poseRow2.transform, "待机", AccentBlue, () => TriggerHeroPosePreview(HeroBattlePose.Idle));
+
+            MakeSectionTitle("50套全量战斗特效直点试播（含5层层级+实时光效+压暗）");
+            string[] gLabels = { "全50", "5大招", "近战", "火爆", "风雷", "辅助", "普攻", "分阶", "周期" };
+            string[] gKeys = { "", "Ultimates", "A_Melee", "B_FireExplosion", "C_WindThunder", "D_Support", "E_HeroMonsterAttacks", "F_TieredAndSpecials", "G_LifecycleDeathStates" };
+
+            var fRow1 = MakeHRow("VfxF1", _drawerBodyContainer, 30f, 4f);
+            for (int i = 0; i < 5; i++)
+            {
+                int ci = i;
+                MakeFlexButton(fRow1.transform, gLabels[i], _vfxGroupFilter == ci ? AccentBlue : CardBg, () => { _vfxGroupFilter = ci; RebuildDrawerBody(); });
+            }
+            var fRow2 = MakeHRow("VfxF2", _drawerBodyContainer, 30f, 4f);
+            for (int i = 5; i < gLabels.Length; i++)
+            {
+                int ci = i;
+                MakeFlexButton(fRow2.transform, gLabels[i], _vfxGroupFilter == ci ? AccentBlue : CardBg, () => { _vfxGroupFilter = ci; RebuildDrawerBody(); });
+            }
+
+            string wantGroup = gKeys[Mathf.Clamp(_vfxGroupFilter, 0, gKeys.Length - 1)];
+            var entries = HD2DBattleVfxSystem.All50Catalog;
+            for (int i = 0; i < entries.Length; i++)
+            {
+                var e = entries[i];
+                if (!string.IsNullOrEmpty(wantGroup) && !string.Equals(e.Group, wantGroup, StringComparison.OrdinalIgnoreCase))
+                    continue;
+
+                var captured = e;
+                var card = MakePanel($"VfxBtn_{e.Key}", _drawerBodyContainer, CardBg);
+                var btn = card.AddComponent<Button>();
+                btn.onClick.AddListener(() => TriggerVfxCatalogEntry(captured));
+                var hlg = card.AddComponent<HorizontalLayoutGroup>();
+                hlg.padding = new RectOffset(10, 10, 6, 6);
+                hlg.spacing = 6f;
+                hlg.childForceExpandWidth = false;
+                hlg.childForceExpandHeight = true;
+
+                var lbl = MakeText("Lbl", card.transform, $"#{e.Id:00}  {e.LabelCn}   [{e.Key}]", 15, TextAnchor.MiddleLeft, Color.white, bold: e.Group == "Ultimates");
+                var lLe = lbl.gameObject.AddComponent<LayoutElement>();
+                lLe.flexibleWidth = 1f;
+                var badge = MakeText("Tier", card.transform, e.Tier, 13, TextAnchor.MiddleRight, GoldAccent);
+                var bLe = badge.gameObject.AddComponent<LayoutElement>();
+                bLe.preferredWidth = 115f;
+            }
+        }
+
+        public void TriggerHeroPosePreview(HeroBattlePose pose)
+        {
+            var stage = BattleStage;
+            if (stage == null || stage.HeroViews == null) return;
+            for (int i = 0; i < stage.HeroViews.Count; i++)
+            {
+                var hv = stage.HeroViews[i];
+                if (hv != null) hv.SetBattlePose(pose);
+            }
+        }
+
+        public void TriggerVfxCatalogEntry(HD2DBattleVfxSystem.VfxCatalogEntry entry)
+        {
+            var vfx = BattleVfx;
+            var stage = BattleStage;
+            if (vfx == null || stage == null) return;
+            vfx.InvalidateCache(entry.Key);
+
+            // Trigger matching battle pose on alive lead hero for instant 3-in-1 visual preview!
+            if (stage.HeroViews != null && stage.HeroViews.Count > 0)
+            {
+                var caster = stage.HeroViews[0];
+                if (caster != null && entry.SuggestedHeroPose != HeroBattlePose.Idle)
+                    caster.SetBattlePose(entry.SuggestedHeroPose);
+            }
+
+            HD2DBattleActorView target = null;
+            if (entry.TargetSelfOrAlly && stage.HeroViews != null && stage.HeroViews.Count > 0)
+                target = stage.HeroViews[0];
+            else if (stage.EnemyViews != null && stage.EnemyViews.Count > 0)
+                target = stage.EnemyViews[0];
+
+            if (target == null) return;
+            Color accent = HD2DBattleVfxSystem.GetAccentColorForKey(entry.Key);
+            vfx.PlayEffectByKey(entry.Key, target.FootWorldPos, target.CenterWorldPos, false, 1.08f, 1.0f, target.BillboardHeight);
+            stage.PulseVfxLight(target.CenterWorldPos, accent, 15f, 8.5f, 0.85f);
         }
 
         private void PopulatePresetsTab()

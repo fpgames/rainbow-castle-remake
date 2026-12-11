@@ -432,15 +432,43 @@ namespace RainbowEngine.Unity.Audio
             PlaySfx("Play_SFX_Footstep");
         }
 
+        private readonly Dictionary<string, AudioClip> _battleVfxSfxCache = new Dictionary<string, AudioClip>(StringComparer.OrdinalIgnoreCase);
+
+        private AudioClip TryLoadBattleVfxSfx(string vfxKey)
+        {
+            if (string.IsNullOrWhiteSpace(vfxKey)) return null;
+            string cleanKey = vfxKey.Trim().ToLowerInvariant();
+            if (_battleVfxSfxCache.TryGetValue(cleanKey, out var cached)) return cached;
+            var clip = Resources.Load<AudioClip>($"Audio/BattleVfxSfx/sfx_vfx_{cleanKey}");
+            _battleVfxSfxCache[cleanKey] = clip;
+            return clip;
+        }
+
         public void PlaySkillSfx(string vfxKey, bool isCrit, bool isHeal)
         {
+            string key = (vfxKey ?? string.Empty).Trim().ToLowerInvariant();
+
+            // 1. Prioritize bespoke per-skill cinema impact SFX when available in Resources/Audio/BattleVfxSfx/
+            var bespokeClip = TryLoadBattleVfxSfx(key);
+            if (bespokeClip != null)
+            {
+                EnsureCinemaAudioSources();
+                if (_cinemaSfxSource != null)
+                {
+                    _cinemaSfxSource.PlayOneShot(bespokeClip, isCrit ? 1.04f : 0.94f);
+                }
+                _lastPlayedAction = $"Play_SFX_VFX_{key}";
+                _sfxPlayedCount++;
+                OnAudioActionPlayed?.Invoke("sfx", _lastPlayedAction);
+                return;
+            }
+
             if (isHeal)
             {
                 PlaySfx("Play_SFX_Magic_Heal");
                 return;
             }
 
-            string key = (vfxKey ?? string.Empty).ToLowerInvariant();
             if (key.Contains("fire") || key.Contains("flame") || key.Contains("burn"))
                 PlaySfx("Play_SFX_Magic_Fire");
             else if (key.Contains("wind") || key.Contains("storm") || key.Contains("tornado"))

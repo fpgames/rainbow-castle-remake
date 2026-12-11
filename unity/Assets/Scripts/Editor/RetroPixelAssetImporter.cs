@@ -15,10 +15,12 @@ namespace RainbowEngine.Editor
             bool isHdPortrait = assetPath.StartsWith("Assets/Resources/HD/portrait/");
             bool isUiArt = assetPath.StartsWith("Assets/Resources/UI/");
             bool isVfxFlipbook = assetPath.StartsWith("Assets/Resources/VFX/Flipbooks");
+            bool isVfxFloorOrParticle = assetPath.StartsWith("Assets/Resources/VFX/FloorDecals/")
+                                     || assetPath.StartsWith("Assets/Resources/VFX/Particles/");
             bool isRetroPixel = assetPath.StartsWith("Assets/Resources/Retro/")
                              || assetPath.StartsWith("Assets/Resources/HD/") // pixel-hd pipeline output
                              || assetPath.StartsWith("Assets/Art/Sprites/");
-            if (!isVfxFlipbook && !isRetroPixel && !isUiArt)
+            if (!isVfxFlipbook && !isVfxFloorOrParticle && !isRetroPixel && !isUiArt)
             {
                 return;
             }
@@ -28,14 +30,14 @@ namespace RainbowEngine.Editor
             importer.npotScale = TextureImporterNPOTScale.None;
             // 2D UI portraits, title KV, and UI ornaments must NOT generate mipmaps or NPOT-stretch —
             // sample the crisp lossless original texture directly.
-            importer.mipmapEnabled = false;
-            importer.filterMode = (isOctopathPreview || isHdPortrait || isUiArt) ? FilterMode.Bilinear : FilterMode.Point;
-            importer.anisoLevel = 1;
+            importer.mipmapEnabled = isVfxFloorOrParticle && assetPath.StartsWith("Assets/Resources/VFX/FloorDecals/");
+            importer.filterMode = (isOctopathPreview || isHdPortrait || isUiArt || isVfxFloorOrParticle) ? FilterMode.Bilinear : FilterMode.Point;
+            importer.anisoLevel = assetPath.StartsWith("Assets/Resources/VFX/FloorDecals/") ? 4 : 1;
             importer.mipMapBias = 0f;
             importer.wrapMode = TextureWrapMode.Clamp;
             importer.alphaIsTransparency = true;
             importer.sRGBTexture = true;
-            importer.isReadable = !isVfxFlipbook && !isUiArt;
+            importer.isReadable = !isVfxFlipbook && !isUiArt && !isVfxFloorOrParticle;
             importer.textureCompression = TextureImporterCompression.Uncompressed;
             importer.maxTextureSize = isVfxFlipbook ? 4096 : (isHdPortrait ? 1024 : 2048);
         }

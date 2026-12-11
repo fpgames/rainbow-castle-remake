@@ -463,12 +463,19 @@ namespace RainbowEngine.Unity.HD2D
         /// <summary>
         /// Deterministic fixed-fps in-engine BattleSandbox video frame recorder (zero desktop capture, zero dropped frames).
         /// Drives authentic BattleSandbox turns via HD2DBattleSandboxService.Act and logs exact frame markers to DONE.txt.
+        /// Optional scriptActions syntax (semicolon-separated):
+        ///   "attack:0;skill:173:0;skill:41:1;skill:43:3;skill:49:0;skill:58:1;skill:72:0"
         /// </summary>
-        public static void RecordBattleSandboxClip(string absoluteOutDir, int fps = 24, int maxFrames = 360, string targetOrderCsv = "")
+        public static void RecordBattleSandboxClip(
+            string absoluteOutDir,
+            int fps = 24,
+            int maxFrames = 360,
+            string targetOrderCsv = "",
+            string scriptActions = "")
         {
             var go = new GameObject("HD2D_BattleSandboxRecorder");
             var rec = go.AddComponent<HD2DDemoRecorder>();
-            rec.StartCoroutine(rec.RecordBattleSandboxRoutine(absoluteOutDir, fps, maxFrames, targetOrderCsv));
+            rec.StartCoroutine(rec.RecordBattleSandboxRoutine(absoluteOutDir, fps, maxFrames, targetOrderCsv, scriptActions));
         }
 
         private void OnDestroy()
@@ -476,7 +483,21 @@ namespace RainbowEngine.Unity.HD2D
             if (Time.captureFramerate != 0) Time.captureFramerate = 0;
         }
 
-        private IEnumerator RecordBattleSandboxRoutine(string outDir, int fps, int maxFrames, string targetOrderCsv)
+        private struct ScriptedActionStep
+        {
+            public string Kind;
+            public int Id;
+            public int Target;
+            public string VfxKey;
+            public bool TargetIsHero;
+        }
+
+        private IEnumerator RecordBattleSandboxRoutine(
+            string outDir,
+            int fps,
+            int maxFrames,
+            string targetOrderCsv,
+            string scriptActions)
         {
             Directory.CreateDirectory(outDir);
             string doneFile = Path.Combine(outDir, "DONE.txt");
@@ -491,12 +512,42 @@ namespace RainbowEngine.Unity.HD2D
                 }
             }
 
+            var scriptQueue = new List<ScriptedActionStep>();
+            if (!string.IsNullOrWhiteSpace(scriptActions))
+            {
+                foreach (var raw in scriptActions.Split(new[] { ';', '|' }, System.StringSplitOptions.RemoveEmptyEntries))
+                {
+                    var parts = raw.Trim().Split(':');
+                    if (parts.Length == 0) continue;
+                    string kind = parts[0].Trim().ToLowerInvariant();
+                    if (kind == "attack")
+                    {
+                        int tgt = parts.Length >= 2 && int.TryParse(parts[1].Trim(), out int t) ? t : 0;
+                        scriptQueue.Add(new ScriptedActionStep { Kind = "attack", Id = -1, Target = tgt });
+                    }
+                    else if (kind == "skill" || kind == "item")
+                    {
+                        int id = parts.Length >= 2 && int.TryParse(parts[1].Trim(), out int iVal) ? iVal : -1;
+                        int tgt = parts.Length >= 3 && int.TryParse(parts[2].Trim(), out int tVal) ? tVal : 0;
+                        scriptQueue.Add(new ScriptedActionStep { Kind = kind, Id = id, Target = tgt });
+                    }
+                    else if (kind == "vfx" || kind == "hvfx")
+                    {
+                        string vkey = parts.Length >= 2 ? parts[1].Trim().ToLowerInvariant() : "slash";
+                        int tgt = parts.Length >= 3 && int.TryParse(parts[2].Trim(), out int tVal) ? tVal : 0;
+                        scriptQueue.Add(new ScriptedActionStep { Kind = "vfx", VfxKey = vkey, Target = tgt, TargetIsHero = (kind == "hvfx") });
+                    }
+                }
+            }
+
             int clampedFps = Mathf.Clamp(fps, 12, 60);
-            int clampedMax = Mathf.Clamp(maxFrames, 48, 900);
+            int clampedMax = Mathf.Clamp(maxFrames, 48, 1800);
             var sb = new StringBuilder();
             Time.captureFramerate = clampedFps;
 
             int waitIdleFrames = 0;
+            int previewCooldownFrames = 0;
+            int postScriptTailFrames = 0;
             int turnIdx = 0;
             int captured = 0;
             string lastBanner = "";
@@ -508,6 +559,15 @@ namespace RainbowEngine.Unity.HD2D
                     var presenter = FindAnyObjectByType<HD2DBattlePresenter>();
                     var stage = FindAnyObjectByType<HD2DBattleStage>();
                     var hud = FindAnyObjectByType<HD2DBattleHud>();
+
+                    if (previewCooldownFrames > 0)
+                    {
+                        previewCooldownFrames--;
+                        if (previewCooldownFrames == 0 && stage != null) stage.SetArenaDimming(0f);
+                        yield return CaptureScreenPng(Path.Combine(outDir, $"f_{f:D4}.png"));
+                        captured++;
+                        continue;
+                    }
 
                     if (hud != null)
                     {
@@ -533,32 +593,74 @@ namespace RainbowEngine.Unity.HD2D
 
                     if (presenter != null && presenter.IsWaitingForPlayerInput)
                     {
+                        if (scriptQueue.Count > 0 && turnIdx >= scriptQueue.Count)
+                        {
+                            // All scripted hero turns finished and animated — capture a clean settle beat then stop!
+                            yield return CaptureScreenPng(Path.Combine(outDir, $"f_{f:D4}.png"));
+                            captured++;
+                            if (++postScriptTailFrames >= Mathf.Max(14, clampedFps * 3 / 4)) break;
+                            continue;
+                        }
+
                         waitIdleFrames++;
                         if (waitIdleFrames >= 5)
                         {
                             waitIdleFrames = 0;
-                            int targetIdx = 0;
-                            if (turnIdx < targetQueue.Count)
+                            if (scriptQueue.Count > 0)
                             {
-                                targetIdx = targetQueue[turnIdx];
-                            }
-                            if (stage != null && stage.EnemyViews != null && stage.EnemyViews.Count > 0)
-                            {
-                                if (targetIdx < 0 || targetIdx >= stage.EnemyViews.Count || !stage.EnemyViews[targetIdx].gameObject.activeSelf)
+                                var step = scriptQueue[turnIdx];
+                                if (step.Kind == "vfx")
                                 {
-                                    for (int ei = 0; ei < stage.EnemyViews.Count; ei++)
+                                    var vfxSys = FindAnyObjectByType<HD2DBattleVfxSystem>();
+                                    var list = step.TargetIsHero ? stage?.HeroViews : stage?.EnemyViews;
+                                    if (vfxSys != null && list != null && list.Count > 0)
                                     {
-                                        if (stage.EnemyViews[ei] != null && stage.EnemyViews[ei].gameObject.activeSelf)
+                                        int idx = Mathf.Clamp(step.Target, 0, list.Count - 1);
+                                        var tv = list[idx];
+                                        float dur = vfxSys.GetEffectDurationByKey(step.VfxKey);
+                                        vfxSys.PlayEffectByKey(step.VfxKey, tv.FootWorldPos, tv.CenterWorldPos, step.TargetIsHero, 1.06f, 1.0f, tv.BillboardHeight);
+                                        previewCooldownFrames = Mathf.Clamp(Mathf.CeilToInt((dur + 0.16f) * clampedFps), 16, 48);
+                                        sb.AppendLine($"frame={f:D4} script_step={turnIdx} kind=vfx key={step.VfxKey} hero={step.TargetIsHero} target={idx} dur={dur:F2}s");
+                                    }
+                                    turnIdx++;
+                                }
+                                else
+                                {
+                                    var (okAct, _) = HD2DBattleSandboxService.Act(step.Kind, step.Id, step.Target);
+                                    sb.AppendLine($"frame={f:D4} script_step={turnIdx} kind={step.Kind} id={step.Id} target={step.Target} ok={okAct}");
+                                    if (!okAct)
+                                    {
+                                        HD2DBattleSandboxService.Act("attack", -1, 0);
+                                        sb.AppendLine($"frame={f:D4} fallback_attack target=0");
+                                    }
+                                    turnIdx++;
+                                }
+                            }
+                            else
+                            {
+                                int targetIdx = 0;
+                                if (turnIdx < targetQueue.Count)
+                                {
+                                    targetIdx = targetQueue[turnIdx];
+                                }
+                                if (stage != null && stage.EnemyViews != null && stage.EnemyViews.Count > 0)
+                                {
+                                    if (targetIdx < 0 || targetIdx >= stage.EnemyViews.Count || !stage.EnemyViews[targetIdx].gameObject.activeSelf)
+                                    {
+                                        for (int ei = 0; ei < stage.EnemyViews.Count; ei++)
                                         {
-                                            targetIdx = ei;
-                                            break;
+                                            if (stage.EnemyViews[ei] != null && stage.EnemyViews[ei].gameObject.activeSelf)
+                                            {
+                                                targetIdx = ei;
+                                                break;
+                                            }
                                         }
                                     }
                                 }
+                                HD2DBattleSandboxService.Act("attack", -1, targetIdx);
+                                sb.AppendLine($"frame={f:D4} hero_attack target={targetIdx}");
+                                turnIdx++;
                             }
-                            HD2DBattleSandboxService.Act("attack", -1, targetIdx);
-                            sb.AppendLine($"frame={f:D4} hero_attack target={targetIdx}");
-                            turnIdx++;
                         }
                     }
                     else

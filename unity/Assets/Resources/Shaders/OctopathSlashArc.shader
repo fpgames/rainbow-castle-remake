@@ -8,6 +8,7 @@ Shader "RainbowEngine/OctopathSlashArc"
         _Progress ("Sweep Progress (0..1)", Range(0, 1.4)) = 0.5
         _ArcLength ("Visible Trail Length", Range(0.15, 1.0)) = 0.58
         _Intensity ("Alpha Intensity", Float) = 1.0
+        _PixelGrid ("HD-2D Pixel Streak Grid", Float) = 54.0
         _ZTest ("ZTest", Float) = 8 // Always (crisp over target & floor)
     }
 
@@ -55,6 +56,7 @@ Shader "RainbowEngine/OctopathSlashArc"
                 float _Progress;
                 float _ArcLength;
                 float _Intensity;
+                float _PixelGrid;
             CBUFFER_END
 
             float hash21(float2 p)
@@ -95,21 +97,23 @@ Shader "RainbowEngine/OctopathSlashArc"
                 float along = saturate(inHead * inTail);
                 if (along <= 0.002) discard;
 
-                // Taper thickness at both ends of crescent arc
+                // Taper thickness at both ends of crescent arc with crisp pixel-stepped slash striations
                 float crescentProfile = sin(saturate((i.uv.x - tail) / max(0.05, _ArcLength)) * 3.14159);
-                float streak = vnoise(float2(i.uv.x * 16.0 - _Time.y * 10.0, i.uv.y * 5.0));
+                float2 qUv = _PixelGrid > 2.0 ? lerp(i.uv, floor(i.uv * _PixelGrid) / _PixelGrid, 0.70) : i.uv;
+                float streak = vnoise(float2(qUv.x * 18.0 - _Time.y * 12.0, qUv.y * 6.5));
+                float steppedStreak = floor(streak * 3.0 + 0.35) / 3.0;
 
-                // Sharp luminous outer cutting edge (uv.y near 0.88) + wispy eroded inner trail
-                float bladeMask = smoothstep(0.18 + (1.0 - crescentProfile) * 0.55 + streak * 0.22, 0.82, i.uv.y)
-                                * smoothstep(1.0, 0.88, i.uv.y);
-                float razorEdge = exp(-pow((i.uv.y - 0.84) / 0.075, 2.0)) * crescentProfile;
-                float headFlare = exp(-pow((i.uv.x - head + 0.03) / 0.08, 2.0)) * exp(-pow((i.uv.y - 0.82) / 0.16, 2.0));
+                // Sharp luminous outer cutting edge (uv.y near 0.86) + crisp pixel-eroded inner blade trail
+                float bladeMask = smoothstep(0.22 + (1.0 - crescentProfile) * 0.52 + steppedStreak * 0.24, 0.78, i.uv.y)
+                                * smoothstep(1.0, 0.89, i.uv.y);
+                float razorEdge = exp(-pow((i.uv.y - 0.85) / 0.062, 2.0)) * crescentProfile;
+                float headFlare = exp(-pow((i.uv.x - head + 0.025) / 0.072, 2.0)) * exp(-pow((i.uv.y - 0.83) / 0.14, 2.0));
 
-                float mask = saturate(along * (bladeMask * 0.85 + razorEdge * 1.25 + headFlare * 1.1));
-                if (mask <= 0.004) discard;
+                float mask = saturate(along * (bladeMask * 0.90 + razorEdge * 1.38 + headFlare * 1.22));
+                if (mask <= 0.005) discard;
 
-                half3 col = lerp(_OuterColor.rgb, _TrailColor.rgb, saturate(bladeMask + streak * 0.35));
-                col = lerp(col, _CoreColor.rgb, saturate(razorEdge * 1.15 + headFlare));
+                half3 col = lerp(_OuterColor.rgb, _TrailColor.rgb, saturate(bladeMask + steppedStreak * 0.38));
+                col = lerp(col, _CoreColor.rgb, saturate(razorEdge * 1.22 + headFlare));
 
                 return half4(col * _Intensity, saturate(mask * _Intensity));
             }

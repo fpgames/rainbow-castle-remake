@@ -768,12 +768,12 @@ namespace RainbowEngine.Unity.HD2D
                     _hud.UpdateCombatantHpMp(true, primary.ActorIndex, -1, primary.ActorMpAfter);
                 }
 
-                string bannerPrefix = primary.IsCrit ? "【暴击】"
-                    : (primary.IsItem ? "◆ "
-                    : (primary.IsHeal || primary.IsRevive ? "✦ "
-                    : (primary.IsBuff ? "✦ "
-                    : (primary.SkillId > 0 ? "✦ " : "◆ "))));
-                _hud.ShowActionCallout($"{bannerPrefix}{primary.ActorName} · {primary.ActionName}", 0.90f / spd);
+                // Only show floating top ActionCallout for items/escape; named skills & ultimates use the ONE unified centered banner bar!
+                if (primary.IsItem || primary.SkillId == -2)
+                {
+                    string bannerPrefix = primary.IsItem ? "◆ " : "✦ ";
+                    _hud.ShowActionCallout($"{bannerPrefix}{primary.ActorName} · {primary.ActionName}", 0.90f / spd);
+                }
 
                 if (actorView != null && primary.SkillId == -2)
                 {
@@ -818,35 +818,75 @@ namespace RainbowEngine.Unity.HD2D
                 treatAsHealPresentation,
                 actorDef != null ? actorDef.BasicAttackPresentationId : 0);
 
+            // Smart bespoke VFX routing for hero weapon attacks & consumables
+            string resolvedVfxKey = pres.VfxKey;
+            bool isHeroRangedBasic = false;
+            bool isHeroArrowBasic = false;
+            if (primary.IsItem)
+            {
+                var usedItem = primary.SkillId > 0 ? _db.GetItem(primary.SkillId) : null;
+                if (primary.IsRevive)
+                {
+                    resolvedVfxKey = "revive_sacred_fruit";
+                }
+                else if (usedItem != null && usedItem.MpRestore > 0 && usedItem.HpRestore <= 0)
+                {
+                    resolvedVfxKey = "mp_restore";
+                }
+                else if (group.Count > 1 || (usedItem != null && string.Equals(usedItem.TargetScope, "AllAllies", StringComparison.OrdinalIgnoreCase)))
+                {
+                    resolvedVfxKey = "heal_all";
+                }
+                else
+                {
+                    resolvedVfxKey = "heal";
+                }
+            }
+            else if (primary.ActorIsPlayer && primary.SkillId == 0 && actorDef != null)
+            {
+                // Distinct signature weapon attack per protagonist (applies on BOTH normal hits and crits!):
+                // 1=Kai(melee slash), 2=Lisa(ranged staff_bolt), 3=Rayman(melee heavy_cleave), 4=Aya(ranged elf_arrow), 5=Ada(melee slash)
+                if (actorDef.SpriteId == 2)
+                {
+                    resolvedVfxKey = "staff_bolt";
+                    isHeroRangedBasic = true;
+                }
+                else if (actorDef.SpriteId == 3)
+                {
+                    if (!anyCrit) resolvedVfxKey = "heavy_cleave";
+                }
+                else if (actorDef.SpriteId == 4)
+                {
+                    resolvedVfxKey = "elf_arrow";
+                    isHeroRangedBasic = true;
+                    isHeroArrowBasic = true;
+                }
+            }
+
             // 1. Camera Cue & Octopath-style Dynamic Stage Spotlight Dimming
             bool isUltimate = string.Equals(pres.CameraCue, "Ultimate", StringComparison.OrdinalIgnoreCase);
+            bool isRevive = primary.IsRevive;
+            bool isSupport = treatAsHealPresentation || primary.IsBuff;
+            bool isAoe = group.Count > 1;
             bool isMagicOrSkill = primary.SkillId > 0 && !primary.IsItem;
-            float actionDim = isUltimate ? 0.72f : (isMagicOrSkill ? 0.42f : (anyCrit ? 0.22f : 0f));
-            Color accentCol = HD2DBattleVfxSystem.GetAccentColorForKey(pres.VfxKey);
+            bool isCinematicUltimate = isUltimate || isRevive;
+            float actionDim = isUltimate ? 0.68f : (isRevive ? 0.56f : (isMagicOrSkill ? 0.36f : (anyCrit ? 0.24f : 0f)));
+            Color accentCol = HD2DBattleVfxSystem.GetAccentColorForKey(resolvedVfxKey);
 
-            if (actionDim > 0.01f)
+            Vector3 groupCentroid = Vector3.zero;
+            int validTargetCount = 0;
+            for (int k = 0; k < group.Count; k++)
             {
-                _stage.SetArenaDimming(actionDim);
+                var tv = GetActorView(group[k].TargetIsPlayer, group[k].TargetIndex);
+                if (tv != null)
+                {
+                    groupCentroid += tv.HomePosition;
+                    validTargetCount++;
+                }
             }
+            groupCentroid = validTargetCount > 0 ? (groupCentroid / validTargetCount) : primaryTargetView.HomePosition;
 
-            if (isUltimate)
-            {
-                _stage.FocusCameraOnUltimate(actorView.HomePosition);
-                _stage.PulseVfxLight(actorView.CenterWorldPos, accentCol, 11f, 7.0f, 0.56f / speedScale);
-                string casterLabel = actorDef != null && !string.IsNullOrEmpty(actorDef.Name) ? actorDef.Name : (primary.ActorIsPlayer ? "勇者" : "强敌");
-                var ultItem = primary.SkillId > 0 ? _db.GetItem(primary.SkillId) : null;
-                string skillLabel = ultItem != null && !string.IsNullOrEmpty(ultItem.Name) ? ultItem.Name : pres.Label;
-                _hud.ShowUltimateCutIn(casterLabel, skillLabel, accentCol, 1.35f / speedScale);
-                _vfx.PlayUltimateChargeAura(actorView.FootWorldPos, pres.VfxKey, 0.56f / speedScale, actorView.BillboardHeight);
-            }
-            else if (string.Equals(pres.CameraCue, "CritBreath", StringComparison.OrdinalIgnoreCase) || anyCrit)
-                _stage.FocusCameraOnAction(actorView.HomePosition, primaryTargetView.HomePosition, true);
-            else if (string.Equals(pres.CameraCue, "SubtleBreath", StringComparison.OrdinalIgnoreCase))
-                _stage.FocusCameraOnAction(actorView.HomePosition, primaryTargetView.HomePosition, false);
-            else
-                _stage.ResetCameraToWide();
-
-            // 2. Wind-Up Action per configured ActionStyle + Generic Same-Faction Safety Guard
+            // Resolve ActionStyle BEFORE camera & charge choreography so melee dash skills never spawn a stray cast circle!
             string style = pres.ActionStyle ?? "StepCast";
             if (allSameFaction && (string.Equals(style, "MeleeLunge", StringComparison.OrdinalIgnoreCase)
                                 || string.Equals(style, "JumpSlam", StringComparison.OrdinalIgnoreCase)))
@@ -857,15 +897,63 @@ namespace RainbowEngine.Unity.HD2D
             bool isMeleeStrike = string.Equals(style, "MeleeLunge", StringComparison.OrdinalIgnoreCase)
                 || string.Equals(style, "JumpSlam", StringComparison.OrdinalIgnoreCase);
 
-            // Issue #49: Route enemy physical / basic attacks through their 4 ecological archetypes
+            // Issue #49/#50: Route ranged basic attacks (Lisa staff / Aya bow / ranged monsters) cleanly to StepCast —
+            // NEVER let a mage or archer dash/jump across the arena into melee range!
             bool useEnemyArchetype = !primary.ActorIsPlayer && !allSameFaction && isMeleeStrike && !primary.IsItem;
             bool isEnemyRangedBasic = useEnemyArchetype && actorView.AttackArchetype == EnemyAttackArchetype.CasterRanged;
             bool isEnemyHeavySlam = useEnemyArchetype && actorView.AttackArchetype == EnemyAttackArchetype.HeavySlam;
-            if (isEnemyRangedBasic)
+            if (isEnemyRangedBasic || isHeroRangedBasic)
             {
                 isMeleeStrike = false;
+                style = "StepCast";
             }
 
+            // 1. Camera Cue & Octopath-style Dynamic Stage Spotlight Dimming
+            if (actionDim > 0.01f)
+            {
+                _stage.SetArenaDimming(actionDim);
+            }
+
+            string unifiedCasterLabel = actorDef != null && !string.IsNullOrEmpty(actorDef.Name) ? actorDef.Name : (primary.ActorIsPlayer ? "勇者" : "强敌");
+            var castSkillItem = (primary.SkillId > 0 && !primary.IsItem) ? _db.GetItem(primary.SkillId) : null;
+            string unifiedSkillLabel = castSkillItem != null && !string.IsNullOrEmpty(castSkillItem.Name) ? castSkillItem.Name : pres.Label;
+
+            if (isCinematicUltimate)
+            {
+                _stage.FocusCameraOnUltimate(actorView.HomePosition);
+                _hud.ShowUltimateCutIn(unifiedCasterLabel, unifiedSkillLabel, accentCol, 1.30f / speedScale, isUltimate: true);
+            }
+            else if (isMagicOrSkill && !isMeleeStrike)
+            {
+                if (primary.SkillId > 0 && !primary.IsItem && !string.IsNullOrEmpty(unifiedSkillLabel))
+                    _hud.ShowUltimateCutIn(unifiedCasterLabel, unifiedSkillLabel, accentCol, 0.92f / speedScale, isUltimate: false);
+                if (isSupport)
+                    _stage.FocusCameraOnSupport(groupCentroid, isRevive: false);
+                else
+                    _stage.FocusCameraOnSkillImpact(groupCentroid, isAoe, isUltimate: false);
+            }
+            else if (primary.SkillId > 0 && !primary.IsItem && !string.IsNullOrEmpty(unifiedSkillLabel))
+            {
+                _hud.ShowUltimateCutIn(unifiedCasterLabel, unifiedSkillLabel, accentCol, 0.92f / speedScale, isUltimate: false);
+                if (string.Equals(pres.CameraCue, "CritBreath", StringComparison.OrdinalIgnoreCase) || anyCrit)
+                    _stage.FocusCameraOnAction(actorView.HomePosition, primaryTargetView.HomePosition, true);
+                else if (string.Equals(pres.CameraCue, "SubtleBreath", StringComparison.OrdinalIgnoreCase)
+                         || string.Equals(pres.ActionStyle, "MeleeLunge", StringComparison.OrdinalIgnoreCase)
+                         || string.Equals(pres.ActionStyle, "JumpSlam", StringComparison.OrdinalIgnoreCase))
+                    _stage.FocusCameraOnAction(actorView.HomePosition, primaryTargetView.HomePosition, false);
+                else
+                    _stage.ResetCameraToWide();
+            }
+            else if (string.Equals(pres.CameraCue, "CritBreath", StringComparison.OrdinalIgnoreCase) || anyCrit)
+                _stage.FocusCameraOnAction(actorView.HomePosition, primaryTargetView.HomePosition, true);
+            else if (string.Equals(pres.CameraCue, "SubtleBreath", StringComparison.OrdinalIgnoreCase)
+                     || string.Equals(pres.ActionStyle, "MeleeLunge", StringComparison.OrdinalIgnoreCase)
+                     || string.Equals(pres.ActionStyle, "JumpSlam", StringComparison.OrdinalIgnoreCase))
+                _stage.FocusCameraOnAction(actorView.HomePosition, primaryTargetView.HomePosition, false);
+            else
+                _stage.ResetCameraToWide();
+
+            // 2. Beat 1 — Movement / Wind-Up FIRST (so StepCast caster reaches castPos BEFORE magic circle unfolds!)
             // Issue #49: Smoothly fade out the acting enemy/boss HP bar before its attack/cast motion begins,
             // then fade it back in once it settles cleanly back at HomePosition!
             if (!primary.ActorIsPlayer)
@@ -890,29 +978,115 @@ namespace RainbowEngine.Unity.HD2D
             }
             else if (string.Equals(style, "StepCast", StringComparison.OrdinalIgnoreCase))
             {
-                yield return StartCoroutine(actorView.StepForwardCast(speedScale, accentCol, isUltimate));
+                yield return StartCoroutine(actorView.StepForwardCast(speedScale, accentCol, isCinematicUltimate));
+                if (isHeroRangedBasic)
+                {
+                    actorView.SetBattlePose(HeroBattlePose.AttackWindup);
+                }
             }
             else
             {
-                yield return new WaitForSeconds(0.06f / speedScale);
+                // SelfAura (defend / guard_all / heal / buff / item): step subtly and lock matching battle pose!
+                bool isGuardAction = string.Equals(resolvedVfxKey, "defend", StringComparison.OrdinalIgnoreCase)
+                    || string.Equals(resolvedVfxKey, "guard_all", StringComparison.OrdinalIgnoreCase);
+                if (primary.ActorIsPlayer)
+                {
+                    if (isGuardAction)
+                    {
+                        actorView.SetBattlePose(HeroBattlePose.Guard);
+                        yield return new WaitForSeconds(0.10f / speedScale);
+                    }
+                    else
+                    {
+                        yield return StartCoroutine(actorView.StepForwardCast(speedScale, accentCol, isCinematicUltimate));
+                    }
+                }
+                else
+                {
+                    yield return new WaitForSeconds(0.05f / speedScale);
+                }
             }
 
-            if (isUltimate)
+            // 2.5 Beat 2 — Caster Ground Magic Circle Unfolds DIRECTLY UNDER Arrived Cast Feet & Charges Before Release!
+            // Locked onto actorView's live X/Z + floor Y so circle NEVER stays behind at HomePosition!
+            bool isGuardVfx = string.Equals(resolvedVfxKey, "defend", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(resolvedVfxKey, "guard_all", StringComparison.OrdinalIgnoreCase);
+            bool showCasterSigil = !isMeleeStrike && !isHeroRangedBasic && !isGuardVfx && (isMagicOrSkill || isCinematicUltimate);
+            if (showCasterSigil)
             {
-                // Brief dramatic charge beat before unleashing the Ultimate onto the targets!
-                yield return new WaitForSeconds(0.36f / speedScale);
-                _stage.FocusCameraOnUltimate(primaryTargetView.HomePosition);
+                Vector3 castGroundPos = new Vector3(actorView.FootWorldPos.x, actorView.HomePosition.y, actorView.FootWorldPos.z);
+                // Give Ultimates & AOE/high-tier magic (like Triple Thunder / Meteor) an unmistakable cast beat
+                // so the hero's step-forward pose, raised weapon/staff, and unfolding floor magic circle read clearly!
+                float baseCharge = isCinematicUltimate ? 0.48f : (isAoe ? 0.42f : 0.28f);
+                float chargeHold = baseCharge / speedScale;
+                float sigilDur = chargeHold + (isCinematicUltimate ? 0.22f : 0.16f) / speedScale;
+                float sigilScaleH = actorView.BillboardHeight * (isCinematicUltimate ? 1.05f : 0.94f);
+
+                _vfx.PlayUltimateChargeAura(
+                    castGroundPos,
+                    resolvedVfxKey,
+                    sigilDur,
+                    sigilScaleH,
+                    actorView.transform,
+                    actorView.VisualFootOffsetX,
+                    actorView.HomePosition.y);
+                _stage.PulseVfxLight(
+                    actorView.CenterWorldPos,
+                    accentCol,
+                    isCinematicUltimate ? 11.5f : 7.8f,
+                    isCinematicUltimate ? 7.2f : 5.6f,
+                    sigilDur);
+
+                yield return new WaitForSeconds(chargeHold);
+
+                if (isCinematicUltimate)
+                {
+                    if (isRevive)
+                        _stage.FocusCameraOnSupport(primaryTargetView.HomePosition, isRevive: true);
+                    else
+                        _stage.FocusCameraOnSkillImpact(groupCentroid, isAoe, isUltimate: true);
+                }
+            }
+            else if (isCinematicUltimate)
+            {
+                yield return new WaitForSeconds(0.24f / speedScale);
+                _stage.FocusCameraOnSkillImpact(groupCentroid, isAoe, isUltimate: true);
             }
 
-            // 3. Launch data-driven pixelfx VFX simultaneously on ALL targets in the ActionGroup!
+            // 3. Launch data-driven VFX across targets (with FF-style cascading wave stagger for AOE Thunder!)
             bool reverseDir = !primary.ActorIsPlayer;
             float vfxScale = pres.VfxScale > 0.05f ? pres.VfxScale : 1.0f;
+            bool isThunderVfx = !string.IsNullOrEmpty(resolvedVfxKey)
+                && resolvedVfxKey.IndexOf("thunder", StringComparison.OrdinalIgnoreCase) >= 0;
+            bool useStaggeredWave = isAoe && !isSupport && group.Count > 1 && isThunderVfx;
+            float waveStagger = useStaggeredWave ? (0.085f / speedScale) : 0f;
 
-            HD2DAudioManager.Instance?.PlaySkillSfx(pres.VfxKey, anyCrit, treatAsHealPresentation);
+            if (!isHeroRangedBasic)
+            {
+                HD2DAudioManager.Instance?.PlaySkillSfx(resolvedVfxKey, anyCrit, treatAsHealPresentation);
+            }
 
             var activeCoroutines = new List<Coroutine>();
             Coroutine attackerActionCoroutine = null;
-            if (isEnemyRangedBasic)
+            if (isHeroRangedBasic)
+            {
+                actorView.SetBattlePose(HeroBattlePose.AttackWindup);
+                yield return new WaitForSeconds(0.14f / speedScale);
+                actorView.SetBattlePose(HeroBattlePose.AttackStrike);
+                // Fire bowstring/staff release SFX on the exact frame the projectile leaves the weapon!
+                HD2DAudioManager.Instance?.PlaySkillSfx(resolvedVfxKey, anyCrit, treatAsHealPresentation);
+                Color projCol = isHeroArrowBasic
+                    ? new Color(0.32f, 1.0f, 0.72f, 1f)
+                    : new Color(0.42f, 0.78f, 1.0f, 1f);
+                yield return StartCoroutine(_vfx.PlayArchetypeProjectileRoutine(
+                    actorView.CenterWorldPos + new Vector3(-0.34f, 0.08f, 0f),
+                    primaryTargetView.CenterWorldPos,
+                    projCol,
+                    isHeroArrowBasic,
+                    speedScale,
+                    _stage));
+            }
+            else if (isEnemyRangedBasic)
             {
                 Color projCol = actorView.IsArrowAttacker
                     ? new Color(0.76f, 1.0f, 0.45f, 1f)
@@ -927,31 +1101,52 @@ namespace RainbowEngine.Unity.HD2D
                     speedScale,
                     _stage));
             }
-            else if (!isMeleeStrike && (isMagicOrSkill || isUltimate))
+            else if (!isMeleeStrike && !isGuardVfx && (isMagicOrSkill || isCinematicUltimate || primary.IsItem))
             {
-                attackerActionCoroutine = StartCoroutine(actorView.PlayCastReleasePulse(accentCol, isUltimate, speedScale));
+                attackerActionCoroutine = StartCoroutine(actorView.PlayCastReleasePulse(accentCol, isCinematicUltimate, speedScale));
                 activeCoroutines.Add(attackerActionCoroutine);
+            }
+            else if (isMeleeStrike && primary.ActorIsPlayer)
+            {
+                // Snap into AttackStrike pose right as the sword slash arc ignites so weapon swing & slash VFX match frame-for-frame!
+                actorView.SetBattlePose(HeroBattlePose.AttackStrike);
             }
 
             for (int k = 0; k < group.Count; k++)
             {
                 var entry = group[k];
-                if (entry.Missed) continue;
+                // FF/HD-2D authenticity: magic spells still descend/erupt visually even if the target dodges (MISS)!
+                if (entry.Missed && !isMagicOrSkill) continue;
                 var tv = GetActorView(entry.TargetIsPlayer, entry.TargetIndex) ?? actorView;
-                _vfx.PlayEffectByKey(pres.VfxKey, tv.FootWorldPos, tv.CenterWorldPos, reverseDir, vfxScale, speedScale, tv.BillboardHeight);
-                if (isMagicOrSkill || isUltimate || anyCrit)
+                float peakInt = isCinematicUltimate ? 20f : (isMagicOrSkill ? 14.5f : 9.0f);
+                float lightRange = isCinematicUltimate ? 9.5f : (isMagicOrSkill ? 7.6f : 5.8f);
+                float lightDur = Mathf.Clamp((Mathf.Max(0.28f, pres.HitTime) + 0.34f) / speedScale, 0.36f, 0.95f);
+                bool emitLight = isMagicOrSkill || isCinematicUltimate || anyCrit;
+
+                if (waveStagger > 0.001f && k > 0)
                 {
-                    float peakInt = isUltimate ? 20f : (isMagicOrSkill ? 14.5f : 9.0f);
-                    float lightRange = isUltimate ? 9.5f : (isMagicOrSkill ? 7.6f : 5.8f);
-                    float lightDur = Mathf.Clamp((Mathf.Max(0.28f, pres.HitTime) + 0.34f) / speedScale, 0.36f, 0.95f);
-                    _stage.PulseVfxLight(tv.CenterWorldPos, accentCol, peakInt, lightRange, lightDur);
+                    activeCoroutines.Add(StartCoroutine(DelayedLaunchTargetVfxRoutine(
+                        k * waveStagger, resolvedVfxKey, tv, reverseDir, vfxScale, speedScale,
+                        emitLight, accentCol, peakInt, lightRange, lightDur)));
+                }
+                else
+                {
+                    _vfx.PlayEffectByKey(resolvedVfxKey, tv.FootWorldPos, tv.CenterWorldPos, reverseDir, vfxScale, speedScale, tv.BillboardHeight);
+                    if (emitLight)
+                    {
+                        _stage.PulseVfxLight(tv.CenterWorldPos, accentCol, peakInt, lightRange, lightDur);
+                    }
                 }
             }
 
             // 4. Synchronized Timeline Clock: Wait until exact HitTime peak frame!
+            // Ranged arrow/orb already completed physical flight into the target, so impact pops immediately (0.025s)!
             float vfxElapsed = 0f;
-            float hitAt = Mathf.Max(0f, pres.HitTime) / speedScale;
-            float releaseAt = Mathf.Max(hitAt + 0.24f / speedScale, Mathf.Max(0.35f, pres.ReleaseTime) / speedScale);
+            float hitAt = isHeroArrowBasic
+                ? (0.025f / speedScale)
+                : (Mathf.Max(0f, pres.HitTime) / speedScale);
+            float waveSpan = waveStagger * Mathf.Max(0, group.Count - 1);
+            float releaseAt = Mathf.Max(hitAt + waveSpan + 0.24f / speedScale, Mathf.Max(0.35f, pres.ReleaseTime) / speedScale + waveSpan);
 
             while (vfxElapsed < hitAt)
             {
@@ -976,12 +1171,14 @@ namespace RainbowEngine.Unity.HD2D
                 }
                 else if (entry.Missed)
                 {
+                    _vfx.PlayEffectByKey("dodge_evade_miss", tv.FootWorldPos, tv.CenterWorldPos, !entry.TargetIsPlayer, 0.95f, speedScale, tv.BillboardHeight);
                     _hud.SpawnCombatNumberPopup(tv.TopWorldPos, "MISS", HD2DBattleHud.BattlePopupStyle.Miss, entry.TargetIsPlayer);
                     activeCoroutines.Add(StartCoroutine(tv.PlayEvadeSidestep(speedScale)));
                 }
                 else if (entry.IsRevive)
                 {
                     tv.SetAlive(true);
+                    _hud.TriggerImpactFlash(Color.Lerp(accentCol, Color.white, 0.35f), 0.18f, 0.16f);
                     _hud.SpawnCombatNumberPopup(
                         tv.TopWorldPos,
                         $"+{entry.Value}",
@@ -1037,34 +1234,23 @@ namespace RainbowEngine.Unity.HD2D
 
                     if (!triggeredShake)
                     {
-                        float baseShake = isEnemyHeavySlam ? 0.052f : 0.028f;
-                        float shakeAmp = isUltimate ? Mathf.Max(pres.ShakeAmp, 0.088f) : (anyCrit ? Mathf.Max(pres.ShakeAmp, 0.064f) : Mathf.Max(pres.ShakeAmp, baseShake));
-                        float shakeDur = isUltimate ? Mathf.Max(pres.ShakeDur, 0.20f) : (anyCrit ? Mathf.Max(pres.ShakeDur, 0.14f) : Mathf.Max(pres.ShakeDur, isEnemyHeavySlam ? 0.125f : 0.085f));
+                        float baseShake = isEnemyHeavySlam ? 0.056f : (isHeroArrowBasic ? 0.048f : 0.042f);
+                        float shakeAmp = isUltimate ? Mathf.Max(pres.ShakeAmp, 0.135f) : (anyCrit ? Mathf.Max(pres.ShakeAmp, 0.072f) : Mathf.Max(pres.ShakeAmp, baseShake));
+                        float shakeDur = isUltimate ? Mathf.Max(pres.ShakeDur, 0.25f) : (anyCrit ? Mathf.Max(pres.ShakeDur, 0.15f) : Mathf.Max(pres.ShakeDur, isEnemyHeavySlam ? 0.13f : 0.11f));
                         if (shakeAmp > 0.001f) _stage.TriggerCameraShake(shakeAmp, Mathf.Max(0.05f, shakeDur));
-                        if (isUltimate || anyCrit)
-                            _hud.TriggerImpactFlash(Color.Lerp(accentCol, Color.white, 0.62f), isUltimate ? 0.19f : 0.11f);
+                        // NEVER paint a flat solid-color full-screen UI wash (_hud.TriggerImpactFlash):
+                        // it turns dark HD-2D shadows muddy yellow/orange! Rely on real 3D URP point lights & rim bounce.
                         triggeredShake = true;
                     }
 
-                    _vfx.SpawnHitImpactSparks(tv.CenterWorldPos, accentCol, entry.IsCrit, entry.TargetIsPlayer);
-                    activeCoroutines.Add(StartCoroutine(tv.PlayHitFlashAndKnockback(entry.IsCrit, speedScale, hitstop, accentCol)));
-
-                    var dmgStyle = entry.IsCrit
-                        ? HD2DBattleHud.BattlePopupStyle.Crit
-                        : (entry.TargetIsPlayer ? HD2DBattleHud.BattlePopupStyle.AllyDamage : HD2DBattleHud.BattlePopupStyle.EnemyNormal);
-                    string numStr = entry.IsCrit ? $"{entry.Value}!" : $"{entry.Value}";
-                    _hud.SpawnCombatNumberPopup(
-                        tv.TopWorldPos,
-                        numStr,
-                        dmgStyle,
-                        pushRight: entry.TargetIsPlayer,
-                        topBadge: entry.IsCrit ? "暴击" : null);
-                    _hud.UpdateCombatantHpMp(entry.TargetIsPlayer, entry.TargetIndex, entry.TargetHpAfter);
-
-                    if (entry.TargetHpAfter <= 0)
+                    if (waveStagger > 0.001f && k > 0)
                     {
-                        float collapseDelay = tv.IsPlayer ? (0.22f / speedScale) : (0.14f / speedScale);
-                        activeCoroutines.Add(StartCoroutine(DelayedDefeatCollapse(tv, _vfx, collapseDelay, speedScale, entry.IsCrit)));
+                        activeCoroutines.Add(StartCoroutine(DelayedOffensiveImpactRoutine(
+                            k * waveStagger, entry, tv, accentCol, hitstop, speedScale)));
+                    }
+                    else
+                    {
+                        ApplyOffensiveImpactBeat(entry, tv, accentCol, hitstop, speedScale, activeCoroutines);
                     }
                 }
             }
@@ -1105,9 +1291,76 @@ namespace RainbowEngine.Unity.HD2D
             {
                 _stage.SetArenaDimming(0f);
             }
-            if (isUltimate)
+            _stage.ResetCameraToWide();
+        }
+
+        private IEnumerator DelayedLaunchTargetVfxRoutine(
+            float delay,
+            string vfxKey,
+            HD2DBattleActorView tv,
+            bool reverseDir,
+            float vfxScale,
+            float speedScale,
+            bool emitLight,
+            Color accentCol,
+            float peakInt,
+            float lightRange,
+            float lightDur)
+        {
+            if (delay > 0f) yield return new WaitForSeconds(delay);
+            if (tv == null) yield break;
+            _vfx.PlayEffectByKey(vfxKey, tv.FootWorldPos, tv.CenterWorldPos, reverseDir, vfxScale, speedScale, tv.BillboardHeight);
+            if (emitLight)
             {
-                _stage.ResetCameraToWide();
+                _stage.PulseVfxLight(tv.CenterWorldPos, accentCol, peakInt, lightRange, lightDur);
+            }
+        }
+
+        private IEnumerator DelayedOffensiveImpactRoutine(
+            float delay,
+            BattleLogEntry entry,
+            HD2DBattleActorView tv,
+            Color accentCol,
+            float hitstop,
+            float speedScale)
+        {
+            if (delay > 0f) yield return new WaitForSeconds(delay);
+            if (tv == null) yield break;
+            var sub = new List<Coroutine>();
+            ApplyOffensiveImpactBeat(entry, tv, accentCol, hitstop, speedScale, sub);
+            for (int i = 0; i < sub.Count; i++)
+            {
+                if (sub[i] != null) yield return sub[i];
+            }
+        }
+
+        private void ApplyOffensiveImpactBeat(
+            BattleLogEntry entry,
+            HD2DBattleActorView tv,
+            Color accentCol,
+            float hitstop,
+            float speedScale,
+            List<Coroutine> activeCoroutines)
+        {
+            _vfx.SpawnHitImpactSparks(tv.CenterWorldPos, accentCol, entry.IsCrit, entry.TargetIsPlayer);
+            activeCoroutines.Add(StartCoroutine(tv.PlayHitFlashAndKnockback(entry.IsCrit, speedScale, hitstop, accentCol)));
+
+            var dmgStyle = entry.IsCrit
+                ? HD2DBattleHud.BattlePopupStyle.Crit
+                : (entry.TargetIsPlayer ? HD2DBattleHud.BattlePopupStyle.AllyDamage : HD2DBattleHud.BattlePopupStyle.EnemyNormal);
+            string numStr = entry.IsCrit ? $"{entry.Value}!" : $"{entry.Value}";
+            _hud.SpawnCombatNumberPopup(
+                tv.TopWorldPos,
+                numStr,
+                dmgStyle,
+                pushRight: entry.TargetIsPlayer,
+                topBadge: entry.IsCrit ? "暴击" : null);
+            _hud.UpdateCombatantHpMp(entry.TargetIsPlayer, entry.TargetIndex, entry.TargetHpAfter);
+
+            if (entry.TargetHpAfter <= 0)
+            {
+                float collapseDelay = tv.IsPlayer ? (0.22f / speedScale) : (0.14f / speedScale);
+                activeCoroutines.Add(StartCoroutine(DelayedDefeatCollapse(tv, _vfx, collapseDelay, speedScale, entry.IsCrit)));
             }
         }
 
@@ -1116,6 +1369,13 @@ namespace RainbowEngine.Unity.HD2D
             yield return new WaitForSeconds(delay);
             if (view != null)
             {
+                if (vfx != null)
+                {
+                    string defeatKey = view.IsPlayer
+                        ? "hero_ko_collapse"
+                        : (view.IsBossOrElite ? "boss_death_shatter" : "enemy_death_dissolve");
+                    vfx.PlayEffectByKey(defeatKey, view.FootWorldPos, view.CenterWorldPos, !view.IsPlayer, 1.0f, speedScale, view.BillboardHeight);
+                }
                 yield return view.PlayDefeatCollapse(speedScale, () =>
                 {
                     if (vfx != null && view != null && view.IsPlayer)
@@ -1133,8 +1393,16 @@ namespace RainbowEngine.Unity.HD2D
                 for (int i = 0; i < _session.Heroes.Count; i++)
                 {
                     var hv = GetActorView(true, i);
-                    if (hv != null) hv.SetAlive(_session.Heroes[i].IsAlive);
+                    if (hv != null)
+                    {
+                        hv.SetAlive(_session.Heroes[i].IsAlive);
+                        if (_session.Heroes[i].IsAlive && _vfx != null)
+                        {
+                            _vfx.PlayEffectByKey("victory_levelup_beam", hv.FootWorldPos, hv.CenterWorldPos, false, 0.92f, 1f, hv.BillboardHeight);
+                        }
+                    }
                 }
+                _stage.SetAllAliveHeroesVictoryPose();
                 _hud.SyncAllStatsFromSession();
 
                 HD2DAudioManager.Instance?.PlayVictoryFanfare();
