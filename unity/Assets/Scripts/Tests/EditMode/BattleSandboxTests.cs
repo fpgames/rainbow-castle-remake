@@ -197,5 +197,112 @@ namespace RainbowEngine.Core.Tests
                 Object.DestroyImmediate(heroGo);
             }
         }
+
+        [Test]
+        public void Issue50_FlagshipVfxShadersPackRoutingAndPilotPreset_AreValidAndComplete()
+        {
+            // 1. Flagship / Blender HD-2D pack routing & cycling
+            Assert.AreEqual("路线C·Blender 2×", HD2DBattleVfxSystem.GetPackDisplayName(HD2DBattleVfxSystem.PackBlender));
+            Assert.AreEqual("旗舰·FF HD-2D", HD2DBattleVfxSystem.GetPackDisplayName(HD2DBattleVfxSystem.PackFlagship));
+            Assert.AreEqual(HD2DBattleVfxSystem.PackPixelFx, HD2DBattleVfxSystem.CycleNextPackId(HD2DBattleVfxSystem.PackBlender));
+            Assert.AreEqual(HD2DBattleVfxSystem.PackBlender, HD2DBattleVfxSystem.CycleNextPackId(HD2DBattleVfxSystem.PackOctopath));
+
+            // 2. All 3 upgraded Flagship HD-2D shaders must compile & expose pixel-harmonization uniforms
+            var scrollSh = Shader.Find("RainbowEngine/OctopathVfxScroll") ?? Resources.Load<Shader>("Shaders/OctopathVfxScroll");
+            var slashSh = Shader.Find("RainbowEngine/OctopathSlashArc") ?? Resources.Load<Shader>("Shaders/OctopathSlashArc");
+            var sigilSh = Shader.Find("RainbowEngine/OctopathMagicSigil") ?? Resources.Load<Shader>("Shaders/OctopathMagicSigil");
+            Assert.IsNotNull(scrollSh, "OctopathVfxScroll shader must load!");
+            Assert.IsNotNull(slashSh, "OctopathSlashArc shader must load!");
+            Assert.IsNotNull(sigilSh, "OctopathMagicSigil shader must load!");
+
+            var scrollMat = new Material(scrollSh);
+            var slashMat = new Material(slashSh);
+            try
+            {
+                Assert.IsTrue(scrollMat.HasProperty("_PixelGrid"), "OctopathVfxScroll must expose _PixelGrid!");
+                Assert.IsTrue(scrollMat.HasProperty("_CelBands"), "OctopathVfxScroll must expose _CelBands!");
+                Assert.IsTrue(slashMat.HasProperty("_PixelGrid"), "OctopathSlashArc must expose _PixelGrid!");
+                Assert.GreaterOrEqual(scrollMat.GetFloat("_PixelGrid"), 24f);
+                Assert.GreaterOrEqual(scrollMat.GetFloat("_CelBands"), 2f);
+                Assert.GreaterOrEqual(slashMat.GetFloat("_PixelGrid"), 24f);
+            }
+            finally
+            {
+                Object.DestroyImmediate(scrollMat);
+                Object.DestroyImmediate(slashMat);
+            }
+
+            // 3. Dedicated #50 4-Pilot Showcase Preset must exist & cover fallen monochrome hero + wounded hero + all pilot skills
+            string streamingPath = Path.Combine(_streamingPackDir, "battle_sandbox_presets.json");
+            var catalog = HD2DBattleSandboxBootstrap.LoadPresetsFromFile(streamingPath);
+            var pilot = catalog.Presets.FirstOrDefault(p => p.Id == "vfx_pilot_4combo_showcase");
+            Assert.IsNotNull(pilot, "BattleSandbox must include 'vfx_pilot_4combo_showcase' preset for #50 pilot review!");
+            Assert.AreEqual(4, pilot.HeroIds.Count);
+            Assert.AreEqual(4, pilot.EnemyIds.Count);
+            Assert.IsTrue(pilot.FallenHeroIndices.Contains(0), "Hero 0 (阿凯) must start fallen monochrome for Holy Revive showcase!");
+            Assert.IsTrue(pilot.WoundedHeroIndices.Contains(1), "Hero 1 (丽莎) must start wounded for Heal showcase!");
+            Assert.GreaterOrEqual(pilot.EnemyHpOverride, 2000, "Enemies must survive all 4 flagship pilot skills without premature KO!");
+
+            // 4. Full Route C (Blender 5.3 2x Multi-Pass) 26-VFX Catalog Coverage Check:
+            // Every single vfxKey referenced across all 54 skill_presentations + battle consumables must exist in Flipbooks_Blender!
+            string blenderDir = Path.Combine(Application.dataPath, "Resources", "VFX", "Flipbooks_Blender");
+            Assert.IsTrue(Directory.Exists(blenderDir), "Flipbooks_Blender folder must exist!");
+            string presPath = Path.Combine(_streamingPackDir, "skill_presentations.json");
+            string presJson = File.ReadAllText(presPath);
+            var requiredKeys = new System.Collections.Generic.HashSet<string>(System.StringComparer.OrdinalIgnoreCase)
+            {
+                "heal", "heal_all", "mp_restore", "holy", "slash", "crit_slash", "hit_spark",
+                "double_slash", "thunder_slash", "fire_ball", "fire_ring", "fire_pillar", "meteor",
+                "wind_cutter", "storm", "dark_storm", "thunder_bolt", "thunder",
+                "explosion", "mega_explosion", "buff_atk", "defend",
+                "dark_fire", "dark", "earth_light", "rainbow_nova"
+            };
+            foreach (System.Text.RegularExpressions.Match m in System.Text.RegularExpressions.Regex.Matches(presJson, "\"vfxKey\"\\s*:\\s*\"([^\"]+)\""))
+            {
+                requiredKeys.Add(m.Groups[1].Value);
+            }
+            Assert.AreEqual(50, HD2DBattleVfxSystem.All50Catalog.Length, "All50Catalog must list all 50 combat VFX!");
+            foreach (var entry in HD2DBattleVfxSystem.All50Catalog)
+            {
+                requiredKeys.Add(entry.Key);
+            }
+            foreach (string key in requiredKeys)
+            {
+                string jsonFile = Path.Combine(blenderDir, $"{key}.json");
+                string pngFile = Path.Combine(blenderDir, $"{key}.png");
+                string glowFile = Path.Combine(blenderDir, $"{key}_glow.png");
+                Assert.IsTrue(File.Exists(jsonFile), $"Missing Blender VFX metadata: {key}.json");
+                Assert.IsTrue(File.Exists(pngFile), $"Missing Blender VFX front sheet: {key}.png");
+                Assert.IsTrue(File.Exists(glowFile), $"Missing Blender VFX front glow sheet: {key}_glow.png");
+                string metaText = File.ReadAllText(jsonFile);
+                if (metaText.Contains("\"hasBack\": true"))
+                {
+                    Assert.IsTrue(File.Exists(Path.Combine(blenderDir, $"{key}_back.png")), $"Missing Blender VFX back sheet: {key}_back.png");
+                    Assert.IsTrue(File.Exists(Path.Combine(blenderDir, $"{key}_back_glow.png")), $"Missing Blender VFX back glow sheet: {key}_back_glow.png");
+                }
+            }
+            Assert.GreaterOrEqual(requiredKeys.Count, 50, "Hybrid VFX catalog must cover all 50 combat VFX!");
+
+            string floorDir = Path.Combine(Application.dataPath, "Resources", "VFX", "FloorDecals");
+            foreach (string fd in new[] { "floor_rune_celestial", "floor_rune_arcane", "floor_rune_abyss", "floor_rune_nature", "floor_cracks_magma", "floor_cracks_shock" })
+            {
+                Assert.IsTrue(File.Exists(Path.Combine(floorDir, $"{fd}.png")), $"Missing FloorDecal: {fd}.png");
+            }
+
+            string partDir = Path.Combine(Application.dataPath, "Resources", "VFX", "Particles");
+            foreach (string p in new[] { "p_star4", "p_crystal", "p_feather", "p_smoke_puff", "p_wind_swirl", "p_dust_cloud" })
+            {
+                Assert.IsTrue(File.Exists(Path.Combine(partDir, $"{p}.png")), $"Missing Particle sprite: {p}.png");
+            }
+
+            for (int hid = 1; hid <= 5; hid++)
+            {
+                var poseSheet = RainbowEngine.Unity.HD2D.HD2DSpriteSource.LoadHeroBattlePoseSheet(hid);
+                Assert.IsNotNull(poseSheet.Texture, $"Missing Hero #{hid} battle pose sheet HD/sprite/battle_{hid}.png");
+                Assert.IsNotNull(poseSheet.NormalMap, $"Missing Hero #{hid} battle pose normal NeoPixelNormals/HD/sprite/battle_{hid}_nrm.png");
+                Assert.AreEqual(768, poseSheet.Texture.width, $"Hero #{hid} battle pose sheet width must be 768 (8x96)");
+                Assert.AreEqual(88, poseSheet.Texture.height, $"Hero #{hid} battle pose sheet height must be 88");
+            }
+        }
     }
 }

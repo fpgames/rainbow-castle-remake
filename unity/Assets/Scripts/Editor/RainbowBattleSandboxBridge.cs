@@ -151,15 +151,19 @@ namespace RainbowEngine.Editor
             return ok ? ExitCode.Success : ExitCode.Failed;
         }
 
-        [CliGroupCommand(Group, "Live-tweak battle arena dimming, preview elemental VFX + NeoPixel pulse light, or swap arena bgId in PlayMode.", Effect = CommandEffect.Additive)]
+        [CliGroupCommand(Group, "Live-tweak battle arena dimming, preview elemental VFX + NeoPixel pulse light, swap arena bgId, or switch active VFX pack in PlayMode.", Effect = CommandEffect.Additive)]
         internal static ExitCode BattleSandboxTweak(
             CommandContext cmd,
             [CliArg("dim", "Arena spotlight dimming 0.0..0.82 (-1 = unchanged)")] float dim = -1f,
-            [CliArg("vfx", "Preview VFX key on enemy (fire|ice|lightning|holy|dark|slash|none)")] string vfx = "",
+            [CliArg("vfx", "Preview any of the 50 VFX keys (e.g. rainbow_nova, meteor, thunder_slash, elf_arrow, boss_death_shatter)")] string vfx = "",
             [CliArg("bg", "Swap active arena bgId: 1=Meadow, 2=Cavern, 3=Castle, 6=Temple, 7=DarkDemonHall, 8=MistyForest (0 = unchanged)")] int bg = 0,
-            [CliArg("target", "Target enemy index for preview VFX (default: 0)")] int target = 0)
+            [CliArg("target", "Target enemy or hero index for preview VFX (default: 0)")] int target = 0,
+            [CliArg("vfx-pack", "Active VFX pack: pixelfx|codex|octopath|blender|flagship (empty = unchanged)")] string vfxPack = "",
+            [CliArg("on-hero", "Play preview VFX on hero instead of enemy (default: false)")] bool onHero = false,
+            [CliArg("hero-pose", "Set hero battle pose: Idle|AttackWindup|AttackStrike|CastChant|CastRelease|Guard|Hurt|Victory|BattleReady")] string heroPose = "",
+            [CliArg("hero-index", "Hero index for pose (-1 = all heroes, default: 0)")] int heroIndex = 0)
         {
-            var (ok, payload) = HD2DBattleSandboxService.Tweak(dim, vfx, bg, target);
+            var (ok, payload) = HD2DBattleSandboxService.Tweak(dim, vfx, bg, target, vfxPack, onHero, heroPose, heroIndex);
             cmd.Result.Write(payload);
             return ok ? ExitCode.Success : ExitCode.Failed;
         }
@@ -170,7 +174,8 @@ namespace RainbowEngine.Editor
             [CliArg("output-dir", "Directory relative to project root (or absolute) for PNG frames")] string outputDir,
             [CliArg("fps", "Deterministic capture frame rate (default: 24)")] int fps = 24,
             [CliArg("max-frames", "Maximum frames to capture (default: 360)")] int maxFrames = 360,
-            [CliArg("target-order", "Optional comma-separated enemy target indices per hero turn, e.g. 2,2,0,1,3")] string targetOrder = "")
+            [CliArg("target-order", "Optional comma-separated enemy target indices per hero turn, e.g. 2,2,0,1,3")] string targetOrder = "",
+            [CliArg("script", "Optional semicolon-separated hero actions, e.g. attack:0;skill:173:0;skill:41:1;skill:43:3;skill:49:0;skill:58:1;skill:72:0")] string script = "")
         {
             if (!EditorApplication.isPlaying)
             {
@@ -189,13 +194,14 @@ namespace RainbowEngine.Editor
             string absDir = Path.IsPathRooted(outputDir)
                 ? outputDir
                 : Path.GetFullPath(Path.Combine(Application.dataPath, "..", outputDir));
-            RainbowEngine.Unity.HD2D.HD2DDemoRecorder.RecordBattleSandboxClip(absDir, fps, maxFrames, targetOrder);
+            RainbowEngine.Unity.HD2D.HD2DDemoRecorder.RecordBattleSandboxClip(absDir, fps, maxFrames, targetOrder, script);
             cmd.Result.Write(new Dictionary<string, object>
             {
                 ["ok"] = true,
                 ["outputDir"] = absDir,
                 ["fps"] = fps,
                 ["maxFrames"] = maxFrames,
+                ["script"] = script ?? "",
                 ["doneFile"] = Path.Combine(absDir, "DONE.txt"),
             });
             return ExitCode.Success;

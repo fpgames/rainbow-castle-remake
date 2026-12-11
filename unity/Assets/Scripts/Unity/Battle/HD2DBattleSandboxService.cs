@@ -194,6 +194,7 @@ namespace RainbowEngine.Unity.Battle
                 ["resolvedArenaId"] = stage != null ? stage.ResolvedArenaId : sb.CurrentArenaBgId,
                 ["arenaDimming"] = stage != null ? Math.Round(stage.CurrentArenaDimming, 3) : 0.0,
                 ["arenaDimTarget"] = stage != null ? Math.Round(stage.TargetArenaDimming, 3) : 0.0,
+                ["vfxPack"] = HD2DBattleVfxSystem.ActiveVfxPackId,
                 ["drawerOpen"] = sb.IsDrawerOpen,
                 ["overlayVisible"] = sb.IsOverlayVisible,
                 ["lastOutcomeSummary"] = sb.LastOutcomeSummary ?? "",
@@ -495,7 +496,11 @@ namespace RainbowEngine.Unity.Battle
             float dim = -1f,
             string vfxKey = "",
             int bgId = 0,
-            int targetEnemyIndex = 0)
+            int targetEnemyIndex = 0,
+            string vfxPack = "",
+            bool onHero = false,
+            string heroPose = "",
+            int heroIndex = 0)
         {
             if (!Application.isPlaying)
                 return (false, new Dictionary<string, object> { ["ok"] = false, ["error"] = "Editor is not in PlayMode." });
@@ -505,6 +510,11 @@ namespace RainbowEngine.Unity.Battle
                 return (false, new Dictionary<string, object> { ["ok"] = false, ["error"] = "BattleSandbox scene is not active." });
 
             var actions = new List<string>();
+            if (!string.IsNullOrWhiteSpace(vfxPack))
+            {
+                HD2DBattleVfxSystem.ActiveVfxPackId = vfxPack.Trim().ToLowerInvariant();
+                actions.Add($"vfxPack={HD2DBattleVfxSystem.ActiveVfxPackId}");
+            }
             if (bgId > 0 && sb.CurrentSpec != null)
             {
                 sb.CurrentSpec.BgId = bgId;
@@ -519,34 +529,47 @@ namespace RainbowEngine.Unity.Battle
                 actions.Add($"dim={Mathf.Clamp(dim, 0f, 0.82f):0.00}");
             }
 
+            if (!string.IsNullOrWhiteSpace(heroPose) && stage != null && stage.HeroViews != null && stage.HeroViews.Count > 0)
+            {
+                if (Enum.TryParse<HeroBattlePose>(heroPose.Trim(), true, out var parsedPose))
+                {
+                    if (heroIndex < 0)
+                    {
+                        for (int i = 0; i < stage.HeroViews.Count; i++)
+                            stage.HeroViews[i]?.SetBattlePose(parsedPose);
+                        actions.Add($"heroPose={parsedPose}@all");
+                    }
+                    else
+                    {
+                        int hi = Mathf.Clamp(heroIndex, 0, stage.HeroViews.Count - 1);
+                        stage.HeroViews[hi]?.SetBattlePose(parsedPose);
+                        actions.Add($"heroPose={parsedPose}@hero[{hi}]");
+                    }
+                }
+            }
+
             if (!string.IsNullOrWhiteSpace(vfxKey) && !string.Equals(vfxKey.Trim(), "none", StringComparison.OrdinalIgnoreCase))
             {
                 var vfx = sb.BattleVfx;
-                if (vfx != null && stage != null && stage.EnemyViews.Count > 0)
+                var list = onHero ? stage?.HeroViews : stage?.EnemyViews;
+                if (vfx != null && stage != null && list != null && list.Count > 0)
                 {
-                    int idx = Mathf.Clamp(targetEnemyIndex, 0, stage.EnemyViews.Count - 1);
-                    var tv = stage.EnemyViews[idx];
+                    int idx = Mathf.Clamp(targetEnemyIndex, 0, list.Count - 1);
+                    var tv = list[idx];
                     string rawKey = vfxKey.Trim().ToLowerInvariant();
                     string key = rawKey switch
                     {
                         "lightning" or "bolt" => "thunder",
-                        "flame" or "inferno" => "fire_ring",
-                        "void" or "shadow" => "dark_fire",
+                        "flame" or "inferno" => "fire_pillar",
+                        "void" or "shadow" => "dark",
                         "frost" or "blizzard" => "ice",
                         _ => rawKey,
                     };
-                    Color pulseCol = key switch
-                    {
-                        "fire" or "fire_ring" or "meteor" or "explosion" => new Color(1.0f, 0.45f, 0.14f),
-                        "ice" => new Color(0.32f, 0.84f, 1.0f),
-                        "thunder" or "thunder_slash" => new Color(0.65f, 0.92f, 1.0f),
-                        "holy" or "heal" => new Color(1.0f, 0.94f, 0.52f),
-                        "dark" or "dark_fire" => new Color(0.76f, 0.28f, 1.0f),
-                        _ => new Color(1.0f, 0.78f, 0.36f),
-                    };
-                    vfx.PlayEffectByKey(key, tv.FootWorldPos, tv.CenterWorldPos, false, 1.45f, 0.42f, tv.BillboardHeight);
-                    stage.PulseVfxLight(tv.CenterWorldPos, pulseCol, 22f, 9.0f, 1.45f);
-                    actions.Add($"vfx={key}@enemy[{idx}]");
+                    vfx.InvalidateCache(key);
+                    Color pulseCol = HD2DBattleVfxSystem.GetAccentColorForKey(key);
+                    vfx.PlayEffectByKey(key, tv.FootWorldPos, tv.CenterWorldPos, false, 1.08f, 1.0f, tv.BillboardHeight);
+                    stage.PulseVfxLight(tv.CenterWorldPos, pulseCol, 15f, 8.5f, 0.95f);
+                    actions.Add($"vfx={key}@{(onHero ? "hero" : "enemy")}[{idx}]");
                 }
             }
 

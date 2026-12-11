@@ -2,6 +2,8 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
 using RainbowEngine.Core.Database;
 using RainbowEngine.Core.Models;
 using RainbowEngine.Unity.Battle;
@@ -123,8 +125,20 @@ namespace RainbowEngine.Editor
         public static void OpenWindow()
         {
             var win = GetWindow<RainbowActorSkillStudioWindow>("角色与技能演出工坊");
-            win.minSize = new Vector2(960, 620);
+            win.minSize = new Vector2(1060, 680);
             win.Show();
+        }
+
+        [MenuItem("Rainbow Castle/⚡ 50套战斗特效实验室 (50 VFX Lab)", false, 21)]
+        public static void Open50VfxLabWindow()
+        {
+            var win = GetWindow<RainbowActorSkillStudioWindow>("角色与技能演出工坊");
+            win.minSize = new Vector2(1180, 740);
+            win.position = new Rect(60, 50, 1440, 880);
+            win._activeTab = 2;
+            win.Show();
+            win.Focus();
+            win.Repaint();
         }
 
         [MenuItem("RainbowEngine/Effekseer/5. Open Studio ABC Compare (Peak Frame)")]
@@ -294,6 +308,8 @@ namespace RainbowEngine.Editor
                 DrawActorsTab();
             else if (_activeTab == 1)
                 DrawSkillsTab();
+            else if (_activeTab == 2)
+                Draw50VfxLabTab();
             else
                 DrawItemsTab();
 
@@ -303,7 +319,7 @@ namespace RainbowEngine.Editor
         private void DrawTopToolbar()
         {
             EditorGUILayout.BeginHorizontal(EditorStyles.toolbar);
-            _activeTab = GUILayout.Toolbar(_activeTab, new[] { "🎭 角色 / 怪物库", "✨ 技能与演出时间轴", "🧪 消耗品与装备" }, EditorStyles.toolbarButton, GUILayout.Width(420));
+            _activeTab = GUILayout.Toolbar(_activeTab, new[] { "🎭 角色 / 怪物库", "✨ 技能与演出时间轴", "⚡ 50套特效实验室", "🧪 消耗品与装备" }, EditorStyles.toolbarButton, GUILayout.Width(580));
             GUILayout.FlexibleSpace();
 
             if (GUILayout.Button("🔄 重新加载", EditorStyles.toolbarButton, GUILayout.Width(84)))
@@ -530,6 +546,33 @@ namespace RainbowEngine.Editor
             }
             EditorGUILayout.EndHorizontal();
             EditorGUILayout.EndVertical();
+
+            // Hero 8-Pose Battle Sheet Strip (battle_1..5.png)
+            if (actor.IsPlayable && actor.SpriteId >= 1 && actor.SpriteId <= 5)
+            {
+                var poseSheet = Resources.Load<Texture2D>($"HD/sprite/battle_{actor.SpriteId}");
+                if (poseSheet != null)
+                {
+                    EditorGUILayout.Space(6);
+                    EditorGUILayout.LabelField("⚔️ 主角专属 8 姿势战斗动作表 (HD/sprite/battle_" + actor.SpriteId + ".png · 768×88 1:1像素锁格)", EditorStyles.boldLabel);
+                    EditorGUILayout.BeginVertical(EditorStyles.helpBox);
+                    string[] poseNames = { "0:蓄力", "1:挥击", "2:咏唱", "3:释放", "4:格挡", "5:受击", "6:胜利", "7:备战" };
+                    Rect stripR = GUILayoutUtility.GetRect(10f, 108f, GUILayout.ExpandWidth(true));
+                    EditorGUI.DrawRect(stripR, new Color(0.08f, 0.11f, 0.17f, 1f));
+                    float cw = stripR.width / 8f;
+                    for (int pIdx = 0; pIdx < 8; pIdx++)
+                    {
+                        Rect cell = new Rect(stripR.x + pIdx * cw + 2f, stripR.y + 4f, cw - 4f, stripR.height - 22f);
+                        float aspect = 96f / 88f;
+                        float dh = Mathf.Min(cell.height, cell.width / aspect);
+                        float dw = dh * aspect;
+                        Rect drawR = new Rect(cell.x + (cell.width - dw) * 0.5f, cell.y + (cell.height - dh) * 0.5f, dw, dh);
+                        GUI.DrawTextureWithTexCoords(drawR, poseSheet, new Rect(pIdx / 8f, 0f, 1f / 8f, 1f));
+                        GUI.Label(new Rect(stripR.x + pIdx * cw, stripR.yMax - 18f, cw, 16f), poseNames[pIdx], EditorStyles.centeredGreyMiniLabel);
+                    }
+                    EditorGUILayout.EndVertical();
+                }
+            }
 
             // Monster Drops Table
             if (!actor.IsPlayable)
@@ -1726,6 +1769,361 @@ namespace RainbowEngine.Editor
             _selectedSkillId = nextId;
             _dirty = true;
             _statusMessage = $"已创建新技能 #{nextId} {item.Name}（可直接挂给任意角色或怪物使用）";
+        }
+
+        // =========================================================================
+        // TAB 3: ⚡ 50套战斗特效实验室 (Click-to-Inspect + Side-by-Side Concept + Live Tuning)
+        // =========================================================================
+        private static readonly string[] VfxLabGroupKeys =
+        {
+            "", "Ultimates", "A_Melee", "B_FireExplosion", "C_WindThunder",
+            "D_Support", "E_HeroMonsterAttacks", "F_TieredAndSpecials", "G_LifecycleDeathStates",
+        };
+        private static readonly string[] VfxLabGroupLabels =
+        {
+            "全50", "5大招", "近战", "火爆", "风雷", "辅助", "普攻", "分阶", "生命周期",
+        };
+        private static readonly string[] FloorDecalOptions =
+        {
+            "", "floor_rune_celestial", "floor_rune_arcane", "floor_rune_abyss",
+            "floor_rune_nature", "floor_cracks_magma", "floor_cracks_shock",
+        };
+        private static readonly string[] LightCurveOptions =
+        {
+            "Bell", "ImpactSpike", "TripleStrobe", "MeteorDescent", "SustainedAura", "RainbowCycle",
+        };
+        private static readonly string[] ParticleStyleOptions =
+        {
+            "star4", "crystal", "feather", "smoke", "wind", "ember", "prism7", "lightning", "dust", "soul",
+        };
+
+        private int _vfxLabGroupIdx;
+        private string _vfxLabSearch = "";
+        private int _vfxLabSelectedIdx;
+        private Vector2 _vfxLabLeftScroll;
+        private Vector2 _vfxLabRightScroll;
+        private bool _vfxLabPlaying = true;
+        private float _vfxLabTime;
+        private float _vfxLabSpeed = 1f;
+        private bool _vfxLabShowFloor = true;
+        private bool _vfxLabShowBack = true;
+        private bool _vfxLabShowFront = true;
+        private bool _vfxLabShowGlow = true;
+        private string _vfxLabLoadedMetaKey = "";
+        private JObject _vfxLabMetaJson;
+        private bool _vfxLabMetaDirty;
+        private readonly Dictionary<string, Texture2D> _conceptTexCache = new Dictionary<string, Texture2D>(StringComparer.OrdinalIgnoreCase);
+
+        private string GetBlenderVfxJsonPath(string key)
+        {
+            return Path.Combine(Application.dataPath, "Resources", "VFX", "Flipbooks_Blender", $"{key}.json");
+        }
+
+        private Texture2D GetConceptTextureForEntry(HD2DBattleVfxSystem.VfxCatalogEntry entry)
+        {
+            if (_conceptTexCache.TryGetValue(entry.Key, out var cached)) return cached;
+            string repoRoot = Path.GetFullPath(Path.Combine(Application.dataPath, "..", ".."));
+            string imgPath = Path.Combine(repoRoot, "artifacts", "彩虹城堡1-50套战斗特效概念验收画廊", "images", $"{entry.Id:00}_{entry.Key}.jpg");
+            if (!File.Exists(imgPath))
+            {
+                _conceptTexCache[entry.Key] = null;
+                return null;
+            }
+            try
+            {
+                var tex = new Texture2D(2, 2, TextureFormat.RGBA32, false);
+                tex.LoadImage(File.ReadAllBytes(imgPath));
+                _conceptTexCache[entry.Key] = tex;
+                return tex;
+            }
+            catch
+            {
+                _conceptTexCache[entry.Key] = null;
+                return null;
+            }
+        }
+
+        private void EnsureVfxLabMetaLoaded(string key, bool force = false)
+        {
+            if (!force && string.Equals(_vfxLabLoadedMetaKey, key, StringComparison.OrdinalIgnoreCase) && _vfxLabMetaJson != null)
+                return;
+            _vfxLabLoadedMetaKey = key;
+            _vfxLabMetaDirty = false;
+            string p = GetBlenderVfxJsonPath(key);
+            if (File.Exists(p))
+            {
+                try { _vfxLabMetaJson = JObject.Parse(File.ReadAllText(p)); return; }
+                catch { }
+            }
+            _vfxLabMetaJson = new JObject { ["key"] = key };
+        }
+
+        private static float JFloat(JObject o, string prop, float def) =>
+            o != null && o[prop] != null && o[prop].Type != JTokenType.Null ? o[prop].Value<float>() : def;
+        private static int JInt(JObject o, string prop, int def) =>
+            o != null && o[prop] != null && o[prop].Type != JTokenType.Null ? o[prop].Value<int>() : def;
+        private static string JStr(JObject o, string prop, string def) =>
+            o != null && o[prop] != null && o[prop].Type != JTokenType.Null ? o[prop].Value<string>() : def;
+        private static Color JColor(JObject o, string prop, Color def)
+        {
+            if (o != null && o[prop] is JArray arr && arr.Count >= 3)
+                return new Color(arr[0].Value<float>(), arr[1].Value<float>(), arr[2].Value<float>(), 1f);
+            return def;
+        }
+        private static void SetJColor(JObject o, string prop, Color c)
+        {
+            o[prop] = new JArray(Math.Round(c.r, 3), Math.Round(c.g, 3), Math.Round(c.b, 3));
+        }
+
+        private void Draw50VfxLabTab()
+        {
+            // Advance live flipbook clock
+            double now = EditorApplication.timeSinceStartup;
+            float dt = _lastEditorTick > 0.001 ? Mathf.Clamp((float)(now - _lastEditorTick), 0f, 0.05f) : 0.016f;
+            _lastEditorTick = now;
+
+            var catalog = HD2DBattleVfxSystem.All50Catalog;
+            _vfxLabSelectedIdx = Mathf.Clamp(_vfxLabSelectedIdx, 0, catalog.Length - 1);
+            var selected = catalog[_vfxLabSelectedIdx];
+            EnsureVfxLabMetaLoaded(selected.Key);
+
+            EditorGUILayout.BeginHorizontal();
+
+            // ---- Left Pane: Group Filter + Search + All 50 Clickable VFX ----
+            EditorGUILayout.BeginVertical(GUILayout.Width(315));
+            _vfxLabSearch = EditorGUILayout.TextField(_vfxLabSearch, EditorStyles.toolbarSearchField);
+            EditorGUILayout.BeginHorizontal();
+            for (int g = 0; g < 5; g++)
+            {
+                Color prev = GUI.backgroundColor;
+                if (_vfxLabGroupIdx == g) GUI.backgroundColor = new Color(0.38f, 0.72f, 1f);
+                if (GUILayout.Button(VfxLabGroupLabels[g], EditorStyles.miniButton)) _vfxLabGroupIdx = g;
+                GUI.backgroundColor = prev;
+            }
+            EditorGUILayout.EndHorizontal();
+            EditorGUILayout.BeginHorizontal();
+            for (int g = 5; g < VfxLabGroupLabels.Length; g++)
+            {
+                Color prev = GUI.backgroundColor;
+                if (_vfxLabGroupIdx == g) GUI.backgroundColor = new Color(0.38f, 0.72f, 1f);
+                if (GUILayout.Button(VfxLabGroupLabels[g], EditorStyles.miniButton)) _vfxLabGroupIdx = g;
+                GUI.backgroundColor = prev;
+            }
+            EditorGUILayout.EndHorizontal();
+
+            string groupFilter = VfxLabGroupKeys[Mathf.Clamp(_vfxLabGroupIdx, 0, VfxLabGroupKeys.Length - 1)];
+            _vfxLabLeftScroll = EditorGUILayout.BeginScrollView(_vfxLabLeftScroll, EditorStyles.helpBox);
+            for (int i = 0; i < catalog.Length; i++)
+            {
+                var e = catalog[i];
+                if (!string.IsNullOrEmpty(groupFilter) && !string.Equals(e.Group, groupFilter, StringComparison.OrdinalIgnoreCase))
+                    continue;
+                if (!string.IsNullOrWhiteSpace(_vfxLabSearch))
+                {
+                    string q = _vfxLabSearch.Trim();
+                    if (e.Key.IndexOf(q, StringComparison.OrdinalIgnoreCase) < 0
+                        && e.LabelCn.IndexOf(q, StringComparison.OrdinalIgnoreCase) < 0
+                        && !e.Id.ToString().Contains(q))
+                        continue;
+                }
+                bool sel = i == _vfxLabSelectedIdx;
+                Color oldBg = GUI.backgroundColor;
+                if (sel) GUI.backgroundColor = new Color(0.98f, 0.74f, 0.28f);
+                if (GUILayout.Button($"#{e.Id:00}  {e.LabelCn}  [{e.Key}]", EditorStyles.miniButtonLeft, GUILayout.Height(24)))
+                {
+                    _vfxLabSelectedIdx = i;
+                    _vfxLabTime = 0f;
+                    _vfxLabPlaying = true;
+                    EnsureVfxLabMetaLoaded(e.Key, force: true);
+                    GUI.FocusControl(null);
+                }
+                GUI.backgroundColor = oldBg;
+            }
+            EditorGUILayout.EndScrollView();
+            EditorGUILayout.EndVertical();
+
+            // ---- Right Pane: Side-by-Side Concept vs Live 5-Pass Preview + Parameter Inspector ----
+            EditorGUILayout.BeginVertical();
+            _vfxLabRightScroll = EditorGUILayout.BeginScrollView(_vfxLabRightScroll);
+
+            EditorGUILayout.BeginHorizontal();
+            EditorGUILayout.LabelField($"#{selected.Id:00}  {selected.LabelCn}   ({selected.Key} · {selected.Tier})", EditorStyles.boldLabel, GUILayout.MinWidth(260), GUILayout.ExpandWidth(true));
+            Color prevPlayBg = GUI.backgroundColor;
+            GUI.backgroundColor = new Color(0.32f, 0.84f, 0.56f);
+            if (GUILayout.Button("▶ 在 BattleSandbox 实机 3D 播放", GUILayout.Width(215), GUILayout.Height(26)))
+            {
+                if (Application.isPlaying)
+                {
+                    HD2DBattleSandboxService.Tweak(
+                        vfxKey: selected.Key,
+                        onHero: selected.TargetSelfOrAlly,
+                        heroPose: selected.SuggestedHeroPose.ToString(),
+                        heroIndex: 0);
+                    _statusMessage = $"已在 BattleSandbox 实机播放 #{selected.Id:00} {selected.LabelCn} [{selected.Key}] + 动作 {selected.SuggestedHeroPose}";
+                }
+                else
+                {
+                    _statusMessage = "请先进入 BattleSandbox.unity 的 PlayMode（或点菜单 Rainbow Castle → Battle Sandbox），即可一键实机 3D 播放！";
+                }
+            }
+            GUI.backgroundColor = _vfxLabMetaDirty ? new Color(1f, 0.78f, 0.30f) : new Color(0.55f, 0.85f, 1f);
+            if (GUILayout.Button(_vfxLabMetaDirty ? "💾 保存参数 & 热刷新 *" : "💾 保存参数", GUILayout.Width(140), GUILayout.Height(26)))
+            {
+                SaveVfxLabMeta(selected.Key);
+            }
+            GUI.backgroundColor = prevPlayBg;
+            EditorGUILayout.EndHorizontal();
+
+            // Side-by-Side Stage: Left = Nano Banana 3 Concept, Right = Live Multi-Layer 5-Pass Playback
+            var asset = GetPreviewVfx(selected.Key, HD2DBattleVfxSystem.PackBlender);
+            float dur = asset != null ? asset.Duration : 1f;
+            if (_vfxLabPlaying && dur > 0.01f)
+            {
+                _vfxLabTime = (_vfxLabTime + dt * _vfxLabSpeed) % dur;
+                Repaint();
+            }
+
+            Rect dualR = GUILayoutUtility.GetRect(10f, 300f, GUILayout.ExpandWidth(true));
+            float halfW = (dualR.width - 10f) * 0.5f;
+            Rect leftR = new Rect(dualR.x, dualR.y, halfW, dualR.height);
+            Rect rightR = new Rect(dualR.x + halfW + 10f, dualR.y, halfW, dualR.height);
+
+            // Left: Concept Art Reference
+            EditorGUI.DrawRect(leftR, new Color(0.06f, 0.08f, 0.13f, 1f));
+            var conceptTex = GetConceptTextureForEntry(selected);
+            if (conceptTex != null)
+            {
+                GUI.DrawTexture(new Rect(leftR.x + 4, leftR.y + 22, leftR.width - 8, leftR.height - 26), conceptTex, ScaleMode.ScaleToFit);
+            }
+            GUI.Label(new Rect(leftR.x + 8, leftR.y + 4, leftR.width - 16, 18), "定稿概念图 (Nano Banana 3 1:1 验收基准)", EditorStyles.whiteMiniLabel);
+
+            // Right: Live 5-Layer Playback Preview
+            EditorGUI.DrawRect(rightR, new Color(0.06f, 0.10f, 0.14f, 1f));
+            int frames = asset != null ? Mathf.Max(1, asset.Frames) : 1;
+            int curFrame = Mathf.Clamp(Mathf.FloorToInt((_vfxLabTime / Mathf.Max(0.01f, dur)) * frames), 0, frames - 1);
+            Rect stageR = new Rect(rightR.x + 8, rightR.y + 24, rightR.width - 16, rightR.height - 32);
+            float sq = Mathf.Min(stageR.width, stageR.height);
+            Rect vfxDrawR = new Rect(stageR.x + (stageR.width - sq) * 0.5f, stageR.y + (stageR.height - sq) * 0.5f, sq, sq);
+
+            // Layer 1: FloorPass Decal preview (perspectively squashed ellipse at bottom!)
+            string fDecalName = JStr(_vfxLabMetaJson, "floorDecal", "");
+            if (_vfxLabShowFloor && !string.IsNullOrEmpty(fDecalName))
+            {
+                var fTex = Resources.Load<Texture2D>($"VFX/FloorDecals/{fDecalName}");
+                if (fTex != null)
+                {
+                    Color fc = JColor(_vfxLabMetaJson, "floorColor", Color.white);
+                    Color prevC = GUI.color;
+                    GUI.color = new Color(fc.r, fc.g, fc.b, 0.85f);
+                    Rect flR = new Rect(vfxDrawR.x + sq * 0.08f, vfxDrawR.y + sq * 0.68f, sq * 0.84f, sq * 0.28f);
+                    GUI.DrawTexture(flR, fTex, ScaleMode.StretchToFill);
+                    GUI.color = prevC;
+                }
+            }
+            if (asset != null && asset.FrontColor != null)
+            {
+                int cols = Mathf.Max(1, asset.Columns);
+                int rows = Mathf.Max(1, asset.Rows);
+                int col = curFrame % cols;
+                int rowFromTop = curFrame / cols;
+                int rowFromBot = (rows - 1) - rowFromTop;
+                Rect uvR = new Rect((float)col / cols, (float)rowFromBot / rows, 1f / cols, 1f / rows);
+                if (_vfxLabShowBack && asset.BackColor != null)
+                    GUI.DrawTextureWithTexCoords(vfxDrawR, asset.BackColor, uvR);
+                if (_vfxLabShowFront)
+                    GUI.DrawTextureWithTexCoords(vfxDrawR, asset.FrontColor, uvR);
+                if (_vfxLabShowGlow && asset.FrontGlow != null)
+                {
+                    Color prevC = GUI.color;
+                    GUI.color = new Color(1f, 1f, 1f, 0.65f);
+                    GUI.DrawTextureWithTexCoords(vfxDrawR, asset.FrontGlow, uvR);
+                    GUI.color = prevC;
+                }
+            }
+            GUI.Label(new Rect(rightR.x + 8, rightR.y + 4, rightR.width - 16, 18),
+                $"实机 5 层组合预览  |  帧 {curFrame + 1}/{frames}  ({asset?.FrameW}×{asset?.FrameH} @ {asset?.Fps:F0}fps)", EditorStyles.whiteMiniLabel);
+
+            // Playback controls & Layer Toggles
+            EditorGUILayout.BeginHorizontal(EditorStyles.helpBox);
+            if (GUILayout.Button(_vfxLabPlaying ? "⏸ 暂停" : "▶ 播放", GUILayout.Width(68))) _vfxLabPlaying = !_vfxLabPlaying;
+            _vfxLabTime = EditorGUILayout.Slider(_vfxLabTime, 0f, Mathf.Max(0.05f, dur));
+            _vfxLabSpeed = EditorGUILayout.Slider(_vfxLabSpeed, 0.25f, 2.0f, GUILayout.Width(130));
+            _vfxLabShowFloor = GUILayout.Toggle(_vfxLabShowFloor, "地阵", "Button", GUILayout.Width(42));
+            _vfxLabShowBack = GUILayout.Toggle(_vfxLabShowBack, "后层", "Button", GUILayout.Width(42));
+            _vfxLabShowFront = GUILayout.Toggle(_vfxLabShowFront, "前层", "Button", GUILayout.Width(42));
+            _vfxLabShowGlow = GUILayout.Toggle(_vfxLabShowGlow, "辉光", "Button", GUILayout.Width(42));
+            EditorGUILayout.EndHorizontal();
+
+            // Live Editable JSON Parameters Inspector
+            float prevLabelW = EditorGUIUtility.labelWidth;
+            EditorGUIUtility.labelWidth = 250f;
+            EditorGUI.BeginChangeCheck();
+            EditorGUILayout.Space(4);
+            EditorGUILayout.LabelField("1. 节奏、尺度与辉光 (Flipbooks_Blender/" + selected.Key + ".json)", EditorStyles.boldLabel);
+            EditorGUILayout.BeginVertical(EditorStyles.helpBox);
+            _vfxLabMetaJson["fps"] = Math.Round(EditorGUILayout.Slider("帧率 FPS", JFloat(_vfxLabMetaJson, "fps", 18f), 8f, 36f), 1);
+            _vfxLabMetaJson["worldHeight"] = Math.Round(EditorGUILayout.Slider("3D 世界高度 (worldHeight)", JFloat(_vfxLabMetaJson, "worldHeight", 2.8f), 1.0f, 5.5f), 2);
+            _vfxLabMetaJson["hdrGlowBoost"] = Math.Round(EditorGUILayout.Slider("HDR 辉光倍率 (hdrGlowBoost)", JFloat(_vfxLabMetaJson, "hdrGlowBoost", 2.2f), 1.0f, 4.0f), 2);
+            _vfxLabMetaJson["hitTime"] = Math.Round(EditorGUILayout.Slider("爆发峰值时间 (hitTime)", JFloat(_vfxLabMetaJson, "hitTime", 0.16f), 0.04f, 1.2f), 2);
+            EditorGUILayout.EndVertical();
+
+            EditorGUILayout.Space(4);
+            EditorGUILayout.LabelField("2. Layer 1 水平贴地法阵 / 裂地纹 (FloorPass · 严格踩在脚下不遮脚)", EditorStyles.boldLabel);
+            EditorGUILayout.BeginVertical(EditorStyles.helpBox);
+            int fdIdx = Math.Max(0, Array.IndexOf(FloorDecalOptions, JStr(_vfxLabMetaJson, "floorDecal", "")));
+            fdIdx = EditorGUILayout.Popup("地面贴花纹理 (floorDecal)", fdIdx, FloorDecalOptions);
+            _vfxLabMetaJson["floorDecal"] = FloorDecalOptions[fdIdx];
+            _vfxLabMetaJson["floorScale"] = Math.Round(EditorGUILayout.Slider("地面法阵尺寸 (floorScale)", JFloat(_vfxLabMetaJson, "floorScale", 2.2f), 0.8f, 4.5f), 2);
+            _vfxLabMetaJson["floorSpinSpeed"] = Math.Round(EditorGUILayout.Slider("旋转角速度 deg/s (floorSpinSpeed)", JFloat(_vfxLabMetaJson, "floorSpinSpeed", 0f), -90f, 90f), 1);
+            _vfxLabMetaJson["floorIntensity"] = Math.Round(EditorGUILayout.Slider("自发光强度 (floorIntensity)", JFloat(_vfxLabMetaJson, "floorIntensity", 1.55f), 0.3f, 3.0f), 2);
+            SetJColor(_vfxLabMetaJson, "floorColor", EditorGUILayout.ColorField("地面法阵染色 (floorColor)", JColor(_vfxLabMetaJson, "floorColor", Color.white)));
+            EditorGUILayout.EndVertical();
+
+            EditorGUILayout.Space(4);
+            EditorGUILayout.LabelField("3. 实时 URP 点光源、边缘反光与舞台压暗 (4项氛围引擎)", EditorStyles.boldLabel);
+            EditorGUILayout.BeginVertical(EditorStyles.helpBox);
+            int lcIdx = Math.Max(0, Array.IndexOf(LightCurveOptions, JStr(_vfxLabMetaJson, "lightCurve", "Bell")));
+            lcIdx = EditorGUILayout.Popup("光强时间包络 (lightCurve)", lcIdx, LightCurveOptions);
+            _vfxLabMetaJson["lightCurve"] = LightCurveOptions[lcIdx];
+            SetJColor(_vfxLabMetaJson, "lightColor", EditorGUILayout.ColorField("主光源颜色 (lightColor)", JColor(_vfxLabMetaJson, "lightColor", Color.white)));
+            _vfxLabMetaJson["lightIntensity"] = Math.Round(EditorGUILayout.Slider("实时点光强度 (lightIntensity)", JFloat(_vfxLabMetaJson, "lightIntensity", 10f), 0f, 24f), 2);
+            _vfxLabMetaJson["lightRange"] = Math.Round(EditorGUILayout.Slider("点光辐射半径 (lightRange)", JFloat(_vfxLabMetaJson, "lightRange", 8f), 3f, 16f), 2);
+            _vfxLabMetaJson["arenaDimAmount"] = Math.Round(EditorGUILayout.Slider("大招舞台压暗 (arenaDimAmount)", JFloat(_vfxLabMetaJson, "arenaDimAmount", 0f), 0f, 0.78f), 2);
+            _vfxLabMetaJson["targetRimIntensity"] = Math.Round(EditorGUILayout.Slider("角色边缘反光强度 (targetRimIntensity)", JFloat(_vfxLabMetaJson, "targetRimIntensity", 1.4f), 0f, 2.8f), 2);
+            _vfxLabMetaJson["skyFlashIntensity"] = Math.Round(EditorGUILayout.Slider("雷电/爆裂天光频闪 (skyFlashIntensity)", JFloat(_vfxLabMetaJson, "skyFlashIntensity", 0f), 0f, 2.5f), 2);
+            EditorGUILayout.EndVertical();
+
+            EditorGUILayout.Space(4);
+            EditorGUILayout.LabelField("4. 60fps 手绘 3D HDR 粒子伴随群 (Particle Ensemble)", EditorStyles.boldLabel);
+            EditorGUILayout.BeginVertical(EditorStyles.helpBox);
+            int psIdx = Math.Max(0, Array.IndexOf(ParticleStyleOptions, JStr(_vfxLabMetaJson, "particleStyle", "star4")));
+            psIdx = EditorGUILayout.Popup("手绘粒子形态 (particleStyle)", psIdx, ParticleStyleOptions);
+            _vfxLabMetaJson["particleStyle"] = ParticleStyleOptions[psIdx];
+            _vfxLabMetaJson["sparkCount"] = EditorGUILayout.IntSlider("粒子爆发数量 (sparkCount)", JInt(_vfxLabMetaJson, "sparkCount", 20), 0, 60);
+            EditorGUILayout.EndVertical();
+
+            if (EditorGUI.EndChangeCheck())
+            {
+                _vfxLabMetaDirty = true;
+            }
+            EditorGUIUtility.labelWidth = prevLabelW;
+
+            EditorGUILayout.EndScrollView();
+            EditorGUILayout.EndVertical();
+            EditorGUILayout.EndHorizontal();
+        }
+
+        private void SaveVfxLabMeta(string key)
+        {
+            if (_vfxLabMetaJson == null) return;
+            string path = GetBlenderVfxJsonPath(key);
+            File.WriteAllText(path, _vfxLabMetaJson.ToString(Formatting.Indented) + "\n");
+            AssetDatabase.Refresh();
+            _previewVfxCache.Clear();
+            var liveVfx = FindAnyObjectByType<HD2DBattleVfxSystem>();
+            liveVfx?.InvalidateCache(key);
+            _vfxLabMetaDirty = false;
+            _statusMessage = $"已保存并热刷新特效参数：Flipbooks_Blender/{key}.json";
         }
     }
 }

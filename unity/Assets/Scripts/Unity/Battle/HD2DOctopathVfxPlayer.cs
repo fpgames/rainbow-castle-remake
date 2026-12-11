@@ -23,6 +23,8 @@ namespace RainbowEngine.Unity.Battle
         private Shader _billboardShader;
         private Material _softOrbParticleMat;
         private Material _diamondSparkMat;
+        private Material _pixelSquareMat;
+        private Material _pixelStarMat;
 
         private Mesh _quadMesh;
         private Mesh _slashArcMesh;
@@ -75,6 +77,32 @@ namespace RainbowEngine.Unity.Battle
                 _diamondSparkMat.SetFloat("_DstBlend", (float)BlendMode.One);
                 _diamondSparkMat.SetFloat("_ZWrite", 0f);
                 _diamondSparkMat.renderQueue = (int)RenderQueue.Transparent + 38;
+            }
+
+            if (_pixelSquareMat == null)
+            {
+                var sh = Shader.Find("Universal Render Pipeline/Particles/Unlit") ?? Shader.Find("Universal Render Pipeline/Unlit");
+                _pixelSquareMat = new Material(sh) { name = "Flagship_PixelSquareMat" };
+                _pixelSquareMat.SetTexture("_BaseMap", BuildCrispPixelSquareTexture());
+                _pixelSquareMat.SetColor("_BaseColor", Color.white);
+                _pixelSquareMat.SetFloat("_Surface", 1f);
+                _pixelSquareMat.SetFloat("_SrcBlend", (float)BlendMode.SrcAlpha);
+                _pixelSquareMat.SetFloat("_DstBlend", (float)BlendMode.One);
+                _pixelSquareMat.SetFloat("_ZWrite", 0f);
+                _pixelSquareMat.renderQueue = (int)RenderQueue.Transparent + 40;
+            }
+
+            if (_pixelStarMat == null)
+            {
+                var sh = Shader.Find("Universal Render Pipeline/Particles/Unlit") ?? Shader.Find("Universal Render Pipeline/Unlit");
+                _pixelStarMat = new Material(sh) { name = "Flagship_PixelStarMat" };
+                _pixelStarMat.SetTexture("_BaseMap", BuildCrispPixelStarTexture());
+                _pixelStarMat.SetColor("_BaseColor", Color.white);
+                _pixelStarMat.SetFloat("_Surface", 1f);
+                _pixelStarMat.SetFloat("_SrcBlend", (float)BlendMode.SrcAlpha);
+                _pixelStarMat.SetFloat("_DstBlend", (float)BlendMode.One);
+                _pixelStarMat.SetFloat("_ZWrite", 0f);
+                _pixelStarMat.renderQueue = (int)RenderQueue.Transparent + 41;
             }
         }
 
@@ -161,51 +189,85 @@ namespace RainbowEngine.Unity.Battle
         /// <summary>
         /// Dramatic Octopath-style latent-power / divine-skill charge ring + rising aura around the caster!
         /// </summary>
-        public Coroutine PlayUltimateChargeAura(Vector3 casterFootPos, Color accentColor, float duration, float targetHeight = 1.0f)
+        public Coroutine PlayUltimateChargeAura(
+            Vector3 casterFootPos,
+            Color accentColor,
+            float duration,
+            float targetHeight = 1.0f,
+            Transform followTarget = null,
+            float footOffsetX = 0f,
+            float groundY = float.NaN)
         {
             EnsureResources();
-            return StartCoroutine(PlayChargeAuraRoutine(casterFootPos, accentColor, Mathf.Max(0.25f, duration), targetHeight));
+            return StartCoroutine(PlayChargeAuraRoutine(
+                casterFootPos, accentColor, Mathf.Max(0.24f, duration), targetHeight,
+                followTarget, footOffsetX, groundY));
         }
 
-        private IEnumerator PlayChargeAuraRoutine(Vector3 footPos, Color accent, float dur, float targetH)
+        private IEnumerator PlayChargeAuraRoutine(
+            Vector3 footPos,
+            Color accent,
+            float dur,
+            float targetH,
+            Transform followTarget,
+            float footOffsetX,
+            float groundY)
         {
             var root = new GameObject("Octopath_UltimateCharge");
             root.transform.SetParent(transform, false);
-            root.transform.position = footPos;
+            float floorY = float.IsNaN(groundY) ? footPos.y : groundY;
+            root.transform.position = followTarget != null
+                ? new Vector3(followTarget.position.x + footOffsetX, floorY, followTarget.position.z)
+                : new Vector3(footPos.x, floorY, footPos.z);
 
-            float S = Mathf.Clamp(targetH, 0.85f, 1.8f);
+            float S = Mathf.Clamp(targetH, 0.85f, 1.65f);
             var mats = new List<Material>();
-            Color core = new Color(3.6f, 3.3f, 2.5f, 1f);
-            Color hdr = new Color(accent.r * 3.0f, accent.g * 3.0f, accent.b * 3.0f, 1f);
+            Color core = new Color(2.1f, 1.95f, 1.45f, 1f);
+            Color hdr = new Color(accent.r * 1.85f, accent.g * 1.85f, accent.b * 1.85f, 1f);
 
-            var sigilMat = CreateSigilMat(hdr, core, 2.4f, 8f);
+            // Outer rotating floor rune circle + crisp inner counter-rotating seal (ZERO clunky cylinder!)
+            var sigilMat = CreateSigilMat(hdr, core, 2.1f, 8f);
             mats.Add(sigilMat);
             var sigilGo = SpawnMesh(root.transform, "ChargeSigil", _quadMesh, sigilMat,
-                new Vector3(0f, 0.052f, 0f), Quaternion.Euler(90f, 0f, 0f), new Vector3(2.4f * S, 2.4f * S, 1f));
+                new Vector3(0f, 0.048f, 0f), Quaternion.Euler(90f, 0f, 0f), new Vector3(1.88f * S, 1.88f * S, 1f));
 
-            var auraMat = CreateScrollMat(core, hdr, accent * 0.6f,
-                new Vector4(4.5f, 2.2f, 0.55f, 0f), new Vector4(0.6f, -3.2f, -0.8f, -2.0f),
-                1.5f, 0f, new Vector4(0.18f, 0.35f, 0f, 1.0f), true, CompareFunction.LessEqual);
-            mats.Add(auraMat);
-            var auraGo = SpawnMesh(root.transform, "ChargeVeil", _cylinderMesh, auraMat,
-                new Vector3(0f, 0.04f, 0f), Quaternion.identity, new Vector3(1.15f * S, 1.95f * S, 1.15f * S));
+            var innerMat = CreateSigilMat(core, hdr, 1.6f, 6f);
+            mats.Add(innerMat);
+            var innerGo = SpawnMesh(root.transform, "ChargeInnerSigil", _quadMesh, innerMat,
+                new Vector3(0f, 0.056f, 0f), Quaternion.Euler(90f, 0f, 30f), new Vector3(1.18f * S, 1.18f * S, 1f));
 
-            var ptLight = SpawnPointLight(root.transform, new Vector3(0f, 0.8f, -0.35f), accent, 5.5f);
-            SpawnBokehBurst(root.transform, new Vector3(0f, 0.15f, 0f), accent, 22, 0.75f * S, -0.65f, 1.4f, 3.2f, 0.10f, 0.22f, true);
+            var ptLight = SpawnPointLight(root.transform, new Vector3(0f, 0.72f, -0.30f), accent, 4.8f);
+            SpawnPixelSparkles(root.transform, new Vector3(0f, 0.14f, 0f), accent, 16, 0.62f * S, -0.48f, 1.15f, 2.5f, 0.075f, 0.15f, true);
 
             float t = 0f;
             while (t < dur)
             {
-                float u = Mathf.Clamp01(t / dur);
-                float env = Mathf.Sin(u * Mathf.PI);
-                float sc = Mathf.Lerp(0.55f, 1.18f, EaseOutCubic(u));
-                sigilGo.transform.localScale = new Vector3(2.3f * S * sc, 2.3f * S * sc, 1f);
-                sigilMat.SetFloat("_Progress", u);
-                sigilMat.SetFloat("_Intensity", env * 1.35f);
+                if (followTarget != null)
+                {
+                    root.transform.position = new Vector3(followTarget.position.x + footOffsetX, floorY, followTarget.position.z);
+                }
 
-                auraGo.transform.localScale = new Vector3(1.1f * S * (1.25f - u * 0.35f), 2.1f * S * (0.6f + u * 0.6f), 1.1f * S * (1.25f - u * 0.35f));
-                auraMat.SetFloat("_Dissolve", u > 0.65f ? (u - 0.65f) / 0.35f : 0.12f);
-                ptLight.intensity = 9.0f * env;
+                float u = Mathf.Clamp01(t / dur);
+                // Crisp 3-beat choreography: fast snap-unfold [0..0.25] -> steady charge -> release surge & clean fade [0.72..1]
+                float unfold = EaseOutCubic(Mathf.Clamp01(u / 0.25f));
+                float fadeOut = u < 0.72f ? 1f : Mathf.Clamp01(1f - (u - 0.72f) / 0.28f);
+                float releasePulse = u >= 0.68f && u <= 0.88f
+                    ? (1f + 0.42f * Mathf.Sin(((u - 0.68f) / 0.20f) * Mathf.PI))
+                    : 1f;
+
+                float sc = Mathf.Lerp(0.38f, 1.04f, unfold) + (u > 0.70f ? (u - 0.70f) * 0.65f : 0f);
+                sigilGo.transform.localScale = new Vector3(1.88f * S * sc, 1.88f * S * sc, 1f);
+                sigilGo.transform.localRotation = Quaternion.Euler(90f, 0f, u * 95f);
+                sigilMat.SetFloat("_Progress", u);
+                sigilMat.SetFloat("_Intensity", unfold * fadeOut * releasePulse * 1.15f);
+
+                float inSc = Mathf.Lerp(0.30f, 1.0f, unfold) * (u > 0.72f ? Mathf.Lerp(1.0f, 1.22f, (u - 0.72f) / 0.28f) : 1f);
+                innerGo.transform.localScale = new Vector3(1.18f * S * inSc, 1.18f * S * inSc, 1f);
+                innerGo.transform.localRotation = Quaternion.Euler(90f, 0f, 30f - u * 145f);
+                innerMat.SetFloat("_Progress", u);
+                innerMat.SetFloat("_Intensity", unfold * fadeOut * releasePulse * 0.92f);
+
+                ptLight.intensity = 6.5f * unfold * fadeOut * releasePulse;
 
                 t += Time.deltaTime;
                 yield return null;
@@ -223,16 +285,16 @@ namespace RainbowEngine.Unity.Battle
             root.transform.position = centerPos + new Vector3(0f, 0.05f, -0.18f);
 
             var mats = new List<Material>();
-            Color edgeCol = isCrit ? new Color(5.2f, 4.4f, 2.2f, 1f) : new Color(4.8f, 5.0f, 5.4f, 1f);
-            Color trailCol = isCrit ? new Color(3.6f, 1.45f, 0.25f, 1f) : new Color(0.55f, 2.35f, 4.2f, 1f);
-            Color outerCol = isCrit ? new Color(1.6f, 0.25f, 0.15f, 1f) : new Color(0.18f, 0.65f, 2.0f, 1f);
-            Color lightCol = isCrit ? new Color(1.0f, 0.80f, 0.28f) : new Color(0.55f, 0.88f, 1.0f);
+            Color edgeCol = isCrit ? new Color(3.2f, 2.45f, 0.85f, 1f) : new Color(2.8f, 3.15f, 3.65f, 1f);
+            Color trailCol = isCrit ? new Color(2.75f, 0.72f, 0.12f, 1f) : new Color(0.18f, 1.35f, 3.20f, 1f);
+            Color outerCol = isCrit ? new Color(1.15f, 0.14f, 0.04f, 1f) : new Color(0.06f, 0.38f, 1.45f, 1f);
+            Color lightCol = isCrit ? new Color(1.0f, 0.74f, 0.22f) : new Color(0.42f, 0.85f, 1.0f);
 
-            var mat1 = CreateSlashMat(edgeCol, trailCol, outerCol, isCrit ? 0.68f : 0.56f);
+            var mat1 = CreateSlashMat(edgeCol, trailCol, outerCol, isCrit ? 0.70f : 0.58f);
             mats.Add(mat1);
             float dirSign = reverseDir ? -1f : 1f;
-            float sc1 = 1.12f * S;
-            Quaternion rot1 = Quaternion.Euler(20f, 0f, dirSign * 30f);
+            float sc1 = (isCrit ? 1.56f : 1.44f) * S;
+            Quaternion rot1 = Quaternion.Euler(20f, 0f, dirSign * 28f);
             // Compensate ribbon's +0.36 bisector centroid so EVERY slash arc slices dead-center across target torso!
             Vector3 off1 = rot1 * new Vector3(-0.36f * sc1 * dirSign, 0f, 0f);
             var arc1 = SpawnMesh(root.transform, "SlashArc1", _slashArcMesh, mat1,
@@ -242,18 +304,18 @@ namespace RainbowEngine.Unity.Battle
             GameObject arc2 = null;
             if (isDouble)
             {
-                mat2 = CreateSlashMat(edgeCol, isCrit ? new Color(4.0f, 0.75f, 0.35f, 1f) : new Color(1.2f, 1.75f, 4.4f, 1f), outerCol, 0.62f);
+                mat2 = CreateSlashMat(edgeCol, isCrit ? new Color(2.85f, 0.32f, 0.14f, 1f) : new Color(0.55f, 1.15f, 3.35f, 1f), outerCol, 0.66f);
                 mats.Add(mat2);
-                float sc2 = 1.18f * S;
-                Quaternion rot2 = Quaternion.Euler(-16f, 0f, -dirSign * 148f);
+                float sc2 = 1.62f * S;
+                Quaternion rot2 = Quaternion.Euler(-16f, 0f, -dirSign * 146f);
                 Vector3 off2 = rot2 * new Vector3(-0.36f * sc2 * dirSign, 0f, 0f) + new Vector3(0f, 0.04f, -0.04f);
                 arc2 = SpawnMesh(root.transform, "SlashArc2", _slashArcMesh, mat2,
                     off2, rot2, new Vector3(sc2 * dirSign, sc2, sc2));
                 arc2.SetActive(false);
             }
 
-            // Impact starburst flare & expanding shockwave ring
-            var flareMat = CreateBillboardMat(BuildStarSparkTexture(), edgeCol, true, CompareFunction.Always);
+            // Crisp concise impact glint (NEVER a giant cotton-ball flare hiding the crescent blade!)
+            var flareMat = CreateBillboardMat(BuildStarSparkTexture(), edgeCol * 0.72f, true, CompareFunction.Always);
             mats.Add(flareMat);
             var flare = SpawnMesh(root.transform, "ImpactStar", _quadMesh, flareMat,
                 new Vector3(0f, 0f, -0.08f), Quaternion.Euler(18f, 0f, 12f), Vector3.zero);
@@ -264,14 +326,15 @@ namespace RainbowEngine.Unity.Battle
             {
                 ringMat = CreateScrollMat(edgeCol, trailCol, outerCol,
                     new Vector4(6f, 2f, 0f, 0f), new Vector4(0.5f, -1.5f, 0f, 0f),
-                    0f, 0f, new Vector4(0.25f, 0.25f, 0f, 1.3f), true, CompareFunction.Always);
+                    0f, 0f, new Vector4(0.25f, 0.25f, 0f, 0.78f), true, CompareFunction.Always);
                 mats.Add(ringMat);
                 ring = SpawnMesh(root.transform, "CritRing", _ringMesh, ringMat,
                     new Vector3(0f, 0f, -0.05f), Quaternion.Euler(18f, 0f, 0f), Vector3.zero);
             }
 
-            var ptLight = SpawnPointLight(root.transform, new Vector3(0f, 0.1f, -0.45f), lightCol, 5.5f);
-            SpawnDiamondSparks(root.transform, Vector3.zero, lightCol, isCrit ? 34 : 18, 0.18f * S, 0.95f, 3.2f, isCrit ? 7.8f : 5.4f, 0.09f, isCrit ? 0.22f : 0.15f);
+            var ptLight = SpawnPointLight(root.transform, new Vector3(0f, 0.1f, -0.45f), lightCol, isCrit ? 7.2f : 5.5f);
+            SpawnPixelDebris(root.transform, Vector3.zero, lightCol, isCrit ? 34 : 18, 0.18f * S, 1.05f, 3.4f, isCrit ? 8.2f : 5.6f, 0.055f, isCrit ? 0.125f : 0.095f, false);
+            SpawnPixelSparkles(root.transform, Vector3.zero, isCrit ? new Color(1.0f, 0.92f, 0.58f) : lightCol, isCrit ? 18 : 8, 0.26f * S, 0.45f, 2.2f, 5.2f, 0.09f, isCrit ? 0.22f : 0.14f, false);
 
             float dur = (isCrit ? 0.68f : isDouble ? 0.58f : 0.44f) / spd;
             float t = 0f;
@@ -294,8 +357,9 @@ namespace RainbowEngine.Unity.Battle
                         if (!spawnedSecondSparks)
                         {
                             spawnedSecondSparks = true;
-                            SpawnDiamondSparks(root.transform, Vector3.zero, isCrit ? new Color(1f, 0.6f, 0.25f) : lightCol,
-                                isCrit ? 28 : 14, 0.2f * S, 0.85f, 3.0f, 6.8f, 0.08f, 0.19f);
+                            SpawnPixelDebris(root.transform, Vector3.zero, isCrit ? new Color(1f, 0.62f, 0.24f) : lightCol,
+                                isCrit ? 30 : 14, 0.2f * S, 0.95f, 3.2f, 7.4f, 0.055f, 0.12f, false);
+                            SpawnPixelSparkles(root.transform, Vector3.zero, new Color(1f, 0.95f, 0.75f), isCrit ? 14 : 6, 0.25f * S, 0.35f, 2.0f, 4.8f, 0.10f, 0.20f, false);
                         }
                         float u2 = Mathf.Clamp01((u - 0.22f) / 0.78f);
                         mat2.SetFloat("_Progress", Mathf.Lerp(0.05f, 1.42f, EaseOutCubic(u2)));
@@ -303,12 +367,12 @@ namespace RainbowEngine.Unity.Battle
                     }
                 }
 
-                // Starburst impact flash
-                float fEnv = Mathf.Sin(Mathf.Pow(Mathf.Clamp01(u / 0.72f), 0.55f) * Mathf.PI);
-                float fSc = (isCrit ? 2.45f : 1.55f) * S * Mathf.Lerp(0.3f, 1.15f, EaseOutCubic(u));
-                flare.transform.localScale = new Vector3(fSc, fSc * (isCrit ? 1.0f : 0.78f), 1f);
-                flare.transform.localRotation = Quaternion.Euler(18f, 0f, 12f + u * (isCrit ? 90f : 35f));
-                flareMat.SetColor("_BaseColor", edgeCol * (fEnv * (isCrit ? 1.35f : 1.0f)));
+                // Concise razor glint so crescent blade arcs stay 100% hero silhouette!
+                float fEnv = Mathf.Sin(Mathf.Pow(Mathf.Clamp01(u / 0.48f), 0.55f) * Mathf.PI) * (u < 0.48f ? 1f : 0f);
+                float fSc = (isCrit ? 1.28f : 0.84f) * S * Mathf.Lerp(0.35f, 1.05f, EaseOutCubic(Mathf.Clamp01(u * 2.1f)));
+                flare.transform.localScale = new Vector3(fSc, fSc * (isCrit ? 0.92f : 0.72f), 1f);
+                flare.transform.localRotation = Quaternion.Euler(18f, 0f, 12f + u * (isCrit ? 85f : 32f));
+                flareMat.SetColor("_BaseColor", edgeCol * (fEnv * (isCrit ? 0.85f : 0.65f)));
 
                 if (ring != null && ringMat != null)
                 {
@@ -457,9 +521,9 @@ namespace RainbowEngine.Unity.Battle
             root.transform.position = footPos;
 
             var mats = new List<Material>();
-            Color core = new Color(5.0f, 4.0f, 1.8f, 1f);
-            Color main = new Color(3.5f, 1.15f, 0.16f, 1f);
-            Color rim  = new Color(1.0f, 0.12f, 0.04f, 1f);
+            Color core = new Color(2.85f, 1.95f, 0.55f, 1f);
+            Color main = new Color(2.35f, 0.55f, 0.06f, 1f);
+            Color rim  = new Color(0.95f, 0.08f, 0.02f, 1f);
 
             var sigilMat = CreateSigilMat(main, core, 2.0f, 6f);
             mats.Add(sigilMat);
@@ -468,20 +532,21 @@ namespace RainbowEngine.Unity.Battle
 
             var ringMat = CreateScrollMat(core, main, rim,
                 new Vector4(6f, 2f, 0.25f, 0f), new Vector4(1.2f, -2.5f, -0.8f, -1.6f),
-                0f, 0f, new Vector4(0.22f, 0.25f, 0f, 1.35f), true, CompareFunction.Always);
+                0f, 0f, new Vector4(0.22f, 0.25f, 0f, 0.85f), true, CompareFunction.Always);
             mats.Add(ringMat);
             var waveRing = SpawnMesh(root.transform, "FireWaveRing", _ringMesh, ringMat,
                 new Vector3(0f, 0.08f, 0f), Quaternion.Euler(90f, 0f, 0f), Vector3.zero);
 
             var crownMat = CreateScrollMat(core, main, rim,
-                new Vector4(5f, 1.8f, 0.4f, 0f), new Vector4(1.1f, -3.5f, -0.7f, -2.1f),
-                1.1f, 0f, new Vector4(0.18f, 0.35f, 0f, 1.2f), true, CompareFunction.LessEqual);
+                new Vector4(5.5f, 2.0f, 0.42f, 0f), new Vector4(1.1f, -3.5f, -0.7f, -2.1f),
+                0.95f, 1f, new Vector4(0.18f, 0.35f, 0f, 0.82f), true, CompareFunction.LessEqual);
             mats.Add(crownMat);
             var crown = SpawnMesh(root.transform, "FlameCrown", _coneMesh, crownMat,
                 new Vector3(0f, 0.04f, 0f), Quaternion.identity, Vector3.zero);
 
-            var ptLight = SpawnPointLight(root.transform, new Vector3(0f, 0.65f, -0.35f), new Color(1f, 0.50f, 0.14f), 6.2f);
-            SpawnBokehBurst(root.transform, new Vector3(0f, 0.2f, 0f), new Color(1f, 0.52f, 0.14f), 32, 0.85f * S, -0.55f, 2.5f, 5.4f, 0.07f, 0.17f, true);
+            var ptLight = SpawnPointLight(root.transform, new Vector3(0f, 0.65f, -0.35f), new Color(1f, 0.46f, 0.12f), 7.2f);
+            SpawnPixelDebris(root.transform, new Vector3(0f, 0.2f, 0f), new Color(1f, 0.52f, 0.12f), 42, 0.88f * S, -0.58f, 2.4f, 5.6f, 0.055f, 0.125f, true);
+            SpawnPixelSparkles(root.transform, new Vector3(0f, 0.3f, 0f), new Color(1f, 0.85f, 0.34f), 16, 0.75f * S, -0.35f, 1.4f, 3.6f, 0.08f, 0.16f, true);
 
             float dur = 0.92f / spd;
             float t = 0f;
@@ -491,14 +556,14 @@ namespace RainbowEngine.Unity.Battle
                 float fade = u > 0.55f ? (u - 0.55f) / 0.45f : 0f;
                 float r = 2.65f * S * EaseOutCubic(u);
                 waveRing.transform.localScale = new Vector3(r, r, 1f);
-                ringMat.SetFloat("_Dissolve", Mathf.Lerp(0.05f, 1.15f, fade));
+                ringMat.SetFloat("_Dissolve", Mathf.Lerp(0.14f, 1.15f, fade));
 
                 sigil.transform.localScale = new Vector3(2.2f * S * Mathf.Clamp01(u * 2.4f), 2.2f * S * Mathf.Clamp01(u * 2.4f), 1f);
                 sigilMat.SetFloat("_Progress", u);
-                sigilMat.SetFloat("_Intensity", (1f - fade) * 1.25f);
+                sigilMat.SetFloat("_Intensity", (1f - fade) * 1.20f);
 
-                crown.transform.localScale = new Vector3(1.85f * S * (0.6f + u * 0.65f), 1.35f * S * Mathf.Sin(u * Mathf.PI), 1.85f * S * (0.6f + u * 0.65f));
-                crownMat.SetFloat("_Dissolve", Mathf.Lerp(0.08f, 1.15f, fade));
+                crown.transform.localScale = new Vector3(1.85f * S * (0.6f + u * 0.65f), 1.42f * S * Mathf.Sin(u * Mathf.PI), 1.85f * S * (0.6f + u * 0.65f));
+                crownMat.SetFloat("_Dissolve", Mathf.Lerp(0.18f, 1.15f, fade));
 
                 ptLight.intensity = 11.0f * Mathf.Sin(u * Mathf.PI);
                 t += Time.deltaTime;
@@ -519,52 +584,52 @@ namespace RainbowEngine.Unity.Battle
             root.transform.position = footPos;
 
             var mats = new List<Material>();
-            Color core = new Color(5.8f, 4.8f, 2.5f, 1f);
-            Color main = new Color(4.0f, 1.25f, 0.18f, 1f);
-            Color rim  = new Color(1.25f, 0.14f, 0.05f, 1f);
-            Color lCol = new Color(1.0f, 0.44f, 0.10f);
+            Color core = new Color(3.05f, 2.05f, 0.58f, 1f);
+            Color main = new Color(2.55f, 0.56f, 0.06f, 1f);
+            Color rim  = new Color(1.15f, 0.06f, 0.02f, 1f);
+            Color lCol = new Color(1.0f, 0.40f, 0.08f);
 
-            // Huge 8-point Crimson-Gold Ultimate Magic Sigil on the castle floor
+            // Huge 8-point Crimson-Gold Ultimate Magic Sigil on the floor
             var sigilMat = CreateSigilMat(main, core, 2.2f, 8f);
             mats.Add(sigilMat);
             var sigil = SpawnMesh(root.transform, "UltimateSigil", _quadMesh, sigilMat,
                 new Vector3(0f, 0.050f, 0f), Quaternion.Euler(90f, 0f, 0f), Vector3.zero);
 
-            // Blazing 3D Falling Meteor Sphere + Plasma Reentry Cone
-            var meteorMat = CreateScrollMat(core, main, new Color(0.55f, 0.08f, 0.02f, 1f),
-                new Vector4(3.5f, 3.5f, 0.2f, 0f), new Vector4(1.4f, -2.5f, -1.1f, 1.8f),
-                1.2f, 0f, new Vector4(0.01f, 0.01f, 0f, 1.45f), false, CompareFunction.Always);
+            // Blazing 3D Falling Meteor Sphere (dark charred crust + molten lava fissures) + Fiery Reentry Cone
+            var meteorMat = CreateScrollMat(core, main, new Color(0.28f, 0.04f, 0.02f, 1f),
+                new Vector4(3.8f, 3.8f, 0.25f, 0f), new Vector4(1.4f, -2.5f, -1.1f, 1.8f),
+                1.2f, 0f, new Vector4(0.01f, 0.01f, 0f, 1.15f), false, CompareFunction.Always);
             mats.Add(meteorMat);
             var meteorPivot = new GameObject("MeteorPivot");
             meteorPivot.transform.SetParent(root.transform, false);
-            Vector3 startPos = new Vector3(2.8f * S, 5.4f * S, 0.4f);
-            Vector3 impactPos = new Vector3(0f, 0.25f, -0.10f);
+            Vector3 startPos = new Vector3(2.9f * S, 5.2f * S, -0.15f);
+            Vector3 impactPos = new Vector3(0f, 0.28f, -0.12f);
             meteorPivot.transform.localPosition = startPos;
             Vector3 fallDir = (impactPos - startPos).normalized;
             meteorPivot.transform.localRotation = Quaternion.FromToRotation(Vector3.down, fallDir);
 
             SpawnMesh(meteorPivot.transform, "MeteorRock", _sphereMesh, meteorMat,
-                Vector3.zero, Quaternion.identity, Vector3.one * (0.95f * S));
+                Vector3.zero, Quaternion.identity, Vector3.one * (1.12f * S));
 
             var trailMat = CreateScrollMat(core, main, rim,
-                new Vector4(4.0f, 2.0f, 0.6f, 0f), new Vector4(0.8f, -5.2f, -0.8f, -3.5f),
-                1.4f, 0f, new Vector4(0.10f, 0.35f, 0f, 1.35f), true, CompareFunction.Always);
+                new Vector4(4.5f, 2.2f, 0.55f, 0f), new Vector4(0.8f, -5.2f, -0.8f, -3.5f),
+                1.5f, 0f, new Vector4(0.10f, 0.35f, 0f, 0.82f), true, CompareFunction.Always);
             mats.Add(trailMat);
             SpawnMesh(meteorPivot.transform, "ReentryCone", _coneMesh, trailMat,
-                new Vector3(0f, 0.25f * S, 0f), Quaternion.identity, new Vector3(1.55f * S, 3.4f * S, 1.55f * S));
+                new Vector3(0f, 0.25f * S, 0f), Quaternion.identity, new Vector3(1.65f * S, 3.6f * S, 1.65f * S));
 
-            // Impact Cataclysm Objects (activated on impact beat!)
-            var domeMat = CreateScrollMat(core * 1.1f, main, rim,
-                new Vector4(4.2f, 3.0f, 0.4f, 0f), new Vector4(1.0f, -2.8f, -1.2f, -1.8f),
-                1.6f, 0f, new Vector4(0.05f, 0.15f, 0f, 1.45f), true, CompareFunction.Always);
+            // Impact Cataclysm Objects (feathered volcanic fire dome + swirled flame plume, ZERO hard rails or white-out!)
+            var domeMat = CreateScrollMat(core, main, rim,
+                new Vector4(4.6f, 3.2f, 0.42f, 0f), new Vector4(1.1f, -3.0f, -1.2f, -1.9f),
+                0.95f, 1f, new Vector4(0.05f, 0.16f, 0f, 0.78f), true, CompareFunction.Always);
             mats.Add(domeMat);
             var dome = SpawnMesh(root.transform, "ExplosionDome", _sphereMesh, domeMat,
                 new Vector3(0f, 0.35f * S, -0.10f), Quaternion.identity, Vector3.zero);
             dome.SetActive(false);
 
             var pillarMat = CreateScrollMat(core, main, rim,
-                new Vector4(3.8f, 2.0f, 0.65f, 0f), new Vector4(1.1f, -4.2f, -0.9f, -2.8f),
-                1.35f, 1f, new Vector4(0.12f, 0.30f, 0f, 1.35f), true, CompareFunction.Always);
+                new Vector4(5.4f, 1.8f, 0.48f, 0f), new Vector4(1.2f, -4.4f, -1.0f, -2.8f),
+                1.10f, 1f, new Vector4(0.12f, 0.32f, 0f, 0.72f), true, CompareFunction.Always);
             mats.Add(pillarMat);
             var pillar = SpawnMesh(root.transform, "InfernoPillar", _cylinderMesh, pillarMat,
                 new Vector3(0f, 0.04f, -0.08f), Quaternion.identity, Vector3.zero);
@@ -572,74 +637,83 @@ namespace RainbowEngine.Unity.Battle
 
             var ringMat = CreateScrollMat(core, main, rim,
                 new Vector4(6f, 2f, 0f, 0f), new Vector4(0.8f, -2.2f, 0f, 0f),
-                0f, 0f, new Vector4(0.24f, 0.24f, 0f, 1.45f), true, CompareFunction.Always);
+                0f, 0f, new Vector4(0.24f, 0.24f, 0f, 0.88f), true, CompareFunction.Always);
             mats.Add(ringMat);
             var shockRing = SpawnMesh(root.transform, "ShockwaveRing", _ringMesh, ringMat,
                 new Vector3(0f, 0.12f, 0f), Quaternion.Euler(90f, 0f, 0f), Vector3.zero);
             shockRing.SetActive(false);
 
-            var flashMat = CreateBillboardMat(BuildStarSparkTexture(), core * 1.25f, true, CompareFunction.Always);
+            var flashMat = CreateBillboardMat(BuildStarSparkTexture(), core * 0.85f, true, CompareFunction.Always);
             mats.Add(flashMat);
             var flash = SpawnMesh(root.transform, "ImpactFlash", _quadMesh, flashMat,
                 new Vector3(0f, 0.55f * S, -0.25f), Quaternion.Euler(18f, 0f, 0f), Vector3.zero);
             flash.SetActive(false);
 
-            var ptLight = SpawnPointLight(root.transform, new Vector3(0f, 1.1f, -0.55f), lCol, 9.5f);
+            var ptLight = SpawnPointLight(root.transform, new Vector3(0f, 1.1f, -0.55f), lCol, 11.5f);
 
-            // Phase 1: Meteor Descent (0.36s)
-            float fallDur = 0.36f / spd;
+            // Phase 1: Meteor Descent (0.44s) with dense falling square pixel ember tail!
+            float fallDur = 0.44f / spd;
             float t = 0f;
+            float nextTrailEmber = 0f;
             while (t < fallDur)
             {
                 float u = Mathf.Clamp01(t / fallDur);
-                float accel = u * u * u;
-                meteorPivot.transform.localPosition = Vector3.Lerp(startPos, impactPos, accel);
-                float sigSc = 3.2f * S * EaseOutCubic(u);
+                // Smoother u^2 acceleration so the falling volcanic boulder stays clearly visible across mid-sky before slamming!
+                float accel = u * u;
+                Vector3 curPos = Vector3.Lerp(startPos, impactPos, accel);
+                meteorPivot.transform.localPosition = curPos;
+                if (t >= nextTrailEmber)
+                {
+                    nextTrailEmber = t + 0.045f / spd;
+                    SpawnPixelDebris(root.transform, curPos, new Color(1f, 0.56f, 0.12f), 12, 0.46f * S, 0.35f, 1.2f, 3.6f, 0.06f, 0.13f, false);
+                }
+                float sigSc = 3.55f * S * EaseOutCubic(u);
                 sigil.transform.localScale = new Vector3(sigSc, sigSc, 1f);
                 sigilMat.SetFloat("_Progress", u * 0.4f);
-                sigilMat.SetFloat("_Intensity", 1.45f * u);
-                ptLight.intensity = 6.5f * u;
+                sigilMat.SetFloat("_Intensity", 1.35f * u);
+                ptLight.intensity = 9.0f * u;
                 t += Time.deltaTime;
                 yield return null;
             }
 
-            // Phase 2: CATACLYSMIC IMPACT!
+            // Phase 2: CATACLYSMIC VOLCANIC IMPACT!
             meteorPivot.SetActive(false);
             dome.SetActive(true);
             pillar.SetActive(true);
             shockRing.SetActive(true);
             flash.SetActive(true);
 
-            SpawnBokehBurst(root.transform, new Vector3(0f, 0.35f, 0f), lCol, 48, 1.0f * S, -0.55f, 3.2f, 7.2f, 0.09f, 0.24f, true);
-            SpawnDiamondSparks(root.transform, new Vector3(0f, 0.45f, -0.15f), new Color(1f, 0.72f, 0.22f), 32, 0.4f * S, 1.25f, 3.5f, 8.2f, 0.09f, 0.22f);
+            // Dual-layer crisp HDR square pixel embers + radiant golden pixel stars!
+            SpawnPixelDebris(root.transform, new Vector3(0f, 0.35f, 0f), new Color(1f, 0.44f, 0.09f), 64, 1.15f * S, -0.45f, 3.2f, 8.2f, 0.06f, 0.15f, true);
+            SpawnPixelSparkles(root.transform, new Vector3(0f, 0.45f, -0.15f), new Color(1f, 0.82f, 0.28f), 28, 0.55f * S, 0.85f, 3.4f, 8.6f, 0.09f, 0.22f, false);
 
-            float blastDur = 1.05f / spd;
+            float blastDur = 1.08f / spd;
             t = 0f;
             while (t < blastDur)
             {
                 float u = Mathf.Clamp01(t / blastDur);
                 float fade = u > 0.52f ? (u - 0.52f) / 0.48f : 0f;
 
-                float dSc = 2.45f * S * EaseOutCubic(Mathf.Clamp01(u * 2.2f));
+                float dSc = 2.65f * S * EaseOutCubic(Mathf.Clamp01(u * 2.2f));
                 dome.transform.localScale = new Vector3(dSc, dSc * 0.85f, dSc);
-                domeMat.SetFloat("_Dissolve", Mathf.Lerp(0.05f, 1.18f, u * u));
+                domeMat.SetFloat("_Dissolve", Mathf.Lerp(0.18f, 1.18f, u * u));
 
-                float pH = 4.2f * S * EaseOutCubic(Mathf.Clamp01(u * 3.0f));
-                float pR = 1.55f * S * Mathf.Lerp(1.15f, 0.55f, u);
+                float pH = 4.4f * S * EaseOutCubic(Mathf.Clamp01(u * 3.0f));
+                float pR = 1.62f * S * Mathf.Lerp(1.15f, 0.52f, u);
                 pillar.transform.localScale = new Vector3(pR, pH, pR);
-                pillarMat.SetFloat("_Dissolve", Mathf.Lerp(0.04f, 1.16f, fade * fade));
+                pillarMat.SetFloat("_Dissolve", Mathf.Lerp(0.24f, 1.16f, fade * fade));
 
-                float rSc = 4.2f * S * EaseOutCubic(Mathf.Clamp01(u * 1.6f));
+                float rSc = 4.5f * S * EaseOutCubic(Mathf.Clamp01(u * 1.6f));
                 shockRing.transform.localScale = new Vector3(rSc, rSc, 1f);
-                ringMat.SetFloat("_Dissolve", Mathf.Lerp(0.05f, 1.18f, u));
+                ringMat.SetFloat("_Dissolve", Mathf.Lerp(0.14f, 1.18f, u));
 
-                float flEnv = Mathf.Clamp01(1f - u * 3.2f);
-                flash.transform.localScale = Vector3.one * (3.8f * S * (0.4f + u * 1.4f));
-                flashMat.SetColor("_BaseColor", core * (flEnv * 1.5f));
+                float flEnv = Mathf.Clamp01(1f - u * 4.5f);
+                flash.transform.localScale = Vector3.one * (2.2f * S * (0.45f + u * 1.1f));
+                flashMat.SetColor("_BaseColor", core * (flEnv * 0.88f));
 
                 sigilMat.SetFloat("_Progress", 0.4f + u * 0.6f);
-                sigilMat.SetFloat("_Intensity", (1f - fade) * 1.45f);
-                ptLight.intensity = 17.5f * (1f - u * 0.85f);
+                sigilMat.SetFloat("_Intensity", (1f - fade) * 1.35f);
+                ptLight.intensity = 18.0f * (1f - u * 0.85f);
 
                 t += Time.deltaTime;
                 yield return null;
@@ -887,10 +961,10 @@ namespace RainbowEngine.Unity.Battle
 
             var mats = new List<Material>();
             var dynMeshes = new List<Mesh>();
-            Color core = new Color(5.2f, 5.6f, 6.2f, 1f);
-            Color main = new Color(0.75f, 2.6f, 5.4f, 1f);
-            Color rim  = new Color(0.22f, 0.65f, 2.5f, 1f);
-            Color lCol = new Color(0.72f, 0.90f, 1.0f);
+            Color core = new Color(2.55f, 3.10f, 3.85f, 1f);
+            Color main = new Color(0.16f, 1.25f, 3.25f, 1f);
+            Color rim  = new Color(0.06f, 0.35f, 1.65f, 1f);
+            Color lCol = new Color(0.45f, 0.84f, 1.0f);
 
             var sigilMat = CreateSigilMat(main, core, 2.6f, 8f);
             mats.Add(sigilMat);
@@ -901,13 +975,13 @@ namespace RainbowEngine.Unity.Battle
 
             var boltMat = CreateBillboardMat(Texture2D.whiteTexture, core, true, CompareFunction.Always);
             mats.Add(boltMat);
-            var glowBoltMat = CreateBillboardMat(Texture2D.whiteTexture, main * 0.72f, true, CompareFunction.Always);
+            var glowBoltMat = CreateBillboardMat(Texture2D.whiteTexture, main * 0.62f, true, CompareFunction.Always);
             mats.Add(glowBoltMat);
 
-            // Main bolt + 3 secondary branching arcs
-            var boltFilters = new MeshFilter[4];
-            var boltGlowFilters = new MeshFilter[4];
-            for (int b = 0; b < 4; b++)
+            // Razor-sharp main bolt + 2 crisp crackling branches (clean electric silhouette, zero white wall!)
+            var boltFilters = new MeshFilter[3];
+            var boltGlowFilters = new MeshFilter[3];
+            for (int b = 0; b < 3; b++)
             {
                 var m1 = new Mesh { name = $"BoltCore_{b}" };
                 var m2 = new Mesh { name = $"BoltGlow_{b}" };
@@ -920,20 +994,33 @@ namespace RainbowEngine.Unity.Battle
 
             var ringMat = CreateScrollMat(core, main, rim,
                 new Vector4(6f, 2f, 0f, 0f), new Vector4(1.4f, -2.0f, 0f, 0f),
-                0f, 0f, new Vector4(0.24f, 0.24f, 0f, 1.45f), true, CompareFunction.Always);
+                0f, 0f, new Vector4(0.24f, 0.24f, 0f, 0.78f), true, CompareFunction.Always);
             mats.Add(ringMat);
             var shockRing = SpawnMesh(root.transform, "ThunderRing", _ringMesh, ringMat,
                 new Vector3(0f, 0.10f, 0f), Quaternion.Euler(90f, 0f, 0f), Vector3.zero);
 
-            var flashMat = CreateBillboardMat(BuildStarSparkTexture(), core, true, CompareFunction.Always);
+            var flashMat = CreateBillboardMat(BuildStarSparkTexture(), core * 0.72f, true, CompareFunction.Always);
             mats.Add(flashMat);
             var flash = SpawnMesh(root.transform, "StrikeFlash", _quadMesh, flashMat,
-                new Vector3(0f, 0.55f * S, -0.22f), Quaternion.Euler(18f, 0f, 0f), Vector3.zero);
+                new Vector3(0f, 0.50f * S, -0.22f), Quaternion.Euler(18f, 0f, 0f), Vector3.zero);
 
             var ptLight = SpawnPointLight(root.transform, new Vector3(0f, 1.15f, -0.5f), lCol, 9.5f);
-            SpawnDiamondSparks(root.transform, new Vector3(0f, 0.45f * S, -0.1f), lCol, 42, 0.45f * S, 0.9f, 3.4f, 7.8f, 0.08f, 0.20f);
+            SpawnPixelDebris(root.transform, new Vector3(0f, 0.45f * S, -0.1f), new Color(0.42f, 0.88f, 1.0f), 36, 0.45f * S, 0.95f, 3.6f, 8.2f, 0.052f, 0.115f, false);
+            SpawnPixelSparkles(root.transform, new Vector3(0f, 0.35f * S, -0.14f), new Color(0.86f, 0.96f, 1.0f), 18, 0.68f * S, -0.25f, 1.8f, 4.6f, 0.085f, 0.19f, false);
 
-            float dur = 0.88f / spd;
+            // 2 ground-skimming horizontal crackling electric arcs radiating out from impact!
+            var groundCoreFilters = new MeshFilter[2];
+            var groundGlowFilters = new MeshFilter[2];
+            for (int g = 0; g < 2; g++)
+            {
+                var gm1 = new Mesh { name = $"GroundArcCore_{g}" };
+                var gm2 = new Mesh { name = $"GroundArcGlow_{g}" };
+                dynMeshes.Add(gm1); dynMeshes.Add(gm2);
+                groundCoreFilters[g] = SpawnMesh(root.transform, $"GroundArcCore_{g}", gm1, boltMat, Vector3.zero, Quaternion.identity, Vector3.one).GetComponent<MeshFilter>();
+                groundGlowFilters[g] = SpawnMesh(root.transform, $"GroundArcGlow_{g}", gm2, glowBoltMat, Vector3.zero, Quaternion.identity, Vector3.one).GetComponent<MeshFilter>();
+            }
+
+            float dur = 0.90f / spd;
             float t = 0f;
             float nextJitter = 0f;
             int seed = 101;
@@ -947,42 +1034,54 @@ namespace RainbowEngine.Unity.Battle
                     nextJitter = t + 0.042f;
                     seed += 17;
                     float widthScale = (1f - fade * 0.7f) * S;
-                    UpdateLightningRibbonMesh(boltFilters[0].sharedMesh, new Vector3(0f, 5.2f * S, -0.14f), new Vector3(0f, 0.08f, -0.14f), 0.13f * widthScale, 0.52f * S, seed);
-                    UpdateLightningRibbonMesh(boltGlowFilters[0].sharedMesh, new Vector3(0f, 5.2f * S, -0.12f), new Vector3(0f, 0.08f, -0.12f), 0.34f * widthScale, 0.52f * S, seed);
+                    UpdateLightningRibbonMesh(boltFilters[0].sharedMesh, new Vector3(0f, 5.4f * S, -0.14f), new Vector3(0f, 0.08f, -0.14f), 0.056f * widthScale, 0.46f * S, seed);
+                    UpdateLightningRibbonMesh(boltGlowFilters[0].sharedMesh, new Vector3(0f, 5.4f * S, -0.12f), new Vector3(0f, 0.08f, -0.12f), 0.17f * widthScale, 0.46f * S, seed);
 
-                    for (int b = 1; b < 4; b++)
+                    for (int b = 1; b < 3; b++)
                     {
-                        float ox = (b == 1 ? -0.95f : b == 2 ? 0.95f : 0.38f) * S;
-                        Vector3 topP = new Vector3(ox * 0.45f, (3.4f + b * 0.45f) * S, -0.16f);
+                        float ox = (b == 1 ? -0.78f : 0.78f) * S;
+                        Vector3 topP = new Vector3(ox * 0.42f, (3.2f + b * 0.45f) * S, -0.16f);
                         Vector3 botP = new Vector3(ox, 0.12f, -0.16f);
-                        UpdateLightningRibbonMesh(boltFilters[b].sharedMesh, topP, botP, 0.055f * widthScale, 0.42f * S, seed + b * 31);
-                        UpdateLightningRibbonMesh(boltGlowFilters[b].sharedMesh, topP, botP, 0.16f * widthScale, 0.42f * S, seed + b * 31);
+                        UpdateLightningRibbonMesh(boltFilters[b].sharedMesh, topP, botP, 0.026f * widthScale, 0.36f * S, seed + b * 31);
+                        UpdateLightningRibbonMesh(boltGlowFilters[b].sharedMesh, topP, botP, 0.082f * widthScale, 0.36f * S, seed + b * 31);
+                    }
+
+                    // Horizontal ground arcs cracking outward left & right along floor
+                    float reach = 1.55f * S * EaseOutCubic(Mathf.Clamp01(u * 2.4f));
+                    for (int g = 0; g < 2; g++)
+                    {
+                        float dir = g == 0 ? -1f : 1f;
+                        Vector3 gStart = new Vector3(0f, 0.12f, -0.12f);
+                        Vector3 gEnd = new Vector3(dir * reach, 0.16f + (g == 0 ? 0.05f : -0.02f), -0.18f);
+                        UpdateLightningRibbonMesh(groundCoreFilters[g].sharedMesh, gStart, gEnd, 0.030f * widthScale, 0.22f * S, seed + 137 + g * 53);
+                        UpdateLightningRibbonMesh(groundGlowFilters[g].sharedMesh, gStart, gEnd, 0.095f * widthScale, 0.22f * S, seed + 137 + g * 53);
                     }
                 }
 
                 float flicker = (Mathf.Sin(t * 95f) > -0.35f) ? 1.0f : 0.42f;
                 boltMat.SetColor("_BaseColor", core * ((1f - fade) * flicker));
-                glowBoltMat.SetColor("_BaseColor", main * ((1f - fade) * 0.85f * flicker));
+                glowBoltMat.SetColor("_BaseColor", main * ((1f - fade) * 0.68f * flicker));
 
-                float sigSc = 2.65f * S * EaseOutCubic(Mathf.Clamp01(u * 2.8f));
+                float sigSc = 2.45f * S * EaseOutCubic(Mathf.Clamp01(u * 2.8f));
                 skyHalo.transform.localScale = new Vector3(sigSc * 0.9f, sigSc * 0.9f, 1f);
                 floorSigil.transform.localScale = new Vector3(sigSc, sigSc, 1f);
                 sigilMat.SetFloat("_Progress", u);
-                sigilMat.SetFloat("_Intensity", (1f - fade) * 1.4f);
+                sigilMat.SetFloat("_Intensity", (1f - fade) * 1.18f);
 
-                float rSc = 3.1f * S * EaseOutCubic(u);
+                float rSc = 2.85f * S * EaseOutCubic(u);
                 shockRing.transform.localScale = new Vector3(rSc, rSc, 1f);
-                ringMat.SetFloat("_Dissolve", Mathf.Lerp(0.05f, 1.18f, u));
+                ringMat.SetFloat("_Dissolve", Mathf.Lerp(0.14f, 1.18f, u));
 
-                float flEnv = Mathf.Clamp01(1f - u * 2.6f) * flicker;
-                flash.transform.localScale = Vector3.one * (2.8f * S * (0.45f + u * 0.9f));
-                flashMat.SetColor("_BaseColor", core * (flEnv * 1.35f));
+                float flEnv = Mathf.Clamp01(1f - u * 3.4f) * flicker;
+                flash.transform.localScale = Vector3.one * (1.45f * S * (0.45f + u * 0.8f));
+                flashMat.SetColor("_BaseColor", core * (flEnv * 0.85f));
 
-                ptLight.intensity = 16.0f * (1f - fade) * flicker;
+                ptLight.intensity = 15.0f * (1f - fade) * flicker;
                 t += Time.deltaTime;
                 yield return null;
             }
-            for (int b = 0; b < 4; b++) { boltFilters[b].gameObject.SetActive(false); boltGlowFilters[b].gameObject.SetActive(false); }
+            for (int b = 0; b < 3; b++) { boltFilters[b].gameObject.SetActive(false); boltGlowFilters[b].gameObject.SetActive(false); }
+            for (int g = 0; g < 2; g++) { groundCoreFilters[g].gameObject.SetActive(false); groundGlowFilters[g].gameObject.SetActive(false); }
             skyHalo.SetActive(false); floorSigil.SetActive(false); shockRing.SetActive(false); flash.SetActive(false); ptLight.intensity = 0f;
             yield return new WaitForSeconds(0.24f / spd);
             for (int i = 0; i < dynMeshes.Count; i++) if (dynMeshes[i] != null) Destroy(dynMeshes[i]);
@@ -999,10 +1098,10 @@ namespace RainbowEngine.Unity.Battle
             root.transform.position = footPos;
 
             var mats = new List<Material>();
-            Color core = new Color(5.4f, 5.1f, 3.6f, 1f);
-            Color main = new Color(3.6f, 2.85f, 0.85f, 1f);
-            Color rim  = new Color(1.4f, 0.95f, 0.25f, 1f);
-            Color lCol = new Color(1.0f, 0.92f, 0.56f);
+            Color core = new Color(2.75f, 2.38f, 1.18f, 1f);
+            Color main = new Color(2.10f, 1.45f, 0.34f, 1f);
+            Color rim  = new Color(0.92f, 0.48f, 0.08f, 1f);
+            Color lCol = new Color(1.0f, 0.88f, 0.46f);
 
             var sigilMat = CreateSigilMat(main, core, 1.35f, 8f);
             mats.Add(sigilMat);
@@ -1011,27 +1110,29 @@ namespace RainbowEngine.Unity.Battle
             var skySigil = SpawnMesh(root.transform, "CelestialSkySigil", _quadMesh, sigilMat,
                 new Vector3(0f, 3.6f * S, 0f), Quaternion.Euler(90f, 0f, 0f), Vector3.zero);
 
+            // Translucent fluted cathedral sunbeam shafts (feathered edges, zero hard vertical rails!)
             var outerRayMat = CreateScrollMat(core, main, rim,
-                new Vector4(5.0f, 0.8f, 0.12f, 0f), new Vector4(0.35f, -2.6f, -0.25f, -1.8f),
-                1.55f, 0f, new Vector4(0.10f, 0.22f, 0f, 1.15f), true, CompareFunction.LessEqual);
+                new Vector4(10.5f, 0.55f, 0.03f, 0f), new Vector4(0.28f, -2.4f, -0.22f, -1.6f),
+                1.15f, 1f, new Vector4(0.10f, 0.24f, 0f, 0.54f), true, CompareFunction.LessEqual);
             mats.Add(outerRayMat);
             var outerRay = SpawnMesh(root.transform, "OuterGodRay", _cylinderMesh, outerRayMat,
                 new Vector3(0f, 0.04f, 0f), Quaternion.identity, Vector3.zero);
 
-            var innerRayMat = CreateScrollMat(core * 1.2f, main * 1.1f, rim,
-                new Vector4(3.2f, 0.6f, -0.18f, 0f), new Vector4(-0.45f, -3.4f, 0.35f, -2.2f),
-                1.25f, 1f, new Vector4(0.08f, 0.20f, 0f, 1.35f), true, CompareFunction.Always);
+            var innerRayMat = CreateScrollMat(core, main, rim,
+                new Vector4(6.5f, 0.50f, -0.04f, 0f), new Vector4(-0.35f, -3.0f, 0.25f, -2.0f),
+                1.35f, 1f, new Vector4(0.08f, 0.22f, 0f, 0.44f), true, CompareFunction.LessEqual);
             mats.Add(innerRayMat);
             var innerRay = SpawnMesh(root.transform, "InnerHolyShaft", _cylinderMesh, innerRayMat,
-                new Vector3(0f, 0.04f, -0.05f), Quaternion.identity, Vector3.zero);
+                new Vector3(0f, 0.04f, -0.04f), Quaternion.identity, Vector3.zero);
 
-            var sunburstMat = CreateBillboardMat(BuildStarSparkTexture(), core, true, CompareFunction.Always);
+            var sunburstMat = CreateBillboardMat(BuildStarSparkTexture(), core * 0.78f, true, CompareFunction.Always);
             mats.Add(sunburstMat);
             var sunburst = SpawnMesh(root.transform, "Sunburst", _quadMesh, sunburstMat,
-                new Vector3(0f, 0.95f * S, -0.20f), Quaternion.Euler(18f, 0f, 0f), Vector3.zero);
+                new Vector3(0f, 1.32f * S, -0.18f), Quaternion.Euler(18f, 0f, 0f), Vector3.zero);
 
-            var ptLight = SpawnPointLight(root.transform, new Vector3(0f, 1.2f, -0.5f), lCol, 9.0f);
-            SpawnBokehBurst(root.transform, new Vector3(0f, 0.15f, 0f), lCol, 48, 0.95f * S, -0.55f, 1.5f, 4.2f, 0.09f, 0.24f, true);
+            var ptLight = SpawnPointLight(root.transform, new Vector3(0f, 1.2f, -0.5f), lCol, 10.5f);
+            SpawnPixelSparkles(root.transform, new Vector3(0f, 0.15f, 0f), new Color(1.0f, 0.92f, 0.55f), 34, 0.98f * S, -0.42f, 1.4f, 3.8f, 0.095f, 0.23f, true);
+            SpawnPixelDebris(root.transform, new Vector3(0f, 0.18f, 0f), new Color(1.0f, 0.84f, 0.38f), 28, 0.82f * S, -0.35f, 1.1f, 3.1f, 0.05f, 0.11f, true);
 
             float dur = 1.22f / spd;
             float t = 0f;
@@ -1041,27 +1142,27 @@ namespace RainbowEngine.Unity.Battle
                 float rise = EaseOutCubic(Mathf.Clamp01(u / 0.26f));
                 float fade = u > 0.64f ? (u - 0.64f) / 0.36f : 0f;
 
-                float sigSc = 2.85f * S * rise;
+                float sigSc = 2.65f * S * rise;
                 floorSigil.transform.localScale = new Vector3(sigSc, sigSc, 1f);
                 skySigil.transform.localScale = new Vector3(sigSc * 0.72f, sigSc * 0.72f, 1f);
                 sigilMat.SetFloat("_Progress", u);
-                sigilMat.SetFloat("_Intensity", (1f - fade) * 1.4f);
+                sigilMat.SetFloat("_Intensity", (1f - fade) * 1.28f);
 
                 float h = 5.4f * S;
-                float rOut = 1.65f * S * rise * (1f - fade * 0.25f);
+                float rOut = 1.55f * S * rise * (1f - fade * 0.25f);
                 outerRay.transform.localScale = new Vector3(rOut, h, rOut);
-                outerRayMat.SetFloat("_Dissolve", Mathf.Lerp(0.08f, 1.15f, fade * fade));
+                outerRayMat.SetFloat("_Dissolve", Mathf.Lerp(0.30f, 1.15f, fade * fade));
 
-                float rIn = 0.82f * S * rise * (1f - fade * 0.45f);
+                float rIn = 0.56f * S * rise * (1f - fade * 0.45f);
                 innerRay.transform.localScale = new Vector3(rIn, h, rIn);
-                innerRayMat.SetFloat("_Dissolve", Mathf.Lerp(0.04f, 1.15f, fade * fade));
+                innerRayMat.SetFloat("_Dissolve", Mathf.Lerp(0.28f, 1.15f, fade * fade));
 
                 float sbEnv = Mathf.Sin(u * Mathf.PI);
-                sunburst.transform.localScale = Vector3.one * (2.6f * S * (0.4f + 0.75f * sbEnv));
+                sunburst.transform.localScale = Vector3.one * (1.35f * S * (0.42f + 0.58f * sbEnv));
                 sunburst.transform.localRotation = Quaternion.Euler(18f, 0f, t * 48f);
-                sunburstMat.SetColor("_BaseColor", core * (sbEnv * 1.25f));
+                sunburstMat.SetColor("_BaseColor", core * (sbEnv * 0.78f));
 
-                ptLight.intensity = 15.0f * rise * (1f - fade * 0.9f);
+                ptLight.intensity = 13.0f * rise * (1f - fade * 0.9f);
                 t += Time.deltaTime;
                 yield return null;
             }
@@ -1221,10 +1322,10 @@ namespace RainbowEngine.Unity.Battle
             root.transform.position = footPos;
 
             var mats = new List<Material>();
-            Color core = new Color(3.6f, 5.0f, 3.8f, 1f);
-            Color main = new Color(0.45f, 3.2f, 1.55f, 1f);
-            Color rim  = new Color(0.15f, 1.2f, 0.65f, 1f);
-            Color lCol = new Color(0.36f, 1.0f, 0.64f);
+            Color core = new Color(1.65f, 2.55f, 1.75f, 1f);
+            Color main = new Color(0.18f, 1.85f, 0.88f, 1f);
+            Color rim  = new Color(0.06f, 0.72f, 0.34f, 1f);
+            Color lCol = new Color(0.32f, 1.0f, 0.62f);
 
             var sigilMat = CreateSigilMat(main, core, 1.15f, 6f);
             mats.Add(sigilMat);
@@ -1232,14 +1333,15 @@ namespace RainbowEngine.Unity.Battle
                 new Vector3(0f, 0.048f, 0f), Quaternion.Euler(90f, 0f, 0f), Vector3.zero);
 
             var veilMat = CreateScrollMat(core, main, rim,
-                new Vector4(4.0f, 1.4f, 0.25f, 0f), new Vector4(0.35f, -2.0f, -0.35f, -1.4f),
-                1.6f, 0f, new Vector4(0.16f, 0.36f, 0f, 1.1f), true, CompareFunction.LessEqual);
+                new Vector4(5.2f, 1.6f, 0.30f, 0f), new Vector4(0.35f, -2.0f, -0.35f, -1.4f),
+                1.15f, 1f, new Vector4(0.16f, 0.36f, 0f, 0.64f), true, CompareFunction.LessEqual);
             mats.Add(veilMat);
             var veil = SpawnMesh(root.transform, "HealLightVeil", _cylinderMesh, veilMat,
                 new Vector3(0f, 0.04f, 0f), Quaternion.identity, Vector3.zero);
 
-            var ptLight = SpawnPointLight(root.transform, new Vector3(0f, 0.85f, -0.35f), lCol, 5.8f);
-            SpawnBokehBurst(root.transform, new Vector3(0f, 0.15f, 0f), lCol, 36, 0.72f * S, -0.45f, 1.0f, 2.6f, 0.09f, 0.22f, true);
+            var ptLight = SpawnPointLight(root.transform, new Vector3(0f, 0.85f, -0.35f), lCol, 6.8f);
+            SpawnPixelSparkles(root.transform, new Vector3(0f, 0.15f, 0f), new Color(0.45f, 1.0f, 0.68f), 26, 0.78f * S, -0.38f, 0.95f, 2.5f, 0.085f, 0.19f, true);
+            SpawnPixelDebris(root.transform, new Vector3(0f, 0.12f, 0f), new Color(0.95f, 0.92f, 0.56f), 20, 0.68f * S, -0.32f, 0.85f, 2.2f, 0.048f, 0.095f, true);
 
             float dur = 1.08f / spd;
             float t = 0f;
@@ -1249,14 +1351,14 @@ namespace RainbowEngine.Unity.Battle
                 float rise = EaseOutCubic(Mathf.Clamp01(u / 0.28f));
                 float fade = u > 0.64f ? (u - 0.64f) / 0.36f : 0f;
 
-                float sigSc = 1.72f * S * rise;
+                float sigSc = 1.85f * S * rise;
                 sigil.transform.localScale = new Vector3(sigSc, sigSc, 1f);
                 sigilMat.SetFloat("_Progress", u);
-                sigilMat.SetFloat("_Intensity", (1f - fade) * 1.35f);
+                sigilMat.SetFloat("_Intensity", (1f - fade) * 1.25f);
 
-                veil.transform.localScale = new Vector3(1.04f * S * rise, 1.72f * S * rise, 1.04f * S * rise);
+                veil.transform.localScale = new Vector3(1.06f * S * rise, 1.72f * S * rise, 1.06f * S * rise);
                 veil.transform.localRotation = Quaternion.Euler(0f, t * 85f, 0f);
-                veilMat.SetFloat("_Dissolve", Mathf.Lerp(0.14f, 1.15f, fade * fade));
+                veilMat.SetFloat("_Dissolve", Mathf.Lerp(0.26f, 1.15f, fade * fade));
 
                 ptLight.intensity = 8.5f * rise * (1f - fade);
                 t += Time.deltaTime;
@@ -1602,6 +1704,22 @@ namespace RainbowEngine.Unity.Battle
             SpawnParticles(parent, "OctopathSparks", _diamondSparkMat, localPos, col, count, radius, gravity, speedMin, speedMax, sizeMin, sizeMax, false);
         }
 
+        private void SpawnPixelDebris(
+            Transform parent, Vector3 localPos, Color col, int count, float radius,
+            float gravity, float speedMin, float speedMax, float sizeMin, float sizeMax, bool circleUp)
+        {
+            SpawnParticles(parent, "FlagshipPixelDebris", _pixelSquareMat != null ? _pixelSquareMat : _diamondSparkMat,
+                localPos, col, count, radius, gravity, speedMin, speedMax, sizeMin, sizeMax, circleUp);
+        }
+
+        private void SpawnPixelSparkles(
+            Transform parent, Vector3 localPos, Color col, int count, float radius,
+            float gravity, float speedMin, float speedMax, float sizeMin, float sizeMax, bool circleUp)
+        {
+            SpawnParticles(parent, "FlagshipPixelStars", _pixelStarMat != null ? _pixelStarMat : _diamondSparkMat,
+                localPos, col, count, radius, gravity, speedMin, speedMax, sizeMin, sizeMax, circleUp);
+        }
+
         private static void SpawnParticles(
             Transform parent, string name, Material mat, Vector3 localPos, Color col, int count, float radius,
             float gravity, float speedMin, float speedMax, float sizeMin, float sizeMax, bool circleUp)
@@ -1877,6 +1995,53 @@ namespace RainbowEngine.Unity.Battle
                     float diag1 = Mathf.Exp(-Mathf.Abs(nx - ny) * 16f) * Mathf.Exp(-r * 3.8f) * 0.55f;
                     float diag2 = Mathf.Exp(-Mathf.Abs(nx + ny) * 16f) * Mathf.Exp(-r * 3.8f) * 0.55f;
                     float a = Mathf.Clamp01(core * 1.15f + (crossH + crossV) * 0.92f + diag1 + diag2) * Mathf.Clamp01(1f - r);
+                    tex.SetPixel(x, y, new Color(1f, 1f, 1f, a));
+                }
+            }
+            tex.Apply();
+            return tex;
+        }
+
+        private static Texture2D BuildCrispPixelSquareTexture()
+        {
+            const int sz = 8;
+            var tex = new Texture2D(sz, sz, TextureFormat.RGBA32, false)
+            {
+                filterMode = FilterMode.Point,
+                wrapMode = TextureWrapMode.Clamp
+            };
+            for (int y = 0; y < sz; y++)
+            {
+                for (int x = 0; x < sz; x++)
+                {
+                    bool border = x == 0 || y == 0 || x == sz - 1 || y == sz - 1;
+                    tex.SetPixel(x, y, border ? new Color(1f, 1f, 1f, 0.35f) : Color.white);
+                }
+            }
+            tex.Apply();
+            return tex;
+        }
+
+        private static Texture2D BuildCrispPixelStarTexture()
+        {
+            const int sz = 16;
+            var tex = new Texture2D(sz, sz, TextureFormat.RGBA32, false)
+            {
+                filterMode = FilterMode.Point,
+                wrapMode = TextureWrapMode.Clamp
+            };
+            float mid = (sz - 1) * 0.5f;
+            for (int y = 0; y < sz; y++)
+            {
+                for (int x = 0; x < sz; x++)
+                {
+                    float dx = Mathf.Abs(x - mid);
+                    float dy = Mathf.Abs(y - mid);
+                    bool core = dx <= 1.5f && dy <= 1.5f;
+                    bool armH = dy <= 0.6f && dx <= 6.5f;
+                    bool armV = dx <= 0.6f && dy <= 6.5f;
+                    bool innerDiamond = (dx + dy) <= 3.2f;
+                    float a = core ? 1.0f : (innerDiamond ? 0.88f : ((armH || armV) ? Mathf.Clamp01(1f - Mathf.Max(dx, dy) / 7.5f) : 0f));
                     tex.SetPixel(x, y, new Color(1f, 1f, 1f, a));
                 }
             }

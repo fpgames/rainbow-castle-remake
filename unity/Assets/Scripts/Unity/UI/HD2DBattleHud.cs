@@ -127,6 +127,7 @@ namespace RainbowEngine.Unity.UI
         private Color _impactFlashColor = Color.white;
         private float _impactFlashTimer;
         private float _impactFlashDuration = 0.16f;
+        private float _impactFlashPeakAlpha = 0.24f;
 
         private Image _encounterCurtainOverlay;
         private float _curtainTimer;
@@ -505,12 +506,16 @@ namespace RainbowEngine.Unity.UI
 
         public void RefreshVfxPackButtonVisual() { }
 
-        public void ShowUltimateCutIn(string casterName, string skillName, Color accentColor, float duration = 1.25f)
+        public void ShowUltimateCutIn(string casterName, string skillName, Color accentColor, float duration = 1.25f, bool isUltimate = true)
         {
             if (_ultimateCutIn == null) return;
+            // Always suppress the top ActionCallout when the unified centered banner bar is active (ZERO duplicate skill titles!)
+            if (_calloutBanner != null) _calloutBanner.SetActive(false);
+            _calloutTimer = 0f;
+
             _ultimateDuration = Mathf.Max(0.45f, duration);
             _ultimateTimer = _ultimateDuration;
-            if (_ultimateSubText != null) _ultimateSubText.text = $"{casterName} · 奥义发动";
+            if (_ultimateSubText != null) _ultimateSubText.text = isUltimate ? $"{casterName} · 奥义发动" : casterName;
             if (_ultimateTitleText != null)
             {
                 _ultimateTitleText.text = $"✦  {skillName}  ✦";
@@ -522,14 +527,15 @@ namespace RainbowEngine.Unity.UI
             if (_ultimateCutInCg != null) _ultimateCutInCg.alpha = 0f;
         }
 
-        public void TriggerImpactFlash(Color tint, float duration = 0.16f)
+        public void TriggerImpactFlash(Color tint, float duration = 0.16f, float peakAlpha = 0.24f)
         {
             if (_impactFlashOverlay == null) return;
             _impactFlashColor = tint;
             _impactFlashDuration = Mathf.Max(0.06f, duration);
+            _impactFlashPeakAlpha = Mathf.Clamp(peakAlpha, 0.04f, 0.55f);
             _impactFlashTimer = _impactFlashDuration;
             _impactFlashOverlay.gameObject.SetActive(true);
-            _impactFlashOverlay.color = new Color(tint.r, tint.g, tint.b, 0.44f);
+            _impactFlashOverlay.color = new Color(tint.r, tint.g, tint.b, _impactFlashPeakAlpha);
         }
 
         public void PlayEncounterReveal(float duration = 0.38f)
@@ -1604,7 +1610,7 @@ namespace RainbowEngine.Unity.UI
             {
                 _impactFlashTimer -= dt;
                 float u = Mathf.Clamp01(_impactFlashTimer / Mathf.Max(0.04f, _impactFlashDuration));
-                _impactFlashOverlay.color = new Color(_impactFlashColor.r, _impactFlashColor.g, _impactFlashColor.b, 0.44f * u * u);
+                _impactFlashOverlay.color = new Color(_impactFlashColor.r, _impactFlashColor.g, _impactFlashColor.b, _impactFlashPeakAlpha * u * u);
                 if (_impactFlashTimer <= 0f) _impactFlashOverlay.gameObject.SetActive(false);
             }
 
@@ -3981,7 +3987,7 @@ namespace RainbowEngine.Unity.UI
             var uBg = _ultimateCutIn.AddComponent<Image>();
             uBg.color = new Color(0.02f, 0.035f, 0.06f, 0.86f);
             uBg.raycastTarget = false;
-            SetRect(uBg.rectTransform, 0, 1, 1, 1, 0, 0, 0, 108, 0, -108);
+            SetRect(uBg.rectTransform, 0, 1, 1, 1, 0, 0, 0, 124, 0, -104);
 
             _ultimateAccentLineTop = new GameObject("UltTrimTop").AddComponent<Image>();
             _ultimateAccentLineTop.transform.SetParent(_ultimateCutIn.transform, false);
@@ -3995,18 +4001,25 @@ namespace RainbowEngine.Unity.UI
             _ultimateAccentLineBot.raycastTarget = false;
             SetRect(_ultimateAccentLineBot.rectTransform, 0, 0, 1, 0, 0, 0, 0, 2.5f, 0, 0);
 
-            _ultimateSubText = MakeText("UltSub", _ultimateCutIn.transform, "", JRPGUiArt.FontLabel, TextAnchor.MiddleCenter, GoldFocus, false);
+            // Harmonious ~1 : 1.54 editorial scale (26px gold eyebrow + 40px bold ivory title!)
+            _ultimateSubText = MakeText("UltSub", _ultimateCutIn.transform, "", 26, TextAnchor.MiddleCenter, GoldFocus, false);
             AddShadow(_ultimateSubText.gameObject);
-            SetRect(_ultimateSubText.rectTransform, 0, 1, 1, 1, 20, -20, 0, 30, 0, -10);
+            SetRect(_ultimateSubText.rectTransform, 0, 1, 1, 1, 20, -20, 0, 36, 0, -14);
 
             _ultimateTitleText = MakeText("UltTitle", _ultimateCutIn.transform, "", JRPGUiArt.FontDisplay, TextAnchor.MiddleCenter, IvoryMain, true);
             AddOutline(_ultimateTitleText.gameObject);
-            SetRect(_ultimateTitleText.rectTransform, 0, 0, 1, 1, 20, -20, 0, 0, 8, -36);
+            SetRect(_ultimateTitleText.rectTransform, 0, 0, 1, 1, 20, -20, 0, 0, 10, -48);
             _ultimateCutIn.SetActive(false);
 
             var flashGo = new GameObject("ImpactFlashOverlay");
             flashGo.transform.SetParent(canvasTransform, false);
+            flashGo.transform.SetAsFirstSibling();
             _impactFlashOverlay = flashGo.AddComponent<Image>();
+            var addFlashSh = Shader.Find("RainbowEngine/UIAdditiveFlash") ?? Resources.Load<Shader>("Shaders/UIAdditiveFlash");
+            if (addFlashSh != null)
+            {
+                _impactFlashOverlay.material = new Material(addFlashSh) { name = "BattleHud_AdditiveFlashMat" };
+            }
             _impactFlashOverlay.color = Color.clear;
             _impactFlashOverlay.raycastTarget = false;
             StretchFull(_impactFlashOverlay.rectTransform, 0, 0, 0, 0);

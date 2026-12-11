@@ -375,6 +375,10 @@ function resolveSpriteGrid(hdPath) {
   if (/^ko_\d+\.png$/i.test(base)) {
     return { cols: 1, rows: 1, strength: 1.85, isLargeProp: false };
   }
+  // 8-pose hero battle action sheets (768x80 8x1, 96x80 per pose)
+  if (/^battle_\d+\.png$/i.test(base)) {
+    return { cols: 8, rows: 1, strength: 1.85, isLargeProp: false };
+  }
   const hdBuf = fs.readFileSync(hdPath);
   const w = hdBuf.readUInt32BE(16);
   const h = hdBuf.readUInt32BE(20);

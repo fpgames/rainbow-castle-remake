@@ -1,6 +1,7 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using RainbowEngine.Unity.HD2D;
 using RainbowEngine.Unity.UI;
 using UnityEngine;
 using UnityEngine.Rendering;
@@ -20,12 +21,14 @@ namespace RainbowEngine.Unity.Battle
     ///    front impacts, bolts, meteors, and ground magic rings NEVER get sliced horizontally by the 3D floor!
     /// 4. Companion floor impact light ring, URP Point Light, and data-driven 3D HDR pixel sparks.
     /// </summary>
-    public sealed class HD2DBattleVfxSystem : MonoBehaviour
+    public sealed partial class HD2DBattleVfxSystem : MonoBehaviour
     {
+        public const string PackFlagship = "flagship";
+        public const string PackBlender = "blender";
         public const string PackPixelFx = "pixelfx";
         public const string PackCodex = "codex";
         public const string PackOctopath = "octopath";
-        private const string PrefKeyActivePack = "RC_BattleVfxPack";
+        private const string PrefKeyActivePack = "RC_BattleVfxPack_v2";
 
         private static string _activePackId;
 
@@ -35,17 +38,20 @@ namespace RainbowEngine.Unity.Battle
             {
                 if (string.IsNullOrEmpty(_activePackId))
                 {
-                    _activePackId = PlayerPrefs.GetString(PrefKeyActivePack, PackPixelFx);
-                    if (_activePackId != PackPixelFx && _activePackId != PackCodex && _activePackId != PackOctopath)
-                        _activePackId = PackPixelFx;
+                    _activePackId = PlayerPrefs.GetString(PrefKeyActivePack, PackBlender);
+                    if (_activePackId != PackBlender && _activePackId != PackFlagship && _activePackId != PackPixelFx && _activePackId != PackCodex && _activePackId != PackOctopath)
+                        _activePackId = PackBlender;
                 }
                 return _activePackId;
             }
             set
             {
-                string norm = PackPixelFx;
-                if (string.Equals(value, PackOctopath, StringComparison.OrdinalIgnoreCase)) norm = PackOctopath;
+                string norm = PackBlender;
+                if (string.Equals(value, PackFlagship, StringComparison.OrdinalIgnoreCase)) norm = PackFlagship;
+                else if (string.Equals(value, PackOctopath, StringComparison.OrdinalIgnoreCase)) norm = PackOctopath;
                 else if (string.Equals(value, PackCodex, StringComparison.OrdinalIgnoreCase)) norm = PackCodex;
+                else if (string.Equals(value, PackPixelFx, StringComparison.OrdinalIgnoreCase)) norm = PackPixelFx;
+                else if (string.Equals(value, PackBlender, StringComparison.OrdinalIgnoreCase)) norm = PackBlender;
                 _activePackId = norm;
                 PlayerPrefs.SetString(PrefKeyActivePack, norm);
                 PlayerPrefs.Save();
@@ -54,13 +60,16 @@ namespace RainbowEngine.Unity.Battle
 
         public static string CycleNextPackId(string current)
         {
-            if (string.Equals(current, PackOctopath, StringComparison.OrdinalIgnoreCase)) return PackPixelFx;
+            if (string.Equals(current, PackBlender, StringComparison.OrdinalIgnoreCase)) return PackPixelFx;
+            if (string.Equals(current, PackFlagship, StringComparison.OrdinalIgnoreCase)) return PackPixelFx;
             if (string.Equals(current, PackPixelFx, StringComparison.OrdinalIgnoreCase)) return PackCodex;
-            return PackOctopath;
+            if (string.Equals(current, PackCodex, StringComparison.OrdinalIgnoreCase)) return PackOctopath;
+            return PackBlender;
         }
 
         public static string GetPackResourceFolder(string packId)
         {
+            if (string.Equals(packId, PackBlender, StringComparison.OrdinalIgnoreCase)) return "VFX/Flipbooks_Blender";
             if (string.Equals(packId, PackOctopath, StringComparison.OrdinalIgnoreCase)) return "VFX/Flipbooks_Octopath";
             if (string.Equals(packId, PackCodex, StringComparison.OrdinalIgnoreCase)) return "VFX/Flipbooks_Codex";
             return "VFX/Flipbooks";
@@ -68,6 +77,8 @@ namespace RainbowEngine.Unity.Battle
 
         public static string GetPackDisplayName(string packId)
         {
+            if (string.Equals(packId, PackBlender, StringComparison.OrdinalIgnoreCase)) return "路线C·Blender 2×";
+            if (string.Equals(packId, PackFlagship, StringComparison.OrdinalIgnoreCase)) return "旗舰·FF HD-2D";
             if (string.Equals(packId, PackOctopath, StringComparison.OrdinalIgnoreCase)) return "套C·Effekseer 3D";
             if (string.Equals(packId, PackCodex, StringComparison.OrdinalIgnoreCase)) return "套B·Codex";
             return "套A·经典像素";
@@ -78,16 +89,124 @@ namespace RainbowEngine.Unity.Battle
             string k = string.IsNullOrWhiteSpace(vfxKey) ? "slash" : vfxKey.Trim().ToLowerInvariant();
             switch (k)
             {
-                case "fire": case "fire_ring": case "meteor": case "explosion": return new Color(1.0f, 0.48f, 0.14f);
-                case "buff_atk": return new Color(1.0f, 0.36f, 0.18f);
-                case "dark_fire": case "dark": return new Color(0.76f, 0.24f, 1.0f);
-                case "thunder": case "thunder_slash": return new Color(0.55f, 0.86f, 1.0f);
-                case "ice": case "defend": return new Color(0.40f, 0.88f, 1.0f);
-                case "storm": case "heal": return new Color(0.36f, 1.0f, 0.68f);
-                case "holy": case "crit_slash": return new Color(1.0f, 0.88f, 0.36f);
-                default: return new Color(0.65f, 0.90f, 1.0f);
+                case "fire": case "fire_ball": case "fire_ring": case "fire_pillar": case "meteor":
+                case "explosion": case "explosion_lv1": case "mega_explosion": case "demon_flame":
+                    return new Color(1.0f, 0.46f, 0.12f);
+                case "hit_spark": case "heavy_cleave": case "hero_ko_collapse":
+                    return new Color(1.0f, 0.40f, 0.14f);
+                case "buff_atk": case "buff_atk_ult":
+                    return new Color(1.0f, 0.34f, 0.14f);
+                case "dark_fire": case "boss_entrance_aura": case "monster_ranged_bolt":
+                    return new Color(0.86f, 0.20f, 0.96f);
+                case "dark": case "dark_storm":
+                    return new Color(0.62f, 0.20f, 1.0f);
+                case "thunder": case "thunder_lv2": case "thunder_bolt": case "thunder_slash":
+                    return new Color(0.48f, 0.84f, 1.0f);
+                case "double_slash": case "wind_cutter": case "storm_lv2": case "elf_arrow": case "dodge_evade_miss":
+                    return new Color(0.30f, 0.96f, 0.84f);
+                case "ice": case "defend": case "guard_all": case "guard_block_impact": case "cast_sigil":
+                    return new Color(0.36f, 0.80f, 1.0f);
+                case "mp_restore": case "staff_bolt":
+                    return new Color(0.28f, 0.62f, 1.0f);
+                case "storm": case "heal": case "revive_sacred_fruit":
+                    return new Color(0.32f, 0.96f, 0.68f);
+                case "heal_all": case "status_buff_loop":
+                    return new Color(0.48f, 1.0f, 0.78f);
+                case "holy": case "crit_slash": case "earth_light": case "victory_levelup_beam":
+                case "boss_death_shatter": case "enemy_death_dissolve": case "ultimate_charge_aura":
+                    return new Color(1.0f, 0.84f, 0.32f);
+                case "dash_dust_shockwave": case "escape_smoke_dash":
+                    return new Color(0.92f, 0.84f, 0.68f);
+                case "rainbow_nova": case "blessing_aura":
+                    return new Color(1.0f, 0.74f, 0.92f);
+                default:
+                    return new Color(0.62f, 0.90f, 1.0f);
             }
         }
+
+        public readonly struct VfxCatalogEntry
+        {
+            public readonly int Id;
+            public readonly string Group;
+            public readonly string Key;
+            public readonly string LabelCn;
+            public readonly string Tier;
+            public readonly HeroBattlePose SuggestedHeroPose;
+            public readonly bool TargetSelfOrAlly;
+
+            public VfxCatalogEntry(int id, string group, string key, string labelCn, string tier,
+                HeroBattlePose pose = HeroBattlePose.CastRelease, bool targetSelf = false)
+            {
+                Id = id; Group = group; Key = key; LabelCn = labelCn; Tier = tier;
+                SuggestedHeroPose = pose; TargetSelfOrAlly = targetSelf;
+            }
+        }
+
+        /// <summary>
+        /// Single source of truth for all 50 Nano Banana 3 concept-approved HD-2D combat VFX.
+        /// Consumed by RainbowActorSkillStudioWindow, BattleSandbox Drawer, and EditMode tests.
+        /// </summary>
+        public static readonly VfxCatalogEntry[] All50Catalog = new[]
+        {
+            // Ultimates (5)
+            new VfxCatalogEntry(1,  "Ultimates", "rainbow_nova", "七彩星爆", "Ultimate", HeroBattlePose.CastRelease),
+            new VfxCatalogEntry(2,  "Ultimates", "earth_light",  "大地之光", "Boss Ultimate", HeroBattlePose.CastRelease),
+            new VfxCatalogEntry(3,  "Ultimates", "holy",         "灵魂召唤", "Ultimate Revive", HeroBattlePose.CastRelease, true),
+            new VfxCatalogEntry(4,  "Ultimates", "dark",         "死亡召唤", "Boss Ultimate", HeroBattlePose.CastRelease),
+            new VfxCatalogEntry(5,  "Ultimates", "meteor",       "四级火焰·天降陨石", "Lv4 Ultimate", HeroBattlePose.CastRelease),
+            // A_Melee (5)
+            new VfxCatalogEntry(6,  "A_Melee", "hit_spark",     "怪物普攻·狂野三爪", "Lv1 Melee", HeroBattlePose.AttackStrike),
+            new VfxCatalogEntry(7,  "A_Melee", "slash",         "阿凯普攻·寒光斩", "Lv1 Sword", HeroBattlePose.AttackStrike),
+            new VfxCatalogEntry(8,  "A_Melee", "crit_slash",    "暴击强击/追魂一击", "Lv3 Crit", HeroBattlePose.AttackStrike),
+            new VfxCatalogEntry(9,  "A_Melee", "double_slash",  "气连斩", "Lv2 Sword Art", HeroBattlePose.AttackStrike),
+            new VfxCatalogEntry(10, "A_Melee", "thunder_slash", "雷霆斩/天雷斩", "Lv3 Sword Ultimate", HeroBattlePose.AttackStrike),
+            // B_FireExplosion (6)
+            new VfxCatalogEntry(11, "B_FireExplosion", "fire_ball",      "一级火焰", "Lv1 Fire", HeroBattlePose.CastRelease),
+            new VfxCatalogEntry(12, "B_FireExplosion", "fire_ring",      "二级火焰", "Lv2 Fire", HeroBattlePose.CastRelease),
+            new VfxCatalogEntry(13, "B_FireExplosion", "fire_pillar",    "三级火焰", "Lv3 Fire", HeroBattlePose.CastRelease),
+            new VfxCatalogEntry(14, "B_FireExplosion", "dark_fire",      "地狱烈焰", "Boss Fire AOE", HeroBattlePose.CastRelease),
+            new VfxCatalogEntry(15, "B_FireExplosion", "explosion",      "二级爆炸", "Lv2 Blast", HeroBattlePose.CastRelease),
+            new VfxCatalogEntry(16, "B_FireExplosion", "mega_explosion", "三级爆炸", "Lv3 Blast Ultimate", HeroBattlePose.CastRelease),
+            // C_WindThunder (5)
+            new VfxCatalogEntry(17, "C_WindThunder", "wind_cutter",  "一级风暴", "Lv1 Wind", HeroBattlePose.CastRelease),
+            new VfxCatalogEntry(18, "C_WindThunder", "storm",        "三级风暴", "Lv3 Wind AOE", HeroBattlePose.CastRelease),
+            new VfxCatalogEntry(19, "C_WindThunder", "dark_storm",   "恶魔风暴", "Boss Wind AOE", HeroBattlePose.CastRelease),
+            new VfxCatalogEntry(20, "C_WindThunder", "thunder_bolt", "一级雷电", "Lv1 Thunder", HeroBattlePose.CastRelease),
+            new VfxCatalogEntry(21, "C_WindThunder", "thunder",      "三级雷电", "Lv3 Thunder AOE", HeroBattlePose.CastRelease),
+            // D_Support (5)
+            new VfxCatalogEntry(22, "D_Support", "heal",       "一~三级治疗", "Heal Single", HeroBattlePose.CastChant, true),
+            new VfxCatalogEntry(23, "D_Support", "heal_all",   "一~四级全体回复", "Heal All", HeroBattlePose.CastRelease, true),
+            new VfxCatalogEntry(24, "D_Support", "mp_restore", "魔力回复/魔水", "MP Restore", HeroBattlePose.CastChant, true),
+            new VfxCatalogEntry(25, "D_Support", "buff_atk",   "愤怒/会心一击(增攻)", "Atk Buff", HeroBattlePose.CastRelease, true),
+            new VfxCatalogEntry(26, "D_Support", "defend",     "防御/单体护盾", "Defend", HeroBattlePose.Guard, true),
+            // E_HeroMonsterAttacks (5)
+            new VfxCatalogEntry(27, "E_HeroMonsterAttacks", "heavy_cleave",        "雷曼重刀·裂地重斩", "Hero Attack", HeroBattlePose.AttackStrike),
+            new VfxCatalogEntry(28, "E_HeroMonsterAttacks", "staff_bolt",          "丽莎法杖·星辉魔弹", "Hero Attack", HeroBattlePose.AttackStrike),
+            new VfxCatalogEntry(29, "E_HeroMonsterAttacks", "elf_arrow",           "艾亚精灵·翠风穿心箭", "Hero Attack", HeroBattlePose.AttackStrike),
+            new VfxCatalogEntry(30, "E_HeroMonsterAttacks", "monster_ranged_bolt", "怪物远程·暗影魔弹", "Enemy Ranged", HeroBattlePose.AttackStrike),
+            new VfxCatalogEntry(31, "E_HeroMonsterAttacks", "cast_sigil",          "主角施法咏唱蓄力阵", "Cast Anticipation", HeroBattlePose.CastChant, true),
+            // F_TieredAndSpecials (7)
+            new VfxCatalogEntry(32, "F_TieredAndSpecials", "explosion_lv1", "一级爆炸", "Lv1 Blast", HeroBattlePose.CastRelease),
+            new VfxCatalogEntry(33, "F_TieredAndSpecials", "storm_lv2",     "二级风暴", "Lv2 Wind", HeroBattlePose.CastRelease),
+            new VfxCatalogEntry(34, "F_TieredAndSpecials", "thunder_lv2",   "二级雷电", "Lv2 Thunder", HeroBattlePose.CastRelease),
+            new VfxCatalogEntry(35, "F_TieredAndSpecials", "buff_atk_ult",  "致命/追魂一击(炎龙增攻)", "Lv3-4 Atk Buff", HeroBattlePose.CastRelease, true),
+            new VfxCatalogEntry(36, "F_TieredAndSpecials", "guard_all",     "一~三级全体守护结界", "Party Defend", HeroBattlePose.Guard, true),
+            new VfxCatalogEntry(37, "F_TieredAndSpecials", "demon_flame",   "恶魔火焰(单体魔火)", "Enemy Fire", HeroBattlePose.CastRelease),
+            new VfxCatalogEntry(38, "F_TieredAndSpecials", "blessing_aura", "祝福光环/轮回之石", "Ultimate Item", HeroBattlePose.CastRelease, true),
+            // G_LifecycleDeathStates (12)
+            new VfxCatalogEntry(39, "G_LifecycleDeathStates", "enemy_death_dissolve", "普通怪物死亡·像素消散", "Enemy Death", HeroBattlePose.Idle),
+            new VfxCatalogEntry(40, "G_LifecycleDeathStates", "boss_death_shatter",   "Boss/魔王死亡·裂光湮灭", "Boss Death", HeroBattlePose.Idle),
+            new VfxCatalogEntry(41, "G_LifecycleDeathStates", "hero_ko_collapse",     "主角阵亡倒地瞬间", "Hero KO", HeroBattlePose.Hurt, true),
+            new VfxCatalogEntry(42, "G_LifecycleDeathStates", "boss_entrance_aura",   "Boss登场威压气场", "Boss Intro", HeroBattlePose.Idle),
+            new VfxCatalogEntry(43, "G_LifecycleDeathStates", "ultimate_charge_aura", "大招咏唱蓄力爆发气场", "Ult Charge", HeroBattlePose.CastChant, true),
+            new VfxCatalogEntry(44, "G_LifecycleDeathStates", "dodge_evade_miss",     "闪避/MISS 疾风残影侧滑", "Evade", HeroBattlePose.Guard, true),
+            new VfxCatalogEntry(45, "G_LifecycleDeathStates", "guard_block_impact",   "防御格挡受击弹反", "Guard Block", HeroBattlePose.Guard, true),
+            new VfxCatalogEntry(46, "G_LifecycleDeathStates", "dash_dust_shockwave",  "近战冲刺踏尘落地波", "Kinetic Dust", HeroBattlePose.AttackWindup, true),
+            new VfxCatalogEntry(47, "G_LifecycleDeathStates", "status_buff_loop",     "持续状态微光环", "Buff Loop", HeroBattlePose.BattleReady, true),
+            new VfxCatalogEntry(48, "G_LifecycleDeathStates", "revive_sacred_fruit",  "神圣果实·单体复苏", "Revive Item", HeroBattlePose.Victory, true),
+            new VfxCatalogEntry(49, "G_LifecycleDeathStates", "victory_levelup_beam", "战斗胜利与升级圣光柱", "Level Up", HeroBattlePose.Victory, true),
+            new VfxCatalogEntry(50, "G_LifecycleDeathStates", "escape_smoke_dash",    "逃跑撤离·烟尘闪撤", "Escape", HeroBattlePose.Hurt, true),
+        };
 
         [Serializable]
         private sealed class PixelFxMeta
@@ -117,6 +236,12 @@ namespace RainbowEngine.Unity.Battle
             public bool defaultFlipX;
             public float[] lightColor;
             public float lightIntensity = 6.0f;
+            public float lightRange = 7.2f;
+            public string lightCurve = "Bell";
+            public float arenaDimAmount = 0f;
+            public float targetRimIntensity = 1.15f;
+            public float targetRimRadius = 4.2f;
+            public float skyFlashIntensity = 0f;
             public float hdrGlowBoost = 2.4f;
             public float hitTime = 0.08f;
             public float hitstop = 0f;
@@ -125,14 +250,22 @@ namespace RainbowEngine.Unity.Battle
             public float sparkSpeedMin = 2.0f;
             public float sparkSpeedMax = 4.8f;
             public string sparkShape = "Sphere";
+            public string particleStyle = "star4";
+            public string floorDecal = "";
+            public float floorScale = 1.9f;
+            public float floorSpinSpeed = 0f;
+            public float floorIntensity = 1.55f;
+            public float[] floorColor;
         }
 
         private sealed class FlipbookAsset
         {
+            public string Key;
             public Texture2D FrontColor;
             public Texture2D FrontGlow;
             public Texture2D BackColor;
             public Texture2D BackGlow;
+            public Texture2D FloorDecalTex;
             public int Frames;
             public int Columns;
             public int Rows;
@@ -150,6 +283,13 @@ namespace RainbowEngine.Unity.Battle
             public bool DefaultFlipX;
             public Color LightColor;
             public float LightIntensity;
+            public float LightRange = 7.2f;
+            public string LightCurve = "Bell";
+            public float ArenaDimAmount;
+            public float TargetRimIntensity = 1.15f;
+            public float TargetRimRadius = 4.2f;
+            public float SkyFlashIntensity;
+            public float HitTime = 0.08f;
             public float HdrGlowBoost;
             public bool IsPixelFx;
             public Color FallbackHdrTint;
@@ -158,13 +298,50 @@ namespace RainbowEngine.Unity.Battle
             public float SparkSpeedMin;
             public float SparkSpeedMax;
             public string SparkShape;
+            public string ParticleStyle = "star4";
+            public float FloorScale = 1.9f;
+            public float FloorSpinSpeed;
+            public float FloorIntensity = 1.55f;
+            public Color FloorColor;
         }
 
         private readonly Dictionary<string, FlipbookAsset> _cacheByPackKey = new Dictionary<string, FlipbookAsset>(StringComparer.OrdinalIgnoreCase);
         private Material _particleMat;
+        private Material _starParticleMat;
+        private readonly Dictionary<string, Material> _customParticleMats = new Dictionary<string, Material>(StringComparer.OrdinalIgnoreCase);
+        private Texture2D _softFloorGlowTex;
         private Mesh _quadMesh;
         private Shader _vfxBillboardShader;
         private HD2DEffekseerVfxPlayer _effekseerPlayer;
+        private HD2DOctopathVfxPlayer _flagshipPlayer;
+
+        /// <summary>Clears cached flipbook metadata/textures so live Battle Editor JSON edits apply immediately.</summary>
+        public void InvalidateCache(string key = null)
+        {
+            if (string.IsNullOrEmpty(key))
+            {
+                _cacheByPackKey.Clear();
+                return;
+            }
+            string suffix = ":" + key.Trim().ToLowerInvariant();
+            var toRemove = new List<string>();
+            foreach (var kv in _cacheByPackKey)
+            {
+                if (kv.Key.EndsWith(suffix, StringComparison.OrdinalIgnoreCase))
+                    toRemove.Add(kv.Key);
+            }
+            for (int i = 0; i < toRemove.Count; i++) _cacheByPackKey.Remove(toRemove[i]);
+        }
+
+        private HD2DOctopathVfxPlayer GetFlagshipPlayer()
+        {
+            if (_flagshipPlayer == null)
+            {
+                _flagshipPlayer = GetComponent<HD2DOctopathVfxPlayer>();
+                if (_flagshipPlayer == null) _flagshipPlayer = gameObject.AddComponent<HD2DOctopathVfxPlayer>();
+            }
+            return _flagshipPlayer;
+        }
 
         private HD2DEffekseerVfxPlayer GetSetCPlayer()
         {
@@ -176,9 +353,142 @@ namespace RainbowEngine.Unity.Battle
             return _effekseerPlayer;
         }
 
-        public Coroutine PlayUltimateChargeAura(Vector3 casterFootPos, string vfxKey, float duration, float casterWorldHeight = 1.0f)
+        public Coroutine PlayUltimateChargeAura(
+            Vector3 casterFootPos,
+            string vfxKey,
+            float duration,
+            float casterWorldHeight = 1.0f,
+            Transform followTarget = null,
+            float footOffsetX = 0f,
+            float groundY = float.NaN)
         {
-            return GetSetCPlayer().PlayUltimateChargeAura(casterFootPos, GetAccentColorForKey(vfxKey), duration, casterWorldHeight);
+            if (string.Equals(ActiveVfxPackId, PackOctopath, StringComparison.OrdinalIgnoreCase))
+            {
+                return GetSetCPlayer().PlayUltimateChargeAura(casterFootPos, GetAccentColorForKey(vfxKey), duration, casterWorldHeight);
+            }
+            return StartCoroutine(PlayRuneChargeAuraRoutine(
+                casterFootPos, vfxKey, Mathf.Max(0.22f, duration), casterWorldHeight, followTarget, footOffsetX, groundY));
+        }
+
+        private static string ResolveChargeFloorDecal(string vfxKey)
+        {
+            string k = (vfxKey ?? "").Trim().ToLowerInvariant();
+            if (k == "rainbow_nova" || k == "earth_light" || k == "holy" || k == "blessing_aura" || k == "victory_levelup_beam")
+                return "floor_rune_celestial";
+            if (k == "dark" || k == "dark_fire" || k == "dark_storm" || k == "demon_flame" || k == "boss_entrance_aura")
+                return "floor_rune_abyss";
+            if (k == "heal" || k == "heal_all" || k == "revive_sacred_fruit" || k == "storm" || k == "storm_lv2" || k == "wind_cutter")
+                return "floor_rune_nature";
+            if (k == "fire_ball" || k == "fire_ring" || k == "fire_pillar" || k == "meteor" || k == "explosion" || k == "explosion_lv1" || k == "mega_explosion" || k == "buff_atk" || k == "buff_atk_ult")
+                return "floor_cracks_magma";
+            return "floor_rune_arcane";
+        }
+
+        private IEnumerator PlayRuneChargeAuraRoutine(
+            Vector3 casterFootPos, string vfxKey, float duration, float casterWorldHeight,
+            Transform followTarget, float footOffsetX, float groundY)
+        {
+            EnsureSharedResources();
+            Color accent = GetAccentColorForKey(vfxKey);
+            string decalName = ResolveChargeFloorDecal(vfxKey);
+            var decalTex = Resources.Load<Texture2D>($"VFX/FloorDecals/{decalName}")
+                ?? Resources.Load<Texture2D>("VFX/FloorDecals/floor_rune_arcane");
+
+            var root = new GameObject($"CastRuneAura_{vfxKey}");
+            root.transform.SetParent(transform, false);
+            float floorY = float.IsNaN(groundY) ? casterFootPos.y : groundY;
+            root.transform.position = new Vector3(casterFootPos.x, floorY + 0.024f, casterFootPos.z);
+
+            float size = Mathf.Clamp(casterWorldHeight * 2.15f, 1.55f, 2.85f);
+            Material runeMat = null;
+            Transform runeTf = null;
+            if (decalTex != null)
+            {
+                var go = new GameObject("FloorRuneSigil");
+                go.transform.SetParent(root.transform, false);
+                go.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
+                go.transform.localPosition = Vector3.zero;
+                go.transform.localScale = new Vector3(size, size, 1f);
+                var mf = go.AddComponent<MeshFilter>();
+                mf.sharedMesh = _quadMesh;
+                var mr = go.AddComponent<MeshRenderer>();
+                var sh = _vfxBillboardShader ?? Shader.Find("Universal Render Pipeline/Unlit") ?? Shader.Find("Sprites/Default");
+                runeMat = new Material(sh);
+                runeMat.SetTexture("_BaseMap", decalTex);
+                decalTex.filterMode = FilterMode.Bilinear;
+                runeMat.SetColor("_BaseColor", new Color(accent.r * 1.85f, accent.g * 1.85f, accent.b * 1.85f, 0f));
+                runeMat.SetFloat("_SrcBlend", (float)BlendMode.SrcAlpha);
+                runeMat.SetFloat("_DstBlend", (float)BlendMode.One);
+                runeMat.SetFloat("_ZTest", (float)CompareFunction.LessEqual);
+                runeMat.SetFloat("_ZWrite", 0f);
+                runeMat.SetFloat("_Cull", 0f);
+                runeMat.renderQueue = (int)RenderQueue.Transparent + 1;
+                mr.sharedMaterial = runeMat;
+                mr.shadowCastingMode = ShadowCastingMode.Off;
+                mr.receiveShadows = false;
+                runeTf = go.transform;
+            }
+
+            // Rising 60fps 4-point pixel star motes from the rune ring!
+            var psGo = new GameObject("CastRuneMotes");
+            psGo.transform.SetParent(root.transform, false);
+            psGo.transform.localPosition = new Vector3(0f, 0.06f, 0f);
+            var ps = psGo.AddComponent<ParticleSystem>();
+            ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+            var main = ps.main;
+            main.duration = duration;
+            main.loop = false;
+            main.startLifetime = new ParticleSystem.MinMaxCurve(0.32f, 0.56f);
+            main.startSpeed = new ParticleSystem.MinMaxCurve(0.65f, 1.45f);
+            main.startSize = new ParticleSystem.MinMaxCurve(0.08f, 0.17f);
+            main.gravityModifier = -0.35f;
+            main.simulationSpace = ParticleSystemSimulationSpace.World;
+            main.startColor = BuildMagicParticleColor(vfxKey, accent);
+            main.maxParticles = 32;
+            var em = ps.emission;
+            em.rateOverTime = 36f;
+            var shP = ps.shape;
+            shP.shapeType = ParticleSystemShapeType.Circle;
+            shP.radius = size * 0.34f;
+            shP.rotation = new Vector3(-90f, 0f, 0f);
+            var psr = psGo.GetComponent<ParticleSystemRenderer>();
+            psr.renderMode = ParticleSystemRenderMode.Billboard;
+            psr.sharedMaterial = GetParticleMaterialForStyle("star4");
+            psr.shadowCastingMode = ShadowCastingMode.Off;
+            ps.Play();
+
+            float t = 0f;
+            var followActor = followTarget != null ? followTarget.GetComponent<HD2DBattleActorView>() : null;
+            while (t < duration)
+            {
+                if (followActor != null)
+                {
+                    Vector3 fp = followActor.FootWorldPos;
+                    root.transform.position = new Vector3(fp.x, floorY + 0.024f, fp.z);
+                }
+                else if (followTarget != null)
+                {
+                    Vector3 fp = followTarget.position;
+                    root.transform.position = new Vector3(fp.x + footOffsetX, floorY + 0.024f, fp.z);
+                }
+                float u = Mathf.Clamp01(t / duration);
+                float fadeIn = Mathf.Clamp01(u / 0.22f);
+                float fadeOut = Mathf.Clamp01((1f - u) / 0.24f);
+                float env = fadeIn * fadeOut;
+                float expand = Mathf.Lerp(0.45f, 1.0f, Mathf.SmoothStep(0f, 1f, fadeIn));
+                if (runeTf != null && runeMat != null)
+                {
+                    runeTf.localScale = new Vector3(size * expand, size * expand, 1f);
+                    runeTf.localRotation = Quaternion.Euler(90f, 0f, t * 42f);
+                    float pulse = 1.45f + 0.35f * Mathf.Sin(t * 14f);
+                    runeMat.SetColor("_BaseColor", new Color(accent.r * pulse, accent.g * pulse, accent.b * pulse, env * 0.95f));
+                }
+                t += Time.deltaTime;
+                yield return null;
+            }
+            if (runeTf != null) runeTf.gameObject.SetActive(false);
+            if (runeMat != null) Destroy(runeMat);
+            Destroy(root, 0.45f);
         }
 
         /// <summary>
@@ -195,22 +505,22 @@ namespace RainbowEngine.Unity.Battle
             var ps = go.AddComponent<ParticleSystem>();
             ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
             var main = ps.main;
-            main.duration = 0.25f;
+            main.duration = 0.28f;
             main.loop = false;
-            main.startLifetime = new ParticleSystem.MinMaxCurve(isCrit ? 0.22f : 0.16f, isCrit ? 0.38f : 0.26f);
-            main.startSpeed = new ParticleSystem.MinMaxCurve(isCrit ? 2.8f : 1.9f, isCrit ? 5.6f : 3.9f);
-            main.startSize = new ParticleSystem.MinMaxCurve(isCrit ? 0.068f : 0.052f, isCrit ? 0.140f : 0.105f);
-            main.gravityModifier = 0.65f;
+            main.startLifetime = new ParticleSystem.MinMaxCurve(isCrit ? 0.24f : 0.18f, isCrit ? 0.42f : 0.30f);
+            main.startSpeed = new ParticleSystem.MinMaxCurve(isCrit ? 3.2f : 2.4f, isCrit ? 6.4f : 4.8f);
+            main.startSize = new ParticleSystem.MinMaxCurve(isCrit ? 0.085f : 0.068f, isCrit ? 0.175f : 0.135f);
+            main.gravityModifier = 0.58f;
             main.simulationSpace = ParticleSystemSimulationSpace.World;
-            Color hdrSpark = Color.Lerp(accentCol, new Color(1.0f, 0.96f, 0.78f), isCrit ? 0.62f : 0.44f);
+            Color hdrSpark = Color.Lerp(accentCol, new Color(1.0f, 0.96f, 0.80f), isCrit ? 0.62f : 0.46f);
             main.startColor = new ParticleSystem.MinMaxGradient(
-                new Color(hdrSpark.r * 2.35f, hdrSpark.g * 2.35f, hdrSpark.b * 2.35f, 1f),
+                new Color(hdrSpark.r * 2.45f, hdrSpark.g * 2.45f, hdrSpark.b * 2.45f, 1f),
                 new Color(2.6f, 2.5f, 2.2f, 1f));
-            main.maxParticles = isCrit ? 28 : 16;
+            main.maxParticles = isCrit ? 42 : 28;
 
             var emission = ps.emission;
             emission.rateOverTime = 0f;
-            emission.SetBursts(new[] { new ParticleSystem.Burst(0f, (short)(isCrit ? 24 : 14)) });
+            emission.SetBursts(new[] { new ParticleSystem.Burst(0f, (short)(isCrit ? 36 : 24)) });
 
             var shape = ps.shape;
             shape.shapeType = ParticleSystemShapeType.Cone;
@@ -339,7 +649,9 @@ namespace RainbowEngine.Unity.Battle
 
             var fVel = fragPs.velocityOverLifetime;
             fVel.enabled = true;
+            fVel.x = new ParticleSystem.MinMaxCurve(-0.18f, 0.18f);
             fVel.y = new ParticleSystem.MinMaxCurve(0.75f, 1.85f);
+            fVel.z = new ParticleSystem.MinMaxCurve(-0.08f, 0.08f);
 
             var fNoise = fragPs.noise;
             fNoise.enabled = true;
@@ -413,13 +725,15 @@ namespace RainbowEngine.Unity.Battle
         {
             EnsureSharedResources();
             float spd = Mathf.Max(0.5f, speedScale);
-            float flightDur = (isArrow ? 0.165f : 0.235f) / spd;
+            float flightDur = (isArrow ? 0.105f : 0.235f) / spd;
 
             var root = new GameObject(isArrow ? "BattleArchetypeArrow" : "BattleArchetypeOrb");
             root.transform.SetParent(transform, false);
-            root.transform.position = fromWorldPos + new Vector3(0f, 0f, -0.14f);
+            Vector3 startP = fromWorldPos + new Vector3(0f, 0f, -0.14f);
+            Vector3 endP = toWorldPos + new Vector3(0f, 0f, -0.14f);
+            root.transform.position = startP;
 
-            // Core glowing pixel quad (elongated streak for arrow, compact diamond orb for arcane caster)
+            // Core crisp sprite quad (razor hand-painted emerald elven arrow for bows, glowing diamond orb for arcane casters)
             var coreGo = new GameObject("Core");
             coreGo.transform.SetParent(root.transform, false);
             var mf = coreGo.AddComponent<MeshFilter>();
@@ -428,70 +742,185 @@ namespace RainbowEngine.Unity.Battle
             var coreMat = new Material(_vfxBillboardShader != null
                 ? _vfxBillboardShader
                 : (Shader.Find("Universal Render Pipeline/Unlit") ?? Shader.Find("Sprites/Default")));
-            coreMat.SetColor("_BaseColor", new Color(projColor.r * 2.5f, projColor.g * 2.5f, projColor.b * 2.5f, 1f));
-            coreMat.SetFloat("_SrcBlend", (float)BlendMode.SrcAlpha);
-            coreMat.SetFloat("_DstBlend", (float)BlendMode.One);
-            if (coreMat.HasProperty("_ZTest")) coreMat.SetFloat("_ZTest", (float)CompareFunction.Always);
+            var projTex = Resources.Load<Texture2D>(isArrow ? "VFX/Particles/vfx_elf_arrow_bolt_512" : "VFX/Particles/p_star4");
+            if (projTex == null && isArrow) projTex = Resources.Load<Texture2D>("VFX/Particles/p_wind_swirl");
+            if (projTex != null)
+            {
+                projTex.filterMode = FilterMode.Bilinear;
+                projTex.wrapMode = TextureWrapMode.Clamp;
+                projTex.anisoLevel = 8;
+                projTex.mipMapBias = -1.25f;
+                coreMat.SetTexture("_BaseMap", projTex);
+            }
+            if (isArrow)
+            {
+                // AlphaBlend crisp hand-painted emerald arrow so arrowhead, shaft & fletching read razor-sharp in flight!
+                coreMat.SetColor("_BaseColor", new Color(1.22f, 1.32f, 1.22f, 1f));
+                coreMat.SetFloat("_SrcBlend", (float)BlendMode.SrcAlpha);
+                coreMat.SetFloat("_DstBlend", (float)BlendMode.OneMinusSrcAlpha);
+            }
+            else
+            {
+                coreMat.SetColor("_BaseColor", new Color(projColor.r * 2.15f, projColor.g * 2.15f, projColor.b * 2.15f, 1f));
+                coreMat.SetFloat("_SrcBlend", (float)BlendMode.SrcAlpha);
+                coreMat.SetFloat("_DstBlend", (float)BlendMode.One);
+            }
+            if (coreMat.HasProperty("_ZTest")) coreMat.SetFloat("_ZTest", (float)CompareFunction.LessEqual);
             if (coreMat.HasProperty("_ZWrite")) coreMat.SetFloat("_ZWrite", 0f);
-            coreMat.renderQueue = (int)RenderQueue.Transparent + 30;
+            coreMat.renderQueue = (int)RenderQueue.Transparent + 32;
             mr.sharedMaterial = coreMat;
             mr.shadowCastingMode = ShadowCastingMode.Off;
             mr.receiveShadows = false;
 
+            // Moving real-time URP point light tracking the arrow/bolt across the battlefield!
+            var moveLightGo = new GameObject("ProjectilePointLight");
+            moveLightGo.transform.SetParent(root.transform, false);
+            moveLightGo.transform.localPosition = new Vector3(0f, 0.12f, -0.35f);
+            var moveLight = moveLightGo.AddComponent<Light>();
+            moveLight.type = LightType.Point;
+            moveLight.color = projColor;
+            moveLight.range = 5.4f;
+            moveLight.intensity = 10.5f;
+
+            Vector3 initDir = endP - startP;
+            float initAng = Mathf.Atan2(initDir.y, initDir.x) * Mathf.Rad2Deg;
+            Material arrowGlowMat = null;
             if (isArrow)
             {
-                coreGo.transform.localScale = new Vector3(0.72f, 0.085f, 1f);
+                // Exact 2.67:1 proportion matching 1024x384 vfx_elf_arrow_bolt_512 + pre-aimed on Frame 0!
+                coreGo.transform.localScale = new Vector3(1.52f, 0.57f, 1f);
+                coreGo.transform.localRotation = Quaternion.Euler(0f, 0f, initAng);
+
+                // Crisp additive wind-sheath highlight tightly hugging the arrow shaft
+                var glowGo = new GameObject("ArrowSheathGlow");
+                glowGo.transform.SetParent(coreGo.transform, false);
+                glowGo.transform.localPosition = new Vector3(0f, 0f, 0.01f);
+                glowGo.transform.localScale = new Vector3(1.08f, 1.10f, 1f);
+                glowGo.AddComponent<MeshFilter>().sharedMesh = _quadMesh;
+                var gmr = glowGo.AddComponent<MeshRenderer>();
+                arrowGlowMat = new Material(coreMat);
+                arrowGlowMat.SetColor("_BaseColor", new Color(projColor.r * 1.35f, projColor.g * 1.55f, projColor.b * 1.25f, 0.52f));
+                arrowGlowMat.SetFloat("_SrcBlend", (float)BlendMode.SrcAlpha);
+                arrowGlowMat.SetFloat("_DstBlend", (float)BlendMode.One);
+                arrowGlowMat.renderQueue = (int)RenderQueue.Transparent + 31;
+                gmr.sharedMaterial = arrowGlowMat;
+                gmr.shadowCastingMode = ShadowCastingMode.Off;
+                gmr.receiveShadows = false;
             }
             else
             {
-                coreGo.transform.localScale = new Vector3(0.28f, 0.28f, 1f);
+                coreGo.transform.localScale = new Vector3(0.56f, 0.56f, 1f);
                 coreGo.transform.localRotation = Quaternion.Euler(0f, 0f, 45f);
             }
 
-            // Trailing pixel spark ribbon following projectile flight
+            // Silky FF/Octopath HDR ribbon trail following the arrow/arcane orb
+            EnsureUltimate3DResources();
+            var tr = root.AddComponent<TrailRenderer>();
+            tr.time = (isArrow ? 0.085f : 0.22f) / spd;
+            tr.minVertexDistance = 0.025f;
+            tr.startWidth = isArrow ? 0.115f : 0.22f;
+            tr.endWidth = 0.004f;
+            tr.alignment = LineAlignment.View;
+            tr.shadowCastingMode = ShadowCastingMode.Off;
+            tr.receiveShadows = false;
+            var trailMat = CreateTrailMaterial(
+                new Color(projColor.r * 2.45f, projColor.g * 2.45f, projColor.b * 2.45f, 1f),
+                6.5f, 0.36f, 0.78f, (int)RenderQueue.Transparent + 29);
+            tr.sharedMaterial = trailMat;
+            var trGrad = new Gradient();
+            trGrad.SetKeys(
+                new[]
+                {
+                    new GradientColorKey(Color.Lerp(projColor, Color.white, 0.65f), 0f),
+                    new GradientColorKey(projColor, 0.42f),
+                    new GradientColorKey(projColor * 0.55f, 1f),
+                },
+                new[]
+                {
+                    new GradientAlphaKey(0.98f, 0f),
+                    new GradientAlphaKey(0.68f, 0.45f),
+                    new GradientAlphaKey(0f, 1f),
+                });
+            tr.colorGradient = trGrad;
+
+            // Bowstring launch wind-snap burst at muzzle (gives unmistakable high-velocity bow release recoil!)
+            if (isArrow && _sparkStreakParticleMat != null)
+            {
+                var muzzleGo = new GameObject("ArrowMuzzleWindSnap");
+                muzzleGo.transform.SetParent(transform, false);
+                muzzleGo.transform.position = startP;
+                var mps = muzzleGo.AddComponent<ParticleSystem>();
+                mps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+                var mm = mps.main;
+                mm.duration = 0.22f / spd; mm.loop = false;
+                mm.startLifetime = new ParticleSystem.MinMaxCurve(0.08f / spd, 0.16f / spd);
+                mm.startSpeed = new ParticleSystem.MinMaxCurve(3.8f * spd, 8.2f * spd);
+                mm.startSize = new ParticleSystem.MinMaxCurve(0.032f, 0.068f);
+                mm.simulationSpace = ParticleSystemSimulationSpace.World;
+                mm.startColor = new ParticleSystem.MinMaxGradient(
+                    new Color(2.2f, 3.6f, 2.4f, 1f), new Color(0.35f, 2.65f, 1.35f, 0.92f));
+                var mem = mps.emission; mem.rateOverTime = 0f;
+                mem.SetBursts(new[] { new ParticleSystem.Burst(0f, 12) });
+                var msh = mps.shape; msh.shapeType = ParticleSystemShapeType.Cone;
+                msh.angle = 22f; msh.radius = 0.06f;
+                muzzleGo.transform.rotation = Quaternion.LookRotation(initDir.normalized, Vector3.up);
+                var mpsr = muzzleGo.GetComponent<ParticleSystemRenderer>();
+                mpsr.renderMode = ParticleSystemRenderMode.Stretch;
+                mpsr.lengthScale = 3.8f; mpsr.velocityScale = 0.06f;
+                mpsr.sharedMaterial = _sparkStreakParticleMat;
+                mpsr.shadowCastingMode = ShadowCastingMode.Off;
+                mps.Play();
+                Destroy(muzzleGo, 0.28f / spd);
+            }
+
+            // Trailing luminous pinpoint stardust & wind sparks
             var ps = root.AddComponent<ParticleSystem>();
             ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
             var main = ps.main;
             main.duration = flightDur + 0.08f;
             main.loop = false;
-            main.startLifetime = new ParticleSystem.MinMaxCurve(0.11f / spd, 0.22f / spd);
-            main.startSpeed = new ParticleSystem.MinMaxCurve(0.12f, 0.45f);
-            main.startSize = new ParticleSystem.MinMaxCurve(isArrow ? 0.042f : 0.062f, isArrow ? 0.074f : 0.115f);
+            main.startLifetime = new ParticleSystem.MinMaxCurve(0.10f / spd, 0.22f / spd);
+            main.startSpeed = new ParticleSystem.MinMaxCurve(0.15f, 0.55f);
+            main.startSize = new ParticleSystem.MinMaxCurve(isArrow ? 0.045f : 0.068f, isArrow ? 0.095f : 0.135f);
             main.simulationSpace = ParticleSystemSimulationSpace.World;
             main.startColor = new ParticleSystem.MinMaxGradient(
-                new Color(projColor.r * 2.3f, projColor.g * 2.3f, projColor.b * 2.3f, 1f),
-                new Color(2.4f, 2.4f, 2.2f, 0.95f));
-            main.maxParticles = 32;
+                new Color(projColor.r * 2.6f, projColor.g * 2.6f, projColor.b * 2.6f, 1f),
+                new Color(2.8f, 2.9f, 2.5f, 0.95f));
+            main.maxParticles = 48;
             var em = ps.emission;
-            em.rateOverTime = 95f * spd;
+            em.rateOverTime = (isArrow ? 220f : 140f) * spd;
             var sh = ps.shape;
             sh.shapeType = ParticleSystemShapeType.Sphere;
-            sh.radius = isArrow ? 0.03f : 0.07f;
+            sh.radius = isArrow ? 0.035f : 0.08f;
             var sz = ps.sizeOverLifetime;
             sz.enabled = true;
             sz.size = new ParticleSystem.MinMaxCurve(1f, AnimationCurve.EaseInOut(0f, 1f, 1f, 0f));
             var psr = root.GetComponent<ParticleSystemRenderer>();
             psr.renderMode = ParticleSystemRenderMode.Billboard;
-            psr.sharedMaterial = _particleMat;
+            psr.sharedMaterial = _pinpointStarParticleMat != null ? _pinpointStarParticleMat : _particleMat;
             psr.shadowCastingMode = ShadowCastingMode.Off;
             ps.Play();
 
             if (stage != null)
             {
-                stage.PulseVfxLight(fromWorldPos, projColor, 7.5f, 5.2f, flightDur + 0.15f / spd);
+                stage.PulseVfxLight(fromWorldPos, projColor, 9.5f, 6.2f, flightDur + 0.15f / spd);
             }
 
-            Vector3 startP = fromWorldPos + new Vector3(0f, 0f, -0.14f);
-            Vector3 endP = toWorldPos + new Vector3(0f, 0f, -0.14f);
-            float arcLift = isArrow ? 0.22f : 0.16f;
+            // Razor-taut flat ballistic arrow trajectory (zero slow floaty arc!) with explosive muzzle-launch ease!
+            float arcLift = isArrow ? 0.025f : 0.16f;
             float t = 0f;
             while (t < flightDur)
             {
                 float u = Mathf.Clamp01(t / flightDur);
+                float moveU = isArrow ? (1f - Mathf.Pow(1f - u, 1.38f)) : Mathf.SmoothStep(0f, 1f, u);
                 Vector3 prev = root.transform.position;
-                Vector3 next = Vector3.Lerp(startP, endP, isArrow ? u : Mathf.SmoothStep(0f, 1f, u));
-                next.y += Mathf.Sin(u * Mathf.PI) * arcLift;
+                Vector3 next = Vector3.Lerp(startP, endP, moveU);
+                next.y += Mathf.Sin(moveU * Mathf.PI) * arcLift;
                 root.transform.position = next;
+                if (stage != null)
+                {
+                    stage.SetDynamicVfxLight(0, next + new Vector3(0f, 0.22f, -0.35f), projColor, 14.5f, 7.2f, 0.12f);
+                }
                 if (isArrow)
                 {
                     Vector3 d = next - prev;
@@ -503,19 +932,21 @@ namespace RainbowEngine.Unity.Battle
                 }
                 else
                 {
-                    float pulse = 0.26f + Mathf.Sin(u * Mathf.PI * 3f) * 0.055f;
+                    float pulse = 0.28f + Mathf.Sin(u * Mathf.PI * 3f) * 0.055f;
                     coreGo.transform.localScale = new Vector3(pulse, pulse, 1f);
                     coreGo.transform.Rotate(0f, 0f, 480f * Time.deltaTime);
                 }
                 t += Time.deltaTime;
                 yield return null;
             }
-
             root.transform.position = endP;
+            coreGo.SetActive(false);
             if (mr != null) mr.enabled = false;
             em.rateOverTime = 0f;
             Destroy(coreMat);
-            Destroy(root, 0.28f / spd);
+            if (arrowGlowMat != null) Destroy(arrowGlowMat);
+            Destroy(trailMat, 0.30f / spd);
+            Destroy(root, 0.32f / spd);
         }
 
         /// <summary>
@@ -593,11 +1024,25 @@ namespace RainbowEngine.Unity.Battle
         {
             string key = string.IsNullOrWhiteSpace(vfxKey) ? "slash" : vfxKey.Trim().ToLowerInvariant();
             string packId = string.IsNullOrWhiteSpace(packIdOverride) ? ActiveVfxPackId : packIdOverride;
+            if (string.Equals(packId, PackFlagship, StringComparison.OrdinalIgnoreCase))
+            {
+                return GetFlagshipPlayer().PlayEffect(
+                    key, footWorldPos, centerWorldPos, reverseDirection,
+                    Mathf.Clamp(scaleMultiplier, 0.35f, 3.0f), Mathf.Max(0.5f, speedScale), targetWorldHeight);
+            }
             if (string.Equals(packId, PackOctopath, StringComparison.OrdinalIgnoreCase))
             {
                 return GetSetCPlayer().PlayEffect(
                     key, footWorldPos, centerWorldPos, reverseDirection,
                     Mathf.Clamp(scaleMultiplier, 0.35f, 3.0f), Mathf.Max(0.5f, speedScale), targetWorldHeight);
+            }
+            if (string.Equals(packId, PackBlender, StringComparison.OrdinalIgnoreCase)
+                && TryStartFlagshipUltimate3D(
+                    key, footWorldPos, centerWorldPos, reverseDirection,
+                    Mathf.Clamp(scaleMultiplier, 0.35f, 3.0f), Mathf.Max(0.5f, speedScale), targetWorldHeight,
+                    out var flagshipUltRoutine))
+            {
+                return flagshipUltRoutine;
             }
             return StartCoroutine(PlayEffectRoutine(packId, key, footWorldPos, centerWorldPos, reverseDirection,
                 Mathf.Clamp(scaleMultiplier, 0.35f, 3.0f), Mathf.Max(0.5f, speedScale), targetWorldHeight));
@@ -607,9 +1052,18 @@ namespace RainbowEngine.Unity.Battle
         {
             string key = string.IsNullOrWhiteSpace(vfxKey) ? "slash" : vfxKey.Trim().ToLowerInvariant();
             string packId = string.IsNullOrWhiteSpace(packIdOverride) ? ActiveVfxPackId : packIdOverride;
+            if (string.Equals(packId, PackFlagship, StringComparison.OrdinalIgnoreCase))
+            {
+                return GetFlagshipPlayer().GetDurationForKey(key);
+            }
             if (string.Equals(packId, PackOctopath, StringComparison.OrdinalIgnoreCase))
             {
                 return GetSetCPlayer().GetDurationForKey(key);
+            }
+            if (string.Equals(packId, PackBlender, StringComparison.OrdinalIgnoreCase)
+                && TryGetFlagshipUltimate3DDuration(key, out float ultDur))
+            {
+                return ultDur;
             }
             var asset = GetOrLoadAsset(packId, key);
             return asset.Frames / Mathf.Max(6f, asset.Fps);
@@ -662,15 +1116,51 @@ namespace RainbowEngine.Unity.Battle
             // Back-to-front RenderQueue sort bias across staggered combat rows (larger Z = farther back -> lower queue)
             int depthBias = Mathf.Clamp(Mathf.RoundToInt((2.0f - anchor.z) * 3.0f), 0, 12);
             const float backRayDist = 0.16f;
-            const float frontRayDist = 0.22f;
+            const float frontRayDist = 0.28f;
             float backPerspScale = (camDist + backRayDist) / Mathf.Max(1f, camDist);
             float frontPerspScale = (camDist - frontRayDist) / Mathf.Max(1f, camDist);
 
-            // Layer 0 (Floor Ground Glow Pulse): flat on the stone floor under target's feet (never clips!)
-            Material floorGlowMat = SpawnFloorImpactGlow(root.transform, footWorldPos - anchor, asset.LightColor,
-                Mathf.Clamp(worldW * 0.72f, 0.9f, 2.8f), (int)RenderQueue.Transparent + 1);
+            // =========================================================================
+            // LAYER 1 (FloorPass): Horizontal 3D Ground Glow + Ornate Floor Rune/Cracks
+            // Strictly flat at y = footWorldPos.y + 0.025, ZTest = LessEqual -> UNDER ALL FEET!
+            // =========================================================================
+            Vector3 floorLocalPos = footWorldPos - anchor;
+            Material floorGlowMat = SpawnFloorImpactGlow(root.transform, floorLocalPos, asset.LightColor,
+                Mathf.Clamp(worldW * 0.78f, 1.0f, 3.4f), (int)RenderQueue.Transparent + 0);
 
-            // Layer A (Wrap-around Back Pass behind AlphaTest combatant): ZTest = LEqual (4)
+            Material floorDecalMat = null;
+            Transform floorDecalTf = null;
+            float floorDecalBaseScale = Mathf.Clamp(asset.FloorScale * scaleMultiplier * Mathf.Clamp(targetFit, 0.85f, 1.45f), 0.9f, 4.6f);
+            if (asset.FloorDecalTex != null)
+            {
+                var fdGo = new GameObject("FloorPass_Decal");
+                fdGo.transform.SetParent(root.transform, false);
+                fdGo.transform.localPosition = new Vector3(floorLocalPos.x, floorLocalPos.y + 0.026f, floorLocalPos.z);
+                fdGo.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
+                fdGo.transform.localScale = new Vector3(floorDecalBaseScale, floorDecalBaseScale, 1f);
+                var mf = fdGo.AddComponent<MeshFilter>();
+                mf.sharedMesh = _quadMesh;
+                var mr = fdGo.AddComponent<MeshRenderer>();
+                var sh = _vfxBillboardShader ?? Shader.Find("Universal Render Pipeline/Unlit") ?? Shader.Find("Sprites/Default");
+                floorDecalMat = new Material(sh);
+                asset.FloorDecalTex.filterMode = FilterMode.Bilinear;
+                floorDecalMat.SetTexture("_BaseMap", asset.FloorDecalTex);
+                floorDecalMat.SetColor("_BaseColor", new Color(asset.FloorColor.r, asset.FloorColor.g, asset.FloorColor.b, 0f));
+                floorDecalMat.SetFloat("_SrcBlend", (float)BlendMode.SrcAlpha);
+                floorDecalMat.SetFloat("_DstBlend", (float)BlendMode.One);
+                floorDecalMat.SetFloat("_ZTest", (float)CompareFunction.LessEqual);
+                floorDecalMat.SetFloat("_ZWrite", 0f);
+                floorDecalMat.SetFloat("_Cull", 0f);
+                floorDecalMat.renderQueue = (int)RenderQueue.Transparent + 1;
+                mr.sharedMaterial = floorDecalMat;
+                mr.shadowCastingMode = ShadowCastingMode.Off;
+                mr.receiveShadows = false;
+                floorDecalTf = fdGo.transform;
+            }
+
+            // =========================================================================
+            // LAYER 2 (BackPass): Strictly BEHIND AlphaTest combatant (ZTest = LEqual)
+            // =========================================================================
             if (asset.BackColor != null)
             {
                 Vector3 pos = -toCam * backRayDist + (billboardTilt * quadLocalOffset) * backPerspScale;
@@ -690,12 +1180,16 @@ namespace RainbowEngine.Unity.Battle
                 glowMats.Add(mat);
             }
 
-            // Layer B (Front Pass in front of combatant): ZTest = Always (8) -> ZERO 3D floor slicing!
+            // =========================================================================
+            // LAYER 4 (FrontPass): TRUE 3D DEPTH (ZTest = LessEqual, NEVER Always!)
+            // Stands cleanly in front of target (+toCam * frontRayDist) AND respects
+            // occlusion behind closer front-row combatants and stage foreground pillars!
+            // =========================================================================
             Color frontTint = asset.IsPixelFx ? Color.white : asset.FallbackHdrTint;
             Vector3 frontPos = toCam * frontRayDist + (billboardTilt * quadLocalOffset) * frontPerspScale;
             var frontMat = SpawnFlipbookQuad(root.transform, "FrontColor", asset.FrontColor, !asset.IsPixelFx,
                 frontTint, worldW * frontPerspScale, worldH * frontPerspScale, billboardTilt, frontPos,
-                (int)RenderQueue.Transparent + 16 + depthBias, CompareFunction.Always);
+                (int)RenderQueue.Transparent + 16 + depthBias, CompareFunction.LessEqual);
             animatedMats.Add(frontMat);
 
             if (asset.FrontGlow != null)
@@ -704,23 +1198,32 @@ namespace RainbowEngine.Unity.Battle
                 Color hdr = new Color(asset.HdrGlowBoost, asset.HdrGlowBoost, asset.HdrGlowBoost, 1f);
                 var mat = SpawnFlipbookQuad(root.transform, "FrontGlow", asset.FrontGlow, true,
                     hdr, worldW * frontPerspScale, worldH * frontPerspScale, billboardTilt, frontGlowPos,
-                    (int)RenderQueue.Transparent + 17 + depthBias, CompareFunction.Always);
+                    (int)RenderQueue.Transparent + 17 + depthBias, CompareFunction.LessEqual);
                 animatedMats.Add(mat);
                 glowMats.Add(mat);
             }
 
-            // Companion URP Real-Time Point Light casting vibrant elemental reflection on stone floor & pillars!
+            // =========================================================================
+            // REAL-TIME URP LIGHTING, CHROMATIC RIM BOUNCE & STAGE DIMMING (4 UPGRADES)
+            // =========================================================================
             var lightGo = new GameObject("VfxPointLight");
             lightGo.transform.SetParent(root.transform, false);
-            lightGo.transform.localPosition = new Vector3(0f, asset.AnchorAtCenter ? 0.1f : 0.72f, -0.45f);
+            Vector3 baseLightLocalPos = new Vector3(0f, asset.AnchorAtCenter ? 0.15f : 0.78f, -0.55f);
+            lightGo.transform.localPosition = baseLightLocalPos;
             var ptLight = lightGo.AddComponent<Light>();
             ptLight.type = LightType.Point;
             ptLight.color = asset.LightColor;
-            ptLight.range = 6.2f * Mathf.Clamp(targetFit, 0.85f, 1.5f);
+            ptLight.range = Mathf.Clamp(asset.LightRange * Mathf.Clamp(targetFit, 0.85f, 1.55f), 4.0f, 16.0f);
             ptLight.intensity = 0f;
 
-            // Companion 3D HDR Pixel Spark Burst (fully data-driven from flipbook JSON)
-            SpawnPixelSparkBurst(root.transform, asset);
+            var activeStage = UnityEngine.Object.FindAnyObjectByType<HD2DBattleStage>();
+            if (activeStage != null && asset.ArenaDimAmount > 0.02f)
+            {
+                activeStage.RequestVfxArenaDim(asset.ArenaDimAmount, duration * 0.82f);
+            }
+
+            // Companion 60fps 3D HDR Hand-Painted Magic Particle Ensemble!
+            SpawnPixelSparkBurst(root.transform, asset, duration);
 
             float tileX = 1f / asset.Columns;
             float tileY = 1f / asset.Rows;
@@ -729,6 +1232,11 @@ namespace RainbowEngine.Unity.Battle
             float elapsed = 0f;
             int lastFrame = -1;
             Color floorBase = new Color(asset.LightColor.r * 1.45f, asset.LightColor.g * 1.45f, asset.LightColor.b * 1.45f, 1f);
+            float hitRatio = Mathf.Clamp(asset.HitTime / Mathf.Max(0.05f, duration), 0.08f, 0.72f);
+            bool rimTriggered = false;
+            bool flashTriggered = false;
+            bool strobe2Triggered = false;
+            string lCurve = string.IsNullOrEmpty(asset.LightCurve) ? "Bell" : asset.LightCurve;
 
             while (elapsed < duration)
             {
@@ -754,13 +1262,77 @@ namespace RainbowEngine.Unity.Battle
                     }
                 }
 
-                float lightEnv = Mathf.Sin(Mathf.Pow(u, 0.72f) * Mathf.PI);
+                // 1. Multi-Phase Real-Time Light Envelope + Moving Meteor / Rainbow Hue Cycling
+                float lightEnv = EvaluateLightEnvelope(lCurve, u, hitRatio);
                 ptLight.intensity = asset.LightIntensity * lightEnv;
+                if (string.Equals(lCurve, "RainbowCycle", StringComparison.OrdinalIgnoreCase))
+                {
+                    ptLight.color = Color.HSVToRGB(Mathf.Repeat(u * 1.35f + 0.08f, 1f), 0.78f, 1.0f);
+                }
+                else if (string.Equals(lCurve, "MeteorDescent", StringComparison.OrdinalIgnoreCase))
+                {
+                    if (u < hitRatio)
+                    {
+                        float du = u / Mathf.Max(0.01f, hitRatio);
+                        lightGo.transform.localPosition = Vector3.Lerp(
+                            new Vector3(flipX ? -2.2f : 2.2f, 3.8f, -0.45f),
+                            baseLightLocalPos,
+                            du * du);
+                    }
+                    else
+                    {
+                        lightGo.transform.localPosition = baseLightLocalPos;
+                    }
+                }
 
+                // 2. Target & Adjacent Combatant Elemental Rim-Light Bounce (preserves albedo!)
+                if (!rimTriggered && u >= hitRatio * 0.78f && activeStage != null && asset.TargetRimIntensity > 0.05f)
+                {
+                    rimTriggered = true;
+                    activeStage.PulseVfxRimAround(
+                        centerWorldPos,
+                        ptLight.color,
+                        asset.TargetRimRadius,
+                        Mathf.Max(0.28f, duration * (1f - hitRatio * 0.55f)),
+                        asset.TargetRimIntensity);
+                }
+
+                // 3. Sky / Directional Flash on Lightning Strobe / Detonation Peak
+                if (!flashTriggered && u >= hitRatio && activeStage != null && asset.SkyFlashIntensity > 0.05f)
+                {
+                    flashTriggered = true;
+                    activeStage.PulseSkyFlash(ptLight.color, asset.SkyFlashIntensity, 0.14f / speedScale);
+                }
+                if (!strobe2Triggered && string.Equals(lCurve, "TripleStrobe", StringComparison.OrdinalIgnoreCase)
+                    && u >= Mathf.Min(0.85f, hitRatio + 0.22f) && activeStage != null && asset.SkyFlashIntensity > 0.05f)
+                {
+                    strobe2Triggered = true;
+                    activeStage.PulseSkyFlash(ptLight.color, asset.SkyFlashIntensity * 0.85f, 0.11f / speedScale);
+                }
+
+                // 4. Synchronized Horizontal FloorPass Decal & Bounce Glow
                 if (floorGlowMat != null)
                 {
-                    float gAlpha = lightEnv * 0.62f;
+                    float floorStrength = asset.AnchorAtCenter ? 0.08f : 0.24f;
+                    float gAlpha = lightEnv * floorStrength;
                     floorGlowMat.SetColor("_BaseColor", new Color(floorBase.r * gAlpha, floorBase.g * gAlpha, floorBase.b * gAlpha, gAlpha));
+                }
+                if (floorDecalMat != null && floorDecalTf != null)
+                {
+                    float fdIn = Mathf.Clamp01(u / 0.16f);
+                    float fdOut = Mathf.Clamp01((1f - u) / 0.22f);
+                    float fdAlpha = fdIn * fdOut;
+                    float fdExpand = Mathf.Lerp(0.45f, 1.0f, Mathf.SmoothStep(0f, 1f, fdIn));
+                    floorDecalTf.localScale = new Vector3(floorDecalBaseScale * fdExpand, floorDecalBaseScale * fdExpand, 1f);
+                    if (Mathf.Abs(asset.FloorSpinSpeed) > 0.1f)
+                    {
+                        floorDecalTf.localRotation = Quaternion.Euler(90f, 0f, elapsed * asset.FloorSpinSpeed);
+                    }
+                    float fi = asset.FloorIntensity * (0.75f + 0.45f * lightEnv);
+                    Color fc = string.Equals(lCurve, "RainbowCycle", StringComparison.OrdinalIgnoreCase)
+                        ? Color.Lerp(asset.FloorColor, ptLight.color, 0.45f)
+                        : asset.FloorColor;
+                    floorDecalMat.SetColor("_BaseColor", new Color(fc.r * fi, fc.g * fi, fc.b * fi, fdAlpha));
                 }
 
                 elapsed += Time.deltaTime;
@@ -768,6 +1340,7 @@ namespace RainbowEngine.Unity.Battle
             }
 
             ptLight.intensity = 0f;
+            if (floorDecalMat != null) Destroy(floorDecalMat);
             for (int i = 0; i < root.transform.childCount; i++)
             {
                 var child = root.transform.GetChild(i);
@@ -775,7 +1348,8 @@ namespace RainbowEngine.Unity.Battle
                     child.gameObject.SetActive(false);
             }
 
-            yield return new WaitForSeconds(0.26f / speedScale);
+            float lingerSec = asset.AnchorAtCenter ? 0.28f : 0.65f;
+            yield return new WaitForSeconds(lingerSec / speedScale);
 
             if (floorGlowMat != null) Destroy(floorGlowMat);
             for (int m = 0; m < animatedMats.Count; m++)
@@ -785,16 +1359,48 @@ namespace RainbowEngine.Unity.Battle
             if (root != null) Destroy(root);
         }
 
+        private Texture2D GetOrCreateSoftFloorGlowTexture()
+        {
+            if (_softFloorGlowTex != null) return _softFloorGlowTex;
+            const int N = 64;
+            var tex = new Texture2D(N, N, TextureFormat.RGBA32, false)
+            {
+                name = "HD2D_SoftGaussianFloorGlow",
+                wrapMode = TextureWrapMode.Clamp,
+                filterMode = FilterMode.Bilinear
+            };
+            var px = new Color[N * N];
+            float half = (N - 1) * 0.5f;
+            for (int y = 0; y < N; y++)
+            {
+                for (int x = 0; x < N; x++)
+                {
+                    float dx = (x - half) / half;
+                    float dy = (y - half) / half;
+                    float r2 = dx * dx + dy * dy;
+                    float r = Mathf.Sqrt(r2);
+                    // Pure smooth Gaussian falloff reaching exact 0 before texture edge (ZERO visible circle boundary!)
+                    float edgeFade = Mathf.Clamp01(1f - r);
+                    float g = Mathf.Exp(-r2 * 4.2f) * edgeFade * edgeFade;
+                    px[y * N + x] = new Color(g, g, g, g);
+                }
+            }
+            tex.SetPixels(px);
+            tex.Apply(false, true);
+            _softFloorGlowTex = tex;
+            return _softFloorGlowTex;
+        }
+
         private Material SpawnFloorImpactGlow(Transform parent, Vector3 footOffset, Color tint, float diameter, int renderQueue)
         {
-            var tex = JRPGUiArt.BokehOrbTexture;
+            var tex = GetOrCreateSoftFloorGlowTexture();
             if (tex == null) return null;
 
             var go = new GameObject("FloorImpactGlow");
             go.transform.SetParent(parent, false);
-            go.transform.localPosition = footOffset + new Vector3(0f, 0.052f, 0f);
+            go.transform.localPosition = footOffset + new Vector3(0f, 0.048f, 0f);
             go.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
-            go.transform.localScale = new Vector3(diameter, diameter * 0.72f, 1f);
+            go.transform.localScale = new Vector3(diameter * 1.15f, diameter * 0.82f, 1f);
 
             var mf = go.AddComponent<MeshFilter>();
             mf.sharedMesh = _quadMesh;
@@ -836,7 +1442,7 @@ namespace RainbowEngine.Unity.Battle
             var mat = new Material(shader);
             if (tex != null)
             {
-                tex.filterMode = FilterMode.Point;
+                // Preserve the Texture2D's configured FilterMode (Bilinear for 512px Flipbooks_Blender, Point for classic pixel packs).
                 mat.SetTexture("_BaseMap", tex);
             }
             mat.SetColor("_BaseColor", tint);
@@ -862,47 +1468,223 @@ namespace RainbowEngine.Unity.Battle
             return mat;
         }
 
-        private void SpawnPixelSparkBurst(Transform parent, FlipbookAsset asset)
+        private static ParticleSystem.MinMaxGradient BuildMagicParticleColor(string key, Color tint)
         {
-            var psGo = new GameObject("PixelSparks");
+            string k = (key ?? string.Empty).ToLowerInvariant();
+            if (k == "rainbow_nova" || k == "heal_all")
+            {
+                // True 7-color Rainbow Castle gem palette (Ruby, Amber, Gold, Emerald, Cyan, Sapphire, Amethyst)
+                var grad = new Gradient();
+                grad.SetKeys(
+                    new[]
+                    {
+                        new GradientColorKey(new Color(1.00f, 0.20f, 0.34f), 0.00f),
+                        new GradientColorKey(new Color(1.00f, 0.58f, 0.12f), 0.16f),
+                        new GradientColorKey(new Color(1.00f, 0.90f, 0.22f), 0.33f),
+                        new GradientColorKey(new Color(0.18f, 0.95f, 0.48f), 0.50f),
+                        new GradientColorKey(new Color(0.18f, 0.86f, 1.00f), 0.67f),
+                        new GradientColorKey(new Color(0.32f, 0.52f, 1.00f), 0.83f),
+                        new GradientColorKey(new Color(0.84f, 0.32f, 1.00f), 1.00f),
+                    },
+                    new[] { new GradientAlphaKey(1f, 0f), new GradientAlphaKey(1f, 1f) });
+                var mm = new ParticleSystem.MinMaxGradient(grad) { mode = ParticleSystemGradientMode.RandomColor };
+                return mm;
+            }
+            if (k == "earth_light")
+            {
+                var grad = new Gradient();
+                grad.SetKeys(
+                    new[]
+                    {
+                        new GradientColorKey(new Color(1.00f, 0.84f, 0.30f), 0.00f),
+                        new GradientColorKey(new Color(1.00f, 0.56f, 0.10f), 0.45f),
+                        new GradientColorKey(new Color(0.36f, 0.96f, 0.62f), 0.82f),
+                        new GradientColorKey(new Color(1.00f, 0.96f, 0.68f), 1.00f),
+                    },
+                    new[] { new GradientAlphaKey(1f, 0f), new GradientAlphaKey(1f, 1f) });
+                return new ParticleSystem.MinMaxGradient(grad) { mode = ParticleSystemGradientMode.RandomColor };
+            }
+            if (k == "dark" || k == "dark_fire" || k == "dark_storm")
+            {
+                Color cA = new Color(0.76f, 0.22f, 1.00f, 1f);
+                Color cB = k == "dark_storm"
+                    ? new Color(0.32f, 0.96f, 0.44f, 1f)
+                    : new Color(1.00f, 0.30f, 0.72f, 1f);
+                return new ParticleSystem.MinMaxGradient(cA * 1.45f, cB * 1.45f);
+            }
+            Color hi = new Color(
+                Mathf.Min(1.75f, tint.r * 1.55f + 0.18f),
+                Mathf.Min(1.75f, tint.g * 1.55f + 0.18f),
+                Mathf.Min(1.75f, tint.b * 1.55f + 0.18f), 1f);
+            Color lo = new Color(tint.r * 1.35f, tint.g * 1.35f, tint.b * 1.35f, 1f);
+            return new ParticleSystem.MinMaxGradient(lo, hi);
+        }
+
+        private void SpawnPixelSparkBurst(Transform parent, FlipbookAsset asset, float duration)
+        {
+            string k = (asset.Key ?? string.Empty).ToLowerInvariant();
+            bool isUltimate = k == "rainbow_nova" || k == "earth_light" || k == "holy" || k == "meteor"
+                || k == "mega_explosion" || k == "dark" || k == "dark_fire" || k == "fire_pillar"
+                || k == "thunder" || k == "storm" || k == "dark_storm";
+            bool isMagicStar = k == "rainbow_nova" || k == "earth_light" || k == "holy" || k == "heal"
+                || k == "heal_all" || k == "mp_restore" || k == "defend" || k == "buff_atk"
+                || k == "dark" || k == "thunder" || k == "thunder_bolt" || k == "thunder_slash"
+                || k == "storm" || k == "dark_storm" || k == "wind_cutter";
+
+            // Sync peak burst strictly to each skill's visual climax/impact frame (NOT prematurely at t=0!)
+            float burstDelay = 0.04f;
+            if (k == "meteor") burstDelay = duration * 0.38f;
+            else if (k == "rainbow_nova") burstDelay = duration * 0.38f;
+            else if (k == "dark") burstDelay = duration * 0.52f;
+            else if (k == "mega_explosion") burstDelay = duration * 0.17f;
+            else if (k == "fire_ball") burstDelay = duration * 0.34f;
+            else if (k == "holy" || k == "earth_light") burstDelay = duration * 0.16f;
+
+            var colorDist = BuildMagicParticleColor(k, asset.LightColor);
+            bool isCircle = string.Equals(asset.SparkShape, "Circle", StringComparison.OrdinalIgnoreCase);
+
+            // -----------------------------------------------------------------
+            // Layer 1: Impact-Synced High-Impact HDR Star-Flare & Spark Shower
+            // -----------------------------------------------------------------
+            var psGo = new GameObject("PixelSparks_Impact");
             psGo.transform.SetParent(parent, false);
-            psGo.transform.localPosition = new Vector3(0f, 0.55f, -0.22f);
+            psGo.transform.localPosition = new Vector3(0f, asset.AnchorAtCenter ? 0.08f : 0.72f, -0.24f);
             var ps = psGo.AddComponent<ParticleSystem>();
             ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
 
-            bool isCircle = string.Equals(asset.SparkShape, "Circle", StringComparison.OrdinalIgnoreCase);
-            Color tint = asset.LightColor;
+            int burstCount = isUltimate
+                ? Mathf.Clamp(Mathf.RoundToInt(asset.SparkCount * 2.4f), 42, 78)
+                : Mathf.Clamp(Mathf.RoundToInt(asset.SparkCount * 1.35f), 14, 34);
 
             var main = ps.main;
             main.loop = false;
-            main.duration = 0.42f;
-            main.startLifetime = new ParticleSystem.MinMaxCurve(0.24f, 0.48f);
-            main.startSpeed = new ParticleSystem.MinMaxCurve(asset.SparkSpeedMin, asset.SparkSpeedMax);
-            main.startSize = new ParticleSystem.MinMaxCurve(0.055f, 0.12f);
-            main.gravityModifier = asset.SparkGravity;
+            main.duration = Mathf.Max(0.45f, duration);
+            main.startLifetime = isUltimate
+                ? new ParticleSystem.MinMaxCurve(0.42f, 0.88f)
+                : new ParticleSystem.MinMaxCurve(0.26f, 0.54f);
+            main.startSpeed = isUltimate
+                ? new ParticleSystem.MinMaxCurve(asset.SparkSpeedMin * 0.85f, asset.SparkSpeedMax * 1.15f)
+                : new ParticleSystem.MinMaxCurve(asset.SparkSpeedMin * 0.9f, asset.SparkSpeedMax);
+            main.startSize = isMagicStar
+                ? new ParticleSystem.MinMaxCurve(0.08f, isUltimate ? 0.22f : 0.16f)
+                : new ParticleSystem.MinMaxCurve(0.055f, isUltimate ? 0.14f : 0.11f);
+            main.gravityModifier = (k == "holy" || k == "heal" || k == "heal_all" || k == "mp_restore" || k == "earth_light" || k == "buff_atk")
+                ? -0.22f
+                : (k == "rainbow_nova" || k == "dark" ? 0.12f : asset.SparkGravity * 0.85f);
             main.simulationSpace = ParticleSystemSimulationSpace.World;
-            main.startColor = new Color(tint.r * 1.95f, tint.g * 1.95f, tint.b * 1.95f, 1f);
-            main.maxParticles = Mathf.Max(24, asset.SparkCount + 4);
+            main.startColor = colorDist;
+            main.maxParticles = burstCount + 32;
 
             var emission = ps.emission;
             emission.rateOverTime = 0f;
-            short count = (short)Mathf.Clamp(asset.SparkCount, 1, 32);
-            emission.SetBursts(new[] { new ParticleSystem.Burst(0f, count) });
+            if (isUltimate)
+            {
+                short wave1 = (short)Mathf.RoundToInt(burstCount * 0.72f);
+                short wave2 = (short)Mathf.Max(8, burstCount - wave1);
+                emission.SetBursts(new[]
+                {
+                    new ParticleSystem.Burst(burstDelay, wave1),
+                    new ParticleSystem.Burst(burstDelay + 0.14f, wave2),
+                });
+            }
+            else
+            {
+                emission.SetBursts(new[] { new ParticleSystem.Burst(burstDelay, (short)burstCount) });
+            }
 
             var shape = ps.shape;
             shape.shapeType = isCircle ? ParticleSystemShapeType.Circle : ParticleSystemShapeType.Sphere;
-            shape.radius = isCircle ? 0.52f : 0.24f;
+            shape.radius = isUltimate ? (isCircle ? 0.88f : 0.42f) : (isCircle ? 0.52f : 0.24f);
+
+            var limitVel = ps.limitVelocityOverLifetime;
+            limitVel.enabled = true;
+            limitVel.dampen = isMagicStar ? 0.14f : 0.08f;
+
+            var noise = ps.noise;
+            noise.enabled = true;
+            noise.strength = isUltimate ? 0.55f : 0.25f;
+            noise.frequency = 1.6f;
+            noise.scrollSpeed = 0.8f;
 
             var sizeOverLife = ps.sizeOverLifetime;
             sizeOverLife.enabled = true;
-            sizeOverLife.size = new ParticleSystem.MinMaxCurve(1f, AnimationCurve.EaseInOut(0f, 1f, 1f, 0f));
+            var twinkle = new AnimationCurve(
+                new Keyframe(0.00f, 0.25f),
+                new Keyframe(0.14f, 1.05f),
+                new Keyframe(0.48f, 0.78f),
+                new Keyframe(0.72f, 0.92f),
+                new Keyframe(1.00f, 0.00f));
+            sizeOverLife.size = new ParticleSystem.MinMaxCurve(1f, twinkle);
 
             var psr = psGo.GetComponent<ParticleSystemRenderer>();
             psr.renderMode = ParticleSystemRenderMode.Billboard;
-            psr.sharedMaterial = _particleMat;
+            string pStyle = string.IsNullOrEmpty(asset.ParticleStyle) ? (isMagicStar ? "star4" : "ember") : asset.ParticleStyle;
+            psr.sharedMaterial = GetParticleMaterialForStyle(pStyle);
             psr.shadowCastingMode = ShadowCastingMode.Off;
-
             ps.Play();
+
+            // -----------------------------------------------------------------
+            // Layer 2: Continuous Swirling Magic Stardust / Floating Embers Nebula
+            //          (gives ultimates & magic true ethereal richness + lingering afterglow!)
+            // -----------------------------------------------------------------
+            if (!asset.AnchorAtCenter)
+            {
+                var dustGo = new GameObject("PixelMagicDust_Nebula");
+                dustGo.transform.SetParent(parent, false);
+                dustGo.transform.localPosition = new Vector3(0f, 0.42f, -0.18f);
+                var dps = dustGo.AddComponent<ParticleSystem>();
+                dps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+
+                var dMain = dps.main;
+                dMain.loop = false;
+                dMain.duration = Mathf.Max(0.45f, duration * 0.96f);
+                dMain.startLifetime = new ParticleSystem.MinMaxCurve(0.55f, 1.02f);
+                dMain.startSpeed = new ParticleSystem.MinMaxCurve(0.35f, isUltimate ? 1.45f : 0.85f);
+                dMain.startSize = new ParticleSystem.MinMaxCurve(0.065f, isUltimate ? 0.195f : 0.135f);
+                dMain.gravityModifier = -0.28f; // Gentle buoyant rise like authentic JRPG magic motes!
+                dMain.simulationSpace = ParticleSystemSimulationSpace.World;
+                dMain.startColor = colorDist;
+                dMain.maxParticles = isUltimate ? 96 : 42;
+
+                var dEm = dps.emission;
+                dEm.rateOverTime = isUltimate ? 58f : 22f;
+                if (k == "rainbow_nova" || k == "dark" || k == "earth_light" || k == "holy" || k == "blessing_aura" || k == "victory_levelup_beam")
+                {
+                    // Extra pre-climax shimmering charge-up stardust right from frame 1!
+                    dEm.SetBursts(new[] { new ParticleSystem.Burst(0.02f, (short)(isUltimate ? 20 : 10)) });
+                }
+
+                var dShape = dps.shape;
+                dShape.shapeType = ParticleSystemShapeType.Cone;
+                dShape.angle = isUltimate ? 32f : 22f;
+                dShape.radius = isUltimate ? 0.95f : 0.58f;
+                dShape.rotation = new Vector3(-90f, 0f, 0f);
+
+                var dNoise = dps.noise;
+                dNoise.enabled = true;
+                dNoise.strength = isUltimate ? 0.72f : 0.42f;
+                dNoise.frequency = 1.25f;
+                dNoise.scrollSpeed = 0.95f;
+
+                var dSize = dps.sizeOverLifetime;
+                dSize.enabled = true;
+                var dustCurve = new AnimationCurve(
+                    new Keyframe(0.00f, 0.00f),
+                    new Keyframe(0.18f, 1.00f),
+                    new Keyframe(0.55f, 0.55f),
+                    new Keyframe(0.76f, 0.95f),
+                    new Keyframe(1.00f, 0.00f));
+                dSize.size = new ParticleSystem.MinMaxCurve(1f, dustCurve);
+
+                var dpsr = dustGo.GetComponent<ParticleSystemRenderer>();
+                dpsr.renderMode = ParticleSystemRenderMode.Billboard;
+                string secondaryStyle = (pStyle == "feather" || pStyle == "crystal" || pStyle == "wind" || pStyle == "smoke" || pStyle == "dust")
+                    ? pStyle
+                    : "star4";
+                dpsr.sharedMaterial = GetParticleMaterialForStyle(secondaryStyle);
+                dpsr.shadowCastingMode = ShadowCastingMode.Off;
+                dps.Play();
+            }
         }
 
         private void EnsureSharedResources()
@@ -940,11 +1722,22 @@ namespace RainbowEngine.Unity.Battle
                     ?? Shader.Find("Universal Render Pipeline/Unlit")
                     ?? Shader.Find("Sprites/Default");
                 _particleMat = new Material(shader) { name = "HD2D_PixelSparkMat" };
-                var pxTex = new Texture2D(4, 4, TextureFormat.RGBA32, false) { filterMode = FilterMode.Point };
-                var cols = new Color[16];
-                for (int i = 0; i < cols.Length; i++) cols[i] = Color.white;
+                // Crisp 8x8 pixel-art diamond ember texture (bright core + stepped square-pixel halo)
+                const int S = 8;
+                var pxTex = new Texture2D(S, S, TextureFormat.RGBA32, false) { filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Clamp };
+                var cols = new Color[S * S];
+                float c = (S - 1) * 0.5f;
+                for (int y = 0; y < S; y++)
+                {
+                    for (int x = 0; x < S; x++)
+                    {
+                        float d = Mathf.Abs(x - c) + Mathf.Abs(y - c);
+                        float a = d <= 1.6f ? 1f : (d <= 2.7f ? 0.65f : (d <= 3.6f ? 0.25f : 0f));
+                        cols[y * S + x] = new Color(1f, 1f, 1f, a);
+                    }
+                }
                 pxTex.SetPixels(cols);
-                pxTex.Apply();
+                pxTex.Apply(false, true);
                 _particleMat.SetTexture("_BaseMap", pxTex);
                 _particleMat.SetColor("_BaseColor", Color.white);
                 _particleMat.SetFloat("_Surface", 1f);
@@ -953,12 +1746,54 @@ namespace RainbowEngine.Unity.Battle
                 _particleMat.SetFloat("_ZWrite", 0f);
                 _particleMat.renderQueue = (int)RenderQueue.Transparent + 32;
             }
+
+            if (_starParticleMat == null)
+            {
+                var shader = Shader.Find("Universal Render Pipeline/Particles/Unlit")
+                    ?? Shader.Find("Universal Render Pipeline/Unlit")
+                    ?? Shader.Find("Sprites/Default");
+                _starParticleMat = new Material(shader) { name = "HD2D_PixelMagicStarMat" };
+                // Crisp 16x16 classic FF/Octopath 4-point pixel magic star-glint!
+                const int N = 16;
+                var starTex = new Texture2D(N, N, TextureFormat.RGBA32, false) { filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Clamp };
+                var cols = new Color[N * N];
+                float c = (N - 1) * 0.5f;
+                for (int y = 0; y < N; y++)
+                {
+                    for (int x = 0; x < N; x++)
+                    {
+                        float dx = Mathf.Abs(x - c);
+                        float dy = Mathf.Abs(y - c);
+                        float manhattan = dx + dy;
+                        float core = Mathf.Clamp01(1f - manhattan / 3.4f);
+                        // Crisp 4-point tapered cross rays
+                        float rayH = dy <= 0.85f ? Mathf.Clamp01(1f - dx / 7.5f) : (dy <= 1.6f ? Mathf.Clamp01(1f - dx / 4.2f) * 0.55f : 0f);
+                        float rayV = dx <= 0.85f ? Mathf.Clamp01(1f - dy / 7.5f) : (dx <= 1.6f ? Mathf.Clamp01(1f - dy / 4.2f) * 0.55f : 0f);
+                        float a = Mathf.Clamp01(Mathf.Max(core, Mathf.Max(rayH, rayV)));
+                        cols[y * N + x] = new Color(1f, 1f, 1f, a);
+                    }
+                }
+                starTex.SetPixels(cols);
+                starTex.Apply(false, true);
+                _starParticleMat.SetTexture("_BaseMap", starTex);
+                _starParticleMat.SetColor("_BaseColor", Color.white);
+                _starParticleMat.SetFloat("_Surface", 1f);
+                _starParticleMat.SetFloat("_SrcBlend", (float)BlendMode.SrcAlpha);
+                _starParticleMat.SetFloat("_DstBlend", (float)BlendMode.One);
+                _starParticleMat.SetFloat("_ZWrite", 0f);
+                _starParticleMat.renderQueue = (int)RenderQueue.Transparent + 33;
+            }
         }
 
         private FlipbookAsset GetOrLoadAsset(string packId, string key)
         {
             string cacheKey = $"{packId}:{key}";
-            if (_cacheByPackKey.TryGetValue(cacheKey, out var cached)) return cached;
+            if (_cacheByPackKey.TryGetValue(cacheKey, out var cached)
+                && cached != null
+                && cached.FrontColor != null)
+            {
+                return cached;
+            }
 
             var loaded = TryLoadFromFolder(GetPackResourceFolder(packId), key);
             if (loaded == null && !string.Equals(packId, PackPixelFx, StringComparison.OrdinalIgnoreCase))
@@ -975,6 +1810,88 @@ namespace RainbowEngine.Unity.Battle
             return loaded;
         }
 
+        private static float EvaluateLightEnvelope(string curve, float u, float hitRatio)
+        {
+            u = Mathf.Clamp01(u);
+            if (string.Equals(curve, "ImpactSpike", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(curve, "MeteorDescent", StringComparison.OrdinalIgnoreCase))
+            {
+                if (u < hitRatio)
+                {
+                    float pre = u / Mathf.Max(0.01f, hitRatio);
+                    return 0.18f + 0.34f * pre * pre;
+                }
+                float post = (u - hitRatio) / Mathf.Max(0.01f, 1f - hitRatio);
+                return Mathf.Clamp01(1.35f * Mathf.Pow(1f - post, 1.85f));
+            }
+            if (string.Equals(curve, "TripleStrobe", StringComparison.OrdinalIgnoreCase))
+            {
+                float s1 = Mathf.Exp(-Mathf.Pow((u - hitRatio) / 0.055f, 2f)) * 1.40f;
+                float s2 = Mathf.Exp(-Mathf.Pow((u - Mathf.Min(0.88f, hitRatio + 0.20f)) / 0.055f, 2f)) * 1.25f;
+                float s3 = Mathf.Exp(-Mathf.Pow((u - Mathf.Min(0.94f, hitRatio + 0.38f)) / 0.065f, 2f)) * 0.92f;
+                return Mathf.Clamp(Mathf.Max(s1, Mathf.Max(s2, s3)) + 0.18f * Mathf.Sin(u * Mathf.PI), 0f, 1.45f);
+            }
+            if (string.Equals(curve, "SustainedAura", StringComparison.OrdinalIgnoreCase))
+            {
+                float fin = Mathf.Clamp01(u / 0.18f);
+                float fout = Mathf.Clamp01((1f - u) / 0.24f);
+                return fin * fout * (0.85f + 0.18f * Mathf.Sin(u * Mathf.PI * 6f));
+            }
+            if (string.Equals(curve, "RainbowCycle", StringComparison.OrdinalIgnoreCase))
+            {
+                float fin = Mathf.Clamp01(u / 0.14f);
+                float fout = Mathf.Clamp01((1f - u) / 0.22f);
+                float burst = Mathf.Exp(-Mathf.Pow((u - hitRatio) / 0.14f, 2f)) * 0.55f;
+                return Mathf.Clamp01(fin * fout * 0.92f + burst);
+            }
+            return Mathf.Sin(Mathf.Pow(u, 0.72f) * Mathf.PI);
+        }
+
+        private Material GetParticleMaterialForStyle(string style)
+        {
+            EnsureSharedResources();
+            string k = string.IsNullOrWhiteSpace(style) ? "star4" : style.Trim().ToLowerInvariant();
+            if (_customParticleMats.TryGetValue(k, out var cached) && cached != null) return cached;
+
+            string resPath = null;
+            bool additive = true;
+            switch (k)
+            {
+                case "star4": case "prism7": case "soul": case "lightning":
+                    resPath = "VFX/Particles/p_star4"; additive = true; break;
+                case "crystal": case "shard":
+                    resPath = "VFX/Particles/p_crystal"; additive = true; break;
+                case "feather": case "petal":
+                    resPath = "VFX/Particles/p_feather"; additive = true; break;
+                case "wind": case "leaf":
+                    resPath = "VFX/Particles/p_wind_swirl"; additive = true; break;
+                case "smoke":
+                    resPath = "VFX/Particles/p_smoke_puff"; additive = false; break;
+                case "dust":
+                    resPath = "VFX/Particles/p_dust_cloud"; additive = false; break;
+                default:
+                    return _particleMat;
+            }
+
+            var tex = Resources.Load<Texture2D>(resPath);
+            if (tex == null) return (k == "star4" || k == "prism7") ? _starParticleMat : _particleMat;
+
+            var shader = Shader.Find("Universal Render Pipeline/Particles/Unlit")
+                ?? Shader.Find("Universal Render Pipeline/Unlit")
+                ?? Shader.Find("Sprites/Default");
+            var mat = new Material(shader) { name = $"HD2D_Particle_{k}" };
+            tex.filterMode = FilterMode.Bilinear;
+            mat.SetTexture("_BaseMap", tex);
+            mat.SetColor("_BaseColor", Color.white);
+            mat.SetFloat("_Surface", 1f);
+            mat.SetFloat("_SrcBlend", (float)BlendMode.SrcAlpha);
+            mat.SetFloat("_DstBlend", additive ? (float)BlendMode.One : (float)BlendMode.OneMinusSrcAlpha);
+            mat.SetFloat("_ZWrite", 0f);
+            mat.renderQueue = (int)RenderQueue.Transparent + (additive ? 34 : 31);
+            _customParticleMats[k] = mat;
+            return mat;
+        }
+
         private static FlipbookAsset TryLoadFromFolder(string folder, string key)
         {
             var frontColor = Resources.Load<Texture2D>($"{folder}/{key}");
@@ -984,24 +1901,39 @@ namespace RainbowEngine.Unity.Battle
             var meta = JsonUtility.FromJson<PixelFxMeta>(metaAsset.text);
             if (meta == null || meta.frames <= 0 || meta.columns <= 0 || meta.rows <= 0) return null;
 
-            frontColor.filterMode = FilterMode.Point;
+            // High-res HD-2D cel/AI VFX flipbooks (Flipbooks_Blender) use smooth Bilinear filtering
+            // like Octopath Traveler 2 / Star Ocean 2 R to avoid giant nearest-neighbor pixel blocks on full-screen spells.
+            bool useBilinear = folder.IndexOf("Flipbooks_Blender", StringComparison.OrdinalIgnoreCase) >= 0;
+            FilterMode vfxFilter = useBilinear ? FilterMode.Bilinear : FilterMode.Point;
+            frontColor.filterMode = vfxFilter;
+            frontColor.wrapMode = TextureWrapMode.Clamp;
             var frontGlow = meta.hasGlow ? Resources.Load<Texture2D>($"{folder}/{key}_glow") : null;
             var backColor = meta.hasBack ? Resources.Load<Texture2D>($"{folder}/{key}_back") : null;
             var backGlow = meta.hasBackGlow ? Resources.Load<Texture2D>($"{folder}/{key}_back_glow") : null;
-            if (frontGlow != null) frontGlow.filterMode = FilterMode.Point;
-            if (backColor != null) backColor.filterMode = FilterMode.Point;
-            if (backGlow != null) backGlow.filterMode = FilterMode.Point;
+            if (frontGlow != null) { frontGlow.filterMode = vfxFilter; frontGlow.wrapMode = TextureWrapMode.Clamp; }
+            if (backColor != null) { backColor.filterMode = vfxFilter; backColor.wrapMode = TextureWrapMode.Clamp; }
+            if (backGlow != null) { backGlow.filterMode = vfxFilter; backGlow.wrapMode = TextureWrapMode.Clamp; }
+
+            Texture2D floorDecalTex = !string.IsNullOrWhiteSpace(meta.floorDecal)
+                ? Resources.Load<Texture2D>($"VFX/FloorDecals/{meta.floorDecal.Trim()}")
+                : null;
+            if (floorDecalTex != null) floorDecalTex.filterMode = FilterMode.Bilinear;
 
             Color lCol = (meta.lightColor != null && meta.lightColor.Length >= 3)
                 ? new Color(meta.lightColor[0], meta.lightColor[1], meta.lightColor[2])
                 : Color.white;
+            Color fCol = (meta.floorColor != null && meta.floorColor.Length >= 3)
+                ? new Color(meta.floorColor[0], meta.floorColor[1], meta.floorColor[2])
+                : lCol;
 
             return new FlipbookAsset
             {
+                Key = key,
                 FrontColor = frontColor,
                 FrontGlow = frontGlow,
                 BackColor = backColor,
                 BackGlow = backGlow,
+                FloorDecalTex = floorDecalTex,
                 Frames = meta.frames,
                 Columns = meta.columns,
                 Rows = meta.rows,
@@ -1019,6 +1951,13 @@ namespace RainbowEngine.Unity.Battle
                 DefaultFlipX = meta.defaultFlipX,
                 LightColor = lCol,
                 LightIntensity = meta.lightIntensity,
+                LightRange = meta.lightRange > 0.5f ? meta.lightRange : 7.2f,
+                LightCurve = string.IsNullOrEmpty(meta.lightCurve) ? "Bell" : meta.lightCurve,
+                ArenaDimAmount = Mathf.Clamp(meta.arenaDimAmount, 0f, 0.78f),
+                TargetRimIntensity = meta.targetRimIntensity > 0f ? meta.targetRimIntensity : 1.15f,
+                TargetRimRadius = meta.targetRimRadius > 0.5f ? meta.targetRimRadius : 4.2f,
+                SkyFlashIntensity = Mathf.Max(0f, meta.skyFlashIntensity),
+                HitTime = meta.hitTime > 0f ? meta.hitTime : 0.08f,
                 HdrGlowBoost = Mathf.Max(1.0f, meta.hdrGlowBoost),
                 IsPixelFx = true,
                 FallbackHdrTint = Color.white,
@@ -1027,6 +1966,11 @@ namespace RainbowEngine.Unity.Battle
                 SparkSpeedMin = meta.sparkSpeedMin > 0f ? meta.sparkSpeedMin : 2.0f,
                 SparkSpeedMax = meta.sparkSpeedMax > 0f ? meta.sparkSpeedMax : 4.8f,
                 SparkShape = string.IsNullOrEmpty(meta.sparkShape) ? "Sphere" : meta.sparkShape,
+                ParticleStyle = string.IsNullOrEmpty(meta.particleStyle) ? "star4" : meta.particleStyle,
+                FloorScale = meta.floorScale > 0.2f ? meta.floorScale : 1.9f,
+                FloorSpinSpeed = meta.floorSpinSpeed,
+                FloorIntensity = meta.floorIntensity > 0.1f ? meta.floorIntensity : 1.55f,
+                FloorColor = fCol,
             };
         }
 
@@ -1061,6 +2005,7 @@ namespace RainbowEngine.Unity.Battle
 
             return new FlipbookAsset
             {
+                Key = key,
                 FrontColor = tex,
                 Frames = frames,
                 Columns = frames,

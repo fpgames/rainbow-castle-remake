@@ -114,6 +114,12 @@ Shader "RainbowEngine/NeoPixelSpriteLit"
             half   _BattleSpriteRimBoost;    // extra rim sculpture lift for theatrical battle contrast
             half4  _BattleHorizonHazeColor;  // rgb = distant air veil color, a = max strength
             float4 _BattleHorizonHazeParams; // x = zStart (>= 2.6, never touches combatants), y = zEnd, z = yFadeMax, w = dimmingScale
+            // Transient dynamic spell VFX point lights (decoupled from static brazier _CombatantColorPreserve so
+            // explosions, lightning & holy pillars genuinely bathe nearby combatants in directional colored light & rim!)
+            float4 _BattleVfxLight0Pos;      // xyz = worldPos, w = range
+            half4  _BattleVfxLight0Color;    // rgb = spell light hue, a = normalized intensity (0..2.35)
+            float4 _BattleVfxLight1Pos;
+            half4  _BattleVfxLight1Color;
 
             CBUFFER_START(UnityPerMaterial)
                 float4 _BaseMap_ST;
@@ -235,6 +241,39 @@ Shader "RainbowEngine/NeoPixelSpriteLit"
                     float3 H = normalize(addLight.direction + V);
                     float sp = pow(saturate(dot(N, H)), 18.0);
                     specAccum += diffCol * (half)(sp * diffAtten * specMask * _SpecStrength * 0.32);
+                }
+            }
+
+            // Transient Battle Spell VFX Light: real directional side-bounce diffuse + vibrant colored contour rim
+            // facing the active explosion/bolt/pillar (never neutered by static-brazier _CombatantColorPreserve!)
+            void EvalBattleVfxDynamicLight(
+                float4 lightPos, half4 lightCol, float3 posWS, float3 N, float3 baseN, half rawEdgeLen, half heightRatio,
+                inout half3 vfxDiffuse, inout half3 vfxRim)
+            {
+                if (lightCol.a <= 0.005h || lightPos.w <= 0.1) return;
+                float3 toL = lightPos.xyz - posWS;
+                float dist = length(toL);
+                if (dist >= lightPos.w) return;
+                float3 L = toL / max(dist, 0.001);
+                float falloff = pow(saturate(1.0 - dist / lightPos.w), 1.55);
+                half atten = (half)falloff * lightCol.a;
+
+                // Directional normal-mapped wrap diffuse so side facing the spell catches vivid warm/electric bounce!
+                float ndotl = saturate((dot(N, L) + 0.38) / 1.38);
+                vfxDiffuse += lightCol.rgb * (atten * (half)(0.24 + 0.76 * ndotl) * 0.44h);
+
+                // Crisp high-saturation silhouette rim on pixel bevels turned toward the spell origin!
+                if (_HasNormalMap > 0.5h && rawEdgeLen > 0.55h)
+                {
+                    half edgeW = pow(smoothstep(0.55h, 0.94h, rawEdgeLen), 1.35h);
+                    float3 tangentPart = N - baseN * dot(N, baseN);
+                    float tLen = max(length(tangentPart), 1e-4);
+                    float facing = saturate(dot(tangentPart / tLen, L) * 0.85 + 0.25);
+                    vfxRim += lightCol.rgb * (edgeW * atten * (half)facing * lerp(0.55h, 1.05h, heightRatio) * 0.62h);
+                }
+                else
+                {
+                    vfxRim += lightCol.rgb * (atten * 0.14h);
                 }
             }
 
@@ -367,6 +406,13 @@ Shader "RainbowEngine/NeoPixelSpriteLit"
                     half3 backRimSurface = lerp(albedo, half3(0.95h, 0.95h, 0.95h), 0.46h);
                     half rimCap = (_CombatantColorPreserve > 0.5h) ? 0.36h : 0.85h;
                     rimGlow += min(pointBackRim, half3(rimCap, rimCap, rimCap)) * backRimSurface;
+
+                    half3 vfxDiff = half3(0.0h, 0.0h, 0.0h);
+                    half3 vfxRim = half3(0.0h, 0.0h, 0.0h);
+                    EvalBattleVfxDynamicLight(_BattleVfxLight0Pos, _BattleVfxLight0Color, IN.positionWS, N, baseN, rawEdgeLen, (half)IN.heightRatio, vfxDiff, vfxRim);
+                    EvalBattleVfxDynamicLight(_BattleVfxLight1Pos, _BattleVfxLight1Color, IN.positionWS, N, baseN, rawEdgeLen, (half)IN.heightRatio, vfxDiff, vfxRim);
+                    directLit += min(vfxDiff, half3(0.85h, 0.85h, 0.85h));
+                    rimGlow += min(vfxRim, half3(0.95h, 0.95h, 0.95h)) * lerp(albedo, half3(1.0h, 1.0h, 1.0h), 0.52h);
                 }
 
                 half3 lit = (albedo * (indirectLit + directLit) + specAccum + rimGlow) * vertGrad + _EmissionColor.rgb;
@@ -375,9 +421,23 @@ Shader "RainbowEngine/NeoPixelSpriteLit"
                 // 1) Razor-thin NeoPixel SDF outer silhouette energy rim (preserves crisp hair/armor albedo inside!)
                 if (_ActionRimAmt > 0.001h)
                 {
-                    half actionRimMask = (_HasNormalMap > 0.5h)
-                        ? pow(smoothstep(0.64h, 0.94h, rawEdgeLen), 1.65h)
-                        : 0.22h;
+                    half actionRimMask;
+                    if (_HasNormalMap > 0.5h)
+                    {
+                        actionRimMask = pow(smoothstep(0.64h, 0.94h, rawEdgeLen), 1.65h);
+                    }
+                    else
+                    {
+                        // True outer-contour silhouette rim via screen-space UV derivatives (never washes out hero face/armor!)
+                        float2 stepX = ddx(IN.uv) * 1.75;
+                        float2 stepY = ddy(IN.uv) * 1.75;
+                        half aL = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, IN.uv - stepX).a;
+                        half aR = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, IN.uv + stepX).a;
+                        half aU = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, IN.uv + stepY).a;
+                        half aD = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, IN.uv - stepY).a;
+                        half minNb = min(min(aL, aR), min(aU, aD));
+                        actionRimMask = saturate((0.55h - minNb) * 2.2h) * 0.85h;
+                    }
                     half sweep = lerp(0.72h, 1.18h, (half)IN.heightRatio);
                     lit += _ActionRimColor.rgb * (actionRimMask * _ActionRimAmt * sweep);
                 }

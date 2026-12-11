@@ -109,16 +109,24 @@ Shader "RainbowEngine/OctopathMagicSigil"
                 float pulseR = lerp(0.12, 0.98, frac(_Progress * 1.35));
                 float pulseRing = exp(-pow((r - pulseR) / 0.045, 2.0)) * (1.0 - _Progress * 0.6);
 
+                // Cardinal 4-point Rainbow Castle editorial diamond nodes pinned along outer ring
+                float2 dNode1 = abs(pr1 - float2(0.90, 0.0));
+                float2 dNode2 = abs(pr1 - float2(-0.90, 0.0));
+                float2 dNode3 = abs(pr1 - float2(0.0, 0.90));
+                float2 dNode4 = abs(pr1 - float2(0.0, -0.90));
+                float minD = min(min(dNode1.x + dNode1.y, dNode2.x + dNode2.y), min(dNode3.x + dNode3.y, dNode4.x + dNode4.y));
+                float diamondPins = smoothstep(0.068, 0.022, minD);
+
                 // Soft warm center aura
                 float centerGlow = exp(-r * r * 5.5) * 0.45;
 
-                float pattern = saturate(outerRing * 1.2 + midRing * 0.95 + innerRing * 0.85 + star * 1.1 + runeBand * 0.8 + pulseRing * 0.9 + centerGlow);
+                float pattern = saturate(outerRing * 1.25 + midRing * 0.95 + innerRing * 0.85 + star * 1.12 + runeBand * 0.85 + pulseRing * 0.95 + diamondPins * 1.35 + centerGlow);
                 if (pattern <= 0.008) discard;
 
                 // Soft circular outer fade
-                pattern *= smoothstep(1.0, 0.92, r);
+                pattern *= smoothstep(1.0, 0.93, r);
 
-                half3 col = lerp(_MainColor.rgb, _CoreColor.rgb, saturate(outerRing * 0.55 + star * 0.45 + pulseRing * 0.6));
+                half3 col = lerp(_MainColor.rgb, _CoreColor.rgb, saturate(outerRing * 0.55 + star * 0.45 + pulseRing * 0.6 + diamondPins * 0.9));
                 return half4(col * _Intensity, saturate(pattern * _Intensity));
             }
             ENDHLSL
