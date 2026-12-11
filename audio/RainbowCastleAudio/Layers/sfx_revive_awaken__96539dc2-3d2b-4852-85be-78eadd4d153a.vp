@@ -1,0 +1,119 @@
+{
+    "content": {
+        "children": [
+        ],
+        "components": {
+            "sound": {
+                "sources": {
+                    "localized": {
+                    },
+                    "plain": {
+                        "active": "b1f496d0-08c1-40ca-ab94-28f8cb29a8a5",
+                        "entries": [
+                            {
+                                "entryId": "b1f496d0-08c1-40ca-ab94-28f8cb29a8a5",
+                                "name": "sfx_revive_awaken",
+                                "sourceId": 1165004587
+                            }
+                        ],
+                        "platforms": {
+                        }
+                    }
+                }
+            },
+            "spatial": {
+                "spatializationMix": 1
+            }
+        },
+        "fieldGroups": {
+            "platforms": {
+                "3c0fefda-73e4-4338-81c2-d7d42bbcd5b3": {
+                    "conversion": {
+                        "inherit": false,
+                        "values": {
+                            "settingsRef": "c0bc1504-bd1a-4540-a0b2-8d7b5af47ff1"
+                        }
+                    }
+                },
+                "6483ab08-96df-4c27-a652-5669d22078e9": {
+                    "conversion": {
+                        "inherit": false,
+                        "values": {
+                            "settingsRef": "c0bc1504-bd1a-4540-a0b2-8d7b5af47ff1"
+                        }
+                    }
+                },
+                "b33b9f12-2ad0-4b47-a458-8274aa598895": {
+                    "conversion": {
+                        "inherit": false,
+                        "values": {
+                            "settingsRef": "c0bc1504-bd1a-4540-a0b2-8d7b5af47ff1"
+                        }
+                    }
+                },
+                "e3a65234-f427-422b-8e4c-23526cf8c995": {
+                    "conversion": {
+                        "inherit": false,
+                        "values": {
+                            "settingsRef": "c0bc1504-bd1a-4540-a0b2-8d7b5af47ff1"
+                        }
+                    }
+                }
+            },
+            "shared": {
+                "conversion": {
+                    "inherit": false,
+                    "values": {
+                        "settingsRef": "00000000-0000-0000-0000-000000000000"
+                    }
+                },
+                "effect": {
+                    "inherit": true,
+                    "values": {
+                        "effects": [
+                        ]
+                    }
+                },
+                "output": {
+                    "inherit": true,
+                    "values": {
+                        "outputBusRef": "6f29f189-f8c6-498c-af88-b30a5f990944",
+                        "outputBusVolume": 0
+                    }
+                },
+                "send": {
+                    "inherit": true,
+                    "values": {
+                        "sends": [
+                        ]
+                    }
+                },
+                "spatialRating": {
+                    "inherit": true,
+                    "values": {
+                        "spatialAttenuationDistanceScaling": 1,
+                        "spatialAttenuationRef": "00000000-0000-0000-0000-000000000000",
+                        "spatialIs3DEnabled": false,
+                        "spatialPanning": 0
+                    }
+                }
+            }
+        },
+        "guid": "96539dc2-3d2b-4852-85be-78eadd4d153a",
+        "name": "sfx_revive_awaken",
+        "order": 41,
+        "parentRef": {
+            "kind": "root"
+        },
+        "playableProperties": {
+            "presence": "0000000000000000"
+        },
+        "type": "Sound"
+    },
+    "harkenDocument": {
+        "id": "96539dc2-3d2b-4852-85be-78eadd4d153a",
+        "projectId": "4e8ca3de-204c-4cec-9066-692613ce0579",
+        "schemaVersion": 10,
+        "type": "project.layer"
+    }
+}

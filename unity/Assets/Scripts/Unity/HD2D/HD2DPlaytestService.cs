@@ -237,6 +237,26 @@ namespace RainbowEngine.Unity.HD2D
                     break;
                 }
 
+                case "test_sfx":
+                {
+                    var aud = HD2DAudioManager.Instance;
+                    var list = HD2DAudioManager.AllPreloadSfxActions;
+                    int sfxIdx = index >= 0 ? index : id;
+                    if (aud != null && sfxIdx >= 0 && sfxIdx < list.Count)
+                    {
+                        string actName = list[sfxIdx];
+                        int before = aud.SfxPlayedCount;
+                        aud.PlaySfx(actName);
+                        ok = aud.SfxPlayedCount > before && aud.LastPlayedAction == actName;
+                        msg = $"Triggered {actName} (playedCount={aud.SfxPlayedCount}, harkenReady={aud.IsHarkenReady})";
+                    }
+                    else
+                    {
+                        msg = $"Invalid test_sfx index={sfxIdx} (count={list.Count}) or HD2DAudioManager unavailable";
+                    }
+                    break;
+                }
+
                 case "preview_battle_arena":
                 {
                     int bg = id > 0 ? id : 1;

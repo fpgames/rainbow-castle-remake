@@ -1,0 +1,26 @@
+{
+    "content": {
+        "actions": [
+            {
+                "delay": 0,
+                "targetRef": {
+                    "documentId": "dc0acb68-a891-4e9a-9c13-7afc053ac7d2",
+                    "id": "dc0acb68-a891-4e9a-9c13-7afc053ac7d2"
+                },
+                "type": "Play"
+            }
+        ],
+        "guid": "e0f9ff1f-2669-4fd6-b968-5dfb50d69aba",
+        "name": "Play_SFX_Portal_Warp",
+        "parentRef": {
+            "kind": "root"
+        },
+        "type": "Action"
+    },
+    "harkenDocument": {
+        "id": "e0f9ff1f-2669-4fd6-b968-5dfb50d69aba",
+        "projectId": "4e8ca3de-204c-4cec-9066-692613ce0579",
+        "schemaVersion": 10,
+        "type": "project.action"
+    }
+}

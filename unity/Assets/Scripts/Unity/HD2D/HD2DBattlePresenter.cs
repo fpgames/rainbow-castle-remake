@@ -1391,13 +1391,27 @@ namespace RainbowEngine.Unity.HD2D
             if (_session.Outcome == BattleOutcome.Victory)
             {
                 // Sync 3D hero stage views so any fallen hero revived by Victory level-up stands back up!
+                bool anyHeroLeveledUp = false;
+                if (_state?.Party != null)
+                {
+                    for (int p = 0; p < _state.Party.Count; p++)
+                    {
+                        var pm = _state.Party[p];
+                        if (_preBattleHeroLevel.TryGetValue(pm.ActorId, out int preLv) && pm.Level > preLv)
+                        {
+                            anyHeroLeveledUp = true;
+                            break;
+                        }
+                    }
+                }
                 for (int i = 0; i < _session.Heroes.Count; i++)
                 {
+                    var hero = _session.Heroes[i];
                     var hv = GetActorView(true, i);
                     if (hv != null)
                     {
-                        hv.SetAlive(_session.Heroes[i].IsAlive);
-                        if (_session.Heroes[i].IsAlive && _vfx != null)
+                        hv.SetAlive(hero.IsAlive);
+                        if (hero.IsAlive && _vfx != null)
                         {
                             _vfx.PlayEffectByKey("victory_levelup_beam", hv.FootWorldPos, hv.CenterWorldPos, false, 0.92f, 1f, hv.BillboardHeight);
                         }
@@ -1407,6 +1421,10 @@ namespace RainbowEngine.Unity.HD2D
                 _hud.SyncAllStatsFromSession();
 
                 HD2DAudioManager.Instance?.PlayVictoryFanfare();
+                if (anyHeroLeveledUp)
+                {
+                    HD2DAudioManager.Instance?.PlayLevelUp();
+                }
                 _hud.SetVictoryOutcome(_session.Reward, _session, _db, _preBattleHeroExp, _preBattleHeroLevel);
                 return;
             }

@@ -37,6 +37,31 @@ function runCli(args) {
 const BGM_IDS = [0, 1, 2, 3, 4, 5, 7, 8, 10, 11, 12, 13, 15, 16, 17, 18, 20, 21, 22, 23, 24];
 const NON_LOOP_BGM = new Set([3]); // 3.mid = Battle Victory Fanfare (one-shot)
 
+const SFX_MAP = [
+  { wav: "sfx_ui_cursor", action: "Play_SFX_UI_Cursor", bus: "UI" },
+  { wav: "sfx_ui_confirm", action: "Play_SFX_UI_Confirm", bus: "UI" },
+  { wav: "sfx_ui_cancel", action: "Play_SFX_UI_Cancel", bus: "UI" },
+  { wav: "sfx_dialog_blip", action: "Play_SFX_Dialog_Blip", bus: "UI" },
+  { wav: "sfx_shop_coin", action: "Play_SFX_Shop_Coin", bus: "UI" },
+  { wav: "sfx_equip_clink", action: "Play_SFX_Equip_Clink", bus: "UI" },
+  { wav: "sfx_save_chime", action: "Play_SFX_Save_Chime", bus: "UI" },
+  { wav: "sfx_footstep", action: "Play_SFX_Footstep", bus: "SFX" },
+  { wav: "sfx_chest_open", action: "Play_SFX_Chest_Open", bus: "SFX" },
+  { wav: "sfx_portal_warp", action: "Play_SFX_Portal_Warp", bus: "SFX" },
+  { wav: "sfx_level_up", action: "Play_SFX_Level_Up", bus: "SFX" },
+  { wav: "sfx_revive_awaken", action: "Play_SFX_Revive_Awaken", bus: "SFX" },
+  { wav: "sfx_battle_encounter", action: "Play_SFX_Battle_Encounter", bus: "SFX" },
+  { wav: "sfx_battle_slash", action: "Play_SFX_Battle_Slash", bus: "SFX" },
+  { wav: "sfx_battle_crit", action: "Play_SFX_Battle_Crit", bus: "SFX" },
+  { wav: "sfx_battle_hit", action: "Play_SFX_Battle_Hit", bus: "SFX" },
+  { wav: "sfx_magic_fire", action: "Play_SFX_Magic_Fire", bus: "SFX" },
+  { wav: "sfx_magic_wind", action: "Play_SFX_Magic_Wind", bus: "SFX" },
+  { wav: "sfx_magic_thunder", action: "Play_SFX_Magic_Thunder", bus: "SFX" },
+  { wav: "sfx_magic_explode", action: "Play_SFX_Magic_Explode", bus: "SFX" },
+  { wav: "sfx_magic_heal", action: "Play_SFX_Magic_Heal", bus: "SFX" },
+  { wav: "sfx_sky_waterfall", action: "Play_SFX_Sky_Waterfall", bus: "SFX", optional: true },
+];
+
 const REBUILD_PACKS_ONLY = process.argv.includes("--rebuild-packs");
 
 if (REBUILD_PACKS_ONLY) {
@@ -49,19 +74,28 @@ if (REBUILD_PACKS_ONLY) {
     console.log("[1/4] Cleared stale Harken .cache/ to force clean re-encode.");
   }
 
-  // Register any newly added BGM tracks (e.g. bgm_20..24) in-place while preserving all existing Bus GUIDs!
+  // Register any newly added BGM or SFX tracks in-place while preserving all existing Bus GUIDs!
   const existingItems = runCli(["exec", "list_items", "--project", PROJ_FILE, "--json"]).result.items;
   const existingSounds = new Set(existingItems.filter((it) => it.type === "Sound").map((it) => it.name));
-  const missingIds = BGM_IDS.filter((id) => !existingSounds.has(`bgm_${id}`));
-  if (missingIds.length > 0) {
+  const missingBgmIds = BGM_IDS.filter((id) => !existingSounds.has(`bgm_${id}`));
+  const missingSfx = SFX_MAP.filter((s) => {
+    if (existingSounds.has(s.wav)) return false;
+    const rawWav = path.join(WAV_DIR, `${s.wav}.wav`);
+    if (!fs.existsSync(rawWav)) {
+      if (s.optional) return false;
+      throw new Error(`Missing WAV for new SFX: ${rawWav}`);
+    }
+    return true;
+  });
+
+  if (missingBgmIds.length > 0 || missingSfx.length > 0) {
     const addBatch = [];
-    for (const id of missingIds) {
+    for (const id of missingBgmIds) {
       const soundName = `bgm_${id}`;
       const actionName = `Play_BGM_${id}`;
       const rawWav = path.join(WAV_DIR, `${soundName}.wav`);
       const projAudioSrc = path.join(PROJ_DIR, "AudioSources", `${soundName}.wav`);
       if (!fs.existsSync(rawWav)) throw new Error(`Missing WAV for new track: ${rawWav}`);
-      // Remove any pre-copied unreferenced WAV in AudioSources/ so Harken import_audio does not auto-suffix to bgm_X_1
       if (fs.existsSync(projAudioSrc)) fs.unlinkSync(projAudioSrc);
       addBatch.push({ cmd: "import_audio", args: { path: rawWav } });
       if (!NON_LOOP_BGM.has(id)) {
@@ -80,23 +114,53 @@ if (REBUILD_PACKS_ONLY) {
         },
       });
     }
+    for (const sfx of missingSfx) {
+      const rawWav = path.join(WAV_DIR, `${sfx.wav}.wav`);
+      const projAudioSrc = path.join(PROJ_DIR, "AudioSources", `${sfx.wav}.wav`);
+      if (fs.existsSync(projAudioSrc)) fs.unlinkSync(projAudioSrc);
+      addBatch.push({ cmd: "import_audio", args: { path: rawWav } });
+      addBatch.push({ cmd: "create_action", args: { name: sfx.action } });
+      addBatch.push({
+        cmd: "set_item_property",
+        args: {
+          path: `Actions/${sfx.action}`,
+          property: "steps",
+          value: [{ type: "Play", targetName: sfx.wav }],
+        },
+      });
+    }
     const tmpAdd = path.join(ROOT, "audio", "_harken_add.json");
     fs.writeFileSync(tmpAdd, JSON.stringify(addBatch, null, 2));
-    console.log(`[2/4] Registering ${missingIds.length} new BGM tracks in-place (${missingIds.map((i) => "bgm_" + i).join(", ")})...`);
+    console.log(
+      `[2/4] Registering ${missingBgmIds.length} new BGM + ${missingSfx.length} new SFX in-place (${[
+        ...missingBgmIds.map((i) => "bgm_" + i),
+        ...missingSfx.map((s) => s.wav),
+      ].join(", ")})...`
+    );
     runCli(["run", "--project", PROJ_FILE, "--input", tmpAdd, "--save", "--json"]);
     fs.unlinkSync(tmpAdd);
 
-    // Route newly added sounds to the existing BGM bus GUID
+    // Route newly added sounds to their preserved BGM / SFX / UI bus GUIDs
     const updatedItems = runCli(["exec", "list_items", "--project", PROJ_FILE, "--json"]).result.items;
     const buses = runCli(["exec", "list_buses", "--project", PROJ_FILE, "--json"]).result.buses;
-    const bgmBus = buses.find((b) => b.name === "BGM");
+    const busByName = Object.fromEntries(buses.map((b) => [b.name, b.bus_id]));
     const routeBatch = [];
-    for (const id of missingIds) {
+    for (const id of missingBgmIds) {
       const it = updatedItems.find((x) => x.type === "Sound" && x.name === `bgm_${id}`);
-      if (it && bgmBus) {
+      if (it && busByName.BGM) {
         routeBatch.push({
           cmd: "set_field_group_field",
-          args: { definition_guid: it.runtime_stable_id, group: "output", scope: "Shared", field: "outputBusRef", value: bgmBus.bus_id },
+          args: { definition_guid: it.runtime_stable_id, group: "output", scope: "Shared", field: "outputBusRef", value: busByName.BGM },
+        });
+      }
+    }
+    for (const sfx of missingSfx) {
+      const it = updatedItems.find((x) => x.type === "Sound" && x.name === sfx.wav);
+      const busGuid = busByName[sfx.bus];
+      if (it && busGuid) {
+        routeBatch.push({
+          cmd: "set_field_group_field",
+          args: { definition_guid: it.runtime_stable_id, group: "output", scope: "Shared", field: "outputBusRef", value: busGuid },
         });
       }
     }
@@ -105,7 +169,7 @@ if (REBUILD_PACKS_ONLY) {
       fs.writeFileSync(tmpRoute, JSON.stringify(routeBatch, null, 2));
       runCli(["run", "--project", PROJ_FILE, "--input", tmpRoute, "--save", "--json"]);
       fs.unlinkSync(tmpRoute);
-      console.log(`  Routed ${routeBatch.length} new tracks to preserved BGM bus (${bgmBus.bus_id}).`);
+      console.log(`  Routed ${routeBatch.length} new sounds to preserved Harken bus GUIDs.`);
     }
   }
 
@@ -152,26 +216,7 @@ const androidPlat = targets.platforms.find((p) => p.basePlatform === "Android");
 const iosPlat = targets.platforms.find((p) => p.basePlatform === "iOS");
 console.log(`  Platforms: Windows=${winPlat.id}, macOS=${macPlat.id}, Android=${androidPlat.id}, iOS=${iosPlat.id}`);
 
-// 3. Prepare asset manifest (BGM_IDS / NON_LOOP_BGM declared above)
-
-const SFX_MAP = [
-  { wav: "sfx_ui_cursor", action: "Play_SFX_UI_Cursor", bus: "UI" },
-  { wav: "sfx_ui_confirm", action: "Play_SFX_UI_Confirm", bus: "UI" },
-  { wav: "sfx_ui_cancel", action: "Play_SFX_UI_Cancel", bus: "UI" },
-  { wav: "sfx_dialog_blip", action: "Play_SFX_Dialog_Blip", bus: "UI" },
-  { wav: "sfx_footstep", action: "Play_SFX_Footstep", bus: "SFX" },
-  { wav: "sfx_chest_open", action: "Play_SFX_Chest_Open", bus: "SFX" },
-  { wav: "sfx_battle_encounter", action: "Play_SFX_Battle_Encounter", bus: "SFX" },
-  { wav: "sfx_battle_slash", action: "Play_SFX_Battle_Slash", bus: "SFX" },
-  { wav: "sfx_battle_crit", action: "Play_SFX_Battle_Crit", bus: "SFX" },
-  { wav: "sfx_battle_hit", action: "Play_SFX_Battle_Hit", bus: "SFX" },
-  { wav: "sfx_magic_fire", action: "Play_SFX_Magic_Fire", bus: "SFX" },
-  { wav: "sfx_magic_wind", action: "Play_SFX_Magic_Wind", bus: "SFX" },
-  { wav: "sfx_magic_thunder", action: "Play_SFX_Magic_Thunder", bus: "SFX" },
-  { wav: "sfx_magic_explode", action: "Play_SFX_Magic_Explode", bus: "SFX" },
-  { wav: "sfx_magic_heal", action: "Play_SFX_Magic_Heal", bus: "SFX" },
-  { wav: "sfx_sky_waterfall", action: "Play_SFX_Sky_Waterfall", bus: "SFX", optional: true },
-];
+// 3. Prepare asset manifest (BGM_IDS / NON_LOOP_BGM / SFX_MAP declared above)
 
 // Batch 1: Set Vorbis default conversion, create buses, import all WAVs, set loop counts, create & bind Actions
 const batch1 = [

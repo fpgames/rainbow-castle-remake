@@ -107,6 +107,47 @@ namespace RainbowEngine.Core.Tests
         }
 
         [Test]
+        public void All21CoreSfxHarkenPacks_ExistAcrossAll4PlatformsAndRouteToCorrectBus()
+        {
+            var uiActions = new HashSet<string>
+            {
+                "Play_SFX_UI_Cursor", "Play_SFX_UI_Confirm", "Play_SFX_UI_Cancel", "Play_SFX_Dialog_Blip",
+                "Play_SFX_Shop_Coin", "Play_SFX_Equip_Clink", "Play_SFX_Save_Chime"
+            };
+            var allSfx = HD2DAudioManager.AllPreloadSfxActions;
+            Assert.AreEqual(21, allSfx.Count, "Expected exactly 21 preloaded core SFX actions.");
+
+            string packsRoot = Path.Combine(Application.streamingAssetsPath, "Audio", "GeneratedPacks");
+            foreach (string platform in Platforms)
+            {
+                string platDir = Path.Combine(packsRoot, platform);
+                foreach (string action in allSfx)
+                {
+                    string bytesPath = Path.Combine(platDir, $"{action}.bytes");
+                    string jsonPath  = Path.Combine(platDir, $"{action}.json");
+                    Assert.IsTrue(File.Exists(bytesPath), $"Missing {platform}/{action}.bytes");
+                    Assert.IsTrue(File.Exists(jsonPath),  $"Missing {platform}/{action}.json");
+                    long size = new FileInfo(bytesPath).Length;
+                    Assert.GreaterOrEqual(size, 2_000L, $"{platform}/{action}.bytes is unexpectedly small ({size} bytes)");
+                }
+            }
+
+            string layersDir = Path.Combine(RepoRoot, "audio", "RainbowCastleAudio", "Layers");
+            foreach (string action in allSfx)
+            {
+                string soundName = "sfx_" + action.Substring("Play_SFX_".Length).ToLowerInvariant();
+                string[] matches = Directory.GetFiles(layersDir, $"{soundName}__*.vp");
+                Assert.AreEqual(1, matches.Length, $"Expected exactly one Harken layer .vp for {soundName}");
+                string content = File.ReadAllText(matches[0]);
+                Guid expectedBus = uiActions.Contains(action) ? HD2DAudioManager.HarkenUiBusGuid : HD2DAudioManager.HarkenSfxBusGuid;
+                Assert.IsTrue(
+                    content.Contains(expectedBus.ToString()),
+                    $"{soundName} must route to {(uiActions.Contains(action) ? "UI" : "SFX")} bus GUID ({expectedBus})."
+                );
+            }
+        }
+
+        [Test]
         public void ExistingOpeningCinemaAndBattleVfxAudioAssets_RemainIntact()
         {
             string[] openingClips =

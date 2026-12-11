@@ -134,7 +134,7 @@ namespace RainbowEngine.Unity.UI
                 return false;
             }
             bool ok = SaveSystem.TryBuyItem(_state, _db, itemId, out msg);
-            if (ok) HD2DAudioManager.Instance?.PlayUiConfirm();
+            if (ok) HD2DAudioManager.Instance?.PlayShopCoin();
             else HD2DAudioManager.Instance?.PlayUiCancel();
 
             // Keep cursor synced to the bought item for clean visual inspection
@@ -156,7 +156,7 @@ namespace RainbowEngine.Unity.UI
             }
             var soldItem = _db.GetItem(itemId);
             bool ok = SaveSystem.TrySellItem(_state, _db, itemId, out msg);
-            if (ok) HD2DAudioManager.Instance?.PlayUiConfirm();
+            if (ok) HD2DAudioManager.Instance?.PlayShopCoin();
             else HD2DAudioManager.Instance?.PlayUiCancel();
 
             SetToast(FormatTransactionToast(ok, false, soldItem, msg), ok);
@@ -246,7 +246,7 @@ namespace RainbowEngine.Unity.UI
                 ok = SaveSystem.TrySellItem(_state, _db, entry.Item.Id, out msg);
             }
 
-            if (ok) HD2DAudioManager.Instance?.PlayUiConfirm();
+            if (ok) HD2DAudioManager.Instance?.PlayShopCoin();
             else HD2DAudioManager.Instance?.PlayUiCancel();
 
             SetToast(FormatTransactionToast(ok, _mode == 0, entry.Item, msg), ok);

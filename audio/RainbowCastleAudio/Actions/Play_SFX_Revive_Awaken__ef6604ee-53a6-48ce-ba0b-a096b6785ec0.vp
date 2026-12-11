@@ -1,0 +1,26 @@
+{
+    "content": {
+        "actions": [
+            {
+                "delay": 0,
+                "targetRef": {
+                    "documentId": "96539dc2-3d2b-4852-85be-78eadd4d153a",
+                    "id": "96539dc2-3d2b-4852-85be-78eadd4d153a"
+                },
+                "type": "Play"
+            }
+        ],
+        "guid": "ef6604ee-53a6-48ce-ba0b-a096b6785ec0",
+        "name": "Play_SFX_Revive_Awaken",
+        "parentRef": {
+            "kind": "root"
+        },
+        "type": "Action"
+    },
+    "harkenDocument": {
+        "id": "ef6604ee-53a6-48ce-ba0b-a096b6785ec0",
+        "projectId": "4e8ca3de-204c-4cec-9066-692613ce0579",
+        "schemaVersion": 10,
+        "type": "project.action"
+    }
+}

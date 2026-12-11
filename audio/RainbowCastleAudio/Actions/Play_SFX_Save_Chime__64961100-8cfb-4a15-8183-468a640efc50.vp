@@ -1,0 +1,26 @@
+{
+    "content": {
+        "actions": [
+            {
+                "delay": 0,
+                "targetRef": {
+                    "documentId": "1e3cac91-9d9f-46c4-a85e-89e34a7f6f43",
+                    "id": "1e3cac91-9d9f-46c4-a85e-89e34a7f6f43"
+                },
+                "type": "Play"
+            }
+        ],
+        "guid": "64961100-8cfb-4a15-8183-468a640efc50",
+        "name": "Play_SFX_Save_Chime",
+        "parentRef": {
+            "kind": "root"
+        },
+        "type": "Action"
+    },
+    "harkenDocument": {
+        "id": "64961100-8cfb-4a15-8183-468a640efc50",
+        "projectId": "4e8ca3de-204c-4cec-9066-692613ce0579",
+        "schemaVersion": 10,
+        "type": "project.action"
+    }
+}

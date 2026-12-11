@@ -43,8 +43,14 @@ namespace RainbowEngine.Unity.Audio
             "Play_SFX_UI_Confirm",
             "Play_SFX_UI_Cancel",
             "Play_SFX_Dialog_Blip",
+            "Play_SFX_Shop_Coin",
+            "Play_SFX_Equip_Clink",
+            "Play_SFX_Save_Chime",
             "Play_SFX_Footstep",
             "Play_SFX_Chest_Open",
+            "Play_SFX_Portal_Warp",
+            "Play_SFX_Level_Up",
+            "Play_SFX_Revive_Awaken",
             "Play_SFX_Battle_Encounter",
             "Play_SFX_Battle_Slash",
             "Play_SFX_Battle_Crit",
@@ -55,6 +61,8 @@ namespace RainbowEngine.Unity.Audio
             "Play_SFX_Magic_Explode",
             "Play_SFX_Magic_Heal",
         };
+
+        public static IReadOnlyList<string> AllPreloadSfxActions => PreloadSfxActions;
 
         public static HD2DAudioManager Instance { get; private set; }
         /// <summary>Notifies deterministic video recorders whenever a BGM or SFX action is triggered (kind="bgm"|"sfx", actionName).</summary>
@@ -522,7 +530,13 @@ namespace RainbowEngine.Unity.Audio
         public void PlayUiConfirm() => PlaySfx("Play_SFX_UI_Confirm");
         public void PlayUiCancel() => PlaySfx("Play_SFX_UI_Cancel");
         public void PlayDialogBlip() => PlaySfx("Play_SFX_Dialog_Blip");
+        public void PlayShopCoin() => PlaySfx("Play_SFX_Shop_Coin");
+        public void PlayEquipClink() => PlaySfx("Play_SFX_Equip_Clink");
+        public void PlaySaveChime() => PlaySfx("Play_SFX_Save_Chime");
         public void PlayChestOpen() => PlaySfx("Play_SFX_Chest_Open");
+        public void PlayPortalWarp() => PlaySfx("Play_SFX_Portal_Warp");
+        public void PlayLevelUp() => PlaySfx("Play_SFX_Level_Up");
+        public void PlayReviveAwaken() => PlaySfx("Play_SFX_Revive_Awaken");
         public void PlayBattleEncounter() => PlaySfx("Play_SFX_Battle_Encounter");
 
         public void PlayFootstep()
