@@ -405,8 +405,16 @@ namespace RainbowEngine.Unity.HD2D
                     break;
 
                 case "preview_gameover":
-                    bootstrap.TriggerFormalGameOver();
-                    ok = true; msg = "Displayed formal Game Over overlay";
+                    if (index == 1 && ui?.GameOverOverlay != null && ui.GameOverOverlay.IsVisible)
+                    {
+                        ui.GameOverOverlay.BeginRevivalForSlot(SaveSystem.AutoSaveSlot);
+                        ok = true; msg = "Triggered formal Game Over revival ceremony";
+                    }
+                    else
+                    {
+                        bootstrap.TriggerFormalGameOver();
+                        ok = true; msg = "Displayed formal Game Over overlay";
+                    }
                     break;
 
                 case "preview_ch1_finale":

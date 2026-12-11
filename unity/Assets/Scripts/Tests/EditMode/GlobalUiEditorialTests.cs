@@ -480,6 +480,11 @@ namespace RainbowEngine.Core.Tests
                     Assert.AreEqual("LXGWNeoZhiSong", txt.font.name, $"GameOver text '{txt.name}' must use LXGWNeoZhiSong");
                     Assert.GreaterOrEqual(txt.fontSize, JRPGUiArt.FontLabel, $"GameOver text '{txt.name}' must respect T4 >= 19px");
                 }
+                var fallenStage = goRoot.Find("GameOverSafeRoot/GameOverCenter/FallenHeroStage");
+                Assert.IsNotNull(fallenStage, "GameOver must stage fallen monochrome pixel heroes above the title!");
+                Assert.GreaterOrEqual(fallenStage.childCount, 1);
+                ui.GameOverOverlay.BeginRevivalForSlot(0);
+                Assert.IsTrue(ui.GameOverOverlay.IsReviving, "Selecting a save slot on GameOver must launch the revival ceremony!");
                 ui.GameOverOverlay.Hide();
                 Assert.IsFalse(ui.IsGameOverVisible);
 
