@@ -806,8 +806,8 @@ namespace RainbowEngine.Unity.UI
 
         private void BuildSevenGemCrest(Transform parent)
         {
-            // Minimalist Borderless Editorial 7-Gem Crest in canonical rainbow spectrum order (红橙黄绿蓝靛紫)
-            // matching JRPGUiArt geometric hairline diamond language — zero noisy VFX shards or heavy glow blobs!
+            // Pure icon-first 7-Gem Geometric Crest (红橙黄绿蓝靛紫): zero static text labels underneath!
+            // Hovering or clicking any gem scales it gently and whispers its name + status below on demand.
             var line = new GameObject("CrestTrackLine").AddComponent<Image>();
             line.transform.SetParent(parent, false);
             line.sprite = JRPGUiArt.BattleHairlineCenter;
@@ -815,64 +815,106 @@ namespace RainbowEngine.Unity.UI
             line.raycastTarget = false;
             SetRect(line.rectTransform, 0, 1, 0, 1, 22, 0, 336, 1.2f, 0, -21.4f);
 
-            (string label, Color col, bool lit)[] gems =
+            var tipText = MakeText("GemHoverTip", parent, "", JRPGUiArt.FontLabel, TextAnchor.MiddleLeft,
+                GoldSub, bold: false);
+            AddShadow(tipText.gameObject);
+            SetRect(tipText.rectTransform, 0, 1, 1, 1, 2, 0, 0, 26, 0, -52f);
+
+            (string fullName, Color col, bool lit)[] gems =
             {
-                ("红", new Color(0.95f, 0.38f, 0.34f, 1f), false),
-                ("橙", new Color(0.96f, 0.62f, 0.30f, 1f), false),
-                ("黄", TopazYellow, true),
-                ("绿", JadeGreen, true),
-                ("蓝", new Color(0.36f, 0.78f, 0.98f, 1f), false),
-                ("靛", new Color(0.46f, 0.56f, 0.96f, 1f), false),
-                ("紫", new Color(0.74f, 0.48f, 0.95f, 1f), false),
+                ("红宝石", new Color(0.95f, 0.42f, 0.38f, 1f), false),
+                ("橙宝石", new Color(0.96f, 0.64f, 0.34f, 1f), false),
+                ("黄宝石", TopazYellow, true),
+                ("绿宝石", JadeGreen, true),
+                ("蓝宝石", new Color(0.40f, 0.78f, 0.98f, 1f), false),
+                ("靛宝石", new Color(0.50f, 0.60f, 0.96f, 1f), false),
+                ("紫宝石", new Color(0.76f, 0.52f, 0.95f, 1f), false),
             };
 
             const float stepX = 56f;
             for (int i = 0; i < gems.Length; i++)
             {
                 var g = gems[i];
-                var slot = new GameObject($"Gem_{g.label}");
+                var slot = new GameObject($"Gem_{g.fullName}");
                 slot.transform.SetParent(parent, false);
-                SetRect(slot.AddComponent<RectTransform>(), 0, 1, 0, 1, i * stepX, 0, 44, 68, 0, 0);
+                var slotRt = slot.AddComponent<RectTransform>();
+                SetRect(slotRt, 0, 1, 0, 1, i * stepX, 0, 44, 44, 0, 0);
+
+                // Invisible hit target for hover/click icon interaction
+                var hit = slot.AddComponent<Image>();
+                hit.color = new Color(0f, 0f, 0f, 0.004f);
+
+                var visualGo = new GameObject("IconPivot");
+                visualGo.transform.SetParent(slot.transform, false);
+                var visualRt = visualGo.AddComponent<RectTransform>();
+                SetRect(visualRt, 0.5f, 0.5f, 0.5f, 0.5f, 0, 0, 44, 44, 0, 0);
 
                 if (g.lit)
                 {
-                    // All concentric around y = -22 (pivot is top-center when anchorY == 1f)
                     var sheen = new GameObject("Sheen").AddComponent<Image>();
-                    sheen.transform.SetParent(slot.transform, false);
+                    sheen.transform.SetParent(visualGo.transform, false);
                     sheen.sprite = JRPGUiArt.SoftGoldDustSprite;
                     sheen.color = new Color(g.col.r, g.col.g, g.col.b, 0.24f);
                     sheen.raycastTarget = false;
-                    SetRect(sheen.rectTransform, 0.5f, 1f, 0.5f, 1f, 0, 0, 44, 44, 0, 0f);
+                    SetRect(sheen.rectTransform, 0.5f, 0.5f, 0.5f, 0.5f, 0, 0, 44, 44, 0, 0);
 
                     var ring = new GameObject("SocketRing").AddComponent<Image>();
-                    ring.transform.SetParent(slot.transform, false);
+                    ring.transform.SetParent(visualGo.transform, false);
                     ring.sprite = JRPGUiArt.EditorialGemEmpty;
                     ring.color = new Color(0.97f, 0.88f, 0.62f, 0.58f);
                     ring.raycastTarget = false;
-                    SetRect(ring.rectTransform, 0.5f, 1f, 0.5f, 1f, 0, 0, 36, 36, 0, -4f);
+                    SetRect(ring.rectTransform, 0.5f, 0.5f, 0.5f, 0.5f, 0, 0, 36, 36, 0, 0);
 
                     var jewel = new GameObject("Jewel").AddComponent<Image>();
-                    jewel.transform.SetParent(slot.transform, false);
+                    jewel.transform.SetParent(visualGo.transform, false);
                     jewel.sprite = JRPGUiArt.EditorialGemLit;
                     jewel.color = g.col;
                     jewel.raycastTarget = false;
-                    SetRect(jewel.rectTransform, 0.5f, 1f, 0.5f, 1f, 0, 0, 26, 26, 0, -9f);
+                    SetRect(jewel.rectTransform, 0.5f, 0.5f, 0.5f, 0.5f, 0, 0, 26, 26, 0, 0);
                 }
                 else
                 {
-                    // Clean hollow hairline diamond socket centered at y = -22
+                    // Faint prism-tinted hollow hairline diamond socket so all 7 rainbow colors read purely visually!
                     var socket = new GameObject("Socket").AddComponent<Image>();
-                    socket.transform.SetParent(slot.transform, false);
+                    socket.transform.SetParent(visualGo.transform, false);
                     socket.sprite = JRPGUiArt.EditorialGemEmpty;
-                    socket.color = new Color(0.84f, 0.84f, 0.88f, 0.40f);
+                    socket.color = new Color(
+                        Mathf.Lerp(0.84f, g.col.r, 0.42f),
+                        Mathf.Lerp(0.84f, g.col.g, 0.42f),
+                        Mathf.Lerp(0.88f, g.col.b, 0.42f),
+                        0.48f);
                     socket.raycastTarget = false;
-                    SetRect(socket.rectTransform, 0.5f, 1f, 0.5f, 1f, 0, 0, 24, 24, 0, -10f);
+                    SetRect(socket.rectTransform, 0.5f, 0.5f, 0.5f, 0.5f, 0, 0, 24, 24, 0, 0);
                 }
 
-                var lbl = MakeText("Lbl", slot.transform, g.label, JRPGUiArt.FontLabel, TextAnchor.MiddleCenter,
-                    g.lit ? IvoryBright : new Color(0.76f, 0.77f, 0.82f, 0.46f), bold: false);
-                AddShadow(lbl.gameObject);
-                SetRect(lbl.rectTransform, 0, 0, 1, 0, 0, 0, 0, 24, 0, 0);
+                string tipCopy = g.lit ? $"{g.fullName}  ·  已归位" : $"{g.fullName}  ·  未寻得";
+                Color tipColor = g.lit ? g.col : new Color(0.84f, 0.84f, 0.88f, 0.72f);
+                var capturedRt = visualRt;
+                var trigger = slot.AddComponent<EventTrigger>();
+                var enter = new EventTrigger.Entry { eventID = EventTriggerType.PointerEnter };
+                enter.callback.AddListener(_ =>
+                {
+                    capturedRt.localScale = new Vector3(1.18f, 1.18f, 1f);
+                    tipText.text = tipCopy;
+                    tipText.color = tipColor;
+                    HD2DAudioManager.Instance?.PlayUiCursor();
+                });
+                trigger.triggers.Add(enter);
+                var exit = new EventTrigger.Entry { eventID = EventTriggerType.PointerExit };
+                exit.callback.AddListener(_ =>
+                {
+                    capturedRt.localScale = Vector3.one;
+                    if (tipText.text == tipCopy) tipText.text = "";
+                });
+                trigger.triggers.Add(exit);
+                var click = new EventTrigger.Entry { eventID = EventTriggerType.PointerClick };
+                click.callback.AddListener(_ =>
+                {
+                    tipText.text = tipCopy;
+                    tipText.color = tipColor;
+                    HD2DAudioManager.Instance?.PlayUiCursor();
+                });
+                trigger.triggers.Add(click);
             }
 
             // Crisp Cinzel Bold counter centered vertically at y = -22 beside the 7-gem crest

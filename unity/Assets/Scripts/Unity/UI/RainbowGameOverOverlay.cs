@@ -84,7 +84,7 @@ namespace RainbowEngine.Unity.UI
                     var lead = state.Party[0];
                     partyInfo = $"   ·   {lead.Name}  {lead.Level}级（{state.Party.Count}人队伍）";
                 }
-                _contextText.text = $"失利地点：{loc}{partyInfo}";
+                _contextText.text = $"{loc}{partyInfo}";
             }
 
             if (_canvasGroup != null) _canvasGroup.alpha = 0f;
@@ -211,29 +211,27 @@ namespace RainbowEngine.Unity.UI
                     int slotIdx = ms.SlotIndex;
                     string meta = ms.Exists
                         ? $"{RainbowUIManager.SanitizeDisplayLocation(ms.SceneName)} · {RainbowTitleOverlay.FormatCompactSaveTime(ms.SavedAtUtc)}"
-                        : "空白存档";
-                    AddActionRow($"读取存档 {slotIdx}", meta, y, ms.Exists, () =>
+                        : "空";
+                    AddActionRow($"存档 {slotIdx}", meta, y, ms.Exists, () =>
                     {
                         Hide();
                         OnLoadSlotRequested?.Invoke(slotIdx);
                     });
                     y -= 66f;
                 }
-                AddActionRow("返回上一级", "选择其他方式", y - 8f, true, () =>
+                AddActionRow("返回", "", y - 8f, true, () =>
                 {
                     _showingManualSlots = false;
                     RebuildActions();
                 });
-
-                if (_legendText != null) _legendText.text = "方向键  选择存档      ·      回车  读取进度      ·      退出键  返回";
             }
             else
             {
                 bool hasAuto = autoSlot != null && autoSlot.Exists;
                 string autoMeta = hasAuto
                     ? $"{RainbowUIManager.SanitizeDisplayLocation(autoSlot.SceneName)} · {RainbowTitleOverlay.FormatCompactSaveTime(autoSlot.SavedAtUtc)}"
-                    : "暂无自动存档";
-                AddActionRow("读取最近自动存档", autoMeta, 0f, hasAuto, () =>
+                    : "无";
+                AddActionRow("读取自动存档", autoMeta, 0f, hasAuto, () =>
                 {
                     Hide();
                     OnLoadSlotRequested?.Invoke(SaveSystem.AutoSaveSlot);
@@ -241,19 +239,17 @@ namespace RainbowEngine.Unity.UI
 
                 bool hasAnyManual = false;
                 foreach (var ms in manualSlots) if (ms.Exists) { hasAnyManual = true; break; }
-                AddActionRow("选择手动存档读取", hasAnyManual ? "查看三个存档栏位" : "暂无手动存档", -68f, hasAnyManual, () =>
+                AddActionRow("读取手动存档", hasAnyManual ? "" : "无", -68f, hasAnyManual, () =>
                 {
                     _showingManualSlots = true;
                     RebuildActions();
                 });
 
-                AddActionRow("返回标题画面", "结束本次冒险", -136f, true, () =>
+                AddActionRow("返回标题画面", "", -136f, true, () =>
                 {
                     Hide();
                     OnReturnToTitleRequested?.Invoke();
                 });
-
-                if (_legendText != null) _legendText.text = "方向键  选择      ·      回车  确认";
             }
 
             _cursorIdx = 0;
@@ -354,9 +350,9 @@ namespace RainbowEngine.Unity.UI
             _canvasGroup = _root.AddComponent<CanvasGroup>();
             _canvasGroup.alpha = 1f;
 
-            // Deep obsidian cinema ink backdrop
+            // Deep obsidian cinema ink backdrop (linear-space compensated so map gently ghosts underneath without competing with rows)
             var bg = _root.AddComponent<Image>();
-            bg.color = new Color(0.012f, 0.008f, 0.016f, 0.94f);
+            bg.color = new Color(0.012f, 0.008f, 0.016f, 0.985f);
 
             // Subtle solemn crimson horizontal atmospheric band
             var band = new GameObject("DefeatBandVeil").AddComponent<Image>();
@@ -386,27 +382,16 @@ namespace RainbowEngine.Unity.UI
             orn.raycastTarget = false;
             SetRect(orn.rectTransform, 0.5f, 1, 0.5f, 1, 0, 0, 560, 22, 0, -110);
 
-            var sub = MakeText("GameOverSub", centerGo.transform,
-                "冒险队伍已全员力竭倒下……\n整顿旗鼓，再度踏上寻回七彩宝石的征程。",
-                JRPGUiArt.FontBody, TextAnchor.MiddleCenter, IvoryIdle, false);
-            sub.lineSpacing = 1.62f;
-            AddShadow(sub.gameObject);
-            SetRect(sub.rectTransform, 0, 1, 1, 1, 20, -20, 0, 88, 0, -148);
-
             _contextText = MakeText("DefeatContext", centerGo.transform, "", JRPGUiArt.FontLabel, TextAnchor.MiddleCenter, GoldSub, false);
             AddShadow(_contextText.gameObject);
-            SetRect(_contextText.rectTransform, 0, 1, 1, 1, 20, -20, 0, 32, 0, -244);
+            SetRect(_contextText.rectTransform, 0, 1, 1, 1, 20, -20, 0, 32, 0, -152);
 
             var actionsGo = new GameObject("GameOverActions");
             actionsGo.transform.SetParent(centerGo.transform, false);
-            SetRect(actionsGo.AddComponent<RectTransform>(), 0.5f, 1, 0.5f, 1, 0, 0, 740, 290, 0, -308);
+            SetRect(actionsGo.AddComponent<RectTransform>(), 0.5f, 1, 0.5f, 1, 0, 0, 680, 290, 0, -236);
             _actionContainer = actionsGo.transform;
 
-            _legendText = MakeText("GameOverLegend", safeGo.transform, "方向键  选择      ·      回车  确认",
-                JRPGUiArt.FontLabel, TextAnchor.MiddleCenter, new Color(0.88f, 0.85f, 0.80f, 0.84f), false);
-            AddShadow(_legendText.gameObject);
-            SetRect(_legendText.rectTransform, 0.5f, 0, 0.5f, 0, 0, 0, 760, 30, 36, 0);
-
+            _legendText = null;
             _root.SetActive(false);
         }
 

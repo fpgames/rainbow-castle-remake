@@ -82,6 +82,7 @@ namespace RainbowEngine.Unity.UI
         private int _selectedSkillIdx;
         private int _selectedConsumableIdx;
         private bool _showControlsGuideInSystem;
+        private int _controlsGuidePlatform;
         private float _navCooldown;
         private bool _pendingScrollIntoView;
 
@@ -725,19 +726,14 @@ namespace RainbowEngine.Unity.UI
 
             if (!canFieldCast)
             {
-                var notice = MakeText("BattleOnlyNote", col3,
-                    "该技能为战斗专属技法，无法在探索界面直接施放。\n进入遭遇战或首领战后，可在「魔法」指令栏中施展。",
+                var notice = MakeText("BattleOnlyNote", col3, "◆  仅限战斗中使用",
                     JRPGUiArt.FontLabel, TextAnchor.UpperLeft, IvoryMuted, false);
-                notice.horizontalOverflow = HorizontalWrapMode.Wrap;
-                notice.lineSpacing = 1.65f;
-                SetRect(notice.rectTransform, 0, 1, 1, 1, 0, 0, 0, 120, 0, -244);
+                SetRect(notice.rectTransform, 0, 1, 1, 1, 0, 0, 0, 36, 0, -242);
                 return;
             }
 
-            string targetHdrText = isAllAllies
-                ? "全体队友当前体力"
-                : (isRevive ? "点击阵亡队友立即复活" : "点击队友立即施放治疗（可连续施放）");
-            var tHdr = MakeText("TargetHdr", col3, targetHdrText, JRPGUiArt.FontLabel, TextAnchor.MiddleLeft, GoldSub, true);
+            string targetHdrText = isAllAllies ? "作用对象" : "选择施放目标";
+            var tHdr = MakeText("TargetHdr", col3, targetHdrText, JRPGUiArt.FontLabel, TextAnchor.MiddleLeft, GoldSub, false);
             SetRect(tHdr.rectTransform, 0, 1, 1, 1, 0, 0, 0, 28, 0, -238);
 
             int capturedIdForTarget = selectedSkill.Id;
@@ -865,21 +861,19 @@ namespace RainbowEngine.Unity.UI
             string scope = sk.ResolveTargetScope();
             int pow = Math.Abs(sk.Power);
             if (kind == "Revive" || scope == "DeadAlly")
-                return $"呼唤灵魂回归肉身，使一名阵亡伙伴苏醒并恢复 {Math.Max(1, pow)} 点体力。";
+                return $"单体复活  ·  恢复 {Math.Max(1, pow)} HP";
             if (kind == "Heal")
                 return scope == "AllAllies"
-                    ? $"吟唱圣洁虹辉，为全体存活伙伴各恢复约 {Math.Max(1, pow)} 点体力。"
-                    : $"凝聚治愈魔力，为指定一名存活伙伴恢复约 {Math.Max(1, pow)} 点体力。";
+                    ? $"全体回复  ·  约 {Math.Max(1, pow)} HP"
+                    : $"单体回复  ·  约 {Math.Max(1, pow)} HP";
             if (kind == "BuffAtk")
-                return $"战斗中提升目标攻击力 +{Math.Max(1, sk.BuffFlatBonus)}（持续 {Math.Max(1, sk.BuffTurns)} 回合）。";
+                return $"攻击 +{Math.Max(1, sk.BuffFlatBonus)}  ·  {Math.Max(1, sk.BuffTurns)} 回合";
             if (kind == "BuffDef")
                 return scope == "AllAllies"
-                    ? $"战斗中提升全队防御力 +{Math.Max(1, sk.BuffFlatBonus)}（持续 {Math.Max(1, sk.BuffTurns)} 回合）。"
-                    : $"战斗中提升目标防御力 +{Math.Max(1, sk.BuffFlatBonus)}（持续 {Math.Max(1, sk.BuffTurns)} 回合）。";
+                    ? $"全队防御 +{Math.Max(1, sk.BuffFlatBonus)}  ·  {Math.Max(1, sk.BuffTurns)} 回合"
+                    : $"单体防御 +{Math.Max(1, sk.BuffFlatBonus)}  ·  {Math.Max(1, sk.BuffTurns)} 回合";
             string area = scope == "AllEnemies" ? "敌方全体" : "敌方单体";
-            return string.IsNullOrWhiteSpace(sk.Desc)
-                ? $"战斗攻击魔法，对{area}造成元素打击（基础威力 {pow}）。"
-                : $"{sk.Desc}（目标：{area}，基础威力 {pow}）。";
+            return $"{area}  ·  威力 {pow}";
         }
 
         // =====================================================================
@@ -1107,7 +1101,7 @@ namespace RainbowEngine.Unity.UI
             bool canSaveHere = _scene == null || _scene.CanSave;
 
             var col1 = CreateColumn(_bodyRoot, "ColSaveSlots", 0f, 880f);
-            BuildColumnHeader(col1, "冒险存档", canSaveHere ? "支持手动保存与随时读取" : "当前过场场景暂不可存档");
+            BuildColumnHeader(col1, "冒险存档", canSaveHere ? "" : "过场暂不可存档");
 
             var slots = SaveSystem.ListSlots(_saveDir);
             for (int i = 0; i < slots.Count; i++)
@@ -1125,21 +1119,22 @@ namespace RainbowEngine.Unity.UI
                 string tag = slotIdx == SaveSystem.AutoSaveSlot ? "自动存档" : $"存档 {slotIdx}";
                 var tagTxt = MakeText("Tag", row.transform, tag, JRPGUiArt.FontLabel, TextAnchor.MiddleLeft, GoldFocus, s.Exists);
                 AddShadow(tagTxt.gameObject);
-                SetRect(tagTxt.rectTransform, 0, 1, 0, 1, 8, 0, 118, 32, 0, -14);
+                SetRect(tagTxt.rectTransform, 0, 1, 0, 1, 8, 0, 118, 32, 0, s.Exists ? -14 : -33);
 
                 string mainLine = s.Exists
                     ? $"{RainbowUIManager.SanitizeDisplayLocation(s.SceneName)}  ·  {s.LeadName} Lv.{s.LeadLevel}（{s.PartyCount}人）"
-                    : "— 空存档槽 —";
+                    : "空";
                 var mainTxt = MakeText("Info", row.transform, mainLine, JRPGUiArt.FontBody, TextAnchor.MiddleLeft, s.Exists ? IvoryBright : IvoryMuted, s.Exists, bestFit: true, minBestFit: 19);
                 AddShadow(mainTxt.gameObject);
-                SetRect(mainTxt.rectTransform, 0, 1, 1, 1, 134, -270, 0, 34, 0, -14);
+                SetRect(mainTxt.rectTransform, 0, 1, 1, 1, 134, -270, 0, 34, 0, s.Exists ? -14 : -32);
 
-                string subLine = s.Exists
-                    ? $"银币 {s.Gold:N0}   ·   {RainbowTitleOverlay.FormatCompactSaveTime(s.SavedAtUtc)}"
-                    : "点击右侧「保存」记录当前进度";
-                var subTxt = MakeText("Sub", row.transform, subLine, JRPGUiArt.FontLabel, TextAnchor.MiddleLeft, new Color(0.93f, 0.91f, 0.86f, 0.92f), false);
-                AddShadow(subTxt.gameObject);
-                SetRect(subTxt.rectTransform, 0, 0, 1, 0, 134, -270, 0, 28, 14, 0);
+                if (s.Exists)
+                {
+                    string subLine = $"银币 {s.Gold:N0}   ·   {RainbowTitleOverlay.FormatCompactSaveTime(s.SavedAtUtc)}";
+                    var subTxt = MakeText("Sub", row.transform, subLine, JRPGUiArt.FontLabel, TextAnchor.MiddleLeft, new Color(0.93f, 0.91f, 0.86f, 0.92f), false);
+                    AddShadow(subTxt.gameObject);
+                    SetRect(subTxt.rectTransform, 0, 0, 1, 0, 134, -270, 0, 28, 14, 0);
+                }
 
                 if (slotIdx > 0)
                 {
@@ -1178,7 +1173,7 @@ namespace RainbowEngine.Unity.UI
                 return;
             }
 
-            BuildColumnHeader(col2, "系统与画面设置", "即时生效并自动记忆");
+            BuildColumnHeader(col2, "系统与画面设置", "");
 
             float yRow = -70f;
             const float rowStep = 74f;
@@ -1199,19 +1194,16 @@ namespace RainbowEngine.Unity.UI
             float sfxVol = audio != null ? audio.SfxVolume : 0.90f;
 
             BuildVolumeStepperRow(col2, yRow, "总音量", muted ? 0f : masterVol, muted ? "已静音" : null, "F9",
-                onMinus: () => { if (audio != null) { if (audio.IsMuted) audio.SetMuted(false); audio.SetMasterVolume(Mathf.Round((audio.MasterVolume - 0.1f) * 10f) / 10f); audio.PlayUiCursor(); OnStateChanged?.Invoke(); Refresh(); } },
-                onPlus:  () => { if (audio != null) { if (audio.IsMuted) audio.SetMuted(false); audio.SetMasterVolume(Mathf.Round((audio.MasterVolume + 0.1f) * 10f) / 10f); audio.PlayUiCursor(); OnStateChanged?.Invoke(); Refresh(); } },
+                onSetVolume: v => { if (audio != null) { if (audio.IsMuted && v > 0f) audio.SetMuted(false); audio.SetMasterVolume(v); audio.PlayUiCursor(); OnStateChanged?.Invoke(); Refresh(); } },
                 onToggleKey: () => { audio?.ToggleMute(); OnStateChanged?.Invoke(); Refresh(); });
             yRow -= rowStep;
 
             BuildVolumeStepperRow(col2, yRow, "背景音乐", bgmVol, null, null,
-                onMinus: () => { if (audio != null) { audio.SetBgmVolume(Mathf.Round((audio.BgmVolume - 0.1f) * 10f) / 10f); audio.PlayUiCursor(); Refresh(); } },
-                onPlus:  () => { if (audio != null) { audio.SetBgmVolume(Mathf.Round((audio.BgmVolume + 0.1f) * 10f) / 10f); audio.PlayUiCursor(); Refresh(); } });
+                onSetVolume: v => { if (audio != null) { audio.SetBgmVolume(v); audio.PlayUiCursor(); Refresh(); } });
             yRow -= rowStep;
 
             BuildVolumeStepperRow(col2, yRow, "游戏音效", sfxVol, null, null,
-                onMinus: () => { if (audio != null) { audio.SetSfxVolume(Mathf.Round((audio.SfxVolume - 0.1f) * 10f) / 10f); audio.PlayUiCursor(); Refresh(); } },
-                onPlus:  () => { if (audio != null) { audio.SetSfxVolume(Mathf.Round((audio.SfxVolume + 0.1f) * 10f) / 10f); audio.PlayUiCursor(); Refresh(); } });
+                onSetVolume: v => { if (audio != null) { audio.SetSfxVolume(v); audio.PlayUiCursor(); Refresh(); } });
             yRow -= rowStep;
 
             if (RainbowDisplaySettings.IsDesktopDisplaySupported)
@@ -1243,21 +1235,121 @@ namespace RainbowEngine.Unity.UI
 
         private void RenderSystemControlsGuide(Transform col)
         {
-            BuildColumnHeader(col, "操作指南", "全平台自适应操控");
+            BuildColumnHeader(col, "操作指南", "");
 
-            BuildGuideBlock(col, -72f, "键盘与鼠标",
-                "移动：方向键 或 ＷＡＳＤ    ·    疾跑：按住 左上档键\n对话与调查：空格 或 回车    ·    主菜单：退出键 或 制表键\n地图显隐：Ｍ键    ·    画面风格：Ｆ８    ·    静音开关：Ｆ９",
-                IvoryBright, JRPGUiArt.FontLabel);
+            string[] platforms = { "键鼠", "手柄", "触屏" };
+            for (int i = 0; i < platforms.Length; i++)
+            {
+                int capIdx = i;
+                bool active = _controlsGuidePlatform == i;
+                var pill = new GameObject($"SysPlat_{i}");
+                pill.transform.SetParent(col, false);
+                var bg = pill.AddComponent<Image>();
+                bg.color = active ? new Color(0.24f, 0.19f, 0.09f, 0.72f) : new Color(0.08f, 0.10f, 0.15f, 0.44f);
+                SetRect(bg.rectTransform, 0, 1, 0, 1, i * 116f, 0, 104, 36, 0, -68f);
 
-            BuildGuideBlock(col, -258f, "游戏手柄",
-                "移动：左摇杆 或 十字键    ·    确认与交互：南侧键\n取消与返回：东侧键    ·    菜单切页：左右肩键\n打开菜单：开始键    ·    切换小地图：选择键",
-                IvoryBright, JRPGUiArt.FontLabel);
+                var btn = pill.AddComponent<Button>();
+                btn.transition = Selectable.Transition.None;
+                btn.onClick.AddListener(() =>
+                {
+                    if (_controlsGuidePlatform != capIdx)
+                    {
+                        _controlsGuidePlatform = capIdx;
+                        HD2DAudioManager.Instance?.PlayUiCursor();
+                        Refresh();
+                    }
+                });
 
-            BuildGuideBlock(col, -444f, "触屏与掌机",
-                "左下虚拟摇杆自由移动，轻触「疾跑」切换快走。\n靠近人物或宝箱时点击右下交互按钮即可对话或开启，双指开合可缩放镜头。",
-                IvoryBright, JRPGUiArt.FontLabel);
+                var lbl = MakeText("Lbl", pill.transform, platforms[i], JRPGUiArt.FontLabel, TextAnchor.MiddleCenter,
+                    active ? GoldFocus : IvoryMuted, false);
+                StretchFull(lbl.rectTransform, 0, 0, 0, 0);
 
-            BuildEditorialPrimaryCta(col, "返回系统设置", "", true, () =>
+                if (active)
+                {
+                    var line = new GameObject("ActiveLine").AddComponent<Image>();
+                    line.transform.SetParent(pill.transform, false);
+                    line.sprite = JRPGUiArt.BattleHairlineCenter;
+                    line.color = GoldFocus;
+                    line.raycastTarget = false;
+                    SetRect(line.rectTransform, 0, 0, 1, 0, 6, -6, 0, 1.8f, 0, 0);
+                }
+            }
+
+            (string keycap, bool ascii, string action)[] bindings;
+            if (_controlsGuidePlatform == 0)
+            {
+                bindings = new[]
+                {
+                    ("WASD", true, "移动"),
+                    ("SHIFT", true, "疾跑"),
+                    ("SPACE", true, "确认 / 交互"),
+                    ("ESC", true, "主菜单"),
+                    ("M", true, "小地图"),
+                    ("F8", true, "画面风格"),
+                    ("F9", true, "静音"),
+                };
+            }
+            else if (_controlsGuidePlatform == 1)
+            {
+                bindings = new[]
+                {
+                    ("LS", true, "移动"),
+                    ("A", true, "确认 / 交互"),
+                    ("B", true, "取消 / 返回"),
+                    ("LB / RB", true, "菜单切页"),
+                    ("START", true, "主菜单"),
+                    ("SELECT", true, "小地图"),
+                };
+            }
+            else
+            {
+                bindings = new[]
+                {
+                    ("左摇杆", false, "自由移动"),
+                    ("疾跑钮", false, "切换快走"),
+                    ("交互钮", false, "对话 / 宝箱"),
+                    ("双指", false, "缩放镜头"),
+                };
+            }
+
+            var cinzel = JRPGUiArt.CinzelFont != null ? JRPGUiArt.CinzelFont : _font;
+            const float startY = -126f;
+            const float rowH = 66f;
+            const float colW = 396f;
+            for (int i = 0; i < bindings.Length; i++)
+            {
+                int c = i % 2;
+                int r = i / 2;
+                var b = bindings[i];
+
+                var cell = new GameObject($"SysBind_{i}");
+                cell.transform.SetParent(col, false);
+                var bg = cell.AddComponent<Image>();
+                bg.color = new Color(0.10f, 0.11f, 0.16f, 0.46f);
+                bg.raycastTarget = false;
+                SetRect(bg.rectTransform, 0, 1, 0, 1, c * (colW + 20f), 0, colW, 54, 0, startY - r * rowH);
+
+                var capGo = new GameObject("KeyCap");
+                capGo.transform.SetParent(cell.transform, false);
+                var capImg = capGo.AddComponent<Image>();
+                capImg.sprite = JRPGUiArt.BattleKeyMicroOutline;
+                capImg.type = Image.Type.Sliced;
+                capImg.color = new Color(0.95f, 0.86f, 0.62f, 0.90f);
+                capImg.raycastTarget = false;
+                SetRect(capImg.rectTransform, 0, 0.5f, 0, 0.5f, 14, 0, 98, 30, 0, 0);
+
+                var capTxt = MakeText("CapTxt", capGo.transform, b.keycap,
+                    b.ascii ? JRPGUiArt.FontNumeralSmall : JRPGUiArt.FontLabel,
+                    TextAnchor.MiddleCenter, GoldFocus, b.ascii,
+                    fontOverride: b.ascii ? cinzel : null);
+                StretchFull(capTxt.rectTransform, 2, 2, 0, 0);
+
+                var actTxt = MakeText("Act", cell.transform, b.action, JRPGUiArt.FontBody, TextAnchor.MiddleLeft, IvoryBright, false);
+                AddShadow(actTxt.gameObject);
+                SetRect(actTxt.rectTransform, 0, 0, 1, 1, 126, -12, 0, 0, 0, 0);
+            }
+
+            BuildEditorialPrimaryCta(col, "返回设置", "", true, () =>
             {
                 _showControlsGuideInSystem = false;
                 HD2DAudioManager.Instance?.PlayUiCancel();
@@ -1272,8 +1364,7 @@ namespace RainbowEngine.Unity.UI
             float volume01,
             string overrideBadge,
             string keyHint,
-            Action onMinus,
-            Action onPlus,
+            Action<float> onSetVolume,
             Action onToggleKey = null)
         {
             var go = new GameObject($"VolRow_{title}");
@@ -1293,12 +1384,17 @@ namespace RainbowEngine.Unity.UI
             AddShadow(t.gameObject);
             SetRect(t.rectTransform, 0, 0, 0, 1, 16, 0, 176, 0, 0, 0);
 
-            // Slim champagne-gold volume track
+            // Interactive scrub track: click anywhere on the gold bar to jump straight to that volume
+            var trackHit = new GameObject("VolTrackHit").AddComponent<Image>();
+            trackHit.transform.SetParent(go.transform, false);
+            trackHit.color = new Color(0f, 0f, 0f, 0.004f);
+            SetRect(trackHit.rectTransform, 0, 0.5f, 1, 0.5f, 206, -292, 0, 30, -15f, 0);
+
             var trackBg = new GameObject("VolTrack").AddComponent<Image>();
-            trackBg.transform.SetParent(go.transform, false);
+            trackBg.transform.SetParent(trackHit.transform, false);
             trackBg.color = new Color(0.08f, 0.10f, 0.15f, 0.90f);
             trackBg.raycastTarget = false;
-            SetRect(trackBg.rectTransform, 0, 0.5f, 1, 0.5f, 206, -292, 0, 7, -3.5f, 0);
+            SetRect(trackBg.rectTransform, 0, 0.5f, 1, 0.5f, 0, 0, 0, 7, -3.5f, 0);
 
             var fill = new GameObject("VolFill").AddComponent<Image>();
             fill.transform.SetParent(trackBg.transform, false);
@@ -1311,8 +1407,32 @@ namespace RainbowEngine.Unity.UI
             fillRt.offsetMin = Vector2.zero;
             fillRt.offsetMax = Vector2.zero;
 
+            var thumb = new GameObject("VolThumb").AddComponent<Image>();
+            thumb.transform.SetParent(trackBg.transform, false);
+            thumb.sprite = JRPGUiArt.BattleHairlineDiamond;
+            thumb.color = string.IsNullOrEmpty(overrideBadge) ? IvoryBright : RoseDown;
+            thumb.raycastTarget = false;
+            SetRect(thumb.rectTransform, clamped, 0.5f, clamped, 0.5f, 0, 0, 13, 13, 0, 0);
+            thumb.rectTransform.pivot = new Vector2(0.5f, 0.5f);
+
+            var trackRt = trackHit.rectTransform;
+            var trigger = trackHit.gameObject.AddComponent<EventTrigger>();
+            var pd = new EventTrigger.Entry { eventID = EventTriggerType.PointerDown };
+            pd.callback.AddListener(bed =>
+            {
+                if (onSetVolume == null || !(bed is PointerEventData ped)) return;
+                if (RectTransformUtility.ScreenPointToLocalPointInRectangle(trackRt, ped.position, ped.pressEventCamera, out Vector2 lp))
+                {
+                    float w = Mathf.Max(1f, trackRt.rect.width);
+                    float u = Mathf.Clamp01((lp.x - trackRt.rect.xMin) / w);
+                    onSetVolume(Mathf.Round(u * 20f) / 20f);
+                }
+            });
+            trigger.triggers.Add(pd);
+
             // Interactive Minus / Value / Plus cluster
-            BuildInlineEditorialBtn(go.transform, "－", -222f, 52f, true, isAccent: false, onMinus);
+            BuildInlineEditorialBtn(go.transform, "－", -222f, 52f, true, isAccent: false,
+                () => onSetVolume?.Invoke(Mathf.Clamp01(Mathf.Round((clamped - 0.1f) * 10f) / 10f)));
 
             bool isMutedBadge = !string.IsNullOrEmpty(overrideBadge);
             string pctLabel = isMutedBadge ? overrideBadge : $"{Mathf.RoundToInt(clamped * 100f)}%";
@@ -1321,7 +1441,8 @@ namespace RainbowEngine.Unity.UI
             AddShadow(valTxt.gameObject);
             SetRect(valTxt.rectTransform, 1, 0, 1, 1, -214, 0, 82, 0, 0, 0);
 
-            BuildInlineEditorialBtn(go.transform, "＋", -74f, 52f, true, isAccent: true, onPlus);
+            BuildInlineEditorialBtn(go.transform, "＋", -74f, 52f, true, isAccent: true,
+                () => onSetVolume?.Invoke(Mathf.Clamp01(Mathf.Round((clamped + 0.1f) * 10f) / 10f)));
 
             if (!string.IsNullOrEmpty(keyHint))
             {
