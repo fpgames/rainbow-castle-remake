@@ -38,10 +38,20 @@ namespace RainbowEngine.Unity.UI
         public event Action OnReturnToTitleRequested;
         public event Action<bool> OnVisibilityChanged;
 
-        private const float CharsPerSec = 36f; // Exact unified typewriter cadence (RainbowBlackNarrationOverlay / RainbowUIManager)
+        private const float CharsPerSec = 36f; // Exact unified typewriter cadence (Acts 0 & 1 reading band)
         private const float Act0PostHoldSec = 2.6f;
         private const float Act1PostHoldSec = 2.8f;
-        private const float Act2BeatPostHoldSec = 2.3f;
+
+        // Act 2 ("To Be Continued" epic epilogue): full-sentence cinema fade-in -> serene hold -> soft fade-out -> sky breath
+        private const float Act2LeadInBeat0Sec = 0.30f;
+        private const float Act2FadeInSec = 1.05f;
+        private const float Act2HoldBeat0Sec = 2.15f;
+        private const float Act2HoldBeat1Sec = 2.40f;
+        private const float Act2FadeOutSec = 0.78f;
+        private const float Act2BreathSec = 0.22f;
+        private const float Act3PlaqueFadeInSec = 0.95f;
+        private const float NarOverlineBaseY = 118f;
+        private const float NarMainBaseY = -10f;
 
         private static readonly Color IvoryBright = new Color(0.99f, 0.98f, 0.94f, 1.00f);
         private static readonly Color IvoryIdle   = new Color(0.94f, 0.91f, 0.86f, 0.88f);
@@ -104,6 +114,8 @@ namespace RainbowEngine.Unity.UI
         private Image _horizonVeilImg;
         private GameObject _narrationGroup;
         private CanvasGroup _narrationCg;
+        private CanvasGroup _narrationOverlineCg;
+        private CanvasGroup _narrationMainCg;
         private Text _narrationOverline;
         private Text _narrationMain;
         private Text _narrationHint;
@@ -231,6 +243,12 @@ namespace RainbowEngine.Unity.UI
             _typewriterDone = true;
             _postTypewriterHold = 0f;
             ApplyActiveNarrationDisplay(_fullNarrationText);
+            if (_currentAct == 2)
+            {
+                float leadIn = _act2BeatIndex == 0 ? Act2LeadInBeat0Sec : 0f;
+                _beatElapsed = Mathf.Max(_beatElapsed, leadIn + Act2FadeInSec);
+                ApplyAct2VisualState(masterAlpha: 1f, overlineAlpha: 1f, mainAlpha: 1f, overlineYOffset: 0f, mainYOffset: 0f, mainScale: 1f, hintAlpha: 0.92f);
+            }
         }
 
         private void ApplyActiveNarrationDisplay(string visibleText)
@@ -334,17 +352,51 @@ namespace RainbowEngine.Unity.UI
         private void EnterAct2Beat(int beatIdx, bool instant)
         {
             _act2BeatIndex = beatIdx;
-            _beatElapsed = instant ? 2.0f : 0f;
-            if (_narrationCg != null) _narrationCg.alpha = instant ? 1f : 0f;
+            float leadIn = beatIdx == 0 ? Act2LeadInBeat0Sec : 0f;
+            _beatElapsed = instant ? (leadIn + Act2FadeInSec + 0.5f) : 0f;
+            _postTypewriterHold = 0f;
+            _typewriterElapsed = 0f;
+
+            string line;
             if (beatIdx == 0)
             {
                 if (_narrationOverline != null) _narrationOverline.text = "亚辛大陆编年  ·  未竟之途";
-                StartTypewriter("然而，其余五颗彩虹宝石仍散落于亚辛大陆四方……", instant);
+                line = "然而，其余五颗彩虹宝石仍散落于亚辛大陆四方……";
             }
             else
             {
                 if (_narrationOverline != null) _narrationOverline.text = "第二章预告  ·  西北大陆";
-                StartTypewriter("失踪的哥哥阿达，与安多鲁、索比伊两国的战云，\n正于西北传送阵的彼端静候。", instant);
+                line = "失踪的哥哥阿达，与安多鲁、索比伊两国的战云，\n正于西北传送阵的彼端静候。";
+            }
+
+            // Epic cinema title-card reveal: always assign the full centered sentence immediately (NO typewriter slicing!),
+            // and animate via staggered fade-in -> serene hold -> soft fade-out -> sky breath.
+            _fullNarrationText = line;
+            _typewriterDone = instant;
+            ApplyActiveNarrationDisplay(_fullNarrationText);
+            if (instant)
+                ApplyAct2VisualState(masterAlpha: 1f, overlineAlpha: 1f, mainAlpha: 1f, overlineYOffset: 0f, mainYOffset: 0f, mainScale: 1f, hintAlpha: 0.92f);
+            else
+                ApplyAct2VisualState(masterAlpha: 0f, overlineAlpha: 0f, mainAlpha: 0f, overlineYOffset: -10f, mainYOffset: -14f, mainScale: 0.982f, hintAlpha: 0f);
+        }
+
+        private void ApplyAct2VisualState(float masterAlpha, float overlineAlpha, float mainAlpha, float overlineYOffset, float mainYOffset, float mainScale, float hintAlpha)
+        {
+            if (_narrationCg != null) _narrationCg.alpha = masterAlpha;
+            if (_narrationOverlineCg != null) _narrationOverlineCg.alpha = overlineAlpha;
+            if (_narrationMainCg != null) _narrationMainCg.alpha = mainAlpha;
+            if (_narrationOverline != null)
+                _narrationOverline.rectTransform.anchoredPosition = new Vector2(0f, NarOverlineBaseY + overlineYOffset);
+            if (_narrationMain != null)
+            {
+                _narrationMain.rectTransform.anchoredPosition = new Vector2(0f, NarMainBaseY + mainYOffset);
+                _narrationMain.rectTransform.localScale = new Vector3(mainScale, mainScale, 1f);
+            }
+            if (_narrationHint != null)
+            {
+                var c = _narrationHint.color;
+                c.a = hintAlpha;
+                _narrationHint.color = c;
             }
         }
 
@@ -371,39 +423,36 @@ namespace RainbowEngine.Unity.UI
                     return;
                 }
 
-                // Unified typewriter progression (same 36 chars/sec cadence as Opening BlackNarration & Field Dialogue)
-                if (!_typewriterDone)
+                // Unified typewriter progression for Acts 0 & 1 bottom reading band (Act 2 uses full-sentence epic fade-in/out!)
+                if (_currentAct <= 1)
                 {
-                    _typewriterElapsed += dt;
-                    int shown = Mathf.FloorToInt(_typewriterElapsed * CharsPerSec);
-                    if (shown >= _fullNarrationText.Length)
+                    if (!_typewriterDone)
                     {
-                        _typewriterDone = true;
-                        ApplyActiveNarrationDisplay(_fullNarrationText);
+                        _typewriterElapsed += dt;
+                        int shown = Mathf.FloorToInt(_typewriterElapsed * CharsPerSec);
+                        if (shown >= _fullNarrationText.Length)
+                        {
+                            _typewriterDone = true;
+                            ApplyActiveNarrationDisplay(_fullNarrationText);
+                        }
+                        else
+                        {
+                            ApplyActiveNarrationDisplay(_fullNarrationText.Substring(0, Mathf.Max(1, shown)));
+                        }
                     }
                     else
                     {
-                        ApplyActiveNarrationDisplay(_fullNarrationText.Substring(0, Mathf.Max(1, shown)));
+                        _postTypewriterHold += dt;
                     }
-                }
-                else
-                {
-                    _postTypewriterHold += dt;
-                }
 
-                // Pulse continue hint once typewriter completes
-                float hintPulse = _typewriterDone ? (0.72f + 0.28f * Mathf.Sin(_animTime * 3.2f)) : 0.42f;
-                if (_currentAct <= 1 && _bandContinueHint != null)
-                {
-                    var c = _bandContinueHint.color;
-                    c.a = hintPulse;
-                    _bandContinueHint.color = c;
-                }
-                else if (_currentAct == 2 && _narrationHint != null)
-                {
-                    var c = _narrationHint.color;
-                    c.a = hintPulse;
-                    _narrationHint.color = c;
+                    // Pulse continue hint once typewriter completes
+                    float hintPulse = _typewriterDone ? (0.72f + 0.28f * Mathf.Sin(_animTime * 3.2f)) : 0.42f;
+                    if (_bandContinueHint != null)
+                    {
+                        var c = _bandContinueHint.color;
+                        c.a = hintPulse;
+                        _bandContinueHint.color = c;
+                    }
                 }
 
                 if (_actElapsed > 0.35f && CheckAdvanceKey(kb, pad))
@@ -475,9 +524,69 @@ namespace RainbowEngine.Unity.UI
                     if (_showcaseRoot != null && _showcaseRoot.activeSelf) _showcaseRoot.SetActive(false);
                     if (_cinemaBandRoot != null && _cinemaBandRoot.activeSelf) _cinemaBandRoot.SetActive(false);
                 }
-                if (_narrationCg != null) _narrationCg.alpha = Mathf.Clamp01(_beatElapsed / 0.45f);
 
-                if (_typewriterDone && _postTypewriterHold >= Act2BeatPostHoldSec)
+                // Epic "To Be Continued" cinema title-card cadence: staggered fade-in -> serene hold -> soft fade-out -> sky breath
+                float leadIn = _act2BeatIndex == 0 ? Act2LeadInBeat0Sec : 0f;
+                float holdSec = _act2BeatIndex == 0 ? Act2HoldBeat0Sec : Act2HoldBeat1Sec;
+                float t = _beatElapsed - leadIn;
+                float fadeOutStart = Act2FadeInSec + holdSec;
+                float fadeOutEnd = fadeOutStart + Act2FadeOutSec;
+                float totalDur = fadeOutEnd + Act2BreathSec;
+                float hintPulse = 0.72f + 0.28f * Mathf.Sin(_animTime * 3.0f);
+
+                if (t <= 0f)
+                {
+                    ApplyAct2VisualState(0f, 0f, 0f, -10f, -14f, 0.982f, 0f);
+                }
+                else if (t < Act2FadeInSec)
+                {
+                    float ovU = Mathf.Clamp01(t / 0.72f);
+                    float ovEase = 1f - Mathf.Pow(1f - ovU, 3f);
+                    float mainU = Mathf.Clamp01((t - 0.18f) / (Act2FadeInSec - 0.18f));
+                    float mainEase = 1f - Mathf.Pow(1f - mainU, 3f);
+                    float hintU = Mathf.Clamp01((t - 0.65f) / 0.40f);
+                    ApplyAct2VisualState(
+                        masterAlpha: 1f,
+                        overlineAlpha: ovEase,
+                        mainAlpha: mainEase,
+                        overlineYOffset: Mathf.Lerp(-10f, 0f, ovEase),
+                        mainYOffset: Mathf.Lerp(-14f, 0f, mainEase),
+                        mainScale: Mathf.Lerp(0.982f, 1.000f, mainEase),
+                        hintAlpha: hintPulse * hintU);
+                }
+                else if (t < fadeOutStart)
+                {
+                    _typewriterDone = true;
+                    float holdU = Mathf.Clamp01((t - Act2FadeInSec) / holdSec);
+                    ApplyAct2VisualState(
+                        masterAlpha: 1f,
+                        overlineAlpha: 1f,
+                        mainAlpha: 1f,
+                        overlineYOffset: 0f,
+                        mainYOffset: 0f,
+                        mainScale: Mathf.Lerp(1.000f, 1.016f, holdU),
+                        hintAlpha: hintPulse);
+                }
+                else if (t < fadeOutEnd)
+                {
+                    _typewriterDone = true;
+                    float foU = Mathf.Clamp01((t - fadeOutStart) / Act2FadeOutSec);
+                    float foEase = Mathf.SmoothStep(0f, 1f, foU);
+                    ApplyAct2VisualState(
+                        masterAlpha: 1f - foEase,
+                        overlineAlpha: 1f,
+                        mainAlpha: 1f,
+                        overlineYOffset: Mathf.Lerp(0f, 8f, foEase),
+                        mainYOffset: Mathf.Lerp(0f, 10f, foEase),
+                        mainScale: Mathf.Lerp(1.016f, 1.025f, foEase),
+                        hintAlpha: hintPulse * (1f - foEase));
+                }
+                else if (t < totalDur)
+                {
+                    _typewriterDone = true;
+                    ApplyAct2VisualState(0f, 1f, 1f, 8f, 10f, 1.025f, 0f);
+                }
+                else
                 {
                     if (_act2BeatIndex == 0) EnterAct2Beat(1, instant: false);
                     else EnterAct(3, instant: false);
@@ -486,7 +595,10 @@ namespace RainbowEngine.Unity.UI
             else if (_currentAct == 3)
             {
                 if (_plaqueCg != null)
-                    _plaqueCg.alpha = Mathf.MoveTowards(_plaqueCg.alpha, 1f, dt * 1.9f);
+                {
+                    float u = Mathf.Clamp01(_actElapsed / Act3PlaqueFadeInSec);
+                    _plaqueCg.alpha = 1f - Mathf.Pow(1f - u, 3f);
+                }
                 HandlePlaqueNavigation(kb, pad);
             }
         }
@@ -1092,12 +1204,14 @@ namespace RainbowEngine.Unity.UI
 
             _narrationOverline = MakeText("NarOverline", narSafe.transform, "", JRPGUiArt.FontBody, TextAnchor.MiddleCenter, GoldFocus, bold: false);
             AddShadow(_narrationOverline.gameObject, 1.5f, -2.0f, 0.95f);
-            SetRect(_narrationOverline.rectTransform, 0.5f, 0.52f, 0.5f, 0.52f, 0, 0, 960, 36, 118, 118);
+            SetRect(_narrationOverline.rectTransform, 0.5f, 0.52f, 0.5f, 0.52f, 0, 0, 960, 36, NarOverlineBaseY, NarOverlineBaseY);
+            _narrationOverlineCg = _narrationOverline.gameObject.AddComponent<CanvasGroup>();
 
             _narrationMain = MakeText("NarMain", narSafe.transform, "", JRPGUiArt.FontDisplay, TextAnchor.MiddleCenter, IvoryBright, bold: false);
             _narrationMain.lineSpacing = 1.58f;
             AddShadow(_narrationMain.gameObject, 2.0f, -2.6f, 0.96f);
-            SetRect(_narrationMain.rectTransform, 0.5f, 0.52f, 0.5f, 0.52f, 0, 0, 1440, 220, -10, -10);
+            SetRect(_narrationMain.rectTransform, 0.5f, 0.52f, 0.5f, 0.52f, 0, 0, 1440, 220, NarMainBaseY, NarMainBaseY);
+            _narrationMainCg = _narrationMain.gameObject.AddComponent<CanvasGroup>();
 
             _narrationHint = MakeText("NarHint", narSafe.transform, "◆   点击画面或按空格继续",
                 JRPGUiArt.FontLabel, TextAnchor.MiddleCenter, new Color(0.97f, 0.91f, 0.74f, 0.95f), bold: false);

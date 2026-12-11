@@ -493,6 +493,12 @@ namespace RainbowEngine.Core.Tests
                 Assert.IsTrue(ui.Chapter1EndingOverlay.IsTypewriterDone);
                 Assert.IsTrue(ui.Chapter1EndingOverlay.TryCompleteOrAdvance(), "Second advance must move to Act 1 Grand Showcase!");
                 Assert.AreEqual(1, ui.Chapter1EndingOverlay.CurrentAct);
+                Assert.IsTrue(ui.Chapter1EndingOverlay.TryCompleteOrAdvance()); // complete Act 1 typewriter
+                Assert.IsTrue(ui.Chapter1EndingOverlay.TryCompleteOrAdvance()); // move to Act 2 epic fade epilogue
+                Assert.AreEqual(2, ui.Chapter1EndingOverlay.CurrentAct);
+                var narMain = host.transform.Find("RainbowHUD_Canvas/RainbowChapter1EndingOverlay/HorizonVistaBackdrop/HorizonNarration/NarrationSafeRoot/NarMain")?.GetComponent<Text>();
+                Assert.IsNotNull(narMain);
+                Assert.AreEqual(ui.Chapter1EndingOverlay.ActiveNarrationText, narMain.text, "Act 2 epic 'To Be Continued' copy must render full sentence with cinema fade-in/out rather than typewriter slicing!");
 
                 ui.Chapter1EndingOverlay.BeginSequence(null, db, state, jumpToAct: 3);
                 Assert.IsTrue(ui.IsChapter1EndingVisible);
