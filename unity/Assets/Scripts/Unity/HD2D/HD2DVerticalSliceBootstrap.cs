@@ -1042,7 +1042,7 @@ namespace RainbowEngine.Unity.HD2D
             _ui?.BlackNarrationOverlay?.Hide();
             _ui?.PauseMenuOverlay?.Close();
             _ui?.ShopOverlay?.Close();
-            _ui?.SetFilmBars(jumpToAct < 2);
+            _ui?.SetFilmBars(jumpToAct <= 0);
             _ui?.Chapter1EndingOverlay?.BeginSequence(_cutsceneDirector, _db, _state, jumpToAct);
         }
 

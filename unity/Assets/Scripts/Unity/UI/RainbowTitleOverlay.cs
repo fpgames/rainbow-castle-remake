@@ -1033,11 +1033,11 @@ namespace RainbowEngine.Unity.UI
             btn.transition = Selectable.Transition.None;
             btn.onClick.AddListener(() => onClick?.Invoke());
 
-            var t = MakeText("Title", rowGo.transform, title, JRPGUiArt.FontBody, TextAnchor.MiddleLeft, IvoryBright, true);
+            var t = MakeText("Title", rowGo.transform, title, JRPGUiArt.FontBody, TextAnchor.MiddleLeft, IvoryBright, false);
             AddCinemaShadow(t.gameObject, 1.2f, -1.6f, 0.92f);
             SetRect(t.rectTransform, 0, 0, 0, 1, 22, 0, 200, 0, 0, 0);
 
-            var v = MakeText("Val", rowGo.transform, $"✦  {valueText}", JRPGUiArt.FontLabel, TextAnchor.MiddleRight, GoldFocus, false);
+            var v = MakeText("Val", rowGo.transform, $"◆  {valueText}", JRPGUiArt.FontLabel, TextAnchor.MiddleRight, GoldFocus, false);
             AddCinemaShadow(v.gameObject, 1.2f, -1.6f, 0.92f);
             SetRect(v.rectTransform, 1, 0, 1, 1, -344, 0, 320, 0, 0, 0);
         }
@@ -1051,7 +1051,7 @@ namespace RainbowEngine.Unity.UI
             frame.type = Image.Type.Sliced;
             SetRect(frame.rectTransform, 0, 1, 1, 1, 0, 0, 0, 74, 0, topY);
 
-            var t = MakeText("Title", rowGo.transform, title, JRPGUiArt.FontBody, TextAnchor.MiddleLeft, IvoryBright, true);
+            var t = MakeText("Title", rowGo.transform, title, JRPGUiArt.FontBody, TextAnchor.MiddleLeft, IvoryBright, false);
             AddCinemaShadow(t.gameObject, 1.2f, -1.6f, 0.92f);
             SetRect(t.rectTransform, 0, 0, 0, 1, 22, 0, 148, 0, 0, 0);
 
@@ -1073,9 +1073,10 @@ namespace RainbowEngine.Unity.UI
 
             BuildTitleTinyStepBtn(rowGo.transform, "－", -158f, onMinus);
 
-            string pct = string.IsNullOrEmpty(mutedBadge) ? $"{Mathf.RoundToInt(clamped * 100f)}%" : mutedBadge;
-            var pctTxt = MakeText("Pct", rowGo.transform, pct, JRPGUiArt.FontLabel, TextAnchor.MiddleCenter,
-                string.IsNullOrEmpty(mutedBadge) ? GoldFocus : new Color(0.94f, 0.46f, 0.44f, 1f), true);
+            bool isMuted = !string.IsNullOrEmpty(mutedBadge);
+            string pct = isMuted ? mutedBadge : $"{Mathf.RoundToInt(clamped * 100f)}%";
+            var pctTxt = MakeText("Pct", rowGo.transform, pct, isMuted ? JRPGUiArt.FontLabel : JRPGUiArt.FontNumeral, TextAnchor.MiddleCenter,
+                isMuted ? new Color(0.94f, 0.46f, 0.44f, 1f) : GoldFocus, !isMuted, fontOverride: isMuted ? null : JRPGUiArt.CinzelFont);
             AddCinemaShadow(pctTxt.gameObject, 1.0f, -1.4f, 0.90f);
             SetRect(pctTxt.rectTransform, 1, 0, 1, 1, -152, 0, 82, 0, 0, 0);
             if (onMuteToggle != null)
@@ -1100,28 +1101,28 @@ namespace RainbowEngine.Unity.UI
             btn.transition = Selectable.Transition.None;
             btn.onClick.AddListener(() => onClick?.Invoke());
 
-            var lbl = MakeText("Lbl", go.transform, symbol, JRPGUiArt.FontLabel, TextAnchor.MiddleCenter, IvoryBright, true);
+            var lbl = MakeText("Lbl", go.transform, symbol, JRPGUiArt.FontBody, TextAnchor.MiddleCenter, IvoryBright, false);
             StretchFull(lbl.rectTransform, 0, 0, 0, 0);
         }
 
         private void BuildTitleGuideBlock(Transform parent, float topY, string heading, string body)
         {
-            var hdr = MakeText($"Hdr_{heading}", parent, heading, JRPGUiArt.FontBody, TextAnchor.MiddleLeft, GoldFocus, true);
+            var hdr = MakeText($"Hdr_{heading}", parent, heading, JRPGUiArt.FontTitle, TextAnchor.MiddleLeft, GoldFocus, false);
             AddCinemaShadow(hdr.gameObject, 1.2f, -1.6f, 0.92f);
-            SetRect(hdr.rectTransform, 0, 1, 1, 1, 0, 0, 0, 32, 0, topY);
+            SetRect(hdr.rectTransform, 0, 1, 1, 1, 0, 0, 0, 36, 0, topY);
 
             var rule = new GameObject("Rule").AddComponent<Image>();
             rule.transform.SetParent(parent, false);
             rule.sprite = JRPGUiArt.BattleHairlineFadeRight;
             rule.color = new Color(0.92f, 0.82f, 0.58f, 0.36f);
             rule.raycastTarget = false;
-            SetRect(rule.rectTransform, 0, 1, 1, 1, 0, 0, 0, 1.2f, 0, topY - 36f);
+            SetRect(rule.rectTransform, 0, 1, 1, 1, 0, 0, 0, 1.2f, 0, topY - 40f);
 
             var txt = MakeText($"Body_{heading}", parent, body, JRPGUiArt.FontLabel, TextAnchor.UpperLeft, IvoryBright, false);
             txt.horizontalOverflow = HorizontalWrapMode.Wrap;
-            txt.lineSpacing = 1.62f;
+            txt.lineSpacing = 1.66f;
             AddCinemaShadow(txt.gameObject, 1.0f, -1.4f, 0.90f);
-            SetRect(txt.rectTransform, 0, 1, 1, 1, 0, 0, 0, 134, 0, topY - 48f);
+            SetRect(txt.rectTransform, 0, 1, 1, 1, 0, 0, 0, 134, 0, topY - 52f);
         }
 
         private void RefreshMainMenuVisuals()

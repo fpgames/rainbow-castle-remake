@@ -780,15 +780,15 @@ namespace RainbowEngine.Unity.UI
                 Color statusCol;
                 if (isRevive)
                 {
-                    statusLabel = dead ? (casterReady ? "✦ 点击复活" : "法力不足") : "状态正常";
+                    statusLabel = dead ? (casterReady ? "◆ 点击复活" : "法力不足") : "状态正常";
                     statusCol = dead ? (casterReady ? GoldFocus : RoseDown) : IvoryMuted;
                 }
                 else
                 {
-                    statusLabel = dead ? "已倒下" : (fullHp ? "体力已满" : (isAllAllies ? "可回复" : (casterReady ? "✦ 点击治疗" : "法力不足")));
+                    statusLabel = dead ? "已倒下" : (fullHp ? "体力已满" : (isAllAllies ? "可回复" : (casterReady ? "◆ 点击治疗" : "法力不足")));
                     statusCol = dead ? RoseDown : (fullHp ? IvoryMuted : (casterReady ? JadeUp : RoseDown));
                 }
-                var tSt = MakeText("TSt", tRow.transform, statusLabel, JRPGUiArt.FontLabel, TextAnchor.MiddleRight, statusCol, eligible && !isAllAllies);
+                var tSt = MakeText("TSt", tRow.transform, statusLabel, JRPGUiArt.FontLabel, TextAnchor.MiddleRight, statusCol, false);
                 AddShadow(tSt.gameObject);
                 SetRect(tSt.rectTransform, 1, 1, 1, 1, -210, 0, 196, 32, 0, -11);
 
@@ -1085,7 +1085,7 @@ namespace RainbowEngine.Unity.UI
                 AddShadow(nm.gameObject);
                 SetRect(nm.rectTransform, 0, 0, 1, 1, 46, -180, 0, 0, 0, 0);
 
-                string gemStatus = placed ? "✦ 已归位神坛" : (inBag ? "✦ 已找回" : "尚未寻得");
+                string gemStatus = placed ? "◆ 已归位神坛" : (inBag ? "◆ 已找回" : "尚未寻得");
                 var st = MakeText("GemSt", row.transform, gemStatus, JRPGUiArt.FontLabel, TextAnchor.MiddleRight, has ? g.gemColor : IvoryMuted, false);
                 AddShadow(st.gameObject);
                 SetRect(st.rectTransform, 1, 0, 1, 1, -196, 0, 184, 0, 0, 0);
@@ -1289,7 +1289,7 @@ namespace RainbowEngine.Unity.UI
             rule.raycastTarget = false;
             SetRect(rule.rectTransform, 0, 0, 1, 0, 0, 0, 0, 1.3f, 0, 0);
 
-            var t = MakeText("T", go.transform, title, JRPGUiArt.FontBody, TextAnchor.MiddleLeft, IvoryBright, true);
+            var t = MakeText("T", go.transform, title, JRPGUiArt.FontBody, TextAnchor.MiddleLeft, IvoryBright, false);
             AddShadow(t.gameObject);
             SetRect(t.rectTransform, 0, 0, 0, 1, 16, 0, 176, 0, 0, 0);
 
@@ -1314,9 +1314,10 @@ namespace RainbowEngine.Unity.UI
             // Interactive Minus / Value / Plus cluster
             BuildInlineEditorialBtn(go.transform, "－", -222f, 52f, true, isAccent: false, onMinus);
 
-            string pctLabel = string.IsNullOrEmpty(overrideBadge) ? $"{Mathf.RoundToInt(clamped * 100f)}%" : overrideBadge;
-            var valTxt = MakeText("VolPct", go.transform, pctLabel, JRPGUiArt.FontLabel, TextAnchor.MiddleCenter,
-                string.IsNullOrEmpty(overrideBadge) ? GoldFocus : RoseDown, true);
+            bool isMutedBadge = !string.IsNullOrEmpty(overrideBadge);
+            string pctLabel = isMutedBadge ? overrideBadge : $"{Mathf.RoundToInt(clamped * 100f)}%";
+            var valTxt = MakeText("VolPct", go.transform, pctLabel, isMutedBadge ? JRPGUiArt.FontLabel : JRPGUiArt.FontNumeral, TextAnchor.MiddleCenter,
+                isMutedBadge ? RoseDown : GoldFocus, !isMutedBadge, fontOverride: isMutedBadge ? null : JRPGUiArt.CinzelFont);
             AddShadow(valTxt.gameObject);
             SetRect(valTxt.rectTransform, 1, 0, 1, 1, -214, 0, 82, 0, 0, 0);
 
@@ -1774,7 +1775,7 @@ namespace RainbowEngine.Unity.UI
             rule.raycastTarget = false;
             SetRect(rule.rectTransform, 0, 0, 1, 0, 0, 0, 0, 1.3f, 0, 0);
 
-            var t = MakeText("T", go.transform, title, JRPGUiArt.FontBody, TextAnchor.MiddleLeft, IvoryBright, true);
+            var t = MakeText("T", go.transform, title, JRPGUiArt.FontBody, TextAnchor.MiddleLeft, IvoryBright, false);
             AddShadow(t.gameObject);
             SetRect(t.rectTransform, 0, 0, 1, 1, 16, -320, 0, 0, 0, 0);
 

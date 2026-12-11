@@ -907,12 +907,12 @@ namespace RainbowEngine.Unity.UI
                 }
             }
 
-            // Suppress the bottom cinema letterbox bar while Cinema Dialogue or full-bleed Finale Acts 2/3 are opaque
+            // Suppress the bottom cinema letterbox bar while Cinema Dialogue or Chapter 1 Finale's unified reading band / full-bleed acts are active
             bool dialogueBandActive = _dialogueRoot != null && _dialogueRoot.activeSelf;
             bool fullBleedFinale = IsChapter1EndingVisible && Chapter1EndingOverlay != null && Chapter1EndingOverlay.IsHorizonOpaque;
             if (_filmBottomBar != null)
             {
-                bool showFilmBottom = _filmBarProgress > 0.005f && !dialogueBandActive && !fullBleedFinale;
+                bool showFilmBottom = _filmBarProgress > 0.005f && !dialogueBandActive && !IsChapter1EndingVisible;
                 if (_filmBottomBar.gameObject.activeSelf != showFilmBottom)
                     _filmBottomBar.gameObject.SetActive(showFilmBottom);
             }

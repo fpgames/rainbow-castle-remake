@@ -93,6 +93,26 @@ namespace RainbowEngine.Unity.HD2D
         private readonly List<SC103SiegeFireInstance> _sc103SiegeFires = new List<SC103SiegeFireInstance>();
         private GameObject _sc101AtmosphereRoot;
         private GameObject _ch1FinaleVfxRoot;
+        private sealed class Ch1FinaleCrystalOrb
+        {
+            public Transform Root;
+            public Transform Flare;
+            public Transform RuneRing;
+            public Vector3 BasePos;
+            public float Phase;
+        }
+        private readonly List<Ch1FinaleCrystalOrb> _ch1FinaleOrbs = new List<Ch1FinaleCrystalOrb>();
+        private readonly List<GameObject> _ch1FinaleHiddenNpcs = new List<GameObject>();
+        private bool _ch1FinaleSavedLighting;
+        private Light _ch1FinaleSunLight;
+        private float _ch1FinaleOrigSunIntensity;
+        private Color _ch1FinaleOrigSunColor;
+        private Color _ch1FinaleOrigAmbientSky;
+        private Color _ch1FinaleOrigAmbientEquator;
+        private Color _ch1FinaleOrigAmbientGround;
+        private bool _ch1FinaleSavedPlayerPos;
+        private Vector3 _ch1FinaleOrigPlayerPos;
+        private int _ch1FinaleOrigPlayerDir;
         private Canvas _sc101BubbleCanvas;
         private Canvas _montageFadeCanvas;
         private Image _montageFadeImage;
@@ -254,6 +274,10 @@ namespace RainbowEngine.Unity.HD2D
             if (_sc103SiegeFires.Count > 0)
             {
                 UpdateSC103SiegeFires(now);
+            }
+            if (_ch1FinaleOrbs.Count > 0)
+            {
+                UpdateChapter1AltarOrbs(now);
             }
         }
 
@@ -4082,7 +4106,7 @@ namespace RainbowEngine.Unity.HD2D
         // =====================================================================
         // CHAPTER 1 FINALE CINEMATIC DIRECTOR (SC1003 Rainbow Altar Twin-Gem Choreography)
         // =====================================================================
-        public void BeginChapter1AltarCinematography()
+        public void BeginChapter1AltarCinematography(RainbowEngine.Core.Database.ContentDatabase db = null)
         {
             EndChapter1AltarCinematography();
             if (_map == null) return;
@@ -4090,25 +4114,39 @@ namespace RainbowEngine.Unity.HD2D
             _ch1FinaleVfxRoot = new GameObject("CH1_AltarFinaleVfxRoot");
             if (_dynamicParent != null) _ch1FinaleVfxRoot.transform.SetParent(_dynamicParent, false);
 
-            // Exact SC1003 Rainbow Altar pedestal coordinates (Yellow Gem left pedestal (6,6), Green Gem right pedestal (8,6))
-            Vector3 yellowPos = TileFloatToWorld(6.0f, 5.65f, 0.28f);
-            Vector3 greenPos  = TileFloatToWorld(8.0f, 5.65f, 0.28f);
-            Vector3 centerPos = TileFloatToWorld(7.0f, 7.20f, 0.55f);
+            // 1. Shift altar into dramatic sacred twilight contrast so the two awakened gem pillars blaze unmistakably
+            ApplyChapter1AltarTwilightContrast();
 
-            SpawnAltarGemResonancePillar("CH1_YellowGemPillar", yellowPos, new Color(1.00f, 0.88f, 0.34f, 0.44f), new Color(1.00f, 0.88f, 0.38f, 1f));
-            SpawnAltarGemResonancePillar("CH1_GreenGemPillar",  greenPos,  new Color(0.32f, 0.96f, 0.64f, 0.44f), new Color(0.34f, 0.96f, 0.66f, 1f));
+            // 2. Hide nearby stray courtyard NPCs (e.g. guard/child outside parapet) for clean cinematic framing
+            HideAltarCourtyardBystanders();
+
+            // 3. Place ALL 4 3D pixel party members in heroic formation inside the Rainbow Altar facing the twin gems
+            StageChapter1AltarPartyFormation(db);
+
+            // 4. Exact SC1003 Rainbow Altar pedestal coordinates (Yellow Gem left pedestal (6,5.45), Green Gem right pedestal (8,5.45))
+            Vector3 yellowPos = TileFloatToWorld(6.0f, 5.45f, 0.12f);
+            Vector3 greenPos  = TileFloatToWorld(8.0f, 5.45f, 0.12f);
+            Vector3 centerPos = TileFloatToWorld(7.0f, 7.10f, 0.45f);
+
+            SpawnAltarGemResonancePillar(
+                "CH1_YellowGemPillar",
+                yellowPos,
+                mainHdr: new Color(2.15f, 1.56f, 0.12f, 1f),
+                coreHdr: new Color(3.00f, 2.76f, 1.48f, 1f),
+                crystalColor: new Color(1.00f, 0.88f, 0.24f, 1f),
+                lightColor: new Color(1.00f, 0.84f, 0.22f, 1f),
+                phaseOffset: 0f);
+
+            SpawnAltarGemResonancePillar(
+                "CH1_GreenGemPillar",
+                greenPos,
+                mainHdr: new Color(0.08f, 2.20f, 0.68f, 1f),
+                coreHdr: new Color(1.32f, 3.00f, 1.96f, 1f),
+                crystalColor: new Color(0.18f, 0.98f, 0.56f, 1f),
+                lightColor: new Color(0.16f, 0.96f, 0.54f, 1f),
+                phaseOffset: 1.85f);
+
             SpawnAltarRisingGemMotes(centerPos);
-
-            if (_player != null)
-            {
-                _player.CutsceneControlled = true;
-                if (_player.Billboard != null)
-                {
-                    _player.Billboard.IsWalking = false;
-                    _player.Billboard.SetDirection(0); // Face Rainbow Altar reverently
-                }
-            }
-
             UpdateChapter1AltarCamera(0, 0f);
         }
 
@@ -4120,42 +4158,223 @@ namespace RainbowEngine.Unity.HD2D
 
             if (act == 0)
             {
-                // Act 0: Intimate heroic crane-in onto Akai & the twin glowing Yellow/Green gem altar
-                Vector3 fromLook = TileFloatToWorld(7.2f, 9.6f, 0.65f);
-                Vector3 toLook   = TileFloatToWorld(7.0f, 7.2f, 1.05f);
+                // Act 0: Heroic low-angle crane-in framing all 4 3D pixel heroes comfortably above the unified reading band + blazing twin Yellow/Green sky pillars
+                Vector3 fromLook = TileFloatToWorld(7.0f, 9.35f, 0.72f);
+                Vector3 toLook   = TileFloatToWorld(7.0f, 8.20f, 1.15f);
                 _cameraRig.SetCutsceneUnclamped(true);
                 _cameraRig.SetCutsceneLookOverride(Vector3.Lerp(fromLook, toLook, ease), snap: u <= 0.001f);
-                _cameraRig.SetCutsceneDistanceOverride(Mathf.Lerp(21.5f, 14.5f, ease), snap: u <= 0.001f);
-                _cameraRig.SetCutscenePitchOverride(Mathf.Lerp(48f, 32f, ease), snap: u <= 0.001f);
+                _cameraRig.SetCutsceneDistanceOverride(Mathf.Lerp(19.2f, 14.2f, ease), snap: u <= 0.001f);
+                _cameraRig.SetCutscenePitchOverride(Mathf.Lerp(42f, 33f, ease), snap: u <= 0.001f);
             }
             else
             {
-                // Act 1: Majestic crane pullback across Rainbow Castle altar & Northwest Portal courtyard
-                Vector3 fromLook = TileFloatToWorld(7.0f, 7.2f, 1.05f);
-                Vector3 toLook   = TileFloatToWorld(10.8f, 8.2f, 0.65f);
+                // Smooth gentle drift while cross-dissolving into Act 1 Grand Portrait Showcase
+                Vector3 fromLook = TileFloatToWorld(7.0f, 8.20f, 1.15f);
+                Vector3 toLook   = TileFloatToWorld(7.0f, 7.85f, 1.32f);
                 _cameraRig.SetCutsceneUnclamped(true);
                 _cameraRig.SetCutsceneLookOverride(Vector3.Lerp(fromLook, toLook, ease), snap: false);
-                _cameraRig.SetCutsceneDistanceOverride(Mathf.Lerp(14.5f, 27.5f, ease), snap: false);
-                _cameraRig.SetCutscenePitchOverride(Mathf.Lerp(32f, 44f, ease), snap: false);
+                _cameraRig.SetCutsceneDistanceOverride(Mathf.Lerp(14.2f, 15.2f, ease), snap: false);
+                _cameraRig.SetCutscenePitchOverride(Mathf.Lerp(33f, 31f, ease), snap: false);
             }
         }
 
         public void EndChapter1AltarCinematography()
         {
+            _ch1FinaleOrbs.Clear();
             if (_ch1FinaleVfxRoot != null)
             {
                 if (Application.isPlaying) Destroy(_ch1FinaleVfxRoot);
                 else DestroyImmediate(_ch1FinaleVfxRoot);
                 _ch1FinaleVfxRoot = null;
             }
+            RestoreAltarCourtyardBystanders();
+            RestoreChapter1AltarLighting();
             if (_player != null)
             {
+                if (_ch1FinaleSavedPlayerPos)
+                {
+                    _player.transform.position = _ch1FinaleOrigPlayerPos;
+                    _player.Billboard?.SetDirection(_ch1FinaleOrigPlayerDir);
+                    _ch1FinaleSavedPlayerPos = false;
+                }
                 _player.CutsceneControlled = false;
             }
             _cameraRig?.ClearCutsceneCamera();
         }
 
-        private void SpawnAltarGemResonancePillar(string name, Vector3 worldBase, Color rayColor, Color lightColor)
+        private void ApplyChapter1AltarTwilightContrast()
+        {
+            if (_ch1FinaleSavedLighting) return;
+            _ch1FinaleOrigAmbientSky = RenderSettings.ambientSkyColor;
+            _ch1FinaleOrigAmbientEquator = RenderSettings.ambientEquatorColor;
+            _ch1FinaleOrigAmbientGround = RenderSettings.ambientGroundColor;
+
+            Light bestSun = null;
+            var lights = FindObjectsByType<Light>(FindObjectsSortMode.None);
+            foreach (var l in lights)
+            {
+                if (l != null && l.type == LightType.Directional && l.gameObject.activeInHierarchy)
+                {
+                    bestSun = l;
+                    break;
+                }
+            }
+            _ch1FinaleSunLight = bestSun;
+            if (_ch1FinaleSunLight != null)
+            {
+                _ch1FinaleOrigSunIntensity = _ch1FinaleSunLight.intensity;
+                _ch1FinaleOrigSunColor = _ch1FinaleSunLight.color;
+                _ch1FinaleSunLight.intensity = Mathf.Max(0.28f, _ch1FinaleOrigSunIntensity * 0.40f);
+                _ch1FinaleSunLight.color = Color.Lerp(_ch1FinaleOrigSunColor, new Color(0.56f, 0.66f, 0.96f), 0.52f);
+            }
+
+            RenderSettings.ambientSkyColor = Color.Lerp(_ch1FinaleOrigAmbientSky * 0.46f, new Color(0.16f, 0.22f, 0.40f), 0.42f);
+            RenderSettings.ambientEquatorColor = Color.Lerp(_ch1FinaleOrigAmbientEquator * 0.44f, new Color(0.14f, 0.18f, 0.34f), 0.42f);
+            RenderSettings.ambientGroundColor = _ch1FinaleOrigAmbientGround * 0.42f;
+            _ch1FinaleSavedLighting = true;
+        }
+
+        private void RestoreChapter1AltarLighting()
+        {
+            if (!_ch1FinaleSavedLighting) return;
+            if (_ch1FinaleSunLight != null)
+            {
+                _ch1FinaleSunLight.intensity = _ch1FinaleOrigSunIntensity;
+                _ch1FinaleSunLight.color = _ch1FinaleOrigSunColor;
+                _ch1FinaleSunLight = null;
+            }
+            RenderSettings.ambientSkyColor = _ch1FinaleOrigAmbientSky;
+            RenderSettings.ambientEquatorColor = _ch1FinaleOrigAmbientEquator;
+            RenderSettings.ambientGroundColor = _ch1FinaleOrigAmbientGround;
+            _ch1FinaleSavedLighting = false;
+        }
+
+        private void HideAltarCourtyardBystanders()
+        {
+            _ch1FinaleHiddenNpcs.Clear();
+            if (_sceneNpcs == null) return;
+            foreach (var kv in _sceneNpcs)
+            {
+                var go = kv.Value;
+                if (go == null || !go.activeSelf) continue;
+                // Hide guard/villager NPCs right around the altar perimeter so the 4 heroes own the ceremonial frame
+                var pos = go.transform.position;
+                Vector3 altarCenter = TileFloatToWorld(7.0f, 8.5f, 0f);
+                if (Mathf.Abs(pos.x - altarCenter.x) <= 10.5f && Mathf.Abs(pos.z - altarCenter.z) <= 8.5f)
+                {
+                    go.SetActive(false);
+                    _ch1FinaleHiddenNpcs.Add(go);
+                }
+            }
+        }
+
+        private void RestoreAltarCourtyardBystanders()
+        {
+            foreach (var go in _ch1FinaleHiddenNpcs)
+            {
+                if (go != null) go.SetActive(true);
+            }
+            _ch1FinaleHiddenNpcs.Clear();
+        }
+
+        private void StageChapter1AltarPartyFormation(RainbowEngine.Core.Database.ContentDatabase db)
+        {
+            if (_ch1FinaleVfxRoot == null) return;
+
+            // Heroic 4-party crescent right inside the Rainbow Altar stone court, facing UP (dir=0) toward the twin gems
+            Vector2[] formation =
+            {
+                new Vector2(6.58f, 10.18f), // Lead (Akai): center-left
+                new Vector2(7.42f, 10.22f), // Companion 1 (Lisa): center-right beside Akai
+                new Vector2(5.10f,  9.92f), // Companion 2 (Leiman): left flank clear stone tile
+                new Vector2(8.90f,  9.92f), // Companion 3 (Aiya): right flank clear stone tile
+            };
+
+            if (_player != null)
+            {
+                _ch1FinaleOrigPlayerPos = _player.transform.position;
+                _ch1FinaleOrigPlayerDir = _player.Billboard != null ? _player.Billboard.Direction : 0;
+                _ch1FinaleSavedPlayerPos = true;
+                _player.CutsceneControlled = true;
+                _player.transform.position = TileFloatToWorld(formation[0].x, formation[0].y, 0.02f);
+                if (_player.Billboard != null)
+                {
+                    _player.Billboard.IsWalking = false;
+                    _player.Billboard.SetDirection(0);
+                }
+            }
+
+            // Collect companion sprite IDs from active party (excluding lead), falling back to Lisa/Leiman/Aiya
+            var companionSprites = new List<int>();
+            if (_state?.Party != null && _state.Party.Count > 1)
+            {
+                for (int i = 1; i < _state.Party.Count && companionSprites.Count < 3; i++)
+                {
+                    var pm = _state.Party[i];
+                    var def = db?.GetActor(pm.ActorId);
+                    int spId = def != null && def.SpriteId > 0 ? def.SpriteId : Mathf.Clamp(pm.ActorId, 1, 5);
+                    companionSprites.Add(spId);
+                }
+            }
+            int[] defaultCompanions = { 2, 3, 4 };
+            for (int i = companionSprites.Count; i < 3; i++)
+            {
+                companionSprites.Add(defaultCompanions[i]);
+            }
+
+            for (int i = 0; i < companionSprites.Count; i++)
+            {
+                int spId = companionSprites[i];
+                var slot = formation[i + 1];
+                var cGo = new GameObject($"CH1_AltarHero_{spId}");
+                cGo.transform.SetParent(_ch1FinaleVfxRoot.transform, false);
+                cGo.transform.position = TileFloatToWorld(slot.x, slot.y, 0.02f);
+
+                var bb = cGo.AddComponent<HD2DBillboardSprite>();
+                bb.WorldWidth = 0.96f;
+                bb.WorldHeight = 1.44f;
+                bb.BillboardTiltDegrees = 28f;
+                bb.EnableContactShadow = true;
+                bb.CastAndReceiveShadows = true;
+                bb.EnableIdleAnim = true;
+                bb.IsWalking = false;
+                bb.Initialize(spId, 0, $"CH1_AltarHero_{spId}");
+            }
+        }
+
+        private void UpdateChapter1AltarOrbs(float now)
+        {
+            var cam = Camera.main;
+            for (int i = _ch1FinaleOrbs.Count - 1; i >= 0; i--)
+            {
+                var orb = _ch1FinaleOrbs[i];
+                if (orb?.Root == null) { _ch1FinaleOrbs.RemoveAt(i); continue; }
+                float bob = Mathf.Sin(now * 2.4f + orb.Phase) * 0.14f;
+                orb.Root.localPosition = orb.BasePos + new Vector3(0f, bob, 0f);
+                if (cam != null)
+                {
+                    orb.Root.rotation = cam.transform.rotation;
+                }
+                if (orb.Flare != null)
+                {
+                    float pulse = 0.90f + 0.16f * Mathf.Sin(now * 3.8f + orb.Phase * 1.3f);
+                    orb.Flare.localScale = Vector3.one * (1.85f * pulse);
+                }
+                if (orb.RuneRing != null)
+                {
+                    orb.RuneRing.localRotation = Quaternion.Euler(90f, now * 22f * (i % 2 == 0 ? 1f : -1f), 0f);
+                }
+            }
+        }
+
+        private void SpawnAltarGemResonancePillar(
+            string name,
+            Vector3 worldBase,
+            Color mainHdr,
+            Color coreHdr,
+            Color crystalColor,
+            Color lightColor,
+            float phaseOffset)
         {
             if (_ch1FinaleVfxRoot == null) return;
 
@@ -4163,47 +4382,294 @@ namespace RainbowEngine.Unity.HD2D
             anchor.transform.SetParent(_ch1FinaleVfxRoot.transform, false);
             anchor.transform.position = worldBase;
 
-            // Warm HD-2D PointLight illuminating altar flagstones and Akai
+            // 1. Vivid high-intensity HD-2D PointLight illuminating altar flagstones and all 4 heroes
             var lGo = new GameObject("GemLight");
             lGo.transform.SetParent(anchor.transform, false);
-            lGo.transform.localPosition = new Vector3(0f, 1.35f, 0f);
+            lGo.transform.localPosition = new Vector3(0f, 1.65f, 0.35f);
             var lt = lGo.AddComponent<Light>();
             lt.type = LightType.Point;
             lt.color = lightColor;
-            lt.intensity = 4.6f;
-            lt.range = 6.2f;
+            lt.intensity = 10.5f;
+            lt.range = 8.8f;
             lt.shadows = LightShadows.None;
 
-            // Crossed NeoPixelGodRay vertical prism beam
-            var godRayShader = Resources.Load<Shader>("Shaders/NeoPixelGodRay")
-                ?? Shader.Find("RainbowEngine/NeoPixelGodRay")
-                ?? Shader.Find("Universal Render Pipeline/Unlit");
-            if (godRayShader != null)
+            // 2. Triple-layer real-time 3D Additive Volumetric Sky Pillars (HD2DVolumetricBeam — zero 0.38 Screen-blend washout!)
+            var beamShader = Resources.Load<Shader>("Shaders/HD2DVolumetricBeam")
+                ?? Shader.Find("RainbowEngine/HD2DVolumetricBeam")
+                ?? Resources.Load<Shader>("Shaders/HD2DVfxBillboard");
+            if (beamShader != null)
             {
-                var mat = new Material(godRayShader) { name = $"{name}_Mat" };
-                if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", rayColor);
-                if (mat.HasProperty("_Color")) mat.SetColor("_Color", rayColor);
-                if (mat.HasProperty("_ShimmerSpeed")) mat.SetFloat("_ShimmerSpeed", 0.55f);
-                if (mat.HasProperty("_Softness")) mat.SetFloat("_Softness", 2.15f);
-                mat.renderQueue = 3095;
+                SpawnVolumetricBeamLayer(anchor.transform, "CoreShaft", beamShader, rBottom: 0.24f, rTop: 0.42f, height: 15.0f,
+                    mainHdr, coreHdr, intensity: 1.95f, fresnel: 1.45f, scrollSpeed: -2.45f, strands: 8.5f, godMode: 0.0f, queue: 3118);
+                SpawnVolumetricBeamLayer(anchor.transform, "ColorColumn", beamShader, rBottom: 0.56f, rTop: 1.02f, height: 15.0f,
+                    mainHdr, coreHdr, intensity: 1.38f, fresnel: 1.85f, scrollSpeed: -1.65f, strands: 6.5f, godMode: 0.25f, queue: 3116);
+                SpawnVolumetricBeamLayer(anchor.transform, "OuterAura", beamShader, rBottom: 0.98f, rTop: 1.85f, height: 15.0f,
+                    mainHdr, coreHdr, intensity: 0.62f, fresnel: 2.55f, scrollSpeed: -0.95f, strands: 4.5f, godMode: 0.65f, queue: 3114);
+            }
 
-                float[] yAngles = { 0f, 58f };
-                foreach (float ang in yAngles)
+            var vfxShader = Resources.Load<Shader>("Shaders/HD2DVfxBillboard")
+                ?? Shader.Find("RainbowEngine/HD2DVfxBillboard")
+                ?? Shader.Find("Sprites/Default");
+
+            // 3. Pedestal base delicate rotating rune halo + soft Gaussian radiance (zero flat solid circle!)
+            Transform runeTf = null;
+            if (vfxShader != null)
+            {
+                var ringTex = Resources.Load<Texture2D>("HD/vfx/neopixel_magic_ring");
+                if (ringTex != null)
                 {
-                    var beam = GameObject.CreatePrimitive(PrimitiveType.Quad);
-                    beam.name = $"Beam_{ang:0}";
-                    beam.transform.SetParent(anchor.transform, false);
-                    beam.transform.localPosition = new Vector3(0f, 3.6f, 0f);
-                    beam.transform.localRotation = Quaternion.Euler(14f, ang, 0f);
-                    beam.transform.localScale = new Vector3(1.55f, 7.6f, 1f);
-                    var col = beam.GetComponent<Collider>();
+                    var runeGo = GameObject.CreatePrimitive(PrimitiveType.Quad);
+                    runeGo.name = "BaseRuneHalo";
+                    runeGo.transform.SetParent(anchor.transform, false);
+                    runeGo.transform.localPosition = new Vector3(0f, 0.14f, 0f);
+                    runeGo.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
+                    runeGo.transform.localScale = new Vector3(1.85f, 1.85f, 1f);
+                    var col = runeGo.GetComponent<Collider>();
                     if (col != null) Destroy(col);
-                    var mr = beam.GetComponent<MeshRenderer>();
+                    var mat = CreateAdditiveVfxMaterial(vfxShader, $"{name}_RuneMat", ringTex, new Color(mainHdr.r * 0.85f, mainHdr.g * 0.85f, mainHdr.b * 0.85f, 0.78f), 3110);
+                    var mr = runeGo.GetComponent<MeshRenderer>();
                     mr.sharedMaterial = mat;
                     mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
                     mr.receiveShadows = false;
+                    runeTf = runeGo.transform;
                 }
+
+                // Soft radial floor bloom pool
+                var poolGo = GameObject.CreatePrimitive(PrimitiveType.Quad);
+                poolGo.name = "BaseSoftGlow";
+                poolGo.transform.SetParent(anchor.transform, false);
+                poolGo.transform.localPosition = new Vector3(0f, 0.12f, 0f);
+                poolGo.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
+                poolGo.transform.localScale = new Vector3(3.10f, 3.10f, 1f);
+                var pCol = poolGo.GetComponent<Collider>();
+                if (pCol != null) Destroy(pCol);
+                var poolMat = CreateAdditiveVfxMaterial(vfxShader, $"{name}_PoolMat", GetOrCreateSoftBokehTexture(),
+                    new Color(mainHdr.r * 0.55f, mainHdr.g * 0.55f, mainHdr.b * 0.55f, 0.58f), 3108);
+                var pMr = poolGo.GetComponent<MeshRenderer>();
+                pMr.sharedMaterial = poolMat;
+                pMr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                pMr.receiveShadows = false;
+
+                // 4. Floating faceted Yellow / Green Gem Crystal hovering directly above the pedestal
+                var orbRoot = new GameObject("FloatingGemCrystal");
+                orbRoot.transform.SetParent(anchor.transform, false);
+                Vector3 orbBasePos = new Vector3(0f, 1.38f, 0.08f);
+                orbRoot.transform.localPosition = orbBasePos;
+
+                var flareGo = GameObject.CreatePrimitive(PrimitiveType.Quad);
+                flareGo.name = "CrystalHalo";
+                flareGo.transform.SetParent(orbRoot.transform, false);
+                flareGo.transform.localPosition = new Vector3(0f, 0f, 0.04f);
+                flareGo.transform.localScale = Vector3.one * 1.85f;
+                var fCol = flareGo.GetComponent<Collider>();
+                if (fCol != null) Destroy(fCol);
+                var flareMat = CreateAdditiveVfxMaterial(vfxShader, $"{name}_FlareMat", GetOrCreateStarGlintTexture(),
+                    new Color(mainHdr.r * 0.95f, mainHdr.g * 0.95f, mainHdr.b * 0.95f, 0.92f), 3122);
+                var fMr = flareGo.GetComponent<MeshRenderer>();
+                fMr.sharedMaterial = flareMat;
+                fMr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                fMr.receiveShadows = false;
+
+                var gemTex = Resources.Load<Texture2D>("VFX/Particles/ult_gem_crystal_256")
+                    ?? Resources.Load<Texture2D>("HD/vfx/rainbow_gem_facet");
+                if (gemTex != null)
+                {
+                    var crysGo = GameObject.CreatePrimitive(PrimitiveType.Quad);
+                    crysGo.name = "CrystalSprite";
+                    crysGo.transform.SetParent(orbRoot.transform, false);
+                    crysGo.transform.localPosition = new Vector3(0f, 0f, -0.02f);
+                    crysGo.transform.localScale = new Vector3(0.86f, 0.86f, 1f);
+                    var cCol = crysGo.GetComponent<Collider>();
+                    if (cCol != null) Destroy(cCol);
+
+                    // Crisp alpha-blended colored crystal body + additive specular highlight
+                    var bodyMat = new Material(vfxShader) { name = $"{name}_CrystalBodyMat" };
+                    bodyMat.mainTexture = gemTex;
+                    if (bodyMat.HasProperty("_BaseMap")) bodyMat.SetTexture("_BaseMap", gemTex);
+                    if (bodyMat.HasProperty("_BaseColor")) bodyMat.SetColor("_BaseColor", new Color(crystalColor.r * 1.45f, crystalColor.g * 1.45f, crystalColor.b * 1.45f, 1f));
+                    if (bodyMat.HasProperty("_SrcBlend")) bodyMat.SetFloat("_SrcBlend", (float)UnityEngine.Rendering.BlendMode.SrcAlpha);
+                    if (bodyMat.HasProperty("_DstBlend")) bodyMat.SetFloat("_DstBlend", (float)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
+                    bodyMat.renderQueue = 3124;
+                    var cMr = crysGo.GetComponent<MeshRenderer>();
+                    cMr.sharedMaterial = bodyMat;
+                    cMr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                    cMr.receiveShadows = false;
+                }
+
+                _ch1FinaleOrbs.Add(new Ch1FinaleCrystalOrb
+                {
+                    Root = orbRoot.transform,
+                    Flare = flareGo.transform,
+                    RuneRing = runeTf,
+                    BasePos = orbBasePos,
+                    Phase = phaseOffset,
+                });
             }
+
+            // 5. Dedicated upward-streaming 4-point celestial star sparkle stream per gem pillar
+            SpawnPillarStarSparkles(anchor.transform, $"{name}_Sparkles", crystalColor);
+        }
+
+        private static void SpawnVolumetricBeamLayer(
+            Transform parent,
+            string name,
+            Shader shader,
+            float rBottom,
+            float rTop,
+            float height,
+            Color mainHdr,
+            Color coreHdr,
+            float intensity,
+            float fresnel,
+            float scrollSpeed,
+            float strands,
+            float godMode,
+            int queue)
+        {
+            var go = new GameObject(name);
+            go.transform.SetParent(parent, false);
+            go.transform.localPosition = new Vector3(0f, 0.25f, 0f);
+
+            var mf = go.AddComponent<MeshFilter>();
+            mf.sharedMesh = BuildOpenBeamCylinderMesh(28, rBottom, rTop, height);
+
+            var mat = new Material(shader) { name = $"{parent.name}_{name}_Mat" };
+            if (mat.HasProperty("_MainColor")) mat.SetColor("_MainColor", mainHdr);
+            if (mat.HasProperty("_CoreColor")) mat.SetColor("_CoreColor", coreHdr);
+            if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", mainHdr);
+            if (mat.HasProperty("_Intensity")) mat.SetFloat("_Intensity", intensity);
+            if (mat.HasProperty("_FresnelPower")) mat.SetFloat("_FresnelPower", fresnel);
+            if (mat.HasProperty("_ScrollSpeed")) mat.SetFloat("_ScrollSpeed", scrollSpeed);
+            if (mat.HasProperty("_StrandDensity")) mat.SetFloat("_StrandDensity", strands);
+            if (mat.HasProperty("_SoftDepthFade")) mat.SetFloat("_SoftDepthFade", 0.35f);
+            if (mat.HasProperty("_GodRayBloom")) mat.SetFloat("_GodRayBloom", godMode);
+            if (mat.HasProperty("_PrismSpread")) mat.SetFloat("_PrismSpread", 0f);
+            mat.renderQueue = queue;
+
+            var mr = go.AddComponent<MeshRenderer>();
+            mr.sharedMaterial = mat;
+            mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            mr.receiveShadows = false;
+        }
+
+        private static Mesh BuildOpenBeamCylinderMesh(int segments, float radiusBottom, float radiusTop, float height)
+        {
+            var mesh = new Mesh { name = "CH1_VolumetricBeamCylinder" };
+            int cols = segments + 1;
+            var verts = new Vector3[cols * 2];
+            var norms = new Vector3[cols * 2];
+            var uvs = new Vector2[cols * 2];
+            var tris = new int[segments * 6];
+
+            for (int i = 0; i <= segments; i++)
+            {
+                float u = (float)i / segments;
+                float ang = u * Mathf.PI * 2f;
+                float cx = Mathf.Cos(ang);
+                float sz = Mathf.Sin(ang);
+                Vector3 n = new Vector3(cx, 0f, sz);
+
+                verts[i] = new Vector3(cx * radiusBottom, 0f, sz * radiusBottom);
+                norms[i] = n;
+                uvs[i] = new Vector2(u, 0f);
+
+                verts[i + cols] = new Vector3(cx * radiusTop, height, sz * radiusTop);
+                norms[i + cols] = n;
+                uvs[i + cols] = new Vector2(u, 1f);
+            }
+
+            int ti = 0;
+            for (int i = 0; i < segments; i++)
+            {
+                int b0 = i;
+                int b1 = i + 1;
+                int t0 = i + cols;
+                int t1 = i + 1 + cols;
+                tris[ti++] = b0; tris[ti++] = t0; tris[ti++] = b1;
+                tris[ti++] = b1; tris[ti++] = t0; tris[ti++] = t1;
+            }
+
+            mesh.vertices = verts;
+            mesh.normals = norms;
+            mesh.uv = uvs;
+            mesh.triangles = tris;
+            mesh.RecalculateBounds();
+            return mesh;
+        }
+
+        private static Material CreateAdditiveVfxMaterial(Shader shader, string matName, Texture2D tex, Color hdrColor, int queue)
+        {
+            var mat = new Material(shader) { name = matName };
+            mat.mainTexture = tex;
+            if (mat.HasProperty("_BaseMap")) mat.SetTexture("_BaseMap", tex);
+            if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", hdrColor);
+            if (mat.HasProperty("_Color")) mat.SetColor("_Color", hdrColor);
+            if (mat.HasProperty("_SrcBlend")) mat.SetFloat("_SrcBlend", (float)UnityEngine.Rendering.BlendMode.SrcAlpha);
+            if (mat.HasProperty("_DstBlend")) mat.SetFloat("_DstBlend", (float)UnityEngine.Rendering.BlendMode.One);
+            if (mat.HasProperty("_ZWrite")) mat.SetFloat("_ZWrite", 0f);
+            mat.renderQueue = queue;
+            return mat;
+        }
+
+        private static void SpawnPillarStarSparkles(Transform parent, string name, Color tint)
+        {
+            var go = new GameObject(name);
+            go.transform.SetParent(parent, false);
+            go.transform.localPosition = new Vector3(0f, 0.65f, 0f);
+
+            var ps = go.AddComponent<ParticleSystem>();
+            var main = ps.main;
+            main.duration = 5f;
+            main.loop = true;
+            main.prewarm = true;
+            main.startLifetime = new ParticleSystem.MinMaxCurve(1.6f, 2.8f);
+            main.startSpeed = new ParticleSystem.MinMaxCurve(0.15f, 0.45f);
+            main.startSize = new ParticleSystem.MinMaxCurve(0.22f, 0.52f);
+            main.maxParticles = 64;
+            main.simulationSpace = ParticleSystemSimulationSpace.World;
+            main.startColor = new ParticleSystem.MinMaxGradient(
+                new Color(Mathf.Min(1f, tint.r * 1.15f), Mathf.Min(1f, tint.g * 1.15f), Mathf.Min(1f, tint.b * 1.15f), 0.96f),
+                Color.Lerp(tint, Color.white, 0.48f));
+
+            var em = ps.emission;
+            em.rateOverTime = 22f;
+
+            var shape = ps.shape;
+            shape.shapeType = ParticleSystemShapeType.Circle;
+            shape.radius = 0.58f;
+            shape.rotation = new Vector3(-90f, 0f, 0f);
+
+            var vel = ps.velocityOverLifetime;
+            vel.enabled = true;
+            vel.space = ParticleSystemSimulationSpace.Local;
+            vel.x = new ParticleSystem.MinMaxCurve(-0.14f, 0.14f);
+            vel.y = new ParticleSystem.MinMaxCurve(2.2f, 4.2f);
+            vel.z = new ParticleSystem.MinMaxCurve(-0.14f, 0.14f);
+            vel.orbitalX = new ParticleSystem.MinMaxCurve(0f, 0f);
+            vel.orbitalY = new ParticleSystem.MinMaxCurve(1.1f, 2.0f);
+            vel.orbitalZ = new ParticleSystem.MinMaxCurve(0f, 0f);
+
+            var colLife = ps.colorOverLifetime;
+            colLife.enabled = true;
+            var grad = new Gradient();
+            grad.SetKeys(
+                new[] { new GradientColorKey(Color.white, 0f), new GradientColorKey(tint, 0.7f), new GradientColorKey(Color.white, 1f) },
+                new[] { new GradientAlphaKey(0f, 0f), new GradientAlphaKey(1f, 0.18f), new GradientAlphaKey(0.85f, 0.68f), new GradientAlphaKey(0f, 1f) });
+            colLife.color = new ParticleSystem.MinMaxGradient(grad);
+
+            var pr = go.GetComponent<ParticleSystemRenderer>();
+            var shader = Shader.Find("Sprites/Default")
+                ?? Shader.Find("Universal Render Pipeline/Particles/Unlit")
+                ?? Resources.Load<Shader>("Shaders/HD2DVfxBillboard");
+            if (shader != null)
+            {
+                var mat = CreateAdditiveVfxMaterial(shader, $"{name}_Mat", GetOrCreateStarGlintTexture(), Color.white, 3126);
+                pr.sharedMaterial = mat;
+            }
+            pr.renderMode = ParticleSystemRenderMode.Billboard;
+            pr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            pr.receiveShadows = false;
+            ps.Play();
         }
 
         private void SpawnAltarRisingGemMotes(Vector3 worldCenter)
@@ -4217,27 +4683,28 @@ namespace RainbowEngine.Unity.HD2D
             var main = ps.main;
             main.duration = 6f;
             main.loop = true;
-            main.startLifetime = new ParticleSystem.MinMaxCurve(2.0f, 3.6f);
-            main.startSpeed = new ParticleSystem.MinMaxCurve(0.20f, 0.58f);
-            main.startSize = new ParticleSystem.MinMaxCurve(0.14f, 0.30f);
-            main.maxParticles = 72;
+            main.prewarm = true;
+            main.startLifetime = new ParticleSystem.MinMaxCurve(2.2f, 3.8f);
+            main.startSpeed = new ParticleSystem.MinMaxCurve(0.18f, 0.52f);
+            main.startSize = new ParticleSystem.MinMaxCurve(0.16f, 0.34f);
+            main.maxParticles = 84;
             main.simulationSpace = ParticleSystemSimulationSpace.World;
             main.startColor = new ParticleSystem.MinMaxGradient(
-                new Color(1.00f, 0.86f, 0.36f, 0.92f),
-                new Color(0.32f, 0.96f, 0.64f, 0.92f));
+                new Color(1.00f, 0.88f, 0.28f, 0.95f),
+                new Color(0.22f, 0.98f, 0.58f, 0.95f));
 
             var em = ps.emission;
-            em.rateOverTime = 18f;
+            em.rateOverTime = 20f;
 
             var shape = ps.shape;
             shape.shapeType = ParticleSystemShapeType.Box;
-            shape.scale = new Vector3(3.4f, 0.4f, 2.2f);
+            shape.scale = new Vector3(4.6f, 0.45f, 3.6f);
 
             var vel = ps.velocityOverLifetime;
             vel.enabled = true;
             vel.space = ParticleSystemSimulationSpace.World;
             vel.x = new ParticleSystem.MinMaxCurve(-0.18f, 0.18f);
-            vel.y = new ParticleSystem.MinMaxCurve(0.55f, 1.15f);
+            vel.y = new ParticleSystem.MinMaxCurve(0.55f, 1.25f);
             vel.z = new ParticleSystem.MinMaxCurve(-0.12f, 0.12f);
 
             var colLife = ps.colorOverLifetime;
@@ -4249,31 +4716,56 @@ namespace RainbowEngine.Unity.HD2D
             colLife.color = new ParticleSystem.MinMaxGradient(grad);
 
             var pr = go.GetComponent<ParticleSystemRenderer>();
-            // Use Sprites/Default so ParticleSystem vertex color + alpha fade work reliably in Standalone builds,
-            // paired with a soft circular bokeh glow texture so motes never render as hard white squares.
             var shader = Shader.Find("Sprites/Default")
                 ?? Shader.Find("Universal Render Pipeline/Particles/Unlit")
                 ?? Resources.Load<Shader>("Shaders/HD2DVfxBillboard");
             if (shader != null)
             {
-                var mat = new Material(shader) { name = "CH1_AltarMoteMat" };
-                var bokehTex = GetOrCreateSoftBokehTexture();
-                mat.mainTexture = bokehTex;
-                if (mat.HasProperty("_BaseMap")) mat.SetTexture("_BaseMap", bokehTex);
-                if (mat.HasProperty("_Surface")) mat.SetFloat("_Surface", 1f);
-                if (mat.HasProperty("_Blend")) mat.SetFloat("_Blend", 2f);
-                if (mat.HasProperty("_SrcBlend")) mat.SetFloat("_SrcBlend", (float)UnityEngine.Rendering.BlendMode.SrcAlpha);
-                if (mat.HasProperty("_DstBlend")) mat.SetFloat("_DstBlend", (float)UnityEngine.Rendering.BlendMode.One);
-                if (mat.HasProperty("_ZWrite")) mat.SetFloat("_ZWrite", 0f);
-                mat.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
-                mat.renderQueue = 3120;
+                var mat = CreateAdditiveVfxMaterial(shader, "CH1_AltarMoteMat", GetOrCreateSoftBokehTexture(), Color.white, 3120);
                 pr.sharedMaterial = mat;
             }
             pr.renderMode = ParticleSystemRenderMode.Billboard;
+            pr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            pr.receiveShadows = false;
             ps.Play();
         }
 
         private static Texture2D _softBokehTex;
+        private static Texture2D _starGlintTex;
+
+        private static Texture2D GetOrCreateStarGlintTexture()
+        {
+            if (_starGlintTex != null) return _starGlintTex;
+            const int size = 64;
+            var tex = new Texture2D(size, size, TextureFormat.RGBA32, false)
+            {
+                name = "CH1_StarGlintTex",
+                wrapMode = TextureWrapMode.Clamp,
+                filterMode = FilterMode.Bilinear,
+            };
+            float half = (size - 1) * 0.5f;
+            var pixels = new Color32[size * size];
+            for (int y = 0; y < size; y++)
+            {
+                float dy = (y - half) / half;
+                for (int x = 0; x < size; x++)
+                {
+                    float dx = (x - half) / half;
+                    float r = Mathf.Sqrt(dx * dx + dy * dy);
+                    float starH = Mathf.Exp(-(Mathf.Abs(dx) * 2.8f + Mathf.Abs(dy) * 14.0f));
+                    float starV = Mathf.Exp(-(Mathf.Abs(dy) * 2.8f + Mathf.Abs(dx) * 14.0f));
+                    float core = Mathf.Exp(-r * r * 11.0f);
+                    float halo = Mathf.Exp(-r * r * 3.8f) * 0.42f;
+                    float edge = Mathf.Clamp01((1.0f - r) * 3.5f);
+                    byte a = (byte)Mathf.Clamp(Mathf.RoundToInt(Mathf.Clamp01((starH + starV + core + halo) * edge) * 255f), 0, 255);
+                    pixels[y * size + x] = new Color32(255, 255, 255, a);
+                }
+            }
+            tex.SetPixels32(pixels);
+            tex.Apply(false, true);
+            _starGlintTex = tex;
+            return _starGlintTex;
+        }
 
         private static Texture2D GetOrCreateSoftBokehTexture()
         {

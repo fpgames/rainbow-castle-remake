@@ -160,7 +160,8 @@ namespace RainbowEngine.Core.Tests
                 foreach (var txt in menuRoot.GetComponentsInChildren<Text>(true))
                 {
                     bool isCinzelNumOrKey = txt.name == "Lv" || txt.name == "HPK" || txt.name == "HPV" || txt.name == "MPK" || txt.name == "MPV"
-                        || txt.name == "经验值V" || (txt.name == "K" && (txt.text == "Q" || txt.text == "E" || txt.text == "F8" || txt.text == "F9"));
+                        || txt.name == "经验值V" || (txt.name == "VolPct" && txt.text.EndsWith("%"))
+                        || (txt.name == "K" && (txt.text == "Q" || txt.text == "E" || txt.text == "F8" || txt.text == "F9"));
                     string expectedFont = isCinzelNumOrKey ? "Cinzel" : "LXGWNeoZhiSong";
                     Assert.AreEqual(expectedFont, txt.font.name,
                         $"PauseMenu text '{txt.name}' ('{txt.text}') must use unified {expectedFont} font!");
@@ -483,16 +484,32 @@ namespace RainbowEngine.Core.Tests
                 Assert.IsFalse(ui.IsGameOverVisible);
 
                 Assert.IsNotNull(ui.Chapter1EndingOverlay);
+                // Verify unified typewriter playback & advance cadence across Acts 0 -> 1 -> 2 -> 3
+                ui.Chapter1EndingOverlay.BeginSequence(null, db, state, jumpToAct: -1);
+                Assert.IsTrue(ui.IsChapter1EndingVisible);
+                Assert.AreEqual(0, ui.Chapter1EndingOverlay.CurrentAct);
+                Assert.IsFalse(ui.Chapter1EndingOverlay.IsTypewriterDone, "Act 0 must use unified typewriter reveal!");
+                Assert.IsTrue(ui.Chapter1EndingOverlay.TryCompleteOrAdvance(), "First advance must complete Act 0 typewriter!");
+                Assert.IsTrue(ui.Chapter1EndingOverlay.IsTypewriterDone);
+                Assert.IsTrue(ui.Chapter1EndingOverlay.TryCompleteOrAdvance(), "Second advance must move to Act 1 Grand Showcase!");
+                Assert.AreEqual(1, ui.Chapter1EndingOverlay.CurrentAct);
+
                 ui.Chapter1EndingOverlay.BeginSequence(null, db, state, jumpToAct: 3);
                 Assert.IsTrue(ui.IsChapter1EndingVisible);
                 var finRoot = host.transform.Find("RainbowHUD_Canvas/RainbowChapter1EndingOverlay");
                 Assert.IsNotNull(finRoot);
                 foreach (var txt in finRoot.GetComponentsInChildren<Text>(true))
                 {
-                    bool isSkipCap = txt.name == "SkipKeyTxt";
-                    string expectedFont = isSkipCap ? "Cinzel" : "LXGWNeoZhiSong";
+                    bool isCinzelElem = txt.name == "SkipKeyTxt" || txt.name == "NumTag";
+                    string expectedFont = isCinzelElem ? "Cinzel" : "LXGWNeoZhiSong";
                     Assert.AreEqual(expectedFont, txt.font.name, $"Chapter1Ending text '{txt.name}' must use {expectedFont}");
-                    if (!isSkipCap) Assert.GreaterOrEqual(txt.fontSize, JRPGUiArt.FontLabel, $"Chapter1Ending text '{txt.name}' must respect T4 >= 19px");
+                    Assert.IsFalse(txt.text.Contains("✦"), $"Chapter1Ending text '{txt.name}' must not use U+2726 missing from LXGWNeoZhiSong");
+                    if (!isCinzelElem)
+                    {
+                        Assert.GreaterOrEqual(txt.fontSize, JRPGUiArt.FontLabel, $"Chapter1Ending text '{txt.name}' must respect T4 >= 19px");
+                        if (txt.fontSize <= JRPGUiArt.FontLabel)
+                            Assert.AreEqual(FontStyle.Normal, txt.fontStyle, $"Chapter1Ending 19px label '{txt.name}' must stay Regular to avoid faux-bold distortion");
+                    }
                 }
                 ui.Chapter1EndingOverlay.Hide();
                 Assert.IsFalse(ui.IsChapter1EndingVisible);
