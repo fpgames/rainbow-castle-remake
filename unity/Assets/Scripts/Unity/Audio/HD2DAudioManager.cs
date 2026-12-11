@@ -16,7 +16,17 @@ namespace RainbowEngine.Unity.Audio
     public sealed class HD2DAudioManager : MonoBehaviour
     {
         public const string PrefMasterVolume = "RainbowCastle.Audio.MasterVolume";
-        public const string PrefMuted = "RainbowCastle.Audio.Muted";
+        public const string PrefBgmVolume    = "RainbowCastle.Audio.BgmVolume";
+        public const string PrefSfxVolume    = "RainbowCastle.Audio.SfxVolume";
+        public const string PrefMuted        = "RainbowCastle.Audio.Muted";
+
+        // Stable Harken Project Bus GUIDs (audio/RainbowCastleAudio/Busses/*.vp)
+        private static readonly VnObjectId HarkenBgmBusId = VnObjectId.FromGuid(new Guid("96685572-05c4-4e4c-af71-aeb3cd3a2ca0"));
+        private static readonly VnObjectId HarkenSfxBusId = VnObjectId.FromGuid(new Guid("6f29f189-f8c6-498c-af88-b30a5f990944"));
+        private static readonly VnObjectId HarkenUiBusId  = VnObjectId.FromGuid(new Guid("deb6018d-90a9-40a1-8c0c-b4a9938c45bb"));
+        private const float BgmBusBaseDb = -3.5f;
+        private const float SfxBusBaseDb = 0.0f;
+        private const float UiBusBaseDb  = -1.5f;
 
         private static readonly HashSet<int> ValidBgmTracks = new HashSet<int>
         {
@@ -50,6 +60,8 @@ namespace RainbowEngine.Unity.Audio
         public int CurrentBgmTrackId => _currentBgmTrackId;
         public int FieldBgmTrackId => _fieldBgmTrackId;
         public float MasterVolume => _masterVolume;
+        public float BgmVolume => _bgmVolume;
+        public float SfxVolume => _sfxVolume;
         public bool IsMuted => _isMuted;
         public string LastPlayedAction => _lastPlayedAction;
         public int SfxPlayedCount => _sfxPlayedCount;
@@ -62,6 +74,8 @@ namespace RainbowEngine.Unity.Audio
         private int _pendingBgmTrackId = -1;
         private bool _pendingIsFieldBgm = true;
         private float _masterVolume = 0.85f;
+        private float _bgmVolume = 0.85f;
+        private float _sfxVolume = 0.90f;
         private bool _isMuted;
         private float _lastFootstepTime = -10f;
         private string _lastPlayedAction = string.Empty;
@@ -103,6 +117,8 @@ namespace RainbowEngine.Unity.Audio
             DontDestroyOnLoad(gameObject);
 
             _masterVolume = Mathf.Clamp01(PlayerPrefs.GetFloat(PrefMasterVolume, 0.85f));
+            _bgmVolume = Mathf.Clamp01(PlayerPrefs.GetFloat(PrefBgmVolume, 0.85f));
+            _sfxVolume = Mathf.Clamp01(PlayerPrefs.GetFloat(PrefSfxVolume, 0.90f));
             _isMuted = PlayerPrefs.GetInt(PrefMuted, 0) != 0;
 
             EnsureCinemaAudioSources();
@@ -145,11 +161,11 @@ namespace RainbowEngine.Unity.Audio
             float master = _isMuted ? 0f : _masterVolume;
             if (_cinemaBgmSource != null)
             {
-                _cinemaBgmSource.volume = master * CinemaBgmBaseVolume * _cinemaBgmFadeGain;
+                _cinemaBgmSource.volume = master * _bgmVolume * CinemaBgmBaseVolume * _cinemaBgmFadeGain;
             }
             if (_cinemaSfxSource != null)
             {
-                _cinemaSfxSource.volume = master;
+                _cinemaSfxSource.volume = master * _sfxVolume;
             }
         }
 
@@ -240,6 +256,22 @@ namespace RainbowEngine.Unity.Audio
             ApplyMasterVolume();
         }
 
+        public void SetBgmVolume(float volume)
+        {
+            _bgmVolume = Mathf.Clamp01(volume);
+            PlayerPrefs.SetFloat(PrefBgmVolume, _bgmVolume);
+            PlayerPrefs.Save();
+            ApplyMasterVolume();
+        }
+
+        public void SetSfxVolume(float volume)
+        {
+            _sfxVolume = Mathf.Clamp01(volume);
+            PlayerPrefs.SetFloat(PrefSfxVolume, _sfxVolume);
+            PlayerPrefs.Save();
+            ApplyMasterVolume();
+        }
+
         public void SetMuted(bool muted)
         {
             _isMuted = muted;
@@ -254,11 +286,21 @@ namespace RainbowEngine.Unity.Audio
             return _isMuted;
         }
 
+        private static float LinearVolumeToBusDb(float linear01, float baselineDb)
+        {
+            float clamped = Mathf.Clamp01(linear01);
+            if (clamped <= 0.0001f) return -960f;
+            return baselineDb + 20f * Mathf.Log10(clamped);
+        }
+
         private void ApplyMasterVolume()
         {
             ApplyCinemaSourceVolumes();
             if (!IsHarkenReady) return;
             _harken.SetMasterVolume(_isMuted ? 0f : _masterVolume);
+            HarkenEngine.SetBusOutputVolume(HarkenBgmBusId, LinearVolumeToBusDb(_bgmVolume, BgmBusBaseDb), 40);
+            HarkenEngine.SetBusOutputVolume(HarkenSfxBusId, LinearVolumeToBusDb(_sfxVolume, SfxBusBaseDb), 40);
+            HarkenEngine.SetBusOutputVolume(HarkenUiBusId, LinearVolumeToBusDb(_sfxVolume, UiBusBaseDb), 40);
         }
 
         /// <summary>

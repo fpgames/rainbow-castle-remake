@@ -33,6 +33,8 @@ namespace RainbowEngine.Unity.UI
         public RainbowShopOverlay ShopOverlay { get; private set; }
         public RainbowBlackNarrationOverlay BlackNarrationOverlay { get; private set; }
         public RainbowPauseMenuOverlay PauseMenuOverlay { get; private set; }
+        public RainbowGameOverOverlay GameOverOverlay { get; private set; }
+        public RainbowChapter1EndingOverlay Chapter1EndingOverlay { get; private set; }
 
         public bool IsPauseMenuOpen => PauseMenuOverlay != null && PauseMenuOverlay.IsOpen;
         public bool IsDialogueVisible => (_dialogueRoot != null && _dialogueRoot.activeSelf) || (BlackNarrationOverlay != null && BlackNarrationOverlay.IsVisible);
@@ -40,7 +42,9 @@ namespace RainbowEngine.Unity.UI
         public bool IsShopOpen => ShopOverlay != null && ShopOverlay.IsOpen;
         public bool IsFilmBarsActive => _filmBarsActive;
         public bool IsEndingVisible => _endingRoot != null && _endingRoot.activeSelf;
-        public bool IsAnyBlockingModalOpen => IsTitleVisible || IsShopOpen || IsDialogueVisible || IsPauseMenuOpen || IsEndingVisible;
+        public bool IsGameOverVisible => GameOverOverlay != null && GameOverOverlay.IsVisible;
+        public bool IsChapter1EndingVisible => Chapter1EndingOverlay != null && Chapter1EndingOverlay.IsVisible;
+        public bool IsAnyBlockingModalOpen => IsTitleVisible || IsShopOpen || IsDialogueVisible || IsPauseMenuOpen || IsEndingVisible || IsGameOverVisible || IsChapter1EndingVisible;
         public string CurrentDialogueSpeaker => _dlgNameText != null ? _dlgNameText.text : "";
         public string CurrentDialogueText => _fullDialogueText ?? "";
         public bool IsDialogueTypewriterDone => _typewriterDone;
@@ -263,6 +267,14 @@ namespace RainbowEngine.Unity.UI
             TitleOverlay.Initialize(canvasGo.transform, UiFont, _saveDir);
             TitleOverlay.OnVisibilityChanged += _ => SyncFieldChromeVisibility();
             TitleOverlay.Hide();
+
+            GameOverOverlay = gameObject.AddComponent<RainbowGameOverOverlay>();
+            GameOverOverlay.Initialize(canvasGo.transform, UiFont, _saveDir);
+            GameOverOverlay.OnVisibilityChanged += _ => SyncFieldChromeVisibility();
+
+            Chapter1EndingOverlay = gameObject.AddComponent<RainbowChapter1EndingOverlay>();
+            Chapter1EndingOverlay.Initialize(canvasGo.transform, UiFont);
+            Chapter1EndingOverlay.OnVisibilityChanged += _ => SyncFieldChromeVisibility();
 
             BuildStageEndingOverlay(canvasGo.transform);
         }
@@ -852,7 +864,7 @@ namespace RainbowEngine.Unity.UI
 
         private void SyncFieldChromeVisibility()
         {
-            bool hideAllFieldChrome = IsTitleVisible || IsPauseMenuOpen || IsShopOpen || IsDialogueVisible || _filmBarsActive || IsEndingVisible || (BlackNarrationOverlay != null && BlackNarrationOverlay.IsVisible);
+            bool hideAllFieldChrome = IsTitleVisible || IsPauseMenuOpen || IsShopOpen || IsDialogueVisible || _filmBarsActive || IsEndingVisible || IsGameOverVisible || IsChapter1EndingVisible || (BlackNarrationOverlay != null && BlackNarrationOverlay.IsVisible);
             bool showField = !hideAllFieldChrome;
             bool showParty = showField && !IsDialogueVisible && !IsShopOpen && !IsPauseMenuOpen;
 
@@ -882,10 +894,10 @@ namespace RainbowEngine.Unity.UI
                 if (_sceneJumpPopup != null && _sceneJumpPopup.activeSelf) _sceneJumpPopup.SetActive(false);
             }
 
-            // Prevent DialoguePanel from bleeding visually underneath full-screen overlays (PauseMenu / Shop / Title / Ending)
+            // Prevent DialoguePanel from bleeding visually underneath full-screen overlays (PauseMenu / Shop / Title / Ending / GameOver / Finale)
             if (_dialogueCanvasGroup != null)
             {
-                bool obscureDialogue = IsPauseMenuOpen || IsShopOpen || IsTitleVisible || IsEndingVisible;
+                bool obscureDialogue = IsPauseMenuOpen || IsShopOpen || IsTitleVisible || IsEndingVisible || IsGameOverVisible || IsChapter1EndingVisible;
                 float targetAlpha = obscureDialogue ? 0f : 1f;
                 if (!Mathf.Approximately(_dialogueCanvasGroup.alpha, targetAlpha))
                 {
@@ -895,13 +907,18 @@ namespace RainbowEngine.Unity.UI
                 }
             }
 
-            // Suppress the bottom cinema letterbox bar while Cinema Dialogue is open so BotGoldTrim never slices across rising portraits!
+            // Suppress the bottom cinema letterbox bar while Cinema Dialogue or full-bleed Finale Acts 2/3 are opaque
             bool dialogueBandActive = _dialogueRoot != null && _dialogueRoot.activeSelf;
+            bool fullBleedFinale = IsChapter1EndingVisible && Chapter1EndingOverlay != null && Chapter1EndingOverlay.IsHorizonOpaque;
             if (_filmBottomBar != null)
             {
-                bool showFilmBottom = _filmBarProgress > 0.005f && !dialogueBandActive;
+                bool showFilmBottom = _filmBarProgress > 0.005f && !dialogueBandActive && !fullBleedFinale;
                 if (_filmBottomBar.gameObject.activeSelf != showFilmBottom)
                     _filmBottomBar.gameObject.SetActive(showFilmBottom);
+            }
+            if (_filmTopBar != null && fullBleedFinale && _filmTopBar.gameObject.activeSelf)
+            {
+                _filmTopBar.gameObject.SetActive(false);
             }
         }
 
@@ -911,7 +928,7 @@ namespace RainbowEngine.Unity.UI
 
             // F1 toggles quiet collapsible Developer Quick Drawer during exploration
             var kb = Keyboard.current;
-            if (kb != null && kb.f1Key.wasPressedThisFrame && !IsTitleVisible && !IsEndingVisible && !_filmBarsActive)
+            if (kb != null && kb.f1Key.wasPressedThisFrame && !IsTitleVisible && !IsEndingVisible && !IsGameOverVisible && !IsChapter1EndingVisible && !_filmBarsActive)
             {
                 if (_devDrawerRoot != null)
                 {

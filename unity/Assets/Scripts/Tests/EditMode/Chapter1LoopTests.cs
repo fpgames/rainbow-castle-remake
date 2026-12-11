@@ -1637,5 +1637,90 @@ namespace RainbowEngine.Core.Tests
                 }
             }
         }
+
+        [Test]
+        public void FieldMagic_SingleHealAllHealReviveAndGuards_MatchOriginalRules()
+        {
+            var state = new GameState("rc1", _db.Manifest.FlagCount) { CurrentSceneId = 1003 };
+            var akai = PartyMemberState.FromActorDef(_db.GetActor(1));
+            var lisa = PartyMemberState.FromActorDef(_db.GetActor(2));
+            lisa.BaseMaxMp = 80;
+            lisa.RecalculateEffectiveStats(_db.Items);
+            lisa.CurrentMp = 60;
+            lisa.KnownSkills = new List<int> { 40, 53, 57, 61, 72 }; // 一级火焰, 愤怒一击, 一级治疗(5MP,+60), 一级回复(10MP,+45 all), 灵魂召唤(25MP,revive 100)
+
+            akai.BaseMaxHp = 180;
+            akai.RecalculateEffectiveStats(_db.Items);
+            akai.CurrentHp = 100;
+            lisa.BaseMaxHp = 140;
+            lisa.RecalculateEffectiveStats(_db.Items);
+            lisa.CurrentHp = 100;
+
+            state.Party.Add(akai);
+            state.Party.Add(lisa);
+
+            // 1. Battle-only attack (40) & 2-turn Buff (53) must be blocked outside combat without losing MP
+            Assert.IsFalse(SaveSystem.CanCastFieldMagic(_db.GetItem(40)));
+            Assert.IsFalse(SaveSystem.CanCastFieldMagic(_db.GetItem(53)));
+            Assert.IsFalse(SaveSystem.TryCastFieldMagic(state, _db, 1, 40, 0, out _));
+            Assert.IsFalse(SaveSystem.TryCastFieldMagic(state, _db, 1, 53, 0, out _));
+            Assert.AreEqual(60, lisa.CurrentMp);
+
+            // 2. Single-target Heal (57 一级治疗: 5 MP, +60 HP)
+            Assert.IsTrue(SaveSystem.CanCastFieldMagic(_db.GetItem(57)));
+            Assert.IsTrue(SaveSystem.TryCastFieldMagic(state, _db, 1, 57, 0, out _));
+            Assert.AreEqual(160, akai.CurrentHp);
+            Assert.AreEqual(55, lisa.CurrentMp);
+
+            // 3. All-allies Heal (61 一级回复: 10 MP, +45 HP to all alive injured allies)
+            Assert.IsTrue(SaveSystem.TryCastFieldMagic(state, _db, 1, 61, 0, out _));
+            Assert.AreEqual(180, akai.CurrentHp);
+            Assert.AreEqual(140, lisa.CurrentHp);
+            Assert.AreEqual(45, lisa.CurrentMp);
+
+            // 4. Full-HP guard prevents wasting MP
+            Assert.IsFalse(SaveSystem.TryCastFieldMagic(state, _db, 1, 61, 0, out _));
+            Assert.IsFalse(SaveSystem.TryCastFieldMagic(state, _db, 1, 57, 0, out _));
+            Assert.AreEqual(45, lisa.CurrentMp);
+
+            // 5. Revive (72 灵魂召唤: 25 MP, revives KO ally to 100 HP; rejected on living ally)
+            Assert.IsFalse(SaveSystem.TryCastFieldMagic(state, _db, 1, 72, 0, out _));
+            akai.CurrentHp = 0;
+            Assert.IsFalse(SaveSystem.TryCastFieldMagic(state, _db, 1, 57, 0, out _), "Normal heal must not revive KO ally");
+            Assert.IsTrue(SaveSystem.TryCastFieldMagic(state, _db, 1, 72, 0, out _));
+            Assert.AreEqual(100, akai.CurrentHp);
+            Assert.AreEqual(20, lisa.CurrentMp);
+
+            // 6. Insufficient MP rejected cleanly
+            akai.CurrentHp = 0;
+            Assert.IsFalse(SaveSystem.TryCastFieldMagic(state, _db, 1, 72, 0, out _));
+            Assert.AreEqual(0, akai.CurrentHp);
+            Assert.AreEqual(20, lisa.CurrentMp);
+        }
+
+        [Test]
+        public void ScriptVM_FightLoseGameOver_MatchesOriginalNonZeroParity()
+        {
+            var state = new GameState("rc1", _db.Manifest.FlagCount);
+            var vm = new ScriptVM(_db, state, _db.GetScene(1009));
+            vm.Load(new List<List<string>>
+            {
+                new List<string> { "fight", "0", "0", "3", "1", "23" }, // Somon story must-lose (0 => no Game Over)
+                new List<string> { "fight", "0", "1", "3", "1", "14" }, // Zhalu boss (1 => Game Over)
+                new List<string> { "fight", "0", "8", "1", "1", "13" }, // Forest Guardian SC1009 / Witch SC1023 (8 != 0 => Game Over)
+            });
+
+            var y0 = vm.Step();
+            Assert.AreEqual(ScriptYieldKind.Fight, y0.Kind);
+            Assert.IsFalse(y0.FightLoseGameOver, "fight loseGO=0 must exempt must-lose story battles");
+
+            var y1 = vm.Step();
+            Assert.AreEqual(ScriptYieldKind.Fight, y1.Kind);
+            Assert.IsTrue(y1.FightLoseGameOver, "fight loseGO=1 must trigger Game Over on defeat");
+
+            var y2 = vm.Step();
+            Assert.AreEqual(ScriptYieldKind.Fight, y2.Kind);
+            Assert.IsTrue(y2.FightLoseGameOver, "fight loseGO=8 (original SC1009/SC1023) must trigger Game Over on defeat per j.java:215");
+        }
     }
 }

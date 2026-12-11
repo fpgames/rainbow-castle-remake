@@ -29,6 +29,7 @@ namespace RainbowEngine.Unity.HD2D
         public int SpawnX = 20;
         public int SpawnY = 24;
         public bool ShowTitleOnStart = true;
+        public bool Phase1ChapterGateEnabled = true;
         public HD2DPlayerController PlayerController;
         public HD2DCameraRig CameraRig;
 
@@ -88,6 +89,8 @@ namespace RainbowEngine.Unity.HD2D
         private HD2DInteractIndicator _interactBubble;
         private HD2DPlaytestAgent _playtestAgent;
         private bool _playerEventsBound;
+        private bool _hadEvent47BeforeScript;
+        private bool _awaitingPhase1GateChoice;
 
         private readonly Dictionary<int, GameObject> _npcObjects = new Dictionary<int, GameObject>();
         private readonly Dictionary<int, List<SerialStep>> _sceneSerialPaths = new Dictionary<int, List<SerialStep>>();
@@ -158,6 +161,17 @@ namespace RainbowEngine.Unity.HD2D
                 _ui.PauseMenuOverlay.OnLoadSlotRequested += slot => LoadFromSaveSlot(slot);
                 _ui.PauseMenuOverlay.OnReturnToTitleRequested += ReturnToTitleScreen;
             }
+            if (_ui.GameOverOverlay != null)
+            {
+                _ui.GameOverOverlay.OnLoadSlotRequested += slot => LoadFromSaveSlot(slot);
+                _ui.GameOverOverlay.OnReturnToTitleRequested += ReturnToTitleScreen;
+            }
+            if (_ui.Chapter1EndingOverlay != null)
+            {
+                _ui.Chapter1EndingOverlay.OnContinueExploringRequested += HandleChapter1FinaleContinueExploring;
+                _ui.Chapter1EndingOverlay.OnReturnToTitleRequested += HandleChapter1FinaleReturnToTitle;
+            }
+            RainbowDisplaySettings.ApplySavedDisplaySettings();
 
             _interactBubble = HD2DInteractIndicator.Create(_ui.UiFont);
             _interactBubble.transform.SetParent(transform, false);
@@ -278,12 +292,15 @@ namespace RainbowEngine.Unity.HD2D
             _ui.SetHudVisible(true);
             _ui.SetFilmBars(false);
             _ui.HideStageEnding();
+            _ui.GameOverOverlay?.Hide();
+            _ui.Chapter1EndingOverlay?.Hide();
             _ui.ShopOverlay?.Close();
             _ui.PauseMenuOverlay?.Close();
             _ui.BlackNarrationOverlay?.Hide();
             _ui.HideDialogue();
             _activeVm = null;
             _currentYield = null;
+            _awaitingPhase1GateChoice = false;
         }
 
         public void StartNewGame(bool startPrologue)
@@ -474,7 +491,7 @@ namespace RainbowEngine.Unity.HD2D
                 }
             }
 
-            if (_ui.IsTitleVisible || _ui.IsShopOpen || (_ui.ShopOverlay != null && _ui.ShopOverlay.WasClosedThisFrame) || _ui.IsEndingVisible) return;
+            if (_ui.IsTitleVisible || _ui.IsShopOpen || (_ui.ShopOverlay != null && _ui.ShopOverlay.WasClosedThisFrame) || _ui.IsEndingVisible || _ui.IsGameOverVisible || _ui.IsChapter1EndingVisible) return;
             if (_cutsceneDirector != null && _cutsceneDirector.IsBlockingCutscene) return;
 
             var kb = Keyboard.current;
@@ -699,12 +716,25 @@ namespace RainbowEngine.Unity.HD2D
         {
             if (_activeVm == null) return;
             HD2DAudioManager.Instance?.PlayUiConfirm();
+            if (_awaitingPhase1GateChoice)
+            {
+                _awaitingPhase1GateChoice = false;
+                if (choiceIndex == 0)
+                {
+                    _activeVm = null;
+                    _currentYield = null;
+                    _ui.HideDialogue();
+                    PlayChapter1FinaleForPreview(-1);
+                    return;
+                }
+            }
             _activeVm.ProvideChoiceResult(choiceIndex);
             AdvanceScript();
         }
 
         private void RunScript(List<List<string>> commands)
         {
+            _hadEvent47BeforeScript = _state != null && _state.GetFlag(47);
             _activeVm = new ScriptVM(_db, _state, _scene, emitCutsceneCues: true, sharedSerialPaths: _sceneSerialPaths);
             _activeVm.Load(commands);
             AdvanceScript();
@@ -725,6 +755,20 @@ namespace RainbowEngine.Unity.HD2D
                     _currentYield = null;
                     _ui.HideDialogue();
                     _ui.BlackNarrationOverlay?.Hide();
+
+                    bool justPlacedCh1Gems = SceneId == 1003
+                        && !_hadEvent47BeforeScript
+                        && _state != null
+                        && _state.GetFlag(47)
+                        && !_state.Chapter1FinaleCompleted;
+                    if (justPlacedCh1Gems)
+                    {
+                        _state.Chapter1FinaleCompleted = true;
+                        SaveToSlot(SaveSystem.AutoSaveSlot);
+                        StartChapter1FinaleCinematography(-1);
+                        return;
+                    }
+
                     if (_ui.IsFilmBarsActive && !(SceneId >= 100 && SceneId <= 104))
                     {
                         _ui.SetFilmBars(false);
@@ -872,6 +916,11 @@ namespace RainbowEngine.Unity.HD2D
                     _currentYield = null;
                     _ui.HideDialogue();
                     _ui.BlackNarrationOverlay?.Hide();
+                    if (Phase1ChapterGateEnabled && y.TargetSceneId >= 1027)
+                    {
+                        TriggerPhase1ChapterGateNotice();
+                        return;
+                    }
                     TransitionToScene(y.TargetSceneId, y.TargetX, y.TargetY, y.TargetDir);
                     return;
                 }
@@ -886,12 +935,8 @@ namespace RainbowEngine.Unity.HD2D
                         if (outcome == BattleOutcome.Defeat && y.FightLoseGameOver)
                         {
                             // Abort the defeated Boss/event script so post-fight flags never leak,
-                            // restore party HP/MP, and retreat cleanly off any trigger zone!
-                            _activeVm = null;
-                            _currentYield = null;
-                            RecoverPartyFromDefeat();
-                            _ui.RefreshPartyHud();
-                            _ui.RefreshHeader();
+                            // and present formal Game Over screen (AutoSave / Manual Save / Title).
+                            TriggerFormalGameOver();
                             return;
                         }
                         _ui.RefreshPartyHud();
@@ -943,9 +988,126 @@ namespace RainbowEngine.Unity.HD2D
                 : (_scene != null ? _scene.MappicId : 2);
             _battlePresenter.StartBattle(_db, _state, ids, canRun: true, loseIsGameOver: true, (outcome) =>
             {
-                if (outcome == BattleOutcome.Defeat) RecoverPartyFromDefeat();
+                if (outcome == BattleOutcome.Defeat)
+                {
+                    TriggerFormalGameOver();
+                    return;
+                }
                 _ui.RefreshPartyHud();
             }, bgId, CameraRig);
+        }
+
+        public void TriggerFormalGameOver()
+        {
+            _activeVm = null;
+            _currentYield = null;
+            _awaitingPhase1GateChoice = false;
+            _cutsceneDirector?.ClearAll();
+            _ui?.HideDialogue();
+            _ui?.BlackNarrationOverlay?.Hide();
+            _ui?.PauseMenuOverlay?.Close();
+            _ui?.ShopOverlay?.Close();
+            _ui?.SetFilmBars(false);
+            HD2DAudioManager.Instance?.StopBgm(500);
+            _ui?.RefreshPartyHud();
+            _ui?.RefreshHeader();
+            if (_ui?.GameOverOverlay != null)
+            {
+                _ui.GameOverOverlay.Show(_scene != null ? _scene.Name : "彩虹城堡", _state);
+            }
+            else
+            {
+                _ui?.ShowStageEnding(false, ReturnToTitleScreen);
+            }
+        }
+
+        public void TriggerPhase1ChapterGateNotice()
+        {
+            PlayerController?.StepBackwardOneTile();
+            _awaitingPhase1GateChoice = true;
+            var gateCommands = new List<List<string>>
+            {
+                new List<string> { "say", "-1", "西北大陆的彩虹传送阵正流转着耀眼辉光——第二章《西北大陆篇》正在精心制作中，敬请期待！" },
+                new List<string> { "choose", "-1", "是否重温第一章《虹辉初燃》电影完结演出？", "重温完结演出|暂留东亚继续探索" },
+            };
+            RunScript(gateCommands);
+        }
+
+        private void StartChapter1FinaleCinematography(int jumpToAct)
+        {
+            _activeVm = null;
+            _currentYield = null;
+            _awaitingPhase1GateChoice = false;
+            _ui?.HideDialogue();
+            _ui?.BlackNarrationOverlay?.Hide();
+            _ui?.PauseMenuOverlay?.Close();
+            _ui?.ShopOverlay?.Close();
+            _ui?.SetFilmBars(jumpToAct < 2);
+            _ui?.Chapter1EndingOverlay?.BeginSequence(_cutsceneDirector, _db, _state, jumpToAct);
+        }
+
+        public void PlayChapter1FinaleForPreview(int jumpToAct = -1)
+        {
+            _ui?.TitleOverlay?.Hide();
+            _ui?.GameOverOverlay?.Hide();
+            _cutsceneDirector?.ClearAll();
+            if (_state != null && _db != null)
+            {
+                int[] ch1Heroes = { 1, 2, 3, 4 };
+                foreach (int hid in ch1Heroes)
+                {
+                    var existing = _state.Party.Find(p => p.ActorId == hid);
+                    if (existing == null)
+                    {
+                        var def = _db.GetActor(hid);
+                        if (def != null) _state.Party.Add(BuildHeroStateFromDef(def, Math.Max(10, def.Level)));
+                    }
+                    else if (existing.Level < 10)
+                    {
+                        var def = _db.GetActor(hid);
+                        if (def != null)
+                        {
+                            int idx = _state.Party.IndexOf(existing);
+                            var upgraded = BuildHeroStateFromDef(def, 10);
+                            upgraded.EquippedItems = new Dictionary<int, int>(existing.EquippedItems);
+                            upgraded.RecalculateEffectiveStats(_db.Items);
+                            upgraded.CurrentHp = upgraded.MaxHp;
+                            upgraded.CurrentMp = upgraded.MaxMp;
+                            _state.Party[idx] = upgraded;
+                        }
+                    }
+                }
+                _state.SetFlag(14, true); // Skip Akai's mother intro cutscene on reload
+                _state.SetFlag(47, true);
+                _state.Chapter1FinaleCompleted = true;
+            }
+            if (SceneId != 1003 || PlayerController == null)
+            {
+                TransitionToScene(1003, 7, 10, 0, autoSave: false, runEnterScripts: false);
+            }
+            else
+            {
+                PlayerController.SnapToTile(7, 10);
+                PlayerController.Billboard?.SetDirection(0);
+                CameraRig?.SnapToTarget();
+            }
+            StartChapter1FinaleCinematography(jumpToAct);
+        }
+
+        private void HandleChapter1FinaleContinueExploring()
+        {
+            _ui?.SetFilmBars(false);
+            SaveToSlot(SaveSystem.AutoSaveSlot);
+            PlayInitialSceneBgm(HD2DAudioManager.Instance, _scene);
+            _ui?.RefreshPartyHud();
+            _ui?.RefreshHeader();
+        }
+
+        private void HandleChapter1FinaleReturnToTitle()
+        {
+            _ui?.SetFilmBars(false);
+            SaveToSlot(SaveSystem.AutoSaveSlot);
+            ReturnToTitleScreen();
         }
 
         private PartyMemberState BuildHeroStateFromDef(ActorDef def, int targetLevel)

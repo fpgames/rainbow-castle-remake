@@ -398,7 +398,9 @@ namespace RainbowEngine.Core.Scripting
                     case "fight":
                     {
                         bool canRun = cmd.Count > 1 && cmd[1] == "1";
-                        bool loseGo = cmd.Count > 2 && cmd[2] == "1";
+                        // Authentic 1:1 original j.java:215 (this.a.m == 0 exempts must-lose story fights;
+                        // non-zero values such as "1" and boss "8" in SC1009/SC1023 trigger Game Over on wipe)
+                        bool loseGo = cmd.Count > 2 && !string.Equals(cmd[2], "0", StringComparison.Ordinal);
                         int bgId = (cmd.Count > 3 && int.TryParse(cmd[3], out var bg)) ? bg : 0;
                         int count = (cmd.Count > 4 && int.TryParse(cmd[4], out var cnt)) ? cnt : 0;
                         var enemies = new int[count];

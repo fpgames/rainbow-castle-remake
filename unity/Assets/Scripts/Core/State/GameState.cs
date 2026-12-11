@@ -143,6 +143,7 @@ namespace RainbowEngine.Core.State
 
         public int LastChoiceIndex = -1;
         public int LastBattleResult = 0;
+        public bool Chapter1FinaleCompleted;
 
         public List<PartyMemberState> Party = new List<PartyMemberState>();
         public Dictionary<int, int> Inventory = new Dictionary<int, int>();

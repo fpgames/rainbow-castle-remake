@@ -281,6 +281,11 @@ namespace RainbowEngine.Core.State
             }
             else
             {
+                if (target.CurrentHp <= 0)
+                {
+                    message = $"{target.Name} 已倒下，请先使用复活道具或灵魂召唤";
+                    return false;
+                }
                 if (target.CurrentHp >= target.MaxHp && target.CurrentMp >= target.MaxMp)
                 {
                     message = $"{target.Name} HP 已满";
@@ -296,6 +301,140 @@ namespace RainbowEngine.Core.State
             message = mpGain > 0
                 ? $"对 {target.Name} 使用【{item.Name}】，恢复 {mpGain} MP"
                 : $"对 {target.Name} 使用【{item.Name}】，恢复 {hpGain} HP";
+            return true;
+        }
+
+        /// <summary>
+        /// Returns true if a skill can be cast outside combat (Heal &amp; Revive skills only;
+        /// battle-only damage and 2-turn combat buffs are excluded to prevent wasted MP).
+        /// </summary>
+        public static bool CanCastFieldMagic(ItemDef skill)
+        {
+            if (skill == null || !skill.IsSkill) return false;
+            string kind = skill.ResolveEffectKind();
+            return kind == "Heal" || kind == "Revive";
+        }
+
+        /// <summary>
+        /// Authentic 1:1 field magic casting (original ag.java:273-348 + l.java:369-384):
+        /// Supports SingleAlly heal, AllAllies heal, and DeadAlly revive (灵魂召唤) with MP deduction.
+        /// </summary>
+        public static bool TryCastFieldMagic(
+            GameState state,
+            ContentDatabase db,
+            int casterIndex,
+            int skillId,
+            int targetIndex,
+            out string message)
+        {
+            if (state == null || db == null || state.Party == null || casterIndex < 0 || casterIndex >= state.Party.Count)
+            {
+                message = "无效施法者";
+                return false;
+            }
+
+            var caster = state.Party[casterIndex];
+            caster.RecalculateEffectiveStats(db.Items);
+            if (caster.CurrentHp <= 0)
+            {
+                message = $"{caster.Name} 已倒下，无法施展魔法";
+                return false;
+            }
+
+            var skill = db.GetItem(skillId);
+            if (!CanCastFieldMagic(skill))
+            {
+                message = skill != null ? $"【{skill.Name}】仅可在战斗中施展" : "无效魔法";
+                return false;
+            }
+
+            if (caster.KnownSkills == null || !caster.KnownSkills.Contains(skillId))
+            {
+                message = $"{caster.Name} 尚未习得【{skill.Name}】";
+                return false;
+            }
+
+            int mpCost = Math.Max(0, skill.MpCost);
+            if (caster.CurrentMp < mpCost)
+            {
+                message = $"{caster.Name} 法力不足（需要 {mpCost} MP）";
+                return false;
+            }
+
+            string kind = skill.ResolveEffectKind();
+            string scope = skill.ResolveTargetScope();
+            int power = Math.Max(1, Math.Abs(skill.Power));
+
+            if (kind == "Revive" || scope == "DeadAlly")
+            {
+                if (targetIndex < 0 || targetIndex >= state.Party.Count)
+                {
+                    message = "请选择需要复活的队友";
+                    return false;
+                }
+                var target = state.Party[targetIndex];
+                target.RecalculateEffectiveStats(db.Items);
+                if (target.CurrentHp > 0)
+                {
+                    message = $"{target.Name} 当前状态正常，无需复活";
+                    return false;
+                }
+
+                caster.CurrentMp -= mpCost;
+                int restored = Math.Min(target.MaxHp, power);
+                target.CurrentHp = restored;
+                message = $"{caster.Name} 施展【{skill.Name}】，{target.Name} 重返队伍（恢复 {restored} HP）";
+                return true;
+            }
+
+            if (scope == "AllAllies")
+            {
+                int healedCount = 0;
+                int totalGain = 0;
+                foreach (var member in state.Party)
+                {
+                    member.RecalculateEffectiveStats(db.Items);
+                    if (member.CurrentHp <= 0 || member.CurrentHp >= member.MaxHp) continue;
+                    int before = member.CurrentHp;
+                    member.CurrentHp = Math.Min(member.MaxHp, member.CurrentHp + power);
+                    totalGain += (member.CurrentHp - before);
+                    healedCount++;
+                }
+
+                if (healedCount == 0)
+                {
+                    message = "全体存活队友体力均已满，无需施放";
+                    return false;
+                }
+
+                caster.CurrentMp -= mpCost;
+                message = $"{caster.Name} 施展【{skill.Name}】，为 {healedCount} 位伙伴共恢复 {totalGain} HP";
+                return true;
+            }
+
+            if (targetIndex < 0 || targetIndex >= state.Party.Count)
+            {
+                message = "请选择治疗目标";
+                return false;
+            }
+            var singleTarget = state.Party[targetIndex];
+            singleTarget.RecalculateEffectiveStats(db.Items);
+            if (singleTarget.CurrentHp <= 0)
+            {
+                message = $"{singleTarget.Name} 已倒下，请先使用灵魂召唤复活";
+                return false;
+            }
+            if (singleTarget.CurrentHp >= singleTarget.MaxHp)
+            {
+                message = $"{singleTarget.Name} 体力已满";
+                return false;
+            }
+
+            caster.CurrentMp -= mpCost;
+            int beforeSingle = singleTarget.CurrentHp;
+            singleTarget.CurrentHp = Math.Min(singleTarget.MaxHp, singleTarget.CurrentHp + power);
+            int gainSingle = singleTarget.CurrentHp - beforeSingle;
+            message = $"{caster.Name} 对 {singleTarget.Name} 施展【{skill.Name}】，恢复 {gainSingle} HP";
             return true;
         }
     }

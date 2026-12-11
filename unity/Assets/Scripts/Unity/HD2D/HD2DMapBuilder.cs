@@ -1429,9 +1429,15 @@ namespace RainbowEngine.Unity.HD2D
             var container = new GameObject("PortalBeacons");
             container.transform.SetParent(root, false);
 
-            var shader = Shader.Find("Universal Render Pipeline/Unlit") ?? Shader.Find("Standard");
+            var shader = Shader.Find("Universal Render Pipeline/Unlit")
+                ?? Resources.Load<Shader>("Shaders/HD2DVfxBillboard")
+                ?? Shader.Find("Sprites/Default")
+                ?? Shader.Find("Standard");
+            if (shader == null) return;
             var mat = new Material(shader) { name = "HD2D_PortalBeaconMat" };
-            mat.SetColor("_BaseColor", new Color(0.28f, 0.88f, 1.0f, 0.72f));
+            var beaconColor = new Color(0.28f, 0.88f, 1.0f, 0.72f);
+            if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", beaconColor);
+            if (mat.HasProperty("_Color")) mat.SetColor("_Color", beaconColor);
 
             var seen = new HashSet<Vector2Int>();
             foreach (var tz in scene.TriggerZones)

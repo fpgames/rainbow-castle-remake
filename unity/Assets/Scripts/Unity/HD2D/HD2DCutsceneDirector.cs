@@ -92,6 +92,7 @@ namespace RainbowEngine.Unity.HD2D
         private readonly List<SC101Butterfly> _sc101Butterflies = new List<SC101Butterfly>();
         private readonly List<SC103SiegeFireInstance> _sc103SiegeFires = new List<SC103SiegeFireInstance>();
         private GameObject _sc101AtmosphereRoot;
+        private GameObject _ch1FinaleVfxRoot;
         private Canvas _sc101BubbleCanvas;
         private Canvas _montageFadeCanvas;
         private Image _montageFadeImage;
@@ -206,6 +207,7 @@ namespace RainbowEngine.Unity.HD2D
             _dynamicSprites.Clear();
 
             ClearSC101MontageVisuals();
+            EndChapter1AltarCinematography();
 
             if (_player != null)
             {
@@ -4075,6 +4077,233 @@ namespace RainbowEngine.Unity.HD2D
             }
             if (ringMat != null) Destroy(ringMat);
             if (q != null) Destroy(q);
+        }
+
+        // =====================================================================
+        // CHAPTER 1 FINALE CINEMATIC DIRECTOR (SC1003 Rainbow Altar Twin-Gem Choreography)
+        // =====================================================================
+        public void BeginChapter1AltarCinematography()
+        {
+            EndChapter1AltarCinematography();
+            if (_map == null) return;
+
+            _ch1FinaleVfxRoot = new GameObject("CH1_AltarFinaleVfxRoot");
+            if (_dynamicParent != null) _ch1FinaleVfxRoot.transform.SetParent(_dynamicParent, false);
+
+            // Exact SC1003 Rainbow Altar pedestal coordinates (Yellow Gem left pedestal (6,6), Green Gem right pedestal (8,6))
+            Vector3 yellowPos = TileFloatToWorld(6.0f, 5.65f, 0.28f);
+            Vector3 greenPos  = TileFloatToWorld(8.0f, 5.65f, 0.28f);
+            Vector3 centerPos = TileFloatToWorld(7.0f, 7.20f, 0.55f);
+
+            SpawnAltarGemResonancePillar("CH1_YellowGemPillar", yellowPos, new Color(1.00f, 0.88f, 0.34f, 0.44f), new Color(1.00f, 0.88f, 0.38f, 1f));
+            SpawnAltarGemResonancePillar("CH1_GreenGemPillar",  greenPos,  new Color(0.32f, 0.96f, 0.64f, 0.44f), new Color(0.34f, 0.96f, 0.66f, 1f));
+            SpawnAltarRisingGemMotes(centerPos);
+
+            if (_player != null)
+            {
+                _player.CutsceneControlled = true;
+                if (_player.Billboard != null)
+                {
+                    _player.Billboard.IsWalking = false;
+                    _player.Billboard.SetDirection(0); // Face Rainbow Altar reverently
+                }
+            }
+
+            UpdateChapter1AltarCamera(0, 0f);
+        }
+
+        public void UpdateChapter1AltarCamera(int act, float t01)
+        {
+            if (_cameraRig == null || _map == null) return;
+            float u = Mathf.Clamp01(t01);
+            float ease = u * u * (3f - 2f * u); // Smooth filmic cubic ease-in-out
+
+            if (act == 0)
+            {
+                // Act 0: Intimate heroic crane-in onto Akai & the twin glowing Yellow/Green gem altar
+                Vector3 fromLook = TileFloatToWorld(7.2f, 9.6f, 0.65f);
+                Vector3 toLook   = TileFloatToWorld(7.0f, 7.2f, 1.05f);
+                _cameraRig.SetCutsceneUnclamped(true);
+                _cameraRig.SetCutsceneLookOverride(Vector3.Lerp(fromLook, toLook, ease), snap: u <= 0.001f);
+                _cameraRig.SetCutsceneDistanceOverride(Mathf.Lerp(21.5f, 14.5f, ease), snap: u <= 0.001f);
+                _cameraRig.SetCutscenePitchOverride(Mathf.Lerp(48f, 32f, ease), snap: u <= 0.001f);
+            }
+            else
+            {
+                // Act 1: Majestic crane pullback across Rainbow Castle altar & Northwest Portal courtyard
+                Vector3 fromLook = TileFloatToWorld(7.0f, 7.2f, 1.05f);
+                Vector3 toLook   = TileFloatToWorld(10.8f, 8.2f, 0.65f);
+                _cameraRig.SetCutsceneUnclamped(true);
+                _cameraRig.SetCutsceneLookOverride(Vector3.Lerp(fromLook, toLook, ease), snap: false);
+                _cameraRig.SetCutsceneDistanceOverride(Mathf.Lerp(14.5f, 27.5f, ease), snap: false);
+                _cameraRig.SetCutscenePitchOverride(Mathf.Lerp(32f, 44f, ease), snap: false);
+            }
+        }
+
+        public void EndChapter1AltarCinematography()
+        {
+            if (_ch1FinaleVfxRoot != null)
+            {
+                if (Application.isPlaying) Destroy(_ch1FinaleVfxRoot);
+                else DestroyImmediate(_ch1FinaleVfxRoot);
+                _ch1FinaleVfxRoot = null;
+            }
+            if (_player != null)
+            {
+                _player.CutsceneControlled = false;
+            }
+            _cameraRig?.ClearCutsceneCamera();
+        }
+
+        private void SpawnAltarGemResonancePillar(string name, Vector3 worldBase, Color rayColor, Color lightColor)
+        {
+            if (_ch1FinaleVfxRoot == null) return;
+
+            var anchor = new GameObject(name);
+            anchor.transform.SetParent(_ch1FinaleVfxRoot.transform, false);
+            anchor.transform.position = worldBase;
+
+            // Warm HD-2D PointLight illuminating altar flagstones and Akai
+            var lGo = new GameObject("GemLight");
+            lGo.transform.SetParent(anchor.transform, false);
+            lGo.transform.localPosition = new Vector3(0f, 1.35f, 0f);
+            var lt = lGo.AddComponent<Light>();
+            lt.type = LightType.Point;
+            lt.color = lightColor;
+            lt.intensity = 4.6f;
+            lt.range = 6.2f;
+            lt.shadows = LightShadows.None;
+
+            // Crossed NeoPixelGodRay vertical prism beam
+            var godRayShader = Resources.Load<Shader>("Shaders/NeoPixelGodRay")
+                ?? Shader.Find("RainbowEngine/NeoPixelGodRay")
+                ?? Shader.Find("Universal Render Pipeline/Unlit");
+            if (godRayShader != null)
+            {
+                var mat = new Material(godRayShader) { name = $"{name}_Mat" };
+                if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", rayColor);
+                if (mat.HasProperty("_Color")) mat.SetColor("_Color", rayColor);
+                if (mat.HasProperty("_ShimmerSpeed")) mat.SetFloat("_ShimmerSpeed", 0.55f);
+                if (mat.HasProperty("_Softness")) mat.SetFloat("_Softness", 2.15f);
+                mat.renderQueue = 3095;
+
+                float[] yAngles = { 0f, 58f };
+                foreach (float ang in yAngles)
+                {
+                    var beam = GameObject.CreatePrimitive(PrimitiveType.Quad);
+                    beam.name = $"Beam_{ang:0}";
+                    beam.transform.SetParent(anchor.transform, false);
+                    beam.transform.localPosition = new Vector3(0f, 3.6f, 0f);
+                    beam.transform.localRotation = Quaternion.Euler(14f, ang, 0f);
+                    beam.transform.localScale = new Vector3(1.55f, 7.6f, 1f);
+                    var col = beam.GetComponent<Collider>();
+                    if (col != null) Destroy(col);
+                    var mr = beam.GetComponent<MeshRenderer>();
+                    mr.sharedMaterial = mat;
+                    mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                    mr.receiveShadows = false;
+                }
+            }
+        }
+
+        private void SpawnAltarRisingGemMotes(Vector3 worldCenter)
+        {
+            if (_ch1FinaleVfxRoot == null) return;
+            var go = new GameObject("CH1_AltarPrismaticMotes");
+            go.transform.SetParent(_ch1FinaleVfxRoot.transform, false);
+            go.transform.position = worldCenter;
+
+            var ps = go.AddComponent<ParticleSystem>();
+            var main = ps.main;
+            main.duration = 6f;
+            main.loop = true;
+            main.startLifetime = new ParticleSystem.MinMaxCurve(2.0f, 3.6f);
+            main.startSpeed = new ParticleSystem.MinMaxCurve(0.20f, 0.58f);
+            main.startSize = new ParticleSystem.MinMaxCurve(0.14f, 0.30f);
+            main.maxParticles = 72;
+            main.simulationSpace = ParticleSystemSimulationSpace.World;
+            main.startColor = new ParticleSystem.MinMaxGradient(
+                new Color(1.00f, 0.86f, 0.36f, 0.92f),
+                new Color(0.32f, 0.96f, 0.64f, 0.92f));
+
+            var em = ps.emission;
+            em.rateOverTime = 18f;
+
+            var shape = ps.shape;
+            shape.shapeType = ParticleSystemShapeType.Box;
+            shape.scale = new Vector3(3.4f, 0.4f, 2.2f);
+
+            var vel = ps.velocityOverLifetime;
+            vel.enabled = true;
+            vel.space = ParticleSystemSimulationSpace.World;
+            vel.x = new ParticleSystem.MinMaxCurve(-0.18f, 0.18f);
+            vel.y = new ParticleSystem.MinMaxCurve(0.55f, 1.15f);
+            vel.z = new ParticleSystem.MinMaxCurve(-0.12f, 0.12f);
+
+            var colLife = ps.colorOverLifetime;
+            colLife.enabled = true;
+            var grad = new Gradient();
+            grad.SetKeys(
+                new[] { new GradientColorKey(Color.white, 0f), new GradientColorKey(Color.white, 1f) },
+                new[] { new GradientAlphaKey(0f, 0f), new GradientAlphaKey(0.95f, 0.22f), new GradientAlphaKey(0.75f, 0.72f), new GradientAlphaKey(0f, 1f) });
+            colLife.color = new ParticleSystem.MinMaxGradient(grad);
+
+            var pr = go.GetComponent<ParticleSystemRenderer>();
+            // Use Sprites/Default so ParticleSystem vertex color + alpha fade work reliably in Standalone builds,
+            // paired with a soft circular bokeh glow texture so motes never render as hard white squares.
+            var shader = Shader.Find("Sprites/Default")
+                ?? Shader.Find("Universal Render Pipeline/Particles/Unlit")
+                ?? Resources.Load<Shader>("Shaders/HD2DVfxBillboard");
+            if (shader != null)
+            {
+                var mat = new Material(shader) { name = "CH1_AltarMoteMat" };
+                var bokehTex = GetOrCreateSoftBokehTexture();
+                mat.mainTexture = bokehTex;
+                if (mat.HasProperty("_BaseMap")) mat.SetTexture("_BaseMap", bokehTex);
+                if (mat.HasProperty("_Surface")) mat.SetFloat("_Surface", 1f);
+                if (mat.HasProperty("_Blend")) mat.SetFloat("_Blend", 2f);
+                if (mat.HasProperty("_SrcBlend")) mat.SetFloat("_SrcBlend", (float)UnityEngine.Rendering.BlendMode.SrcAlpha);
+                if (mat.HasProperty("_DstBlend")) mat.SetFloat("_DstBlend", (float)UnityEngine.Rendering.BlendMode.One);
+                if (mat.HasProperty("_ZWrite")) mat.SetFloat("_ZWrite", 0f);
+                mat.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+                mat.renderQueue = 3120;
+                pr.sharedMaterial = mat;
+            }
+            pr.renderMode = ParticleSystemRenderMode.Billboard;
+            ps.Play();
+        }
+
+        private static Texture2D _softBokehTex;
+
+        private static Texture2D GetOrCreateSoftBokehTexture()
+        {
+            if (_softBokehTex != null) return _softBokehTex;
+            const int size = 64;
+            var tex = new Texture2D(size, size, TextureFormat.RGBA32, false)
+            {
+                name = "CH1_SoftBokehMoteTex",
+                wrapMode = TextureWrapMode.Clamp,
+                filterMode = FilterMode.Bilinear,
+            };
+            float half = (size - 1) * 0.5f;
+            var pixels = new Color32[size * size];
+            for (int y = 0; y < size; y++)
+            {
+                float dy = (y - half) / half;
+                for (int x = 0; x < size; x++)
+                {
+                    float dx = (x - half) / half;
+                    float r = Mathf.Sqrt(dx * dx + dy * dy);
+                    float edge = Mathf.Clamp01(1f - r);
+                    float glow = edge * edge * (0.45f + 0.55f * Mathf.Exp(-r * r * 5.2f));
+                    byte a = (byte)Mathf.Clamp(Mathf.RoundToInt(glow * 255f), 0, 255);
+                    pixels[y * size + x] = new Color32(255, 255, 255, a);
+                }
+            }
+            tex.SetPixels32(pixels);
+            tex.Apply(false, true);
+            _softBokehTex = tex;
+            return _softBokehTex;
         }
     }
 }

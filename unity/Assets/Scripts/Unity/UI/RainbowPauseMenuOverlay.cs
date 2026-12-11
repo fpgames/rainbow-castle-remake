@@ -32,7 +32,7 @@ namespace RainbowEngine.Unity.UI
         public event Action OnStateChanged;
         public event Action<bool> OnVisibilityChanged;
 
-        private static readonly string[] TabNames = { "队伍与装备", "背包与道具", "宝石与指引", "存档与系统" };
+        private static readonly string[] TabNames = { "队伍与装备", "魔法与技能", "背包与道具", "宝石与指引", "存档与系统" };
         private static readonly string[] SlotNames = { "武器", "头盔", "铠甲", "盾牌", "饰品" };
         private static readonly (int id, string name, Color gemColor)[] SevenGems =
         {
@@ -79,7 +79,9 @@ namespace RainbowEngine.Unity.UI
         private int _activeTab;
         private int _selectedHeroIdx;
         private int _selectedEquipBagIdx;
+        private int _selectedSkillIdx;
         private int _selectedConsumableIdx;
+        private bool _showControlsGuideInSystem;
         private float _navCooldown;
         private bool _pendingScrollIntoView;
 
@@ -101,10 +103,16 @@ namespace RainbowEngine.Unity.UI
             _scene = scene;
         }
 
-        public void Open(int initialTab = -1)
+        public void Open(int initialTab = -1, int heroIndex = -1)
         {
             if (_root == null) return;
             if (initialTab >= 0) _activeTab = Mathf.Clamp(initialTab, 0, TabNames.Length - 1);
+            if (heroIndex >= 0 && _state?.Party != null && _state.Party.Count > 0)
+            {
+                _selectedHeroIdx = Mathf.Clamp(heroIndex, 0, _state.Party.Count - 1);
+                _selectedSkillIdx = 0;
+            }
+            _showControlsGuideInSystem = false;
             _root.SetActive(true);
             OnVisibilityChanged?.Invoke(true);
             SetToast("");
@@ -136,6 +144,7 @@ namespace RainbowEngine.Unity.UI
             if (prevTab)
             {
                 _activeTab = (_activeTab - 1 + TabNames.Length) % TabNames.Length;
+                _showControlsGuideInSystem = false;
                 HD2DAudioManager.Instance?.PlayUiCursor();
                 Refresh();
                 return;
@@ -143,12 +152,13 @@ namespace RainbowEngine.Unity.UI
             if (nextTab)
             {
                 _activeTab = (_activeTab + 1) % TabNames.Length;
+                _showControlsGuideInSystem = false;
                 HD2DAudioManager.Instance?.PlayUiCursor();
                 Refresh();
                 return;
             }
 
-            if (_activeTab == 0 || _activeTab == 1)
+            if (_activeTab == 0 || _activeTab == 1 || _activeTab == 2)
             {
                 bool prevHero = (kb != null && (kb.aKey.wasPressedThisFrame || kb.leftArrowKey.wasPressedThisFrame))
                     || (pad != null && pad.dpad.left.wasPressedThisFrame);
@@ -159,6 +169,7 @@ namespace RainbowEngine.Unity.UI
                 {
                     int delta = nextHero ? 1 : -1;
                     _selectedHeroIdx = (_selectedHeroIdx + delta + _state.Party.Count) % _state.Party.Count;
+                    if (_activeTab == 1) _selectedSkillIdx = 0;
                     HD2DAudioManager.Instance?.PlayUiCursor();
                     Refresh();
                     return;
@@ -180,6 +191,8 @@ namespace RainbowEngine.Unity.UI
                         int delta = down ? 1 : -1;
                         if (_activeTab == 0)
                             _selectedEquipBagIdx = (_selectedEquipBagIdx + delta + _currentRightActions.Count) % _currentRightActions.Count;
+                        else if (_activeTab == 1)
+                            _selectedSkillIdx = (_selectedSkillIdx + delta + _currentRightActions.Count) % _currentRightActions.Count;
                         else
                             _selectedConsumableIdx = (_selectedConsumableIdx + delta + _currentRightActions.Count) % _currentRightActions.Count;
                         _pendingScrollIntoView = true;
@@ -188,7 +201,7 @@ namespace RainbowEngine.Unity.UI
                     }
                     else if (confirm)
                     {
-                        int idx = _activeTab == 0 ? _selectedEquipBagIdx : _selectedConsumableIdx;
+                        int idx = _activeTab == 0 ? _selectedEquipBagIdx : (_activeTab == 1 ? _selectedSkillIdx : _selectedConsumableIdx);
                         if (idx >= 0 && idx < _currentRightActions.Count) _currentRightActions[idx]?.Invoke();
                     }
                 }
@@ -216,8 +229,7 @@ namespace RainbowEngine.Unity.UI
                 _metaLocationText.text = _scene != null ? RainbowUIManager.SanitizeDisplayLocation(_scene.Name) : "彩虹城堡";
             if (_metaGemsText != null)
             {
-                int gemCount = 0;
-                foreach (var g in SevenGems) if (_state.GetItemCount(g.id) > 0) gemCount++;
+                int gemCount = CountRecoveredGems();
                 _metaGemsText.text = $"七彩宝石 {gemCount} / 7";
             }
             if (_metaGoldText != null)
@@ -229,10 +241,30 @@ namespace RainbowEngine.Unity.UI
             switch (_activeTab)
             {
                 case 0: RenderEquipTab(); break;
-                case 1: RenderInventoryTab(); break;
-                case 2: RenderGemsAndGuideTab(); break;
-                case 3: RenderSaveAndSystemTab(); break;
+                case 1: RenderMagicTab(); break;
+                case 2: RenderInventoryTab(); break;
+                case 3: RenderGemsAndGuideTab(); break;
+                case 4: RenderSaveAndSystemTab(); break;
             }
+        }
+
+        private bool IsGemPlacedAtAltar(int gemId)
+        {
+            if (_state == null) return false;
+            // Chapter 1 Yellow(5) & Green(8) placed at Rainbow Altar via event[47] (before Ch4 heist)
+            if ((gemId == 5 || gemId == 8) && _state.GetFlag(47) && !_state.GetFlag(100)) return true;
+            return false;
+        }
+
+        private int CountRecoveredGems()
+        {
+            if (_state == null) return 0;
+            int gemCount = 0;
+            foreach (var g in SevenGems)
+            {
+                if (_state.GetItemCount(g.id) > 0 || IsGemPlacedAtAltar(g.id)) gemCount++;
+            }
+            return gemCount;
         }
 
         // =====================================================================
@@ -519,7 +551,339 @@ namespace RainbowEngine.Unity.UI
         }
 
         // =====================================================================
-        // TAB 1: 背包与道具
+        // TAB 1: 魔法与技能 (Authentic ag.java Field Magic + Full Skill Codex)
+        // =====================================================================
+        private void RenderMagicTab()
+        {
+            var col1 = CreateColumn(_bodyRoot, "ColMagicCaster", 0f, 392f);
+            BuildColumnHeader(col1, "选择施法角色", $"{_state.Party.Count} 名同伴");
+            BuildPartyMemberList(col1, 56f);
+
+            CreateVerticalRule(_bodyRoot, 424f);
+
+            var caster = _state.Party.Count > 0 ? _state.Party[_selectedHeroIdx] : null;
+            caster?.RecalculateEffectiveStats(_db.Items);
+
+            var skills = new List<ItemDef>();
+            if (caster?.KnownSkills != null)
+            {
+                var seen = new HashSet<int>();
+                foreach (int sid in caster.KnownSkills)
+                {
+                    if (!seen.Add(sid)) continue;
+                    var def = _db.GetItem(sid);
+                    if (def != null && def.IsSkill) skills.Add(def);
+                }
+                skills = skills
+                    .OrderByDescending(SaveSystem.CanCastFieldMagic)
+                    .ThenBy(s => s.Id)
+                    .ToList();
+            }
+
+            if (_selectedSkillIdx >= skills.Count) _selectedSkillIdx = Math.Max(0, skills.Count - 1);
+            int fieldUsableCount = skills.Count(SaveSystem.CanCastFieldMagic);
+
+            var col2 = CreateColumn(_bodyRoot, "ColSkillList", 456f, 692f);
+            BuildColumnHeader(col2, "已学魔法与特技", fieldUsableCount > 0 ? $"战外可施展 {fieldUsableCount} 项" : $"共 {skills.Count} 项技能");
+
+            if (skills.Count == 0)
+            {
+                var empty = MakeText("EmptySkills", col2, "该角色尚未习得任何魔法与特技。\n提升等级后将自动领悟职业专属技能。", JRPGUiArt.FontLabel, TextAnchor.UpperLeft, IvoryMuted, false);
+                empty.horizontalOverflow = HorizontalWrapMode.Wrap;
+                empty.lineSpacing = 1.6f;
+                SetRect(empty.rectTransform, 0, 1, 1, 1, 0, 0, 0, 100, 0, -76);
+                return;
+            }
+
+            Font cinzel = JRPGUiArt.CinzelFont != null ? JRPGUiArt.CinzelFont : _font;
+            var listContent = CreateBorderlessScroll(col2, "SkillScroll", 58f, 24f, out var skillScroll);
+            for (int i = 0; i < skills.Count; i++)
+            {
+                int rowIdx = i;
+                var sk = skills[i];
+                bool sel = i == _selectedSkillIdx;
+                bool fieldUsable = SaveSystem.CanCastFieldMagic(sk);
+                bool enoughMp = caster != null && caster.CurrentHp > 0 && caster.CurrentMp >= Math.Max(0, sk.MpCost);
+                int capturedSkillId = sk.Id;
+
+                Action quickCast = () =>
+                {
+                    if (!fieldUsable)
+                    {
+                        SetToast($"【{sk.Name}】仅可在战斗中施展", false);
+                        HD2DAudioManager.Instance?.PlayUiCancel();
+                        return;
+                    }
+                    int autoTarget = FindBestFieldMagicTargetIndex(sk);
+                    CastFieldMagicAndRefresh(capturedSkillId, autoTarget);
+                };
+                _currentRightActions.Add(quickCast);
+
+                var rowGo = new GameObject($"Skill_{sk.Id}");
+                rowGo.transform.SetParent(listContent, false);
+                rowGo.AddComponent<LayoutElement>().preferredHeight = 58f;
+                var hit = rowGo.AddComponent<Image>();
+                hit.color = sel ? new Color(0.16f, 0.13f, 0.06f, 0.58f) : new Color(0f, 0f, 0f, 0.004f);
+
+                var btn = rowGo.AddComponent<Button>();
+                btn.transition = Selectable.Transition.None;
+                btn.onClick.AddListener(() =>
+                {
+                    if (_selectedSkillIdx != rowIdx)
+                    {
+                        _selectedSkillIdx = rowIdx;
+                        HD2DAudioManager.Instance?.PlayUiCursor();
+                        Refresh();
+                    }
+                    else if (fieldUsable && sk.ResolveTargetScope() == "AllAllies")
+                    {
+                        quickCast();
+                    }
+                });
+                AttachHover(rowGo, () =>
+                {
+                    if (_selectedSkillIdx != rowIdx) { _selectedSkillIdx = rowIdx; Refresh(); }
+                });
+
+                if (sel)
+                {
+                    var st = new GameObject("Star4").AddComponent<Image>();
+                    st.transform.SetParent(rowGo.transform, false);
+                    st.sprite = JRPGUiArt.BattleCursorStar4;
+                    st.raycastTarget = false;
+                    SetRect(st.rectTransform, 0, 0.5f, 0, 0.5f, 4, 0, 16, 16, 0, 0);
+
+                    var ul = new GameObject("Rule").AddComponent<Image>();
+                    ul.transform.SetParent(rowGo.transform, false);
+                    ul.sprite = JRPGUiArt.BattleHairlineFadeRight;
+                    ul.raycastTarget = false;
+                    SetRect(ul.rectTransform, 0, 0, 1, 0, 0, 0, 0, 1.5f, 0, 0);
+                }
+
+                Color nameCol = !fieldUsable
+                    ? (sel ? IvoryIdle : IvoryMuted)
+                    : (enoughMp ? (sel ? IvoryBright : IvoryIdle) : IvoryMuted);
+                var nm = MakeText("Nm", rowGo.transform, sk.Name, JRPGUiArt.FontBody, TextAnchor.MiddleLeft, nameCol, sel, bestFit: true, minBestFit: 19);
+                AddShadow(nm.gameObject);
+                SetRect(nm.rectTransform, 0, 0, 1, 1, 28, -320, 0, 0, 0, 0);
+
+                string badgeStr = FormatSkillScopeBadge(sk, fieldUsable);
+                Color badgeCol = fieldUsable
+                    ? (sk.ResolveEffectKind() == "Revive" ? GoldFocus : JadeUp)
+                    : IvoryMuted;
+                var badge = MakeText("Tag", rowGo.transform, badgeStr, JRPGUiArt.FontLabel, TextAnchor.MiddleRight, badgeCol, false);
+                AddShadow(badge.gameObject);
+                SetRect(badge.rectTransform, 1, 0, 1, 1, -306, 0, 186, 0, 0, 0);
+
+                var mpTxt = MakeText("MPV", rowGo.transform, $"MP {Math.Max(0, sk.MpCost)}", JRPGUiArt.FontNumeralSmall, TextAnchor.MiddleRight,
+                    enoughMp ? MpCerulean : RoseDown, true, fontOverride: cinzel);
+                AddShadow(mpTxt.gameObject);
+                SetRect(mpTxt.rectTransform, 1, 0, 1, 1, -110, 0, 96, 0, 0, 0);
+            }
+
+            ApplyPendingScroll(skillScroll, _selectedSkillIdx, skills.Count);
+
+            CreateVerticalRule(_bodyRoot, 1180f);
+
+            // Column 3: Skill Details + Interactive Target Picker / Cast CTA
+            var col3 = CreateColumn(_bodyRoot, "ColSkillCast", 1212f, 556f);
+            var selectedSkill = skills[_selectedSkillIdx];
+            bool canFieldCast = SaveSystem.CanCastFieldMagic(selectedSkill);
+            string skKind = selectedSkill.ResolveEffectKind();
+            string skScope = selectedSkill.ResolveTargetScope();
+            bool isAllAllies = skScope == "AllAllies";
+            bool isRevive = skKind == "Revive" || skScope == "DeadAlly";
+            int mpNeed = Math.Max(0, selectedSkill.MpCost);
+            bool casterReady = caster != null && caster.CurrentHp > 0 && caster.CurrentMp >= mpNeed;
+
+            BuildColumnHeader(col3, canFieldCast ? "战外施放魔法" : "技能详情",
+                caster != null ? $"{caster.Name} 魔力 {caster.CurrentMp} / {caster.MaxMp}" : "");
+
+            // Detail Header
+            var detailTitle = MakeText("SkTitle", col3, selectedSkill.Name, JRPGUiArt.FontTitle, TextAnchor.MiddleLeft,
+                canFieldCast ? GoldFocus : IvoryBright, true);
+            AddShadow(detailTitle.gameObject);
+            SetRect(detailTitle.rectTransform, 0, 1, 1, 1, 0, -140, 0, 40, 0, -68);
+
+            var detailMp = MakeText("MPV", col3, $"MP {mpNeed}", JRPGUiArt.FontNumeral, TextAnchor.MiddleRight,
+                casterReady ? MpCerulean : RoseDown, true, fontOverride: cinzel);
+            AddShadow(detailMp.gameObject);
+            SetRect(detailMp.rectTransform, 1, 1, 1, 1, -132, 0, 132, 36, 0, -70);
+
+            var detailDesc = MakeText("SkDesc", col3, DescribeSkillEffect(selectedSkill, canFieldCast), JRPGUiArt.FontLabel, TextAnchor.UpperLeft, IvoryBright, false);
+            detailDesc.horizontalOverflow = HorizontalWrapMode.Wrap;
+            detailDesc.lineSpacing = 1.55f;
+            AddShadow(detailDesc.gameObject);
+            SetRect(detailDesc.rectTransform, 0, 1, 1, 1, 0, 0, 0, 96, 0, -118);
+
+            var midRule = new GameObject("MidRule").AddComponent<Image>();
+            midRule.transform.SetParent(col3, false);
+            midRule.sprite = JRPGUiArt.BattleHairlineFadeRight;
+            midRule.color = new Color(1f, 1f, 1f, 0.34f);
+            midRule.raycastTarget = false;
+            SetRect(midRule.rectTransform, 0, 1, 1, 1, 0, 0, 0, 1.4f, 0, -220);
+
+            if (!canFieldCast)
+            {
+                var notice = MakeText("BattleOnlyNote", col3,
+                    "该技能为战斗专属技法，无法在探索界面直接施放。\n进入遭遇战或首领战后，可在「魔法」指令栏中施展。",
+                    JRPGUiArt.FontLabel, TextAnchor.UpperLeft, IvoryMuted, false);
+                notice.horizontalOverflow = HorizontalWrapMode.Wrap;
+                notice.lineSpacing = 1.65f;
+                SetRect(notice.rectTransform, 0, 1, 1, 1, 0, 0, 0, 120, 0, -244);
+                return;
+            }
+
+            string targetHdrText = isAllAllies
+                ? "全体队友当前体力"
+                : (isRevive ? "点击阵亡队友立即复活" : "点击队友立即施放治疗（可连续施放）");
+            var tHdr = MakeText("TargetHdr", col3, targetHdrText, JRPGUiArt.FontLabel, TextAnchor.MiddleLeft, GoldSub, true);
+            SetRect(tHdr.rectTransform, 0, 1, 1, 1, 0, 0, 0, 28, 0, -238);
+
+            int capturedIdForTarget = selectedSkill.Id;
+            for (int ti = 0; ti < _state.Party.Count; ti++)
+            {
+                int targetIdx = ti;
+                var m = _state.Party[ti];
+                m.RecalculateEffectiveStats(_db.Items);
+                bool dead = m.CurrentHp <= 0;
+                bool fullHp = m.CurrentHp >= m.MaxHp;
+                bool eligible = casterReady && (isRevive ? dead : (!dead && !fullHp));
+                float rowY = -(278f + ti * 102f);
+
+                var tRow = new GameObject($"MagicTarget_{ti}");
+                tRow.transform.SetParent(col3, false);
+                var tBg = tRow.AddComponent<Image>();
+                tBg.color = eligible ? new Color(0.10f, 0.16f, 0.14f, 0.56f) : new Color(0.08f, 0.09f, 0.13f, 0.34f);
+                SetRect(tBg.rectTransform, 0, 1, 1, 1, 0, 0, 0, 88, 0, rowY);
+
+                if (!isAllAllies)
+                {
+                    var tBtn = tRow.AddComponent<Button>();
+                    tBtn.transition = Selectable.Transition.None;
+                    tBtn.onClick.AddListener(() => CastFieldMagicAndRefresh(capturedIdForTarget, targetIdx));
+                }
+
+                var tSep = new GameObject("Sep").AddComponent<Image>();
+                tSep.transform.SetParent(tRow.transform, false);
+                tSep.sprite = JRPGUiArt.BattleHairlineFadeRight;
+                tSep.color = eligible ? new Color(0.45f, 0.92f, 0.72f, 0.50f) : new Color(1f, 1f, 1f, 0.18f);
+                tSep.raycastTarget = false;
+                SetRect(tSep.rectTransform, 0, 0, 1, 0, 0, 0, 0, 1.3f, 0, 0);
+
+                var tNm = MakeText("TNm", tRow.transform, m.Name, JRPGUiArt.FontBody, TextAnchor.MiddleLeft,
+                    dead ? RoseDown : (eligible ? IvoryBright : IvoryIdle), true);
+                AddShadow(tNm.gameObject);
+                SetRect(tNm.rectTransform, 0, 1, 0, 1, 16, 0, 170, 34, 0, -10);
+
+                string statusLabel;
+                Color statusCol;
+                if (isRevive)
+                {
+                    statusLabel = dead ? (casterReady ? "✦ 点击复活" : "法力不足") : "状态正常";
+                    statusCol = dead ? (casterReady ? GoldFocus : RoseDown) : IvoryMuted;
+                }
+                else
+                {
+                    statusLabel = dead ? "已倒下" : (fullHp ? "体力已满" : (isAllAllies ? "可回复" : (casterReady ? "✦ 点击治疗" : "法力不足")));
+                    statusCol = dead ? RoseDown : (fullHp ? IvoryMuted : (casterReady ? JadeUp : RoseDown));
+                }
+                var tSt = MakeText("TSt", tRow.transform, statusLabel, JRPGUiArt.FontLabel, TextAnchor.MiddleRight, statusCol, eligible && !isAllAllies);
+                AddShadow(tSt.gameObject);
+                SetRect(tSt.rectTransform, 1, 1, 1, 1, -210, 0, 196, 32, 0, -11);
+
+                float hpR = m.MaxHp > 0 ? Mathf.Clamp01((float)m.CurrentHp / m.MaxHp) : 0f;
+                BuildThinStatBar(tRow.transform, 16f, -50f, "HP", $"{m.CurrentHp} / {m.MaxHp}", hpR, dead || hpR < 0.28f ? HpLowRed : HpAmber, showCap: true, rightMargin: -16f);
+            }
+
+            if (isAllAllies)
+            {
+                bool anyNeed = _state.Party.Any(p => p.CurrentHp > 0 && p.CurrentHp < p.MaxHp);
+                bool canCastNow = casterReady && anyNeed;
+                string ctaTxt = !casterReady
+                    ? (caster != null && caster.CurrentHp <= 0 ? "施法者已倒下" : $"法力不足（需 {mpNeed} MP）")
+                    : (anyNeed ? $"对全体施放【{selectedSkill.Name}】" : "全体存活队友体力均已满");
+                BuildEditorialPrimaryCta(col3, ctaTxt, "回车", canCastNow, () => CastFieldMagicAndRefresh(capturedIdForTarget, 0), 48f);
+            }
+        }
+
+        private int FindBestFieldMagicTargetIndex(ItemDef skill)
+        {
+            if (_state?.Party == null || _state.Party.Count == 0) return 0;
+            bool isRevive = skill.ResolveEffectKind() == "Revive" || skill.ResolveTargetScope() == "DeadAlly";
+            if (isRevive)
+            {
+                for (int i = 0; i < _state.Party.Count; i++)
+                    if (_state.Party[i].CurrentHp <= 0) return i;
+                return 0;
+            }
+            int bestIdx = 0;
+            float lowestRatio = 2f;
+            for (int i = 0; i < _state.Party.Count; i++)
+            {
+                var p = _state.Party[i];
+                if (p.CurrentHp <= 0 || p.CurrentHp >= p.MaxHp) continue;
+                float r = p.MaxHp > 0 ? (float)p.CurrentHp / p.MaxHp : 1f;
+                if (r < lowestRatio)
+                {
+                    lowestRatio = r;
+                    bestIdx = i;
+                }
+            }
+            return bestIdx;
+        }
+
+        private void CastFieldMagicAndRefresh(int skillId, int targetIndex)
+        {
+            bool ok = SaveSystem.TryCastFieldMagic(_state, _db, _selectedHeroIdx, skillId, targetIndex, out string msg);
+            SetToast(msg, ok);
+            if (ok)
+            {
+                HD2DAudioManager.Instance?.PlaySfx("Play_SFX_Magic_Heal");
+                OnStateChanged?.Invoke();
+            }
+            else
+            {
+                HD2DAudioManager.Instance?.PlayUiCancel();
+            }
+            Refresh();
+        }
+
+        private static string FormatSkillScopeBadge(ItemDef sk, bool fieldUsable)
+        {
+            if (!fieldUsable) return "仅限战斗";
+            string kind = sk.ResolveEffectKind();
+            string scope = sk.ResolveTargetScope();
+            if (kind == "Revive" || scope == "DeadAlly") return "战外 · 单体复活";
+            return scope == "AllAllies" ? "战外 · 全体回复" : "战外 · 单体治疗";
+        }
+
+        private static string DescribeSkillEffect(ItemDef sk, bool fieldUsable)
+        {
+            if (sk == null) return "";
+            string kind = sk.ResolveEffectKind();
+            string scope = sk.ResolveTargetScope();
+            int pow = Math.Abs(sk.Power);
+            if (kind == "Revive" || scope == "DeadAlly")
+                return $"呼唤灵魂回归肉身，使一名阵亡伙伴苏醒并恢复 {Math.Max(1, pow)} 点体力。";
+            if (kind == "Heal")
+                return scope == "AllAllies"
+                    ? $"吟唱圣洁虹辉，为全体存活伙伴各恢复约 {Math.Max(1, pow)} 点体力。"
+                    : $"凝聚治愈魔力，为指定一名存活伙伴恢复约 {Math.Max(1, pow)} 点体力。";
+            if (kind == "BuffAtk")
+                return $"战斗中提升目标攻击力 +{Math.Max(1, sk.BuffFlatBonus)}（持续 {Math.Max(1, sk.BuffTurns)} 回合）。";
+            if (kind == "BuffDef")
+                return scope == "AllAllies"
+                    ? $"战斗中提升全队防御力 +{Math.Max(1, sk.BuffFlatBonus)}（持续 {Math.Max(1, sk.BuffTurns)} 回合）。"
+                    : $"战斗中提升目标防御力 +{Math.Max(1, sk.BuffFlatBonus)}（持续 {Math.Max(1, sk.BuffTurns)} 回合）。";
+            string area = scope == "AllEnemies" ? "敌方全体" : "敌方单体";
+            return string.IsNullOrWhiteSpace(sk.Desc)
+                ? $"战斗攻击魔法，对{area}造成元素打击（基础威力 {pow}）。"
+                : $"{sk.Desc}（目标：{area}，基础威力 {pow}）。";
+        }
+
+        // =====================================================================
+        // TAB 2: 背包与道具
         // =====================================================================
         private void RenderInventoryTab()
         {
@@ -693,14 +1057,15 @@ namespace RainbowEngine.Unity.UI
             CreateVerticalRule(_bodyRoot, 884f);
 
             var col2 = CreateColumn(_bodyRoot, "ColGems", 928f, 840f);
-            int got = 0;
-            foreach (var g in SevenGems) if (_state.GetItemCount(g.id) > 0) got++;
+            int got = CountRecoveredGems();
             BuildColumnHeader(col2, "七彩宝石收集进度", $"已找回 {got} / 7 颗");
 
             for (int i = 0; i < SevenGems.Length; i++)
             {
                 var g = SevenGems[i];
-                bool has = _state.GetItemCount(g.id) > 0;
+                bool inBag = _state.GetItemCount(g.id) > 0;
+                bool placed = IsGemPlacedAtAltar(g.id);
+                bool has = inBag || placed;
                 float y = -(74f + i * 74f);
 
                 var row = new GameObject($"Gem_{g.id}");
@@ -720,9 +1085,10 @@ namespace RainbowEngine.Unity.UI
                 AddShadow(nm.gameObject);
                 SetRect(nm.rectTransform, 0, 0, 1, 1, 46, -180, 0, 0, 0, 0);
 
-                var st = MakeText("GemSt", row.transform, has ? "✦ 已找回" : "尚未寻得", JRPGUiArt.FontLabel, TextAnchor.MiddleRight, has ? g.gemColor : IvoryMuted, false);
+                string gemStatus = placed ? "✦ 已归位神坛" : (inBag ? "✦ 已找回" : "尚未寻得");
+                var st = MakeText("GemSt", row.transform, gemStatus, JRPGUiArt.FontLabel, TextAnchor.MiddleRight, has ? g.gemColor : IvoryMuted, false);
                 AddShadow(st.gameObject);
-                SetRect(st.rectTransform, 1, 0, 1, 1, -172, 0, 160, 0, 0, 0);
+                SetRect(st.rectTransform, 1, 0, 1, 1, -196, 0, 184, 0, 0, 0);
 
                 var sep = new GameObject("Sep").AddComponent<Image>();
                 sep.transform.SetParent(row.transform, false);
@@ -734,13 +1100,13 @@ namespace RainbowEngine.Unity.UI
         }
 
         // =====================================================================
-        // TAB 3: 存档与系统
+        // TAB 4: 存档与系统 (Save Slots + Independent Harken Volumes + Display + Controls Guide)
         // =====================================================================
         private void RenderSaveAndSystemTab()
         {
             bool canSaveHere = _scene == null || _scene.CanSave;
 
-            var col1 = CreateColumn(_bodyRoot, "ColSaveSlots", 0f, 940f);
+            var col1 = CreateColumn(_bodyRoot, "ColSaveSlots", 0f, 880f);
             BuildColumnHeader(col1, "冒险存档", canSaveHere ? "支持手动保存与随时读取" : "当前过场场景暂不可存档");
 
             var slots = SaveSystem.ListSlots(_saveDir);
@@ -764,7 +1130,7 @@ namespace RainbowEngine.Unity.UI
                 string mainLine = s.Exists
                     ? $"{RainbowUIManager.SanitizeDisplayLocation(s.SceneName)}  ·  {s.LeadName} Lv.{s.LeadLevel}（{s.PartyCount}人）"
                     : "— 空存档槽 —";
-                var mainTxt = MakeText("Info", row.transform, mainLine, JRPGUiArt.FontBody, TextAnchor.MiddleLeft, s.Exists ? IvoryBright : IvoryMuted, s.Exists, bestFit: true, minBestFit: 16);
+                var mainTxt = MakeText("Info", row.transform, mainLine, JRPGUiArt.FontBody, TextAnchor.MiddleLeft, s.Exists ? IvoryBright : IvoryMuted, s.Exists, bestFit: true, minBestFit: 19);
                 AddShadow(mainTxt.gameObject);
                 SetRect(mainTxt.rectTransform, 0, 1, 1, 1, 134, -270, 0, 34, 0, -14);
 
@@ -775,7 +1141,6 @@ namespace RainbowEngine.Unity.UI
                 AddShadow(subTxt.gameObject);
                 SetRect(subTxt.rectTransform, 0, 0, 1, 0, 134, -270, 0, 28, 14, 0);
 
-                // Clear luminous action buttons on the right of each slot
                 if (slotIdx > 0)
                 {
                     BuildInlineEditorialBtn(row.transform, "保存", -138f, 112f, canSaveHere, isAccent: true, () =>
@@ -804,24 +1169,67 @@ namespace RainbowEngine.Unity.UI
                 SetRect(sep.rectTransform, 0, 0, 1, 0, 0, 0, 0, 1.2f, 0, 0);
             }
 
-            CreateVerticalRule(_bodyRoot, 982f);
+            CreateVerticalRule(_bodyRoot, 916f);
 
-            var col2 = CreateColumn(_bodyRoot, "ColSystem", 1024f, 744f);
-            BuildColumnHeader(col2, "系统与画面设置", "即时生效");
+            var col2 = CreateColumn(_bodyRoot, "ColSystem", 952f, 816f);
+            if (_showControlsGuideInSystem)
+            {
+                RenderSystemControlsGuide(col2);
+                return;
+            }
+
+            BuildColumnHeader(col2, "系统与画面设置", "即时生效并自动记忆");
+
+            float yRow = -70f;
+            const float rowStep = 74f;
 
             bool hd = HD2DSpriteSource.UseHDAssets;
-            BuildSystemActionRow(col2, -78f, "画面风格", hd ? "HD-2D 高清重制" : "经典复古像素", "F8", () =>
+            BuildSystemActionRow(col2, yRow, "画面风格", hd ? "高清重制" : "经典复古像素", "F8", () =>
             {
                 HD2DSpriteSource.ToggleAssetMode();
                 HD2DAudioManager.Instance?.PlayUiConfirm();
                 Refresh();
             });
+            yRow -= rowStep;
 
-            bool muted = HD2DAudioManager.Instance != null && HD2DAudioManager.Instance.IsMuted;
-            BuildSystemActionRow(col2, -166f, "游戏音效与音乐", muted ? "已静音" : "开启中", "F9", () =>
+            var audio = HD2DAudioManager.Instance;
+            bool muted = audio != null && audio.IsMuted;
+            float masterVol = audio != null ? audio.MasterVolume : 0.85f;
+            float bgmVol = audio != null ? audio.BgmVolume : 0.85f;
+            float sfxVol = audio != null ? audio.SfxVolume : 0.90f;
+
+            BuildVolumeStepperRow(col2, yRow, "总音量", muted ? 0f : masterVol, muted ? "已静音" : null, "F9",
+                onMinus: () => { if (audio != null) { if (audio.IsMuted) audio.SetMuted(false); audio.SetMasterVolume(Mathf.Round((audio.MasterVolume - 0.1f) * 10f) / 10f); audio.PlayUiCursor(); OnStateChanged?.Invoke(); Refresh(); } },
+                onPlus:  () => { if (audio != null) { if (audio.IsMuted) audio.SetMuted(false); audio.SetMasterVolume(Mathf.Round((audio.MasterVolume + 0.1f) * 10f) / 10f); audio.PlayUiCursor(); OnStateChanged?.Invoke(); Refresh(); } },
+                onToggleKey: () => { audio?.ToggleMute(); OnStateChanged?.Invoke(); Refresh(); });
+            yRow -= rowStep;
+
+            BuildVolumeStepperRow(col2, yRow, "背景音乐", bgmVol, null, null,
+                onMinus: () => { if (audio != null) { audio.SetBgmVolume(Mathf.Round((audio.BgmVolume - 0.1f) * 10f) / 10f); audio.PlayUiCursor(); Refresh(); } },
+                onPlus:  () => { if (audio != null) { audio.SetBgmVolume(Mathf.Round((audio.BgmVolume + 0.1f) * 10f) / 10f); audio.PlayUiCursor(); Refresh(); } });
+            yRow -= rowStep;
+
+            BuildVolumeStepperRow(col2, yRow, "游戏音效", sfxVol, null, null,
+                onMinus: () => { if (audio != null) { audio.SetSfxVolume(Mathf.Round((audio.SfxVolume - 0.1f) * 10f) / 10f); audio.PlayUiCursor(); Refresh(); } },
+                onPlus:  () => { if (audio != null) { audio.SetSfxVolume(Mathf.Round((audio.SfxVolume + 0.1f) * 10f) / 10f); audio.PlayUiCursor(); Refresh(); } });
+            yRow -= rowStep;
+
+            if (RainbowDisplaySettings.IsDesktopDisplaySupported)
             {
-                HD2DAudioManager.Instance?.ToggleMute();
-                OnStateChanged?.Invoke();
+                BuildSystemActionRow(col2, yRow, "显示模式", RainbowDisplaySettings.CurrentDisplayLabel, null, () =>
+                {
+                    string next = RainbowDisplaySettings.CycleDisplayPreset(1);
+                    HD2DAudioManager.Instance?.PlayUiConfirm();
+                    SetToast($"显示模式已切换为【{next}】", true);
+                    Refresh();
+                });
+                yRow -= rowStep;
+            }
+
+            BuildSystemActionRow(col2, yRow, "操作指南", "键鼠 · 手柄 · 触屏", null, () =>
+            {
+                _showControlsGuideInSystem = true;
+                HD2DAudioManager.Instance?.PlayUiConfirm();
                 Refresh();
             });
 
@@ -830,7 +1238,111 @@ namespace RainbowEngine.Unity.UI
                 HD2DAudioManager.Instance?.PlayUiConfirm();
                 Close();
                 OnReturnToTitleRequested?.Invoke();
-            }, 360f, dangerTint: true);
+            }, 240f, dangerTint: true);
+        }
+
+        private void RenderSystemControlsGuide(Transform col)
+        {
+            BuildColumnHeader(col, "操作指南", "全平台自适应操控");
+
+            BuildGuideBlock(col, -72f, "键盘与鼠标",
+                "移动：方向键 或 ＷＡＳＤ    ·    疾跑：按住 左上档键\n对话与调查：空格 或 回车    ·    主菜单：退出键 或 制表键\n地图显隐：Ｍ键    ·    画面风格：Ｆ８    ·    静音开关：Ｆ９",
+                IvoryBright, JRPGUiArt.FontLabel);
+
+            BuildGuideBlock(col, -258f, "游戏手柄",
+                "移动：左摇杆 或 十字键    ·    确认与交互：南侧键\n取消与返回：东侧键    ·    菜单切页：左右肩键\n打开菜单：开始键    ·    切换小地图：选择键",
+                IvoryBright, JRPGUiArt.FontLabel);
+
+            BuildGuideBlock(col, -444f, "触屏与掌机",
+                "左下虚拟摇杆自由移动，轻触「疾跑」切换快走。\n靠近人物或宝箱时点击右下交互按钮即可对话或开启，双指开合可缩放镜头。",
+                IvoryBright, JRPGUiArt.FontLabel);
+
+            BuildEditorialPrimaryCta(col, "返回系统设置", "", true, () =>
+            {
+                _showControlsGuideInSystem = false;
+                HD2DAudioManager.Instance?.PlayUiCancel();
+                Refresh();
+            }, 180f);
+        }
+
+        private void BuildVolumeStepperRow(
+            Transform parent,
+            float topY,
+            string title,
+            float volume01,
+            string overrideBadge,
+            string keyHint,
+            Action onMinus,
+            Action onPlus,
+            Action onToggleKey = null)
+        {
+            var go = new GameObject($"VolRow_{title}");
+            go.transform.SetParent(parent, false);
+            var bg = go.AddComponent<Image>();
+            bg.color = new Color(0.12f, 0.10f, 0.06f, 0.36f);
+            SetRect(bg.rectTransform, 0, 1, 1, 1, 0, 0, 0, 62, 0, topY);
+
+            var rule = new GameObject("Rule").AddComponent<Image>();
+            rule.transform.SetParent(go.transform, false);
+            rule.sprite = JRPGUiArt.BattleHairlineFadeRight;
+            rule.color = new Color(1f, 1f, 1f, 0.42f);
+            rule.raycastTarget = false;
+            SetRect(rule.rectTransform, 0, 0, 1, 0, 0, 0, 0, 1.3f, 0, 0);
+
+            var t = MakeText("T", go.transform, title, JRPGUiArt.FontBody, TextAnchor.MiddleLeft, IvoryBright, true);
+            AddShadow(t.gameObject);
+            SetRect(t.rectTransform, 0, 0, 0, 1, 16, 0, 176, 0, 0, 0);
+
+            // Slim champagne-gold volume track
+            var trackBg = new GameObject("VolTrack").AddComponent<Image>();
+            trackBg.transform.SetParent(go.transform, false);
+            trackBg.color = new Color(0.08f, 0.10f, 0.15f, 0.90f);
+            trackBg.raycastTarget = false;
+            SetRect(trackBg.rectTransform, 0, 0.5f, 1, 0.5f, 206, -292, 0, 7, -3.5f, 0);
+
+            var fill = new GameObject("VolFill").AddComponent<Image>();
+            fill.transform.SetParent(trackBg.transform, false);
+            fill.color = string.IsNullOrEmpty(overrideBadge) ? GoldFocus : RoseDown;
+            fill.raycastTarget = false;
+            float clamped = Mathf.Clamp01(volume01);
+            var fillRt = fill.rectTransform;
+            fillRt.anchorMin = new Vector2(0f, 0f);
+            fillRt.anchorMax = new Vector2(clamped, 1f);
+            fillRt.offsetMin = Vector2.zero;
+            fillRt.offsetMax = Vector2.zero;
+
+            // Interactive Minus / Value / Plus cluster
+            BuildInlineEditorialBtn(go.transform, "－", -222f, 52f, true, isAccent: false, onMinus);
+
+            string pctLabel = string.IsNullOrEmpty(overrideBadge) ? $"{Mathf.RoundToInt(clamped * 100f)}%" : overrideBadge;
+            var valTxt = MakeText("VolPct", go.transform, pctLabel, JRPGUiArt.FontLabel, TextAnchor.MiddleCenter,
+                string.IsNullOrEmpty(overrideBadge) ? GoldFocus : RoseDown, true);
+            AddShadow(valTxt.gameObject);
+            SetRect(valTxt.rectTransform, 1, 0, 1, 1, -214, 0, 82, 0, 0, 0);
+
+            BuildInlineEditorialBtn(go.transform, "＋", -74f, 52f, true, isAccent: true, onPlus);
+
+            if (!string.IsNullOrEmpty(keyHint))
+            {
+                var kBg = new GameObject("Key").AddComponent<Image>();
+                kBg.transform.SetParent(go.transform, false);
+                kBg.sprite = JRPGUiArt.BattleKeyMicroOutline;
+                kBg.type = Image.Type.Sliced;
+                SetRect(kBg.rectTransform, 1, 0.5f, 1, 0.5f, -14, 0, 44, 24, 0, 0);
+                if (onToggleKey != null)
+                {
+                    var kBtn = kBg.gameObject.AddComponent<Button>();
+                    kBtn.transition = Selectable.Transition.None;
+                    kBtn.onClick.AddListener(() => onToggleKey());
+                }
+                else
+                {
+                    kBg.raycastTarget = false;
+                }
+                Font cinzel = JRPGUiArt.CinzelFont != null ? JRPGUiArt.CinzelFont : _font;
+                var kTxt = MakeText("K", kBg.transform, keyHint, JRPGUiArt.FontNumeralSmall, TextAnchor.MiddleCenter, GoldFocus, true, fontOverride: cinzel);
+                StretchFull(kTxt.rectTransform, 0, 0, 0, 0);
+            }
         }
 
         // =====================================================================
@@ -861,9 +1373,9 @@ namespace RainbowEngine.Unity.UI
 
             var tabsRow = new GameObject("TabsRow");
             tabsRow.transform.SetParent(topNav.transform, false);
-            SetRect(tabsRow.AddComponent<RectTransform>(), 0, 0, 0, 1, 40, 0, 760, 0, 0, 0);
+            SetRect(tabsRow.AddComponent<RectTransform>(), 0, 0, 0, 1, 38, 0, 830, 0, 0, 0);
             var tHl = tabsRow.AddComponent<HorizontalLayoutGroup>();
-            tHl.spacing = 28;
+            tHl.spacing = 18;
             tHl.childAlignment = TextAnchor.MiddleLeft;
             tHl.childControlWidth = false;
             tHl.childControlHeight = false;
@@ -877,7 +1389,7 @@ namespace RainbowEngine.Unity.UI
                 var tabGo = new GameObject($"Tab_{i}");
                 tabGo.transform.SetParent(tabsRow.transform, false);
                 var rt = tabGo.AddComponent<RectTransform>();
-                rt.sizeDelta = new Vector2(158, 52);
+                rt.sizeDelta = new Vector2(150, 52);
                 var hit = tabGo.AddComponent<Image>();
                 hit.color = new Color(0f, 0f, 0f, 0.004f);
                 var btn = tabGo.AddComponent<Button>();
@@ -885,6 +1397,7 @@ namespace RainbowEngine.Unity.UI
                 btn.onClick.AddListener(() =>
                 {
                     _activeTab = idx;
+                    _showControlsGuideInSystem = false;
                     HD2DAudioManager.Instance?.PlayUiCursor();
                     Refresh();
                 });
@@ -908,7 +1421,7 @@ namespace RainbowEngine.Unity.UI
                 _tabHeaders.Add(new TabHeaderUi { Star = star, Label = lbl, Underline = ul });
             }
 
-            BuildMicroKeycap(topNav.transform, "E", 782f, 0f, 26f);
+            BuildMicroKeycap(topNav.transform, "E", 872f, 0f, 26f);
 
             // Top-Right World Context + Explicit High-Clarity Exit Button ("返回游戏 [Esc]")
             var rightMeta = new GameObject("TopRightMeta");
@@ -1248,7 +1761,7 @@ namespace RainbowEngine.Unity.UI
             go.transform.SetParent(parent, false);
             var bg = go.AddComponent<Image>();
             bg.color = new Color(0.12f, 0.10f, 0.06f, 0.38f);
-            SetRect(bg.rectTransform, 0, 1, 1, 1, 0, 0, 0, 68, 0, topY);
+            SetRect(bg.rectTransform, 0, 1, 1, 1, 0, 0, 0, 62, 0, topY);
 
             var btn = go.AddComponent<Button>();
             btn.transition = Selectable.Transition.None;
@@ -1259,25 +1772,29 @@ namespace RainbowEngine.Unity.UI
             rule.sprite = JRPGUiArt.BattleHairlineFadeRight;
             rule.color = new Color(1f, 1f, 1f, 0.48f);
             rule.raycastTarget = false;
-            SetRect(rule.rectTransform, 0, 0, 1, 0, 0, 0, 0, 1.4f, 0, 0);
+            SetRect(rule.rectTransform, 0, 0, 1, 0, 0, 0, 0, 1.3f, 0, 0);
 
             var t = MakeText("T", go.transform, title, JRPGUiArt.FontBody, TextAnchor.MiddleLeft, IvoryBright, true);
             AddShadow(t.gameObject);
-            SetRect(t.rectTransform, 0, 0, 1, 1, 16, -280, 0, 0, 0, 0);
+            SetRect(t.rectTransform, 0, 0, 1, 1, 16, -320, 0, 0, 0, 0);
 
+            bool hasKey = !string.IsNullOrEmpty(keyHint);
             var v = MakeText("V", go.transform, stateVal, JRPGUiArt.FontLabel, TextAnchor.MiddleRight, GoldFocus, false);
             AddShadow(v.gameObject);
-            SetRect(v.rectTransform, 1, 0, 1, 1, -276, 0, 200, 0, 0, 0);
+            SetRect(v.rectTransform, 1, 0, 1, 1, hasKey ? -316 : -266, 0, 246, 0, 0, 0);
 
-            var kBg = new GameObject("Key").AddComponent<Image>();
-            kBg.transform.SetParent(go.transform, false);
-            kBg.sprite = JRPGUiArt.BattleKeyMicroOutline;
-            kBg.type = Image.Type.Sliced;
-            kBg.raycastTarget = false;
-            SetRect(kBg.rectTransform, 1, 0.5f, 1, 0.5f, -14, 0, 44, 24, 0, 0);
-            Font cinzel = JRPGUiArt.CinzelFont != null ? JRPGUiArt.CinzelFont : _font;
-            var kTxt = MakeText("K", kBg.transform, keyHint, JRPGUiArt.FontNumeralSmall, TextAnchor.MiddleCenter, GoldFocus, true, fontOverride: cinzel);
-            StretchFull(kTxt.rectTransform, 2, 2, 0, 0);
+            if (hasKey)
+            {
+                var kBg = new GameObject("Key").AddComponent<Image>();
+                kBg.transform.SetParent(go.transform, false);
+                kBg.sprite = JRPGUiArt.BattleKeyMicroOutline;
+                kBg.type = Image.Type.Sliced;
+                kBg.raycastTarget = false;
+                SetRect(kBg.rectTransform, 1, 0.5f, 1, 0.5f, -14, 0, 44, 24, 0, 0);
+                Font cinzel = JRPGUiArt.CinzelFont != null ? JRPGUiArt.CinzelFont : _font;
+                var kTxt = MakeText("K", kBg.transform, keyHint, JRPGUiArt.FontNumeralSmall, TextAnchor.MiddleCenter, GoldFocus, true, fontOverride: cinzel);
+                StretchFull(kTxt.rectTransform, 2, 2, 0, 0);
+            }
         }
 
         private void BuildGuideBlock(Transform parent, float topY, string heading, string content, Color bodyCol, int bodySize)

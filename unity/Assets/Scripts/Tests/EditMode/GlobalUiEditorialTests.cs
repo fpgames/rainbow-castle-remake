@@ -139,10 +139,10 @@ namespace RainbowEngine.Core.Tests
                 ui.Initialize(db, state, Path.Combine(Path.GetTempPath(), "rc_ui_test_saves"));
                 var scene = db.GetScene(1003);
 
-                // 1. Pause Menu across all 4 tabs
+                // 1. Pause Menu across all 5 tabs (Equip / Magic & Skills / Inventory / Gems & Guide / Save & System)
                 Assert.IsNotNull(ui.PauseMenuOverlay);
                 ui.SetScene(scene, db.GetMap(scene.MapId));
-                for (int tab = 0; tab < 4; tab++)
+                for (int tab = 0; tab < 5; tab++)
                 {
                     ui.PauseMenuOverlay.Open(tab);
                     Assert.IsTrue(ui.PauseMenuOverlay.IsOpen);
@@ -462,10 +462,45 @@ namespace RainbowEngine.Core.Tests
                 var dlgCg = host.transform.Find("RainbowHUD_Canvas/DialoguePanel")?.GetComponent<CanvasGroup>();
                 Assert.IsNotNull(dlgCg);
                 Assert.AreEqual(1f, dlgCg.alpha, 0.01f);
-                ui.PauseMenuOverlay.Open(3);
+                ui.PauseMenuOverlay.Open(4);
                 Assert.AreEqual(0f, dlgCg.alpha, 0.01f, "DialoguePanel must obscure (alpha == 0) while PauseMenu is open to prevent bleed-through!");
                 ui.PauseMenuOverlay.Close();
                 Assert.AreEqual(1f, dlgCg.alpha, 0.01f);
+
+                // 4b. Formal GameOver, Chapter1Ending & Title Settings Drawer editorial compliance (Issue #101)
+                Assert.IsNotNull(ui.GameOverOverlay);
+                ui.GameOverOverlay.Show("SC1016 · 强盗高塔顶层", state);
+                Assert.IsTrue(ui.IsGameOverVisible);
+                Assert.AreEqual(0f, dlgCg.alpha, 0.01f, "DialoguePanel must obscure while GameOverOverlay is visible!");
+                var goRoot = host.transform.Find("RainbowHUD_Canvas/RainbowGameOverOverlay");
+                Assert.IsNotNull(goRoot);
+                foreach (var txt in goRoot.GetComponentsInChildren<Text>(true))
+                {
+                    Assert.AreEqual("LXGWNeoZhiSong", txt.font.name, $"GameOver text '{txt.name}' must use LXGWNeoZhiSong");
+                    Assert.GreaterOrEqual(txt.fontSize, JRPGUiArt.FontLabel, $"GameOver text '{txt.name}' must respect T4 >= 19px");
+                }
+                ui.GameOverOverlay.Hide();
+                Assert.IsFalse(ui.IsGameOverVisible);
+
+                Assert.IsNotNull(ui.Chapter1EndingOverlay);
+                ui.Chapter1EndingOverlay.BeginSequence(null, db, state, jumpToAct: 3);
+                Assert.IsTrue(ui.IsChapter1EndingVisible);
+                var finRoot = host.transform.Find("RainbowHUD_Canvas/RainbowChapter1EndingOverlay");
+                Assert.IsNotNull(finRoot);
+                foreach (var txt in finRoot.GetComponentsInChildren<Text>(true))
+                {
+                    bool isSkipCap = txt.name == "SkipKeyTxt";
+                    string expectedFont = isSkipCap ? "Cinzel" : "LXGWNeoZhiSong";
+                    Assert.AreEqual(expectedFont, txt.font.name, $"Chapter1Ending text '{txt.name}' must use {expectedFont}");
+                    if (!isSkipCap) Assert.GreaterOrEqual(txt.fontSize, JRPGUiArt.FontLabel, $"Chapter1Ending text '{txt.name}' must respect T4 >= 19px");
+                }
+                ui.Chapter1EndingOverlay.Hide();
+                Assert.IsFalse(ui.IsChapter1EndingVisible);
+
+                ui.TitleOverlay.Show();
+                ui.TitleOverlay.OpenSettingsDrawer(0);
+                ui.TitleOverlay.OpenSettingsDrawer(1);
+                ui.TitleOverlay.Hide();
 
                 Assert.AreEqual("12-09 05:31", RainbowTitleOverlay.FormatCompactSaveTime("2026-12-09 05:31:13"));
 

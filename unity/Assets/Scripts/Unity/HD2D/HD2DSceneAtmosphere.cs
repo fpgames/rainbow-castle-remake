@@ -271,7 +271,9 @@ namespace RainbowEngine.Unity.HD2D
 
             var shader = Shader.Find("Universal Render Pipeline/Particles/Unlit")
                 ?? Shader.Find("Universal Render Pipeline/Unlit")
-                ?? Shader.Find("Particles/Standard Unlit");
+                ?? Shader.Find("Particles/Standard Unlit")
+                ?? Resources.Load<Shader>("Shaders/HD2DVfxBillboard")
+                ?? Shader.Find("Sprites/Default");
             if (shader == null) return null;
 
             var holder = new GameObject("NeoPixel_LightGlowOrb");
@@ -429,7 +431,10 @@ namespace RainbowEngine.Unity.HD2D
 
             var particleShader = Shader.Find("Universal Render Pipeline/Particles/Unlit")
                 ?? Shader.Find("Particles/Standard Unlit")
-                ?? Shader.Find("Universal Render Pipeline/Unlit");
+                ?? Shader.Find("Universal Render Pipeline/Unlit")
+                ?? Resources.Load<Shader>("Shaders/HD2DVfxBillboard")
+                ?? Shader.Find("Sprites/Default");
+            if (particleShader == null) return;
 
             if (_additiveOrbMat == null)
             {
