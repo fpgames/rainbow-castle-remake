@@ -98,12 +98,12 @@ const NEW_BGM_SPECS = [
   { id: 10, label: "Mist Forest Dungeon",   src: "bgm_10_t2.mp3", trimStart: 0.10, trimEnd: 68.80, fadeIn: 0.12, fadeOut: 0.80, lufs: -15.5, loop: true },
 ];
 
-// Biome-specific Normal Battle BGMs (bg8/bg2/bg3/bg6-7) + Game Over Elegy
+// Biome-specific Normal Battle BGMs (bg8/bg2/bg3/bg6-7, v2 high-contrast biome identity) + Game Over Elegy
 const EXTRA_BGM_SPECS = [
-  { id: 20, label: "Mist Forest Battle",    dir: EXTRA_IN_DIR, src: "bgm_20_t2.mp3", trimStart: 0.14, trimEnd: 67.60, fadeIn: 0.04, fadeOut: 0.60, lufs: -14.5, loop: true },
-  { id: 21, label: "Crystal Cavern Battle", dir: EXTRA_IN_DIR, src: "bgm_21_t1.mp3", trimStart: 0.18, trimEnd: 67.80, fadeIn: 0.04, fadeOut: 0.65, lufs: -14.5, loop: true },
-  { id: 22, label: "Castle Tower Battle",   dir: EXTRA_IN_DIR, src: "bgm_22_t2.mp3", trimStart: 0.05, trimEnd: 67.15, fadeIn: 0.03, fadeOut: 0.60, lufs: -14.5, loop: true },
-  { id: 23, label: "Ancient Temple Battle", dir: EXTRA_IN_DIR, src: "bgm_23_t2.mp3", trimStart: 0.05, trimEnd: 67.75, fadeIn: 0.04, fadeOut: 0.65, lufs: -14.5, loop: true },
+  { id: 20, label: "Mist Forest Battle",    dir: EXTRA_IN_DIR, src: "bgm_20_t2.mp3", trimStart: 0.02, trimEnd: 67.85, fadeIn: 0.03, fadeOut: 0.55, lufs: -14.5, loop: true },
+  { id: 21, label: "Crystal Cavern Battle", dir: EXTRA_IN_DIR, src: "bgm_21_t1.mp3", trimStart: 0.02, trimEnd: 67.70, fadeIn: 0.03, fadeOut: 0.55, lufs: -14.5, loop: true },
+  { id: 22, label: "Castle Tower Battle",   dir: EXTRA_IN_DIR, src: "bgm_22_t2.mp3", trimStart: 0.02, trimEnd: 66.50, fadeIn: 0.02, fadeOut: 0.55, lufs: -14.5, loop: true },
+  { id: 23, label: "Ancient Temple Battle", dir: EXTRA_IN_DIR, src: "bgm_23_t2.mp3", trimStart: 0.02, trimEnd: 66.95, fadeIn: 0.02, fadeOut: 0.60, lufs: -14.5, loop: true },
   { id: 24, label: "Game Over Elegy",       dir: EXTRA_IN_DIR, src: "bgm_24_t2.mp3", trimStart: 0.05, trimEnd: 59.65, fadeIn: 0.12, fadeOut: 0.90, lufs: -16.0, loop: true },
 ];
 
@@ -138,7 +138,7 @@ if (!EXTRA_ONLY) {
 
 // 3. Master selected symphonic BGMs with 2-pass linear EBU R128 loudnorm
 const activeSpecs = EXTRA_ONLY
-  ? EXTRA_BGM_SPECS
+  ? EXTRA_BGM_SPECS.filter((s) => fs.existsSync(path.join(s.dir, s.src)))
   : [...NEW_BGM_SPECS, ...EXTRA_BGM_SPECS.filter((s) => fs.existsSync(path.join(s.dir, s.src)))];
 console.log(`[Master] Mastering ${activeSpecs.length} symphonic BGM tracks (2-pass linear loudnorm -> 44.1kHz stereo PCM16)...`);
 const summary = [];
