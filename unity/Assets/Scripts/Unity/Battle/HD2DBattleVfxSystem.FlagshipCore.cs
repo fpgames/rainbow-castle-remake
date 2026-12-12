@@ -82,6 +82,30 @@ namespace RainbowEngine.Unity.Battle
         {
             switch (key)
             {
+                case "fire_ball":
+                    routine = StartCoroutine(PlayFlagshipFireBall3DRoutine(
+                        footWorldPos, centerWorldPos, reverseDirection, scaleMultiplier, speedScale, targetWorldHeight));
+                    return true;
+                case "fire_ring":
+                    routine = StartCoroutine(PlayLivingFireTornadoRoutine(
+                        footWorldPos, centerWorldPos, scaleMultiplier, speedScale));
+                    return true;
+                case "fire_pillar":
+                    routine = StartCoroutine(PlayLivingFirePillarRoutine(
+                        footWorldPos, centerWorldPos, scaleMultiplier, speedScale));
+                    return true;
+                case "explosion_lv1":
+                    routine = StartCoroutine(PlayLivingExplosionLv1Routine(
+                        footWorldPos, centerWorldPos, scaleMultiplier, speedScale));
+                    return true;
+                case "explosion":
+                    routine = StartCoroutine(PlayLivingExplosionLv2Routine(
+                        footWorldPos, centerWorldPos, scaleMultiplier, speedScale));
+                    return true;
+                case "mega_explosion":
+                    routine = StartCoroutine(PlayLivingMegaExplosionRoutine(
+                        footWorldPos, centerWorldPos, scaleMultiplier, speedScale));
+                    return true;
                 case "meteor":
                     routine = StartCoroutine(PlayFlagshipMeteor3DRoutine(
                         footWorldPos, centerWorldPos, reverseDirection, scaleMultiplier, speedScale, targetWorldHeight));
@@ -116,6 +140,12 @@ namespace RainbowEngine.Unity.Battle
         {
             switch (key)
             {
+                case "fire_ball": duration = 0.86f; return true;
+                case "fire_ring": duration = 1.16f; return true;
+                case "fire_pillar": duration = 1.42f; return true;
+                case "explosion_lv1": duration = 0.98f; return true;
+                case "explosion": duration = 1.28f; return true;
+                case "mega_explosion": duration = 1.92f; return true;
                 case "meteor": duration = 1.48f; return true;
                 case "slash": duration = 0.68f; return true;
                 case "elf_arrow": duration = 0.64f; return true;

@@ -1113,6 +1113,11 @@ namespace RainbowEngine.Unity.HD2D
                 actorView.SetBattlePose(HeroBattlePose.AttackStrike);
             }
 
+            if (actorView != null)
+            {
+                _vfx.SetActiveCasterCenter(actorView.CenterWorldPos);
+            }
+
             for (int k = 0; k < group.Count; k++)
             {
                 var entry = group[k];
@@ -1122,7 +1127,8 @@ namespace RainbowEngine.Unity.HD2D
                 float peakInt = isCinematicUltimate ? 20f : (isMagicOrSkill ? 14.5f : 9.0f);
                 float lightRange = isCinematicUltimate ? 9.5f : (isMagicOrSkill ? 7.6f : 5.8f);
                 float lightDur = Mathf.Clamp((Mathf.Max(0.28f, pres.HitTime) + 0.34f) / speedScale, 0.36f, 0.95f);
-                bool emitLight = isMagicOrSkill || isCinematicUltimate || anyCrit;
+                bool emitLight = (isMagicOrSkill || isCinematicUltimate || anyCrit)
+                    && !HD2DBattleVfxSystem.SkillOwnsStageLighting(resolvedVfxKey);
 
                 if (waveStagger > 0.001f && k > 0)
                 {

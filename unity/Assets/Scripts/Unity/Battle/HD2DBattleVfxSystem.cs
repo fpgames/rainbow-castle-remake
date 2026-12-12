@@ -353,6 +353,30 @@ namespace RainbowEngine.Unity.Battle
             return _effekseerPlayer;
         }
 
+        private Vector3 _lastCasterCenterWorldPos;
+        private float _lastCasterCenterSetTime = -999f;
+
+        /// <summary>
+        /// Records the live world-space center of the active caster so projectile spells (e.g. Fire Ball)
+        /// ignite directly from the caster's actual raised staff/hand instead of a guessed offset.
+        /// </summary>
+        public void SetActiveCasterCenter(Vector3 casterCenterWorldPos)
+        {
+            _lastCasterCenterWorldPos = casterCenterWorldPos;
+            _lastCasterCenterSetTime = Time.time;
+        }
+
+        internal bool TryGetActiveCasterCenter(out Vector3 casterCenterWorldPos, float maxAgeSec = 2.5f)
+        {
+            if (Time.time - _lastCasterCenterSetTime <= maxAgeSec)
+            {
+                casterCenterWorldPos = _lastCasterCenterWorldPos;
+                return true;
+            }
+            casterCenterWorldPos = Vector3.zero;
+            return false;
+        }
+
         public Coroutine PlayUltimateChargeAura(
             Vector3 casterFootPos,
             string vfxKey,
@@ -362,6 +386,11 @@ namespace RainbowEngine.Unity.Battle
             float footOffsetX = 0f,
             float groundY = float.NaN)
         {
+            var followActorInit = followTarget != null ? followTarget.GetComponent<HD2DBattleActorView>() : null;
+            SetActiveCasterCenter(followActorInit != null
+                ? followActorInit.CenterWorldPos
+                : casterFootPos + new Vector3(0f, Mathf.Max(0.45f, casterWorldHeight * 0.52f), 0f));
+
             if (string.Equals(ActiveVfxPackId, PackOctopath, StringComparison.OrdinalIgnoreCase))
             {
                 return GetSetCPlayer().PlayUltimateChargeAura(casterFootPos, GetAccentColorForKey(vfxKey), duration, casterWorldHeight);

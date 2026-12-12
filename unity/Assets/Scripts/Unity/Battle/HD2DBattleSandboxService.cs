@@ -566,6 +566,14 @@ namespace RainbowEngine.Unity.Battle
                         _ => rawKey,
                     };
                     vfx.InvalidateCache(key);
+                    if (!onHero && stage.HeroViews != null && stage.HeroViews.Count > 0)
+                    {
+                        int casterIdx = heroIndex >= 0
+                            ? Mathf.Clamp(heroIndex, 0, stage.HeroViews.Count - 1)
+                            : (stage.HeroViews.Count > 1 ? 1 : 0);
+                        var casterView = stage.HeroViews[casterIdx];
+                        if (casterView != null) vfx.SetActiveCasterCenter(casterView.CenterWorldPos);
+                    }
                     Color pulseCol = HD2DBattleVfxSystem.GetAccentColorForKey(key);
                     vfx.PlayEffectByKey(key, tv.FootWorldPos, tv.CenterWorldPos, false, 1.08f, 1.0f, tv.BillboardHeight);
                     stage.PulseVfxLight(tv.CenterWorldPos, pulseCol, 15f, 8.5f, 0.95f);
