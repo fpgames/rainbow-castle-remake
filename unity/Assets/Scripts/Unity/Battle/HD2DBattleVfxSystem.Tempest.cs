@@ -154,7 +154,7 @@ namespace RainbowEngine.Unity.Battle
             private static readonly Color Lilac = new Color(.63f,.27f,1);
 
             public Tempest(Transform parent, Shader shader, Camera cam, int index, HD2DBattleActorView caster,
-                HD2DBattleActorView[] targets, Vector3 origin, Vector3 fallback, float height, float scale)
+                HD2DBattleActorView[] targets, Vector3 origin, Vector3 fallback, float height, float scale, bool charging = false)
             {
                 camera = cam;
                 skill = index;
@@ -204,7 +204,7 @@ namespace RainbowEngine.Unity.Battle
                 mesh.MarkDynamic();
                 root.AddComponent<MeshFilter>().sharedMesh = mesh;
                 var mr = root.AddComponent<MeshRenderer>();
-                if (Purple)
+                if (Purple && !charging)
                 {
                     // The canopy already wrote depth. Only the cloud and descending
                     // channels bypass it. Ground arcs still wrap around the actors.
@@ -302,10 +302,21 @@ namespace RainbowEngine.Unity.Battle
 
             public float Draw(float t)
             {
+                BeginMesh(t);
+                float power = skill < 3 ? Wind(t) : Lightning(t);
+                UploadMesh();
+                return power;
+            }
+
+            private void BeginMesh(float t)
+            {
                 time = t;
                 positions.Clear(); colors.Clear(); uv.Clear(); triangles.Clear();
                 skyIndexCount = 0;
-                float power = skill < 3 ? Wind(t) : Lightning(t);
+            }
+
+            private void UploadMesh()
+            {
                 mesh.Clear(false);
                 mesh.SetVertices(positions);
                 mesh.SetUVs(0,uv);
@@ -317,7 +328,6 @@ namespace RainbowEngine.Unity.Battle
                     mesh.SetTriangles(triangles, skyIndexCount, triangles.Count - skyIndexCount, 1, true);
                 }
                 else mesh.SetTriangles(triangles,0,true);
-                return power;
             }
 
             public void Dispose()

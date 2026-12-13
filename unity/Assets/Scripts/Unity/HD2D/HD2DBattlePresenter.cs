@@ -870,6 +870,11 @@ namespace RainbowEngine.Unity.HD2D
             bool isSupport = treatAsHealPresentation || primary.IsBuff;
             bool isAoe = group.Count > 1;
             bool isMagicOrSkill = primary.SkillId > 0 && !primary.IsItem;
+            var cast = ElementalCast.Resolve(primary.SkillId, primary.ActorIsPlayer && isMagicOrSkill &&
+                HD2DBattleVfxSystem.ActiveVfxPackId == HD2DBattleVfxSystem.PackBlender);
+            bool wandPose = cast.Enabled && actorDef != null && actorDef.SpriteId == 2;
+            var chargePose = wandPose ? cast.ChargePose : HeroBattlePose.CastChant;
+            var releasePose = wandPose ? cast.ReleasePose : HeroBattlePose.CastRelease;
             bool isCinematicUltimate = isUltimate || isRevive;
             float actionDim = isUltimate ? 0.68f : (isRevive ? 0.56f : (isMagicOrSkill ? 0.36f : (anyCrit ? 0.24f : 0f)));
             if (resolvedVfxKey == "thunder") actionDim = Mathf.Max(actionDim, .57f);
@@ -980,7 +985,7 @@ namespace RainbowEngine.Unity.HD2D
             }
             else if (string.Equals(style, "StepCast", StringComparison.OrdinalIgnoreCase))
             {
-                yield return StartCoroutine(actorView.StepForwardCast(speedScale, accentCol, isCinematicUltimate));
+                yield return StartCoroutine(actorView.StepForwardCast(speedScale, accentCol, isCinematicUltimate, chargePose));
                 if (isHeroRangedBasic)
                 {
                     actorView.SetBattlePose(HeroBattlePose.AttackWindup);
@@ -1014,6 +1019,9 @@ namespace RainbowEngine.Unity.HD2D
             bool isGuardVfx = string.Equals(resolvedVfxKey, "defend", StringComparison.OrdinalIgnoreCase)
                 || string.Equals(resolvedVfxKey, "guard_all", StringComparison.OrdinalIgnoreCase);
             bool showCasterSigil = !isMeleeStrike && !isHeroRangedBasic && !isGuardVfx && (isMagicOrSkill || isCinematicUltimate);
+            int weather = !isSupport && HD2DBattleVfxSystem.ActiveVfxPackId == HD2DBattleVfxSystem.PackBlender
+                ? HD2DBattleVfxSystem.WeatherIndex(resolvedVfxKey) : -1;
+            StormChant chant = null;
             if (showCasterSigil)
             {
                 Vector3 castGroundPos = new Vector3(actorView.FootWorldPos.x, actorView.HomePosition.y, actorView.FootWorldPos.z);
@@ -1024,23 +1032,19 @@ namespace RainbowEngine.Unity.HD2D
                 float sigilDur = chargeHold + (isCinematicUltimate ? 0.22f : 0.16f) / speedScale;
                 float sigilScaleH = actorView.BillboardHeight * (isCinematicUltimate ? 1.05f : 0.94f);
 
-                _vfx.PlayUltimateChargeAura(
-                    castGroundPos,
-                    resolvedVfxKey,
-                    sigilDur,
-                    sigilScaleH,
-                    actorView.transform,
-                    actorView.VisualFootOffsetX,
-                    actorView.HomePosition.y);
-                _stage.PulseVfxLight(
-                    actorView.CenterWorldPos,
-                    accentCol,
-                    isCinematicUltimate ? 11.5f : 7.8f,
-                    isCinematicUltimate ? 7.2f : 5.6f,
-                    sigilDur);
-
-                if (resolvedVfxKey == "thunder_bolt" && HD2DBattleVfxSystem.ActiveVfxPackId == HD2DBattleVfxSystem.PackBlender)
-                    _vfx.StartCoroutine(_vfx.ChargeChain(actorView, chargeHold));
+                if (cast.Channels && (weather == 2 || weather == 5))
+                    chant = new StormChant(weather == 5, speedScale, pres.HitTime, Time.time + chargeHold);
+                if (!_vfx.TryPlayElementalCast(cast, actorView, _stage, chargeHold, sigilDur, chant))
+                {
+                    chant = null;
+                    _vfx.PlayUltimateChargeAura(castGroundPos, resolvedVfxKey, sigilDur, sigilScaleH,
+                        actorView.transform, actorView.VisualFootOffsetX, actorView.HomePosition.y);
+                    _stage.PulseVfxLight(actorView.CenterWorldPos, accentCol,
+                        isCinematicUltimate ? 11.5f : 7.8f, isCinematicUltimate ? 7.2f : 5.6f, sigilDur);
+                    if (resolvedVfxKey == "thunder_bolt" &&
+                        HD2DBattleVfxSystem.ActiveVfxPackId == HD2DBattleVfxSystem.PackBlender)
+                        _vfx.StartCoroutine(_vfx.ChargeChain(actorView, chargeHold));
+                }
                 yield return new WaitForSeconds(chargeHold);
 
                 if (isCinematicUltimate)
@@ -1062,8 +1066,6 @@ namespace RainbowEngine.Unity.HD2D
             float vfxScale = pres.VfxScale > 0.05f ? pres.VfxScale : 1.0f;
             bool isThunderVfx = !string.IsNullOrEmpty(resolvedVfxKey)
                 && resolvedVfxKey.IndexOf("thunder", StringComparison.OrdinalIgnoreCase) >= 0;
-            int weather = !isSupport && HD2DBattleVfxSystem.ActiveVfxPackId == HD2DBattleVfxSystem.PackBlender
-                ? HD2DBattleVfxSystem.WeatherIndex(resolvedVfxKey) : -1;
             bool useStaggeredWave = weather < 0 && isAoe && !isSupport && group.Count > 1 && isThunderVfx;
             float waveStagger = useStaggeredWave ? (0.085f / speedScale) : 0f;
 
@@ -1110,9 +1112,9 @@ namespace RainbowEngine.Unity.HD2D
                     speedScale,
                     _stage));
             }
-            else if (!isMeleeStrike && !isGuardVfx && (isMagicOrSkill || isCinematicUltimate || primary.IsItem))
+            else if (chant == null && !isMeleeStrike && !isGuardVfx && (isMagicOrSkill || isCinematicUltimate || primary.IsItem))
             {
-                attackerActionCoroutine = StartCoroutine(actorView.PlayCastReleasePulse(accentCol, isCinematicUltimate, speedScale));
+                attackerActionCoroutine = StartCoroutine(actorView.PlayCastReleasePulse(accentCol, isCinematicUltimate, speedScale, releasePose));
                 activeCoroutines.Add(attackerActionCoroutine);
             }
             else if (isMeleeStrike && primary.ActorIsPlayer)
@@ -1128,6 +1130,7 @@ namespace RainbowEngine.Unity.HD2D
 
             int[] contactOrder = null;
             float releaseClock = Time.time;
+            chant?.Launch(releaseClock);
             if (weather >= 0)
             {
                 // The first arc travels from the caster to the nearest side of the formation.
@@ -1328,7 +1331,9 @@ namespace RainbowEngine.Unity.HD2D
             // 6. Follow-through hold + wait for attacker collision/cast recoil before smooth return
             float followHold = (string.Equals(style, "StepCast", StringComparison.OrdinalIgnoreCase) ? 0.22f : 0.14f) / speedScale;
             float holdEnd = vfxElapsed + followHold;
-            while (vfxElapsed < holdEnd)
+            // A volley is one cast. Keep the actor in the ring through the last contact
+            // and let the backstep use the existing recovery time before the turn gate.
+            while (chant != null ? chant.Age(Time.time) < chant.LastContact + StormChant.Fade : vfxElapsed < holdEnd)
             {
                 vfxElapsed += Time.deltaTime;
                 yield return null;
@@ -1341,7 +1346,7 @@ namespace RainbowEngine.Unity.HD2D
             }
 
             float retStart = Time.time;
-            yield return StartCoroutine(actorView.ReturnHome(speedScale));
+            yield return StartCoroutine(actorView.ReturnHome(speedScale, releasePose));
             if (!primary.ActorIsPlayer) actorView.SetPerformingAction(false);
             vfxElapsed += Mathf.Max(0f, Time.time - retStart);
 

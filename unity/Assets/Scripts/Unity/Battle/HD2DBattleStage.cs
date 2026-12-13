@@ -1204,7 +1204,8 @@ namespace RainbowEngine.Unity.Battle
             return StepForwardCast(speedScale, null, false);
         }
 
-        public IEnumerator StepForwardCast(float speedScale, Color? accentColor, bool isUltimate)
+        public IEnumerator StepForwardCast(float speedScale, Color? accentColor, bool isUltimate,
+            HeroBattlePose chargePose = HeroBattlePose.CastChant)
         {
             _isActing = true;
             IsPerformingAction = true;
@@ -1243,7 +1244,7 @@ namespace RainbowEngine.Unity.Battle
             {
                 _heroSprite.IsWalking = false;
             }
-            SetBattlePose(HeroBattlePose.CastChant);
+            SetBattlePose(chargePose);
             SetCombatMaterialFx(Color.white, 0f, rimCol * 1.18f, isUltimate ? 1.05f : 0.78f, 0f);
             SyncContactShadowAltitude(0f);
             SyncDirectionalCastShadow(0f);
@@ -1253,10 +1254,11 @@ namespace RainbowEngine.Unity.Battle
         /// Grounded elemental release surge when unleashing a spell/skill/ultimate —
         /// boots remain 100% locked on the floor (zero back-and-forth sliding or shear jitter!).
         /// </summary>
-        public IEnumerator PlayCastReleasePulse(Color accentCol, bool isUltimate, float speedScale)
+        public IEnumerator PlayCastReleasePulse(Color accentCol, bool isUltimate, float speedScale,
+            HeroBattlePose releasePose = HeroBattlePose.CastRelease)
         {
             if (!_isAlive) yield break;
-            SetBattlePose(HeroBattlePose.CastRelease);
+            SetBattlePose(releasePose);
             Vector3 lockedPos = new Vector3(transform.position.x, HomePosition.y, HomePosition.z);
             transform.position = lockedPos;
             float dur = (isUltimate ? 0.22f : 0.16f) / speedScale;
@@ -1275,7 +1277,18 @@ namespace RainbowEngine.Unity.Battle
             SetCombatMaterialFx(Color.white, 0f, accentCol, 0.16f, 0f);
         }
 
-        public IEnumerator ReturnHome(float speedScale)
+        // One pose writer while the storm is active. Set the rotation before the
+        // wand anchor is read, with no scale changes or translation at the boots.
+        internal void ShowStormChant(bool raised, Color light, float intensity, float lean)
+        {
+            if (!_isAlive || !_isActing || !_heroSprite) return;
+            SetBattlePose(raised ? HeroBattlePose.CastRelease : HeroBattlePose.CastChant);
+            _heroSprite.BillboardRollDegrees = lean;
+            _heroSprite.transform.rotation = Quaternion.Euler(_heroSprite.BillboardTiltDegrees, 0f, lean);
+            SetCombatMaterialFx(Color.white, 0f, light * 1.2f, .16f + intensity, 0f);
+        }
+
+        public IEnumerator ReturnHome(float speedScale, HeroBattlePose releasePose = HeroBattlePose.CastRelease)
         {
             Vector3 startPos = transform.position;
             // The selected hero steps forward before acting. The return ends at HomePosition,
@@ -1296,7 +1309,7 @@ namespace RainbowEngine.Unity.Battle
             float dist = Vector3.Distance(startPos, HomePosition);
             bool isMeleeLeapBack = dist > 1.2f;
             bool castRecovery = !isMeleeLeapBack && IsPlayer && _heroSprite != null
-                && _heroSprite.HasLoadedBattlePoseTexture && _heroSprite.CurrentBattlePose == HeroBattlePose.CastRelease;
+                && _heroSprite.HasLoadedBattlePoseTexture && _heroSprite.CurrentBattlePose == releasePose;
             float retTime = (isMeleeLeapBack || castRecovery ? 0.18f : 0.13f) / speedScale;
             float arcHeight = isMeleeLeapBack ? 0.20f : 0.0f;
             float fwdX = IsPlayer ? -1f : 1f;
@@ -1323,7 +1336,7 @@ namespace RainbowEngine.Unity.Battle
                         RestoreIdleOrGuardPose();
                         castRecovery = false;
                     }
-                    else if (u >= .07f && _heroSprite.CurrentBattlePose == HeroBattlePose.CastRelease)
+                    else if (u >= .07f && _heroSprite.CurrentBattlePose == releasePose)
                         SetBattlePose(HeroBattlePose.CastChant);
                 }
                 Vector3 p = Vector3.Lerp(startPos, HomePosition, u);

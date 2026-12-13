@@ -2,6 +2,14 @@
 
 ## 未发布
 
+### 2026-12-13 · 四系施法阵与多段吟唱
+
+- 火焰、爆炸、风暴和雷电各有三级施法阵。一级从脚下起阵，二级在杖尖聚能，三级让火星、风带或电弧环绕施法者。
+- 三级风暴前两击和三级雷电前三次落雷期间，丽莎留在阵中抱杖吟唱。终击前举杖，最后一击落下后再收阵回位。
+- 施法动作与法阵跟随原有命中节拍。法术总伤害、打击次数和回合时长保持不变。
+
+[十二招实机演示](https://github.com/fpgames/rainbow-castle-remake/releases/download/pr-evidence/issue50-elemental-casting-v2_casting.mp4) · [多段吟唱前后对照](https://github.com/fpgames/rainbow-castle-remake/releases/download/pr-evidence/issue50-elemental-casting-v2_chant.mp4) · [关联任务 #50](https://github.com/fpgames/rainbow-castle-remake/issues/50)
+
 ### 2026-12-13 · 风暴与雷电
 
 **风暴**
