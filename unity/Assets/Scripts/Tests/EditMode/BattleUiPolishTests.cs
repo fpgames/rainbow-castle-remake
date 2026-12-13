@@ -457,6 +457,57 @@ namespace RainbowEngine.Core.Tests
         }
 
         [Test]
+        public void RecoveryUnits_ClearLastDigitThroughoutBounce()
+        {
+            var go = new GameObject("RecoveryUnitTest");
+            try
+            {
+                var hud = go.AddComponent<HD2DBattleHud>();
+                hud.Initialize(JRPGUiArt.GameFont);
+                var cam = new GameObject("RecoveryCamera",typeof(Camera)).GetComponent<Camera>();
+                cam.transform.SetParent(go.transform);
+                foreach (var style in new[]{ HD2DBattleHud.BattlePopupStyle.HealHp,
+                    HD2DBattleHud.BattlePopupStyle.HealMp, HD2DBattleHud.BattlePopupStyle.Revive })
+                for (int digit=0; digit<10; ++digit)
+                {
+                    string text = digit==0 ? "+350" : digit==1 ? "+1" : "+120"+digit;
+                    hud.SpawnCombatNumberPopup(Vector3.forward,text,style,
+                        rightSuffix:style==HD2DBattleHud.BattlePopupStyle.HealMp ? "MP" : "HP");
+                }
+                var units = go.GetComponentsInChildren<Image>(true).Where(i=>i.name=="Suffix").ToArray();
+                Assert.AreEqual(30,units.Length);
+                var update = typeof(HD2DBattleHud).GetMethod("UpdateFloatingPopups",
+                    System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+                // The atlas is padded. Compare the actual outermost ink columns,
+                // including the outline and shadow, rather than the cell bounds.
+                float RightInk(Image image)
+                {
+                    Rect r = image.sprite.rect;
+                    for (int x=(int)r.xMax-1; x>=r.x; --x)
+                        for (int y=(int)r.y; y<r.yMax; ++y)
+                            if (image.sprite.texture.GetPixel(x,y).a>0.15f)
+                                return (x+1-r.center.x)/r.width * image.rectTransform.rect.width;
+                    throw new System.Exception("Empty digit");
+                }
+                var pairs = units.Select(unit=>{
+                    var tail = unit.transform.parent.GetComponentsInChildren<Image>(true)
+                        .Last(i=>i.name.StartsWith("D_"));
+                    return (unit:unit.rectTransform,digit:tail.rectTransform,ink:RightInk(tail));
+                }).ToArray();
+                for (int i=0; i<36; ++i)
+                {
+                    update.Invoke(hud,new object[]{cam,1f/60});
+                    foreach (var pair in pairs)
+                    {
+                        float edge = pair.digit.anchoredPosition.x + pair.digit.localScale.x*pair.ink;
+                        Assert.Greater(pair.unit.anchoredPosition.x+pair.unit.rect.xMin-edge,4f);
+                    }
+                }
+            }
+            finally { Object.DestroyImmediate(go); }
+        }
+
+        [Test]
         public void BattleHud_HpMpLabelsAndValues_UseCinzelFont()
         {
             var db = LoadRc1Database();
@@ -484,7 +535,7 @@ namespace RainbowEngine.Core.Tests
                 var mpKeys = allTexts.Where(t => t.name == "MpKey").ToList();
                 var mpVals = allTexts.Where(t => t.name == "MpVal").ToList();
                 var enemyHps = allTexts.Where(t => t.name == "HpLbl").ToList();
-                var suffixes = allTexts.Where(t => t.name == "Suffix").ToList();
+                var suffixes = go.GetComponentsInChildren<Image>(true).Where(t => t.name == "Suffix").ToList();
                 var zhNames = allTexts.Where(t => t.name == "Name" || t.name == "NameLbl").ToList();
 
                 Assert.Greater(hpKeys.Count, 0, "Expected hero HpKey texts");
@@ -492,10 +543,16 @@ namespace RainbowEngine.Core.Tests
                 Assert.Greater(mpKeys.Count, 0, "Expected hero MpKey texts");
                 Assert.Greater(mpVals.Count, 0, "Expected hero MpVal texts");
                 Assert.Greater(enemyHps.Count, 0, "Expected enemy HpLbl texts");
-                Assert.AreEqual(2, suffixes.Count, "Expected HP and MP popup suffix texts");
+                Assert.AreEqual(2, suffixes.Count, "Expected HP and MP Cinzel atlas units");
+                foreach (var suffix in suffixes)
+                {
+                    Assert.AreEqual("battle_recovery_units",suffix.sprite.texture.name);
+                    Assert.AreEqual(suffix.transform.parent.parent.name == "DmgPopup_HealHp" ? 192 : 96,
+                        suffix.sprite.rect.y);
+                }
                 Assert.Greater(zhNames.Count, 0, "Expected Chinese hero/enemy name texts");
 
-                foreach (var t in hpKeys.Concat(hpVals).Concat(mpKeys).Concat(mpVals).Concat(enemyHps).Concat(suffixes))
+                foreach (var t in hpKeys.Concat(hpVals).Concat(mpKeys).Concat(mpVals).Concat(enemyHps))
                 {
                     Assert.IsNotNull(t.font, $"{t.name} font must not be null");
                     Assert.AreEqual("Cinzel", t.font.name, $"Battle HP/MP text '{t.name}' ('{t.text}') must use Cinzel font!");

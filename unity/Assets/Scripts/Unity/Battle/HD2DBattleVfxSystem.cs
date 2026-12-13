@@ -30,6 +30,15 @@ namespace RainbowEngine.Unity.Battle
         public const string PackOctopath = "octopath";
         private const string PrefKeyActivePack = "RC_BattleVfxPack_v2";
 
+        private void OnDestroy()
+        {
+            if (_afEmberMat != null) Destroy(_afEmberMat);
+            if (_afSparkMat != null) Destroy(_afSparkMat);
+            if (_lfColumnMesh != null) Destroy(_lfColumnMesh);
+            if (_lfDomeMesh != null) Destroy(_lfDomeMesh);
+            if (_bossCycloneConeMesh != null) Destroy(_bossCycloneConeMesh);
+        }
+
         private static string _activePackId;
 
         public static string ActiveVfxPackId
@@ -1716,6 +1725,22 @@ namespace RainbowEngine.Unity.Battle
                 dpsr.shadowCastingMode = ShadowCastingMode.Off;
                 dps.Play();
             }
+        }
+
+        private Shader _particleUnlitShader;
+
+        private Shader ResolveParticleUnlitShader()
+        {
+            if (_particleUnlitShader == null)
+            {
+                _particleUnlitShader = Resources.Load<Shader>("Shaders/HD2DParticleUnlit")
+                    ?? Shader.Find("RainbowEngine/HD2DParticleUnlit")
+                    ?? Shader.Find("Universal Render Pipeline/Particles/Unlit")
+                    ?? _vfxBillboardShader
+                    ?? Shader.Find("Universal Render Pipeline/Unlit")
+                    ?? Shader.Find("Sprites/Default");
+            }
+            return _particleUnlitShader;
         }
 
         private void EnsureSharedResources()

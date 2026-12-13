@@ -28,6 +28,17 @@ namespace RainbowEngine.Unity.Battle
     /// Uses authentic RC1 hero & monster pixel art with soft contact shadow, breathing idle,
     /// ecological attack choreography, HDR white hit-flash + knockback shake, and pixel-locked defeat dissolve.
     /// </summary>
+    public enum BossBattlePose
+    {
+        Idle = 0,
+        Charge = 1,
+        Strike = 2,
+        Release = 3,
+        Hurt = 4,
+        IntroShroud = 5,
+        IntroReveal = 6,
+    }
+
     public sealed class HD2DBattleActorView : MonoBehaviour
     {
         public bool IsPlayer;
@@ -67,6 +78,92 @@ namespace RainbowEngine.Unity.Battle
         private bool _lastKoVisualApplied;
         private readonly List<GameObject> _activeGhosts = new List<GameObject>();
 
+        // Issue #51 Epic Boss Cinema: 12-frame smooth anchor-locked multi-pose state machine, v5 Pure Real-Time 3D Charge VFX, phase rim & intro pulse
+        private bool _hasBossPoseSheet;
+        private int _bossPoseCols = 12;
+        private BossBattlePose _bossCurrentPose = BossBattlePose.Idle;
+        private int _bossDisplayedFrame;
+        internal bool HasFirstWitchSheet => _hasBossPoseSheet && _bossPoseCols == 12 &&
+            _enemyDef?.Id == 16 && _enemyDef.FighterImgId == 16;
+        // Cell coordinates are measured from the top-left of the 336 x 294 sheet.
+        // The release wrist drops 38 pixels. World Y offsets cannot follow its tilt.
+        internal Vector3 WitchBriarOrigin
+        {
+            get
+            {
+                Vector2 pad = _bossDisplayedFrame == 9 ? new Vector2(243,119)
+                    : _bossDisplayedFrame == 10 ? new Vector2(250,156) : new Vector2(191,119);
+                return transform.TransformPoint(new Vector3(pad.x-168,294-pad.y,-5)*(BillboardHeight/294f));
+            }
+        }
+        internal bool IsPointingBriar => HasFirstWitchSheet && _bossCurrentPose == BossBattlePose.Release && _bossDisplayedFrame == 10;
+        internal bool IsWitchPalmRaised => _bossCurrentPose == BossBattlePose.Charge && _bossDisplayedFrame == 5;
+        private WitchReveal _reveal;
+        private Texture _standingWitch, _standingWitchNormal;
+        private Vector4 _standingWitchUV;
+        private int _exitCel = -1;
+
+        private void EndWitchCels()
+        {
+            if (_exitCel < 0) return;
+            _instanceMat.SetTexture("_BaseMap", _standingWitch);
+            _instanceMat.SetTexture("_NormalMap", _standingWitchNormal);
+            _instanceMat.SetVector("_BaseMap_ST", _standingWitchUV);
+            _standingWitch = _standingWitchNormal = null;
+            _exitCel = -1;
+        }
+
+        private void StartWitchCels()
+        {
+            var sheet = Resources.Load<Texture2D>("HD/fighter/boss_battle_16_exit");
+            var normals = Resources.Load<Texture2D>("NeoPixelNormals/HD/fighter/boss_battle_16_exit_nrm");
+            if (!sheet || !normals) return;
+            _standingWitch = _instanceMat.GetTexture("_BaseMap");
+            _standingWitchNormal = _instanceMat.GetTexture("_NormalMap");
+            _standingWitchUV = _instanceMat.GetVector("_BaseMap_ST");
+            _instanceMat.SetTexture("_BaseMap", sheet);
+            _instanceMat.SetTexture("_NormalMap", normals);
+            _exitCel = 0;
+            _instanceMat.SetVector("_BaseMap_ST", WitchFarewell.ExitUV(0));
+        }
+
+        internal void EndWitchFarewell()
+        {
+            if (_exitCel < 0) return;
+            EndWitchCels();
+            if (!_isAlive) return;
+            ResetCombatMaterialFx();
+            _isActing = false;
+            IsPerformingAction = false;
+        }
+        private float _unveilTime;
+        internal Vector3 RevealPalmWorld => _reveal != null
+            ? transform.TransformPoint(_reveal.PalmLocal) : WitchBriarOrigin;
+        internal bool IsGatheringWitchFire => _reveal != null && _unveilTime < WitchReveal.TurnDuration;
+
+        private void ClearReveal()
+        {
+            _reveal?.Dispose();
+            _reveal = null;
+        }
+        private readonly Queue<int> _bossFrameQueue = new Queue<int>();
+        private float _bossFrameStepTimer;
+        private float _bossLoopTimer;
+        private float _bossLevitationY;
+        private bool _bossTelegraphActive;
+        private Color _bossTelegraphColor = new Color(0.80f, 0.46f, 1.00f, 1f);
+        private ParticleSystem _bossTelegraphPs;
+        private ParticleSystem _bossTelegraphSparkPs;
+        private Material _bossTelegraphMat;
+        private Material _bossTelegraphStreakMat;
+        private static Texture2D _sharedSoftOrbTex;
+        private static Texture2D _sharedStreakTex;
+        private int _bossPhaseLevel = 1;
+        private Color _bossPhaseRimColor = new Color(0.90f, 0.42f, 0.96f, 1f);
+        private float _bossIntroPulseTimer;
+        private float _bossIntroPulseDuration = 0.65f;
+        private Color _bossIntroPulseColor = new Color(0.95f, 0.72f, 0.36f, 1f);
+
         private static readonly int ImpactFlashColorId  = Shader.PropertyToID("_ImpactFlashColor");
         private static readonly int ImpactFlashAmtId    = Shader.PropertyToID("_ImpactFlashAmt");
         private static readonly int ActionRimColorId    = Shader.PropertyToID("_ActionRimColor");
@@ -89,12 +186,493 @@ namespace RainbowEngine.Unity.Battle
             : _enemyVisualFootOffsetX;
         private float _enemyVisualFootOffsetX;
 
+        public bool HasBossPoseSheet => _hasBossPoseSheet;
+        public BossBattlePose CurrentBossPose => _bossCurrentPose;
+        public float VisualBodyHeight => _hasBossPoseSheet ? BillboardHeight * 0.80f : BillboardHeight;
+
         public Vector3 FootWorldPos => transform.position + new Vector3(VisualFootOffsetX, 0.04f, 0f);
-        public Vector3 CenterWorldPos => transform.position + new Vector3(0f, BillboardHeight * 0.52f, 0f);
-        public Vector3 TopWorldPos => transform.position + new Vector3(0f, BillboardHeight + 0.14f, 0f);
+        public Vector3 CenterWorldPos => transform.position + new Vector3(0f, VisualBodyHeight * 0.52f, 0f);
+        public Vector3 TopWorldPos => transform.position + new Vector3(0f, VisualBodyHeight + 0.14f, 0f);
 
         public void SetActiveTurn(bool active) => _isActiveTurn = active;
         public void SetLowHp(bool lowHp) => _isLowHp = lowHp;
+
+        private void ApplyBossFrameIndex(int frameIdx)
+        {
+            if (IsPlayer || !_hasBossPoseSheet || _instanceMat == null) return;
+            int col = Mathf.Clamp(frameIdx, 0, Mathf.Max(0, _bossPoseCols - 1));
+            _bossDisplayedFrame = col;
+            float tileX = 1f / Mathf.Max(1, _bossPoseCols);
+            _instanceMat.SetVector("_BaseMap_ST", new Vector4(tileX, 1f, col * tileX, 0f));
+        }
+
+        private int ResolvePrimaryFrameForBossPose(BossBattlePose pose)
+        {
+            if (_bossPoseCols >= 12)
+            {
+                switch (pose)
+                {
+                    case BossBattlePose.Idle:        return 0;
+                    case BossBattlePose.IntroShroud: return 2;  // 2=IntroShroud
+                    case BossBattlePose.IntroReveal: return 3;  // 3=IntroReveal
+                    case BossBattlePose.Charge:      return 5;  // 4=ToCharge, 5=Lift, 6=Recover
+                    case BossBattlePose.Strike:      return 8;  // 7=ToStrike, 8=Strike
+                    case BossBattlePose.Release:     return 10; // 9=ToRelease, 10=Release
+                    case BossBattlePose.Hurt:        return 11; // 11=Hurt
+                    default:                         return 0;
+                }
+            }
+            if (_bossPoseCols >= 10)
+            {
+                switch (pose)
+                {
+                    case BossBattlePose.Idle:
+                    case BossBattlePose.IntroShroud:
+                    case BossBattlePose.IntroReveal: return 0;
+                    case BossBattlePose.Charge:      return 3;
+                    case BossBattlePose.Strike:      return 6;
+                    case BossBattlePose.Release:     return 8;
+                    case BossBattlePose.Hurt:        return 9;
+                    default:                         return 0;
+                }
+            }
+            return Mathf.Clamp((int)pose, 0, Mathf.Max(0, _bossPoseCols - 1));
+        }
+
+        /// <summary>
+        /// Smoothly transitions a Giant Multi-Pose Boss between poses using anchored intermediate frames
+        /// (12-frame strip: 0-1=Idle, 2=IntroShroud, 3=IntroReveal, 4=ToCharge, 5=Charge, 6=Recover, 7=ToStrike, 8=Strike, 9=ToRelease, 10=Release, 11=Hurt)
+        /// so there are zero harsh jump-cuts or torso teleports!
+        /// </summary>
+        public void SetBossPose(BossBattlePose pose, bool immediate = false)
+        {
+            if (IsPlayer || !_hasBossPoseSheet || _instanceMat == null) return;
+            BossBattlePose prevPose = _bossCurrentPose;
+            if (!immediate && prevPose == pose && _bossFrameQueue.Count > 0) return;
+            _bossCurrentPose = pose;
+            _bossLoopTimer = 0f;
+            _bossFrameQueue.Clear();
+            _bossFrameStepTimer = 0f;
+
+            int targetFrame = ResolvePrimaryFrameForBossPose(pose);
+            if (_reveal != null)
+            {
+                if (!immediate && pose == BossBattlePose.IntroReveal && prevPose == BossBattlePose.IntroShroud)
+                {
+                    _unveilTime = 0;
+                    return;
+                }
+                if (!immediate && pose == BossBattlePose.Idle && prevPose == BossBattlePose.IntroReveal &&
+                    _unveilTime >= WitchReveal.TurnDuration)
+                    return; // Lower the wrist as the camera pulls out.
+                ClearReveal();
+            }
+            if (HasFirstWitchSheet && pose == BossBattlePose.IntroShroud)
+            {
+                ApplyBossFrameIndex(3);
+                _unveilTime = 0;
+                _reveal = new WitchReveal(GetComponent<MeshFilter>(),BillboardHeight);
+                return;
+            }
+
+            if (immediate || _bossPoseCols < 10 || prevPose == pose || pose == BossBattlePose.Hurt
+                || pose == BossBattlePose.IntroShroud || pose == BossBattlePose.IntroReveal)
+            {
+                ApplyBossFrameIndex(targetFrame);
+                return;
+            }
+
+            int fToCharge = _bossPoseCols >= 12 ? 4 : 2;
+            int fChargeA  = _bossPoseCols >= 12 ? 5 : 3;
+            int fToStrike = _bossPoseCols >= 12 ? 7 : 5;
+            int fStrike   = _bossPoseCols >= 12 ? 8 : 6;
+            int fToRel    = _bossPoseCols >= 12 ? 9 : 7;
+            int fRelease  = _bossPoseCols >= 12 ? 10 : 8;
+
+            // Bring the wrist across the chest before lifting the fingers.
+            if (_bossPoseCols >= 12 && prevPose == BossBattlePose.IntroReveal && pose == BossBattlePose.Idle)
+            {
+                _bossFrameQueue.Enqueue(4);
+                _bossFrameQueue.Enqueue(0);
+                ApplyBossFrameIndex(_bossFrameQueue.Dequeue());
+                _bossFrameStepTimer = 0.10f;
+                return;
+            }
+
+            // Enqueue smooth anatomical bridge frames for continuous Octopath-style transition!
+            if ((prevPose == BossBattlePose.Idle || prevPose == BossBattlePose.IntroReveal) && pose == BossBattlePose.Charge)
+            {
+                if (_bossPoseCols >= 12 && prevPose == BossBattlePose.Idle)
+                    _bossFrameQueue.Enqueue(3);
+                _bossFrameQueue.Enqueue(fToCharge);
+                _bossFrameQueue.Enqueue(fChargeA);
+            }
+            else if (prevPose == BossBattlePose.Charge && pose == BossBattlePose.Idle)
+            {
+                _bossFrameQueue.Enqueue(fToCharge);
+                _bossFrameQueue.Enqueue(0);
+            }
+            else if (prevPose == BossBattlePose.Charge && pose == BossBattlePose.Release)
+            {
+                _bossFrameQueue.Enqueue(fToRel);
+                _bossFrameQueue.Enqueue(fRelease);
+            }
+            else if (prevPose == BossBattlePose.Idle && pose == BossBattlePose.Release)
+            {
+                _bossFrameQueue.Enqueue(fToCharge);
+                _bossFrameQueue.Enqueue(fToRel);
+                _bossFrameQueue.Enqueue(fRelease);
+            }
+            else if (prevPose == BossBattlePose.Release && pose == BossBattlePose.Idle)
+            {
+                // Follow through into the lowered hand. Reversing the cast
+                // would lift the arm again just as the storm subsides.
+                if (_bossPoseCols >= 12) _bossFrameQueue.Enqueue(6);
+                else _bossFrameQueue.Enqueue(fToCharge);
+                _bossFrameQueue.Enqueue(0);
+            }
+            else if (prevPose == BossBattlePose.Release && pose == BossBattlePose.Charge)
+            {
+                _bossFrameQueue.Enqueue(fToRel);
+                _bossFrameQueue.Enqueue(fChargeA);
+            }
+            else if (pose == BossBattlePose.Strike)
+            {
+                _bossFrameQueue.Enqueue(fToStrike);
+                _bossFrameQueue.Enqueue(fStrike);
+            }
+            else if (prevPose == BossBattlePose.Strike && pose == BossBattlePose.Idle)
+            {
+                _bossFrameQueue.Enqueue(fToStrike);
+                _bossFrameQueue.Enqueue(0);
+            }
+            else if (prevPose == BossBattlePose.Strike && pose == BossBattlePose.Charge)
+            {
+                _bossFrameQueue.Enqueue(fToStrike);
+                _bossFrameQueue.Enqueue(fToCharge);
+                _bossFrameQueue.Enqueue(fChargeA);
+            }
+            else
+            {
+                _bossFrameQueue.Enqueue(targetFrame);
+            }
+
+            // Immediately step into the first bridge frame so transitions feel crisp & responsive on frame 1!
+            if (_bossFrameQueue.Count > 0)
+            {
+                ApplyBossFrameIndex(_bossFrameQueue.Dequeue());
+                _bossFrameStepTimer = 0.088f;
+            }
+        }
+
+        private void TickBossPoseAnimation(float dtUnscaled)
+        {
+            if (!_hasBossPoseSheet || !_isAlive || _instanceMat == null || _exitCel >= 0) return;
+
+            if (_reveal != null)
+            {
+                if (_bossCurrentPose == BossBattlePose.IntroReveal && _unveilTime < WitchReveal.TurnDuration)
+                {
+                    _unveilTime = Mathf.Min(WitchReveal.TurnDuration,_unveilTime + dtUnscaled);
+                    _reveal.Pose(_unveilTime);
+                }
+                else if (_bossCurrentPose == BossBattlePose.Idle)
+                {
+                    _bossLoopTimer += dtUnscaled;
+                    if (_bossLoopTimer < WitchReveal.LowerDuration)
+                        _reveal.Pose(_unveilTime,_bossLoopTimer/WitchReveal.LowerDuration);
+                    else
+                    {
+                        ClearReveal();
+                        ApplyBossFrameIndex(0);
+                        _bossLoopTimer = 0;
+                    }
+                }
+                return;
+            }
+            if (_bossFrameQueue.Count > 0)
+            {
+                _bossFrameStepTimer -= dtUnscaled;
+                if (_bossFrameStepTimer <= 0f)
+                {
+                    ApplyBossFrameIndex(_bossFrameQueue.Dequeue());
+                    _bossFrameStepTimer = 0.088f;
+                }
+                return;
+            }
+
+            if (_bossPoseCols < 10) return;
+
+            int fChargeA = _bossPoseCols >= 12 ? 5 : 3;
+            int fChargeB = _bossPoseCols >= 12 ? 6 : 4;
+
+            // Hold the high wrist until the release beat. Frame 6 is recovery on the 12-cell sheet.
+            _bossLoopTimer += dtUnscaled;
+            if (_bossCurrentPose == BossBattlePose.Idle)
+            {
+                if (_bossLoopTimer >= 0.44f)
+                {
+                    _bossLoopTimer = 0f;
+                    ApplyBossFrameIndex(_bossDisplayedFrame == 0 ? 1 : 0);
+                }
+            }
+            else if (_bossPoseCols < 12 && _bossCurrentPose == BossBattlePose.Charge)
+            {
+                if (_bossLoopTimer >= 0.28f)
+                {
+                    _bossLoopTimer = 0f;
+                    ApplyBossFrameIndex(_bossDisplayedFrame == fChargeA ? fChargeB : fChargeA);
+                }
+            }
+        }
+
+        public void BeginBossDefeat(BossCinemaTheme theme)
+        {
+            EndWitchCels();
+            ResetCombatMaterialFx();
+            if (!_hasBossPoseSheet) return;
+            if (theme.Defeat.Motion == BossExit.NightMoths)
+            {
+                // Only #16 has a separate, foot-registered defeat strip.
+                SetBossPose(BossBattlePose.Idle, immediate: true);
+                if (HasFirstWitchSheet) StartWitchCels();
+                return;
+            }
+            SetBossPose(BossBattlePose.Hurt, immediate: true);
+        }
+
+        public void SetBossTelegraphAura(bool active, Color elementColor)
+        {
+            _bossTelegraphActive = active && !IsPlayer && _isAlive;
+            _bossTelegraphColor = elementColor;
+            // The HUD and a faint rim communicate the upcoming spell. Only the
+            // actual cast may change the witch's pose or summon a ground effect.
+            if (_hasBossPoseSheet) return;
+
+            if (_bossTelegraphActive)
+            {
+                EnsureBossTelegraphParticles();
+                if (_bossTelegraphMat != null)
+                {
+                    Color glow = Color.Lerp(elementColor, Color.white, 0.25f);
+                    _bossTelegraphMat.SetColor("_BaseColor", new Color(glow.r * 1.35f, glow.g * 1.35f, glow.b * 1.35f, 0.92f));
+                }
+                if (_bossTelegraphStreakMat != null)
+                {
+                    Color streakCol = Color.Lerp(elementColor, new Color(0.32f, 0.96f, 0.62f, 1f), 0.22f);
+                    _bossTelegraphStreakMat.SetColor("_BaseColor", new Color(streakCol.r * 1.45f, streakCol.g * 1.45f, streakCol.b * 1.45f, 0.95f));
+                }
+                if (_bossTelegraphPs != null)
+                {
+                    var main = _bossTelegraphPs.main;
+                    Color core = Color.Lerp(elementColor, new Color(0.34f, 0.98f, 0.64f, 1f), 0.35f);
+                    main.startColor = new ParticleSystem.MinMaxGradient(
+                        new Color(elementColor.r, elementColor.g, elementColor.b, 0.92f),
+                        new Color(core.r, core.g, core.b, 0.96f));
+                    if (!_bossTelegraphPs.isPlaying) _bossTelegraphPs.Play();
+                }
+                if (_bossTelegraphSparkPs != null)
+                {
+                    var sm = _bossTelegraphSparkPs.main;
+                    Color em = new Color(0.34f, 0.98f, 0.62f, 0.90f);
+                    sm.startColor = new ParticleSystem.MinMaxGradient(
+                        new Color(elementColor.r, elementColor.g, elementColor.b, 0.88f),
+                        em);
+                    if (!_bossTelegraphSparkPs.isPlaying) _bossTelegraphSparkPs.Play();
+                }
+            }
+            else
+            {
+                if (_bossTelegraphPs != null && _bossTelegraphPs.isPlaying)
+                    _bossTelegraphPs.Stop(true, ParticleSystemStopBehavior.StopEmitting);
+                if (_bossTelegraphSparkPs != null && _bossTelegraphSparkPs.isPlaying)
+                    _bossTelegraphSparkPs.Stop(true, ParticleSystemStopBehavior.StopEmitting);
+            }
+        }
+
+        public void SetBossPhaseRim(int phaseLevel, Color phaseColor)
+        {
+            if (_enemyDef != null && !HD2DBossCinemaCatalog.ShowsHealthPhases(_enemyDef.Id)) return;
+            _bossPhaseLevel = Mathf.Clamp(phaseLevel, 1, 3);
+            _bossPhaseRimColor = phaseColor;
+        }
+
+        public void PlayBossIntroPulse(Color accentColor, float duration = 0.72f)
+        {
+            _bossIntroPulseColor = accentColor;
+            _bossIntroPulseDuration = Mathf.Max(0.24f, duration);
+            _bossIntroPulseTimer = _bossIntroPulseDuration;
+        }
+
+        private static Texture2D GetSoftOrbTexture()
+        {
+            if (_sharedSoftOrbTex != null) return _sharedSoftOrbTex;
+            const int sz = 48;
+            var tex = new Texture2D(sz, sz, TextureFormat.RGBA32, false) { name = "BossTelegraphSoftOrb", wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear };
+            float half = (sz - 1) * 0.5f;
+            for (int y = 0; y < sz; y++)
+            {
+                for (int x = 0; x < sz; x++)
+                {
+                    float dx = (x - half) / half;
+                    float dy = (y - half) / half;
+                    float d = Mathf.Sqrt(dx * dx + dy * dy);
+                    float a = Mathf.Clamp01(1f - d);
+                    a = a * a * (1.25f - 0.25f * a);
+                    tex.SetPixel(x, y, new Color(1f, 1f, 1f, Mathf.Clamp01(a)));
+                }
+            }
+            tex.Apply(false, true);
+            _sharedSoftOrbTex = tex;
+            return _sharedSoftOrbTex;
+        }
+
+        private static Texture2D GetEnergyStreakTexture()
+        {
+            if (_sharedStreakTex != null) return _sharedStreakTex;
+            const int w = 64, h = 16;
+            var tex = new Texture2D(w, h, TextureFormat.RGBA32, false) { name = "BossTelegraphStreak", wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear };
+            float hy = (h - 1) * 0.5f;
+            for (int y = 0; y < h; y++)
+            {
+                float dy = Mathf.Abs(y - hy) / hy;
+                float cross = Mathf.Pow(Mathf.Clamp01(1f - dy), 2.2f);
+                for (int x = 0; x < w; x++)
+                {
+                    float u = x / (float)(w - 1);
+                    float along = Mathf.Sin(u * Mathf.PI);
+                    along = Mathf.Pow(Mathf.Clamp01(along), 0.75f);
+                    float core = Mathf.Pow(Mathf.Clamp01(1f - dy * 1.45f), 2.0f) * along;
+                    float a = Mathf.Clamp01(cross * along * 0.85f + core * 0.55f);
+                    tex.SetPixel(x, y, new Color(1f, 1f, 1f, a));
+                }
+            }
+            tex.Apply(false, true);
+            _sharedStreakTex = tex;
+            return _sharedStreakTex;
+        }
+
+        private void EnsureBossTelegraphParticles()
+        {
+            if (_bossTelegraphPs != null) return;
+            var sh = Resources.Load<Shader>("Shaders/HD2DParticleUnlit")
+                ?? Shader.Find("RainbowEngine/HD2DParticleUnlit")
+                ?? Resources.Load<Shader>("Shaders/HD2DVfxBillboard")
+                ?? Shader.Find("Universal Render Pipeline/Particles/Unlit")
+                ?? Shader.Find("Sprites/Default");
+
+            // 1. v4 Centripetal Inward-Pulling Violet-Emerald Energy Filaments (Concept 2!)
+            var go = new GameObject("BossTelegraphCentripetalFilaments");
+            go.transform.SetParent(transform, false);
+            go.transform.localPosition = new Vector3(0f, VisualBodyHeight * 0.64f, -0.06f);
+            var ps = go.AddComponent<ParticleSystem>();
+            ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+
+            var main = ps.main;
+            main.loop = true;
+            main.playOnAwake = false;
+            main.simulationSpace = ParticleSystemSimulationSpace.Local;
+            main.startLifetime = new ParticleSystem.MinMaxCurve(0.62f, 0.96f);
+            main.startSpeed = new ParticleSystem.MinMaxCurve(0.04f, 0.10f);
+            main.startSize = new ParticleSystem.MinMaxCurve(0.032f, 0.072f);
+            main.maxParticles = 160;
+            main.gravityModifier = 0f;
+
+            var emission = ps.emission;
+            emission.enabled = true;
+            emission.rateOverTime = _hasBossPoseSheet ? 74f : 32f;
+
+            var shape = ps.shape;
+            shape.enabled = true;
+            shape.shapeType = ParticleSystemShapeType.Circle;
+            shape.radius = _hasBossPoseSheet ? 1.48f : 0.85f;
+            shape.radiusThickness = 0.18f;
+
+            // Strictly unified Constant curve mode across ALL velocity & orbital axes (v4 zero-warning rule!)
+            var vel = ps.velocityOverLifetime;
+            vel.enabled = true;
+            vel.space = ParticleSystemSimulationSpace.Local;
+            vel.x = new ParticleSystem.MinMaxCurve(0f);
+            vel.y = new ParticleSystem.MinMaxCurve(0.14f);
+            vel.z = new ParticleSystem.MinMaxCurve(0f);
+            vel.orbitalX = new ParticleSystem.MinMaxCurve(0f);
+            vel.orbitalY = new ParticleSystem.MinMaxCurve(0f);
+            vel.orbitalZ = new ParticleSystem.MinMaxCurve(2.65f);
+            vel.radial = new ParticleSystem.MinMaxCurve(_hasBossPoseSheet ? -1.85f : -1.25f);
+
+            var sizeOverLife = ps.sizeOverLifetime;
+            sizeOverLife.enabled = true;
+            sizeOverLife.size = new ParticleSystem.MinMaxCurve(1f, new AnimationCurve(
+                new Keyframe(0f, 0.25f), new Keyframe(0.35f, 1.0f), new Keyframe(0.85f, 0.55f), new Keyframe(1f, 0f)));
+
+            var colOverLife = ps.colorOverLifetime;
+            colOverLife.enabled = true;
+            var grad = new Gradient();
+            grad.SetKeys(
+                new[] { new GradientColorKey(Color.white, 0f), new GradientColorKey(Color.white, 0.72f), new GradientColorKey(Color.white, 1f) },
+                new[] { new GradientAlphaKey(0f, 0f), new GradientAlphaKey(0.95f, 0.25f), new GradientAlphaKey(0.70f, 0.78f), new GradientAlphaKey(0f, 1f) });
+            colOverLife.color = new ParticleSystem.MinMaxGradient(grad);
+
+            var rend = go.GetComponent<ParticleSystemRenderer>();
+            if (rend != null && sh != null)
+            {
+                rend.renderMode = ParticleSystemRenderMode.Stretch;
+                rend.lengthScale = 1.55f;
+                rend.velocityScale = 0.09f;
+                var sMat = new Material(sh) { name = "BossTelegraphStreakMat" };
+                sMat.SetTexture("_BaseMap", GetEnergyStreakTexture());
+                sMat.SetColor("_BaseColor", new Color(1.05f, 0.48f, 1.65f, 0.88f));
+                if (sMat.HasProperty("_SrcBlend")) sMat.SetFloat("_SrcBlend", (float)BlendMode.SrcAlpha);
+                if (sMat.HasProperty("_DstBlend")) sMat.SetFloat("_DstBlend", (float)BlendMode.One);
+                if (sMat.HasProperty("_ZTest")) sMat.SetFloat("_ZTest", 4f);
+                sMat.renderQueue = (int)RenderQueue.Transparent + 35;
+                rend.sharedMaterial = sMat;
+                _bossTelegraphStreakMat = sMat;
+            }
+            _bossTelegraphPs = ps;
+
+            // 2. Secondary Fine Rising Arcane Bokeh & Curse Motes (80+ buoyant fine particles)
+            var spGo = new GameObject("BossTelegraphRisingSparks");
+            spGo.transform.SetParent(transform, false);
+            spGo.transform.localPosition = new Vector3(0f, VisualBodyHeight * 0.26f, -0.10f);
+            var sps = spGo.AddComponent<ParticleSystem>();
+            sps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+            var sm = sps.main;
+            sm.loop = true;
+            sm.playOnAwake = false;
+            sm.simulationSpace = ParticleSystemSimulationSpace.Local;
+            sm.startLifetime = new ParticleSystem.MinMaxCurve(0.85f, 1.45f);
+            sm.startSpeed = new ParticleSystem.MinMaxCurve(0.16f, 0.48f);
+            sm.startSize = new ParticleSystem.MinMaxCurve(0.045f, 0.115f);
+            sm.maxParticles = 96;
+            sm.gravityModifier = -0.22f;
+            var sem = sps.emission;
+            sem.enabled = true;
+            sem.rateOverTime = _hasBossPoseSheet ? 52f : 22f;
+            var ssh = sps.shape;
+            ssh.enabled = true;
+            ssh.shapeType = ParticleSystemShapeType.Box;
+            ssh.scale = new Vector3(_hasBossPoseSheet ? 1.45f : 0.85f, VisualBodyHeight * 0.62f, 0.20f);
+            var scol = sps.colorOverLifetime;
+            scol.enabled = true;
+            scol.color = new ParticleSystem.MinMaxGradient(grad);
+            var srend = spGo.GetComponent<ParticleSystemRenderer>();
+            if (srend != null && sh != null)
+            {
+                srend.renderMode = ParticleSystemRenderMode.Billboard;
+                var oMat = new Material(sh) { name = "BossTelegraphOrbMat" };
+                oMat.SetTexture("_BaseMap", GetSoftOrbTexture());
+                oMat.SetColor("_BaseColor", new Color(0.95f, 0.62f, 1.35f, 0.90f));
+                if (oMat.HasProperty("_SrcBlend")) oMat.SetFloat("_SrcBlend", (float)BlendMode.SrcAlpha);
+                if (oMat.HasProperty("_DstBlend")) oMat.SetFloat("_DstBlend", (float)BlendMode.One);
+                if (oMat.HasProperty("_ZTest")) oMat.SetFloat("_ZTest", 4f);
+                oMat.renderQueue = (int)RenderQueue.Transparent + 34;
+                srend.sharedMaterial = oMat;
+                _bossTelegraphMat = oMat;
+            }
+            _bossTelegraphSparkPs = sps;
+
+        }
 
         public void InitHero(int index, int spriteId, Vector3 homePos, float customWorldHeight = 0f, string customBattleSprite = null, int gridCols = 0, int gridRows = 0)
         {
@@ -210,6 +788,7 @@ namespace RainbowEngine.Unity.Battle
 
         private void OnDisable()
         {
+            ClearReveal();
             HD2DSpriteSource.OnAssetModeChanged -= HandleAssetModeChanged;
         }
 
@@ -224,20 +803,53 @@ namespace RainbowEngine.Unity.Battle
                 return;
             }
             if (_enemyDef == null || _instanceMat == null) return;
-            var f = HD2DSpriteSource.LoadFighter(_enemyDef);
-            if (f.Texture != null)
+            ClearReveal();
+            Texture2D tex = null;
+            Texture2D nrm = null;
+            if (IsBossOrElite && HD2DBossCinemaCatalog.IsEnabledFor(_enemyDef.Id) && _enemyDef.FighterImgId > 0)
             {
-                f.Texture.filterMode = FilterMode.Point;
-                _instanceMat.SetTexture("_BaseMap", f.Texture);
-                _enemyVisualFootOffsetX = HD2DBillboardSprite.MeasureTextureFootCenterOffsetX(
-                    f.Texture, 1, 1, 0, 0, bottomBandFraction: 0.18f, useFullBody: _isFlying) * BillboardWidth;
+                var bossSheet = HD2DSpriteSource.LoadBossBattlePoseSheet(_enemyDef.FighterImgId);
+                if (bossSheet.Texture != null)
+                {
+                    _hasBossPoseSheet = true;
+                    _bossPoseCols = Mathf.Max(1, bossSheet.Cols);
+                    tex = bossSheet.Texture;
+                    nrm = bossSheet.NormalMap;
+                }
+                else
+                {
+                    _hasBossPoseSheet = false;
+                    _bossPoseCols = 1;
+                }
+            }
+            if (tex == null)
+            {
+                var f = HD2DSpriteSource.LoadFighter(_enemyDef);
+                tex = f.Texture;
+                nrm = f.NormalMap;
+            }
+            if (tex != null)
+            {
+                tex.filterMode = FilterMode.Point;
+                _instanceMat.SetTexture("_BaseMap", tex);
+                if (_hasBossPoseSheet)
+                {
+                    SetBossPose(_bossCurrentPose);
+                    _enemyVisualFootOffsetX = 0f;
+                }
+                else
+                {
+                    _instanceMat.SetVector("_BaseMap_ST", new Vector4(1f, 1f, 0f, 0f));
+                    _enemyVisualFootOffsetX = HD2DBillboardSprite.MeasureTextureFootCenterOffsetX(
+                        tex, 1, 1, 0, 0, bottomBandFraction: 0.18f, useFullBody: _isFlying) * BillboardWidth;
+                }
                 SyncContactShadowAltitude(0f);
             }
             if (_instanceMat.HasProperty("_HasNormalMap"))
             {
-                if (f.NormalMap != null)
+                if (nrm != null)
                 {
-                    _instanceMat.SetTexture("_NormalMap", f.NormalMap);
+                    _instanceMat.SetTexture("_NormalMap", nrm);
                     _instanceMat.SetFloat("_HasNormalMap", 1f);
                 }
                 else
@@ -258,36 +870,63 @@ namespace RainbowEngine.Unity.Battle
 
             float aspect = 1f;
             float targetH = customWorldHeight > 0.1f ? customWorldHeight : (isBossOrElite ? 1.55f : 0.80f);
+            _hasBossPoseSheet = false;
+            _bossPoseCols = 1;
+            _bossPhaseLevel = 1;
+            _bossCurrentPose = BossBattlePose.Idle;
+
+            // Issue #51 Giant HD-2D Multi-Pose Boss Sheet (1:1 Hero texel density @ ~65.1 px/m -> towering ~2.1m+ Boss!)
+            if (isBossOrElite && _enemyDef != null && HD2DBossCinemaCatalog.IsEnabledFor(_enemyDef.Id) && _enemyDef.FighterImgId > 0)
+            {
+                var bossSheet = HD2DSpriteSource.LoadBossBattlePoseSheet(_enemyDef.FighterImgId);
+                if (bossSheet.Texture != null)
+                {
+                    _hasBossPoseSheet = true;
+                    _bossPoseCols = Mathf.Max(1, bossSheet.Cols);
+                    fighterTex = bossSheet.Texture;
+                    normalMap = bossSheet.NormalMap ?? normalMap;
+                    pixelScale = bossSheet.PixelScale;
+                }
+            }
+
             if (fighterTex != null && fighterTex.height > 0)
             {
                 fighterTex.filterMode = FilterMode.Point;
-                aspect = (float)fighterTex.width / fighterTex.height;
-                float artH = fighterTex.height / Mathf.Max(1f, pixelScale);
-                _dissolvePixelGrid = Mathf.Clamp(artH, 28f, 64f);
-                _bodyDominantColor = SampleDominantBodyColor(fighterTex, isBossOrElite);
-                if (customWorldHeight <= 0.1f)
+                if (_hasBossPoseSheet)
                 {
-                    // Size tiers are defined in ORIGINAL art pixels: HD remasters (pixelScale > 1)
-                    // are measured back in original pixels so they keep exactly the same world size.
-                    // Octopath Traveler II 16:9 natural pixel-proportion hierarchy:
-                    // - Small mobs (<34px: worms/bats/bees): 0.72-0.92m
-                    // - Medium humanoid/beast mobs (34..48px: archers/witches/guards): 1.02-1.34m (never giant 1.82m!)
-                    // - True towering Bosses (isBoss && >=49px tall): 1.52-1.90m
-                    if (isBossOrElite && artH >= 49)
-                        targetH = Mathf.Clamp(artH / 31.0f, 1.52f, 1.90f);
-                    else if (artH < 34)
-                        targetH = Mathf.Clamp(artH / 35.0f, 0.72f, 0.92f);
-                    else
-                        targetH = Mathf.Clamp(artH / 36.0f, 1.02f, 1.34f);
+                    float cellW = (float)fighterTex.width / _bossPoseCols;
+                    float cellH = fighterTex.height;
+                    aspect = cellW / cellH;
+                    // Keep the authored world height independent of close-up texture resolution.
+                    float logicalCellHeight = _enemyDef.FighterImgId == 16 ? 168f : cellH;
+                    targetH = customWorldHeight > 0.1f ? customWorldHeight : Mathf.Clamp(logicalCellHeight / 65.1f, 2.30f, 3.40f);
+                    _dissolvePixelGrid = 72f;
+                    _bodyDominantColor = SampleDominantBodyColor(fighterTex, true);
+                }
+                else
+                {
+                    aspect = (float)fighterTex.width / fighterTex.height;
+                    float artH = fighterTex.height / Mathf.Max(1f, pixelScale);
+                    _dissolvePixelGrid = Mathf.Clamp(artH, 28f, 64f);
+                    _bodyDominantColor = SampleDominantBodyColor(fighterTex, isBossOrElite);
+                    if (customWorldHeight <= 0.1f)
+                    {
+                        if (isBossOrElite && artH >= 49)
+                            targetH = Mathf.Clamp(artH / 31.0f, 1.52f, 1.90f);
+                        else if (artH < 34)
+                            targetH = Mathf.Clamp(artH / 35.0f, 0.72f, 0.92f);
+                        else
+                            targetH = Mathf.Clamp(artH / 36.0f, 1.02f, 1.34f);
+                    }
                 }
             }
             BillboardHeight = targetH;
             float targetW = targetH * aspect;
             BillboardWidth = targetW;
-            _enemyVisualFootOffsetX = fighterTex != null
-                ? HD2DBillboardSprite.MeasureTextureFootCenterOffsetX(
-                    fighterTex, 1, 1, 0, 0, bottomBandFraction: 0.18f, useFullBody: _isFlying) * targetW
-                : 0f;
+            _enemyVisualFootOffsetX = (_hasBossPoseSheet || fighterTex == null)
+                ? 0f
+                : HD2DBillboardSprite.MeasureTextureFootCenterOffsetX(
+                    fighterTex, 1, 1, 0, 0, bottomBandFraction: 0.18f, useFullBody: _isFlying) * targetW;
 
             var mf = gameObject.AddComponent<MeshFilter>();
             mf.sharedMesh = BuildQuadMesh(targetW, targetH);
@@ -299,6 +938,7 @@ namespace RainbowEngine.Unity.Battle
                 ?? Shader.Find("Standard");
             _instanceMat = new Material(shader) { name = $"NeoPixel_BattleEnemyMat_{index}" };
             if (fighterTex != null) _instanceMat.SetTexture("_BaseMap", fighterTex);
+            if (_hasBossPoseSheet) SetBossPose(BossBattlePose.Idle);
             if (_instanceMat.HasProperty("_HasNormalMap"))
             {
                 if (normalMap != null)
@@ -332,7 +972,10 @@ namespace RainbowEngine.Unity.Battle
             _renderer.receiveShadows = true;
             transform.rotation = Quaternion.Euler(14f, 0f, 0f);
 
-            AttachContactShadow(Mathf.Clamp(targetW * 0.94f, 0.84f, 1.85f));
+            float contactShadowW = _hasBossPoseSheet
+                ? Mathf.Clamp(VisualBodyHeight * 0.64f, 1.10f, 1.65f)
+                : Mathf.Clamp(targetW * 0.94f, 0.84f, 1.85f);
+            AttachContactShadow(contactShadowW);
         }
 
         private void AttachContactShadow(float size)
@@ -350,7 +993,9 @@ namespace RainbowEngine.Unity.Battle
             var mf = sh.AddComponent<MeshFilter>();
             mf.sharedMesh = BuildCenteredUnitQuad();
             var mr = sh.AddComponent<MeshRenderer>();
-            var shader = Shader.Find("Universal Render Pipeline/Unlit") ?? Shader.Find("Sprites/Default");
+            var shader = Resources.Load<Shader>("Shaders/HD2DVfxBillboard")
+                ?? Shader.Find("Universal Render Pipeline/Unlit")
+                ?? Shader.Find("Sprites/Default");
             var mat = new Material(shader);
             mat.SetTexture("_BaseMap", JRPGUiArt.ContactShadowTexture);
             mat.SetColor("_BaseColor", _contactShadowBaseColor);
@@ -412,10 +1057,10 @@ namespace RainbowEngine.Unity.Battle
 
             float pitchRad = Mathf.Clamp(Mathf.Abs(sunEuler.x) * Mathf.Deg2Rad, 0.28f, 1.25f);
             float stretch = Mathf.Clamp(1.0f / Mathf.Tan(pitchRad), 0.72f, 2.35f);
-            float shadowLen = Mathf.Clamp(BillboardHeight * stretch * 0.72f, 0.68f, 3.05f);
+            float shadowLen = Mathf.Clamp(VisualBodyHeight * stretch * 0.72f, 0.68f, 3.05f);
             float bodyWidthForShadow = (IsPlayer && _heroSprite != null && _heroSprite.Cols == 16 && _heroSprite.Rows == 4)
                 ? BillboardHeight * (16f / 24f)
-                : BillboardWidth;
+                : (_hasBossPoseSheet ? VisualBodyHeight * 0.60f : BillboardWidth);
             float shadowWid = Mathf.Clamp(bodyWidthForShadow * 0.74f, 0.56f, 1.55f);
 
             var go = new GameObject($"{gameObject.name}_DirCastShadow");
@@ -432,7 +1077,9 @@ namespace RainbowEngine.Unity.Battle
             var mf = go.AddComponent<MeshFilter>();
             mf.sharedMesh = BuildCenteredUnitQuad();
             var mr = go.AddComponent<MeshRenderer>();
-            var shader = Shader.Find("Universal Render Pipeline/Unlit") ?? Shader.Find("Sprites/Default");
+            var shader = Resources.Load<Shader>("Shaders/HD2DVfxBillboard")
+                ?? Shader.Find("Universal Render Pipeline/Unlit")
+                ?? Shader.Find("Sprites/Default");
             _castShadowMat = new Material(shader) { name = "BattleDirectionalCastShadowMat" };
             _castShadowMat.SetTexture("_BaseMap", JRPGUiArt.ContactShadowTexture);
             _castShadowMat.SetColor("_BaseColor", _castShadowBaseColor);
@@ -502,6 +1149,7 @@ namespace RainbowEngine.Unity.Battle
             if (_instanceMat.HasProperty(ActionRimAmtId)) _instanceMat.SetFloat(ActionRimAmtId, 0f);
             if (_instanceMat.HasProperty(ImpactShearId)) _instanceMat.SetFloat(ImpactShearId, 0f);
             if (_instanceMat.HasProperty(DissolveAmtId)) _instanceMat.SetFloat(DissolveAmtId, 0f);
+            if (_instanceMat.HasProperty(BossErosionId)) _instanceMat.SetVector(BossErosionId, Vector4.zero);
             _instanceMat.SetColor("_BaseColor", _baseColor);
             if (_contactShadowMat != null) _contactShadowMat.SetColor("_BaseColor", _contactShadowBaseColor);
             if (_castShadowMat != null) _castShadowMat.SetColor("_BaseColor", _castShadowBaseColor);
@@ -559,6 +1207,8 @@ namespace RainbowEngine.Unity.Battle
                 ?? Shader.Find("Sprites/Default");
             var mat = new Material(shader) { name = "BattleAfterimageMat" };
             mat.SetTexture("_BaseMap", tex);
+            if (_instanceMat.HasProperty("_BaseMap_ST"))
+                mat.SetVector("_BaseMap_ST", _instanceMat.GetVector("_BaseMap_ST"));
             Color ghostRgb = Color.Lerp(tint, new Color(0.28f, 0.62f, 1.0f, 1f), 0.35f) * 1.15f;
             mat.SetColor("_BaseColor", new Color(ghostRgb.r, ghostRgb.g, ghostRgb.b, initialAlpha));
             mat.SetFloat("_SrcBlend", (float)BlendMode.SrcAlpha);
@@ -721,8 +1371,28 @@ namespace RainbowEngine.Unity.Battle
                 return;
             }
 
-            // Enemy combat idle: distinct flying/levitating hover vs grounded breathing & predatory sway
-            if (_isFlying)
+            // Enemy combat idle: crisp 10-frame anchor-locked Giant Boss state machine vs legacy flying/grounded mobs
+            if (_hasBossPoseSheet)
+            {
+                TickBossPoseAnimation(Time.unscaledDeltaTime);
+                // Keep giant pixel-locked Boss 1:1 razor-sharp (zero rubber squash/stretch!).
+                // Smoothly ease levitation altitude ONLY while holding Charge pose — ZERO vertical snap!
+                transform.localScale = Vector3.one;
+                float targetLiftY = (!_isActing && _bossCurrentPose == BossBattlePose.Charge)
+                    ? (0.12f + Mathf.Sin(t * 2.8f + _idlePhase) * 0.038f)
+                    : 0f;
+                _bossLevitationY = Mathf.MoveTowards(_bossLevitationY, targetLiftY, Time.unscaledDeltaTime * 0.52f);
+
+                if (!_isActing)
+                {
+                    transform.position = HomePosition + new Vector3(0f, _bossLevitationY, 0f);
+                    transform.rotation = Quaternion.Euler(14f, 0f, 0f);
+                    SyncContactShadowAltitude(_bossLevitationY);
+                    SyncDirectionalCastShadow(_bossLevitationY);
+                }
+
+            }
+            else if (_isFlying)
             {
                 float hoverWave = Mathf.Sin(t * 2.9f + _idlePhase);
                 float hoverY = 0.16f + hoverWave * 0.11f;
@@ -752,6 +1422,64 @@ namespace RainbowEngine.Unity.Battle
                 }
                 SyncDirectionalCastShadow(Mathf.Max(0f, transform.position.y - HomePosition.y));
             }
+
+            // Issue #51 Boss Cinema idle edge-rim (telegraph pulse / phase aura / intro flare) — preserves front albedo 100%!
+            if (_bossIntroPulseTimer > 0f)
+            {
+                _bossIntroPulseTimer = Mathf.Max(0f, _bossIntroPulseTimer - Time.unscaledDeltaTime);
+                if (!_hasBossPoseSheet)
+                {
+                    float u = 1f - (_bossIntroPulseTimer / Mathf.Max(0.05f, _bossIntroPulseDuration));
+                    float swell = Mathf.Sin(u * Mathf.PI) * 0.065f;
+                    transform.localScale = new Vector3(
+                        transform.localScale.x * (1f + swell * 0.55f),
+                        transform.localScale.y * (1f + swell),
+                        1f);
+                }
+            }
+
+            if (_instanceMat != null && !_isActing && _rimPulseCo == null)
+            {
+                float rimAmt = 0f;
+                Color rimCol = Color.clear;
+
+                if (_bossPhaseLevel >= 2)
+                {
+                    float phasePulse = 0.5f + 0.5f * Mathf.Sin(t * (_bossPhaseLevel >= 3 ? 4.4f : 2.8f) + _idlePhase);
+                    rimAmt = _bossPhaseLevel >= 3 ? (0.34f + phasePulse * 0.24f) : (0.18f + phasePulse * 0.16f);
+                    rimCol = _bossPhaseRimColor;
+                }
+
+                if (_bossTelegraphActive)
+                {
+                    float tPulse = 0.5f + 0.5f * Mathf.Sin(t * 5.2f + _idlePhase);
+                    float teleAmt = _hasBossPoseSheet ? 0.09f + tPulse * 0.15f : 0.34f + tPulse * 0.44f;
+                    if (teleAmt >= rimAmt)
+                    {
+                        rimAmt = teleAmt;
+                        rimCol = _bossTelegraphColor;
+                    }
+                }
+
+                if (_bossIntroPulseTimer > 0f)
+                {
+                    float u = 1f - (_bossIntroPulseTimer / Mathf.Max(0.05f, _bossIntroPulseDuration));
+                    float env = Mathf.Sin(u * Mathf.PI);
+                    float introAmt = env * 0.92f;
+                    if (introAmt > rimAmt)
+                    {
+                        rimAmt = introAmt;
+                        rimCol = _bossIntroPulseColor;
+                    }
+                }
+
+                if (_instanceMat.HasProperty(ActionRimAmtId))
+                {
+                    if (rimAmt > 0.01f && _instanceMat.HasProperty(ActionRimColorId))
+                        _instanceMat.SetColor(ActionRimColorId, rimCol);
+                    _instanceMat.SetFloat(ActionRimAmtId, rimAmt);
+                }
+            }
         }
 
         public void SetAlive(bool alive)
@@ -759,8 +1487,15 @@ namespace RainbowEngine.Unity.Battle
             _isAlive = alive;
             if (!alive)
             {
+                EndWitchCels();
+                ClearReveal();
                 _isActing = false;
                 IsPerformingAction = false;
+                _bossTelegraphActive = false;
+                _bossLevitationY = 0f;
+                _bossIntroPulseTimer = 0f;
+                if (_bossTelegraphPs != null) _bossTelegraphPs.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+                if (_bossTelegraphSparkPs != null) _bossTelegraphSparkPs.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
                 if (_castShadow != null) _castShadow.gameObject.SetActive(false);
                 if (!IsPlayer)
                 {
@@ -817,8 +1552,33 @@ namespace RainbowEngine.Unity.Battle
         /// </summary>
         public void SetBattlePose(HeroBattlePose pose)
         {
-            if (!IsPlayer || !_isAlive || _heroSprite == null) return;
-            _heroSprite.SetBattlePose(pose);
+            if (!_isAlive) return;
+            if (IsPlayer)
+            {
+                if (_heroSprite != null) _heroSprite.SetBattlePose(pose);
+                return;
+            }
+            if (!_hasBossPoseSheet) return;
+            switch (pose)
+            {
+                case HeroBattlePose.AttackWindup:
+                case HeroBattlePose.CastChant:
+                    SetBossPose(BossBattlePose.Charge);
+                    break;
+                case HeroBattlePose.AttackStrike:
+                    SetBossPose(BossBattlePose.Strike);
+                    break;
+                case HeroBattlePose.CastRelease:
+                case HeroBattlePose.Victory:
+                    SetBossPose(BossBattlePose.Release);
+                    break;
+                case HeroBattlePose.Hurt:
+                    SetBossPose(BossBattlePose.Hurt);
+                    break;
+                default:
+                    SetBossPose(BossBattlePose.Idle);
+                    break;
+            }
         }
 
         public void SetGuardPoseHeld(bool held)
@@ -830,8 +1590,16 @@ namespace RainbowEngine.Unity.Battle
 
         public void RestoreIdleOrGuardPose()
         {
-            if (!IsPlayer || !_isAlive || _heroSprite == null) return;
-            _heroSprite.SetBattlePose(_guardPoseHeld ? HeroBattlePose.Guard : HeroBattlePose.Idle);
+            if (!_isAlive) return;
+            if (IsPlayer)
+            {
+                if (_heroSprite != null) _heroSprite.SetBattlePose(_guardPoseHeld ? HeroBattlePose.Guard : HeroBattlePose.Idle);
+                return;
+            }
+            if (_hasBossPoseSheet)
+            {
+                SetBossPose(BossBattlePose.Idle);
+            }
         }
 
         /// <summary>
@@ -946,6 +1714,34 @@ namespace RainbowEngine.Unity.Battle
             Vector3 startPos = transform.position;
             Vector3 strikePos = Vector3.Lerp(HomePosition, targetPos, 0.72f);
             strikePos.y = HomePosition.y;
+
+            // Giant Multi-Pose Bosses stay firmly anchored on their throne spot (Octopath II style — ZERO horizontal sliding or snap!):
+            // smoothly transition Idle/Charge -> ToStrike -> Strike while keeping boots grounded!
+            if (!IsPlayer && _hasBossPoseSheet)
+            {
+                SetBossPose(_enemyDef.FighterImgId == 16 ? BossBattlePose.Charge : BossBattlePose.Strike);
+                float windDur = 0.24f / spd;
+                float t = 0f;
+                Vector3 anchorEnd = HomePosition + new Vector3(fwdX * 0.08f, 0f, 0f);
+                while (t < windDur)
+                {
+                    float u = Mathf.Clamp01(t / windDur);
+                    float ease = u * u * (3f - 2f * u);
+                    _bossLevitationY = Mathf.MoveTowards(_bossLevitationY, 0f, Time.deltaTime * 0.9f);
+                    Vector3 p = Vector3.Lerp(startPos, anchorEnd, ease);
+                    p.y = HomePosition.y + _bossLevitationY;
+                    transform.position = p;
+                    transform.localScale = Vector3.one;
+                    SetCombatMaterialFx(Color.white, u > 0.65f ? 0.06f * (1f - u) : 0f, rimCol * 1.15f, Mathf.Lerp(0.35f, 1.15f, ease), 0f);
+                    SyncContactShadowAltitude(_bossLevitationY);
+                    SyncDirectionalCastShadow(_bossLevitationY);
+                    t += Time.deltaTime;
+                    yield return null;
+                }
+                _bossLevitationY = 0f;
+                transform.position = anchorEnd;
+                yield break;
+            }
 
             switch (AttackArchetype)
             {
@@ -1211,6 +2007,28 @@ namespace RainbowEngine.Unity.Battle
             IsPerformingAction = true;
             float fwdX = IsPlayer ? -1f : 1f;
             Color rimCol = accentColor ?? new Color(0.55f, 0.88f, 1.0f, 1f);
+
+            // Giant Multi-Pose Bosses stay majestically anchored on their home throne (zero sliding or Y drop-snap!)
+            if (!IsPlayer && _hasBossPoseSheet)
+            {
+                SetBossPose(BossBattlePose.Charge);
+                float bossDur = (isUltimate ? 0.24f : 0.18f) / Mathf.Max(0.5f, speedScale);
+                float bt = 0f;
+                while (bt < bossDur)
+                {
+                    float u = Mathf.Clamp01(bt / bossDur);
+                    float ease = Mathf.SmoothStep(0f, 1f, u);
+                    _bossLevitationY = Mathf.MoveTowards(_bossLevitationY, 0.12f, Time.deltaTime * 0.55f);
+                    transform.position = HomePosition + new Vector3(0f, _bossLevitationY, 0f);
+                    SetCombatMaterialFx(Color.white, 0f, rimCol * 1.18f, Mathf.Lerp(0.35f, isUltimate ? 1.15f : 0.85f, ease), 0f);
+                    SyncContactShadowAltitude(_bossLevitationY);
+                    SyncDirectionalCastShadow(_bossLevitationY);
+                    bt += Time.deltaTime;
+                    yield return null;
+                }
+                yield break;
+            }
+
             Vector3 startPos = new Vector3(transform.position.x, HomePosition.y, HomePosition.z);
             // Clean compact step forward (0.40u) so casters stay in their own lane without overlapping Akai,
             // strictly planted at HomePosition.y (0f hop, 0f shear, real walk stride into locked CastChant pose!).
@@ -1258,6 +2076,33 @@ namespace RainbowEngine.Unity.Battle
             HeroBattlePose releasePose = HeroBattlePose.CastRelease)
         {
             if (!_isAlive) yield break;
+            if (!IsPlayer && _hasBossPoseSheet)
+            {
+                // Preserve Strike pose for ranged basic bolts; smoothly sweep Charge -> ToRelease -> Release for spells!
+                if (_bossCurrentPose != BossBattlePose.Strike)
+                {
+                    SetBossPose(BossBattlePose.Release);
+                }
+                float bDur = (isUltimate ? 0.28f : 0.22f) / Mathf.Max(0.5f, speedScale);
+                float bt = 0f;
+                float startX = transform.position.x;
+                while (bt < bDur)
+                {
+                    float u = Mathf.Clamp01(bt / bDur);
+                    _bossLevitationY = Mathf.MoveTowards(_bossLevitationY, 0f, Time.deltaTime * 0.85f);
+                    transform.position = new Vector3(startX, HomePosition.y + _bossLevitationY, HomePosition.z);
+                    float flash = Mathf.Lerp(isUltimate ? 0.05f : 0.03f, 0f, u);
+                    float rim = Mathf.Lerp(isUltimate ? 1.20f : 0.92f, 0.20f, u);
+                    SetCombatMaterialFx(Color.Lerp(accentCol, Color.white, 0.35f) * 1.15f, flash, accentCol * 1.22f, rim, 0f);
+                    SyncContactShadowAltitude(_bossLevitationY);
+                    SyncDirectionalCastShadow(_bossLevitationY);
+                    bt += Time.deltaTime;
+                    yield return null;
+                }
+                SetCombatMaterialFx(Color.white, 0f, accentCol, 0.16f, 0f);
+                yield break;
+            }
+
             SetBattlePose(releasePose);
             Vector3 lockedPos = new Vector3(transform.position.x, HomePosition.y, HomePosition.z);
             transform.position = lockedPos;
@@ -1290,6 +2135,32 @@ namespace RainbowEngine.Unity.Battle
 
         public IEnumerator ReturnHome(float speedScale, HeroBattlePose releasePose = HeroBattlePose.CastRelease)
         {
+            if (!IsPlayer && _hasBossPoseSheet)
+            {
+                Vector3 sPos = transform.position;
+                float retDur = 0.16f / Mathf.Max(0.5f, speedScale);
+                RestoreIdleOrGuardPose();
+                float bt = 0f;
+                while (bt < retDur)
+                {
+                    float u = Mathf.SmoothStep(0f, 1f, bt / retDur);
+                    const float goalY = 0f;
+                    _bossLevitationY = Mathf.MoveTowards(_bossLevitationY, goalY, Time.deltaTime * 0.65f);
+                    float x = Mathf.Lerp(sPos.x, HomePosition.x, u);
+                    float z = Mathf.Lerp(sPos.z, HomePosition.z, u);
+                    transform.position = new Vector3(x, HomePosition.y + _bossLevitationY, z);
+                    SyncContactShadowAltitude(_bossLevitationY);
+                    SyncDirectionalCastShadow(_bossLevitationY);
+                    bt += Time.deltaTime;
+                    yield return null;
+                }
+                transform.position = new Vector3(HomePosition.x, HomePosition.y + _bossLevitationY, HomePosition.z);
+                ResetCombatMaterialFx();
+                _isActing = false;
+                IsPerformingAction = false;
+                yield break;
+            }
+
             Vector3 startPos = transform.position;
             // The selected hero steps forward before acting. The return ends at HomePosition,
             // so the idle controller must resume with zero displacement, not that old step.
@@ -1380,30 +2251,47 @@ namespace RainbowEngine.Unity.Battle
 
         public IEnumerator PlayHitFlashAndKnockback(bool isCrit, float speedScale, float hitstop = 0f,
             Color? impactAccent = null, float flashGain = 1f, float recoil = 1f,
-            float recoverBy = float.PositiveInfinity)
+            float recoverBy = float.PositiveInfinity, bool stormHit = false, bool witchHit = false)
         {
             if (_instanceMat == null) yield break;
             bool wasActing = _isActing;
             _isActing = true;
-            SetBattlePose(HeroBattlePose.Hurt);
+            // Keep her stance through the impact and the transition to moths.
+            bool keepPose = HasFirstWitchSheet;
+            if (!keepPose) SetBattlePose(HeroBattlePose.Hurt);
+            float baseLiftY = _hasBossPoseSheet ? _bossLevitationY : 0f;
+            float weightScale = _hasBossPoseSheet ? 0.36f : 1f;
             float knockDir = IsPlayer ? 1f : -1f;
-            float knockAmt = (isCrit ? 0.44f : 0.25f) * recoil;
-            float hopH = (isCrit ? 0.12f : 0.045f) * recoil;
-            float peakShear = knockDir * (isCrit ? 0.22f : 0.15f) * recoil;
-            float peakRoll = -knockDir * (isCrit ? 12.5f : 7.5f) * recoil;
+            float knockAmt = (isCrit ? 0.44f : 0.25f) * weightScale * recoil;
+            float hopH = _hasBossPoseSheet ? 0f : (isCrit ? 0.12f : 0.045f) * recoil;
+            float peakShear = knockDir * (isCrit ? 0.22f : 0.15f) * weightScale * recoil;
+            float peakRoll = -knockDir * (isCrit ? 12.5f : 7.5f) * (_hasBossPoseSheet ? 0.26f : 1f) * recoil;
             float dur = (isCrit ? 0.30f : 0.21f) / speedScale;
 
             Color elemRim = impactAccent ?? new Color(1.0f, 0.34f, 0.24f, 1f);
             Color peakFlashCol = isCrit ? new Color(2.5f, 2.25f, 1.45f, 1f) : new Color(2.25f, 2.25f, 2.25f, 1f);
             Color tailFlashCol = Color.Lerp(elemRim, new Color(1.55f, 0.32f, 0.26f, 1f), 0.42f);
 
-            // Peak Hitstop frame: blinding white-gold silhouette + directional whiplash shear & stagger tilt!
-            SetCombatMaterialFx(peakFlashCol, flashGain * (isCrit ? 0.96f : 0.88f), elemRim * 1.45f, isCrit ? 1.85f : 1.25f, peakShear);
+            // A simultaneous four-person storm hit needs silhouettes legible through the wind.
+            if (stormHit)
+            {
+                peakFlashCol = new Color(0.73f, 0.58f, 1.18f);
+                tailFlashCol = new Color(0.36f, 0.16f, 0.78f);
+            }
+            else if (witchHit)
+            {
+                peakFlashCol = Color.Lerp(elemRim, new Color(0.97f,0.77f,1f), 0.56f);
+                tailFlashCol = Color.Lerp(elemRim, new Color(0.36f,0.12f,0.52f), 0.58f);
+            }
+            // Match the normal hit timing and colour. The larger silhouette
+            // would clip to white at full intensity and hide the strike.
+            float flashScale = stormHit ? 0.18f : witchHit ? 0.145f : keepPose ? Mathf.Min(0.105f, flashGain) : flashGain;
+            SetCombatMaterialFx(peakFlashCol, flashScale * (isCrit ? 0.96f : 0.88f), elemRim * 1.45f, isCrit ? 1.85f : 1.25f, peakShear);
             if (_heroSprite != null) _heroSprite.BillboardRollDegrees = peakRoll;
             else transform.rotation = Quaternion.Euler(14f, 0f, peakRoll);
-            transform.position = HomePosition + new Vector3(knockDir * knockAmt * 0.72f, hopH, 0f);
-            SyncContactShadowAltitude(hopH);
-            SyncDirectionalCastShadow(hopH);
+            transform.position = HomePosition + new Vector3(knockDir * knockAmt * 0.72f, baseLiftY + hopH, 0f);
+            SyncContactShadowAltitude(baseLiftY + hopH);
+            SyncDirectionalCastShadow(baseLiftY + hopH);
 
             // Guaranteed tactile hitstop freeze even on standard attacks!
             float effectiveHitstop = Mathf.Max(isCrit ? 0.068f : 0.036f, hitstop);
@@ -1422,7 +2310,7 @@ namespace RainbowEngine.Unity.Battle
                 float u = Mathf.Clamp01(t / dur);
                 float damp = 1f - u;
                 float shake = Mathf.Sin(u * Mathf.PI * (isCrit ? 6f : 5f)) * damp * knockAmt;
-                float lift = Mathf.Sin(Mathf.Clamp01(u * 1.35f) * Mathf.PI) * hopH * damp;
+                float lift = baseLiftY + Mathf.Sin(Mathf.Clamp01(u * 1.35f) * Mathf.PI) * hopH * damp;
                 transform.position = HomePosition + new Vector3(knockDir * knockAmt * damp + shake * 0.42f, lift, 0f);
                 SyncContactShadowAltitude(lift);
                 SyncDirectionalCastShadow(lift);
@@ -1433,7 +2321,7 @@ namespace RainbowEngine.Unity.Battle
                     float w = 1f - (u / 0.24f);
                     SetCombatMaterialFx(
                         Color.Lerp(tailFlashCol, peakFlashCol, w),
-                        flashGain * Mathf.Lerp(0.42f, isCrit ? 0.94f : 0.84f, w),
+                        flashScale * Mathf.Lerp(0.42f, isCrit ? 0.94f : 0.84f, w),
                         elemRim * 1.35f,
                         Mathf.Lerp(1.30f, isCrit ? 1.80f : 1.25f, w),
                         peakShear * damp);
@@ -1444,7 +2332,7 @@ namespace RainbowEngine.Unity.Battle
                     float tailDecay = (1f - tailU) * (1f - tailU);
                     SetCombatMaterialFx(
                         tailFlashCol,
-                        flashGain * 0.38f * tailDecay,
+                        flashScale * 0.38f * tailDecay,
                         elemRim * 1.20f,
                         1.15f * tailDecay,
                         peakShear * damp * 0.75f);
@@ -1457,11 +2345,11 @@ namespace RainbowEngine.Unity.Battle
                 t += Time.deltaTime;
                 yield return null;
             }
-            transform.position = HomePosition;
-            SyncContactShadowAltitude(0f);
-            SyncDirectionalCastShadow(0f);
+            transform.position = HomePosition + new Vector3(0f, baseLiftY, 0f);
+            SyncContactShadowAltitude(baseLiftY);
+            SyncDirectionalCastShadow(baseLiftY);
             ResetCombatMaterialFx();
-            RestoreIdleOrGuardPose();
+            if (!keepPose) RestoreIdleOrGuardPose();
             _isActing = wasActing;
         }
 
@@ -1509,7 +2397,7 @@ namespace RainbowEngine.Unity.Battle
         /// <summary>
         /// Warm emerald / golden silhouette rim shimmer + subtle buoyant hop on Heal / Buff / Revive.
         /// </summary>
-        public IEnumerator PlaySupportShimmer(Color shimmerCol, float speedScale)
+        public IEnumerator PlaySupportShimmer(Color shimmerCol, float speedScale, bool forestMend = false)
         {
             if (!_isAlive || _instanceMat == null) yield break;
             bool wasActing = _isActing;
@@ -1522,7 +2410,8 @@ namespace RainbowEngine.Unity.Battle
                 float wave = Mathf.Sin(u * Mathf.PI);
                 float lift = wave * 0.075f;
                 transform.position = HomePosition + new Vector3(_activeStepOffset, lift, 0f);
-                SetCombatMaterialFx(Color.Lerp(shimmerCol, Color.white, 0.5f) * 1.4f, wave * 0.26f, shimmerCol * 1.35f, wave * 1.55f, 0f);
+                SetCombatMaterialFx(Color.Lerp(shimmerCol, Color.white, 0.5f) * 1.4f, wave * (forestMend ? 0.045f : 0.26f),
+                    shimmerCol * 1.35f, wave * (forestMend ? 1.08f : 1.55f), 0f);
                 SyncContactShadowAltitude(lift);
                 SyncDirectionalCastShadow(lift);
                 t += Time.deltaTime;
@@ -1538,6 +2427,54 @@ namespace RainbowEngine.Unity.Battle
         /// <summary>
         /// Fatal collapse transition into the dedicated HD-2D KO sprite (heroes) or pixel-locked ember dissolve (enemies).
         /// </summary>
+        private static readonly int BossErosionId = Shader.PropertyToID("_BossErosion");
+
+        // The sprite, shadow and particles share a single unscaled clock through the slow-motion ramp.
+        public void SetBossDefeatProgress(BossCinemaTheme theme, float progress)
+        {
+            if (IsPlayer || _instanceMat == null) return;
+            _isActing = true;
+            IsPerformingAction = true;
+            bool nightMoths = _hasBossPoseSheet && theme.Defeat.Motion == BossExit.NightMoths;
+            float u = nightMoths ? WitchFarewell.Erosion(progress) : Mathf.InverseLerp(0.10f, 0.76f, progress);
+            float recoil = 1f - Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(progress * 4f));
+            Color edge = theme.PrimaryColor;
+            if (nightMoths)
+            {
+                if (_exitCel >= 0)
+                {
+                    int cel = WitchFarewell.ExitCel(progress);
+                    if (cel != _exitCel)
+                    {
+                        _exitCel = cel;
+                        _instanceMat.SetVector("_BaseMap_ST", WitchFarewell.ExitUV(cel));
+                    }
+                }
+                // The lean and fall are drawn in the cels. No extra transform
+                // rotation, which would make the planted boot slide.
+                float flash = Mathf.SmoothStep(1,0,progress * WitchFarewell.Duration / 0.11f);
+                float pulse = WitchFarewell.HeartLight(progress);
+                SetCombatMaterialFx(Color.Lerp(edge, new Color(1.45f, 1f, 1.8f), flash),
+                    0.076f*flash + 0.023f*pulse, theme.RimShiftColor, 0.48f + 1.9f*flash + 0.78f*pulse, 0);
+            }
+            else
+            {
+                SetCombatMaterialFx(edge, 0.16f * recoil, theme.RimShiftColor, 0.6f + 0.8f * recoil, -0.06f * recoil);
+            }
+            if (_instanceMat.HasProperty(BossErosionId))
+            {
+                var front = theme.Defeat.Front;
+                if (nightMoths) front.w = 2;
+                _instanceMat.SetVector(BossErosionId, front);
+                _instanceMat.SetColor(DissolveEdgeColorId, edge);
+                _instanceMat.SetFloat(DissolvePixelGridId, nightMoths ? 456f : (_hasBossPoseSheet ? 198f : 124f));
+                _instanceMat.SetFloat(DissolveAmtId, u);
+            }
+            float shadow = 1f - Mathf.SmoothStep(0f, 1f, u);
+            if (_contactShadowMat != null) _contactShadowMat.SetColor("_BaseColor", _contactShadowBaseColor * shadow);
+            if (_castShadowMat != null) _castShadowMat.SetColor("_BaseColor", _castShadowBaseColor * shadow);
+        }
+
         public IEnumerator PlayDefeatCollapse(float speedScale, System.Action onLanded = null, bool isCritKill = false, HD2DBattleVfxSystem vfx = null)
         {
             _isActing = true;
@@ -1565,7 +2502,7 @@ namespace RainbowEngine.Unity.Battle
                     transform.position = basePos + new Vector3(knockDir * 0.08f * u + jitter, 0f, 0f);
                     SetCombatMaterialFx(
                         isCritKill ? new Color(2.4f, 2.15f, 1.35f, 1f) : new Color(2.0f, 1.7f, 1.2f, 1f),
-                        Mathf.Lerp(isCritKill ? 0.92f : 0.65f, 0.18f, u),
+                        _hasBossPoseSheet ? Mathf.Lerp(0.16f, 0.08f, u) : Mathf.Lerp(isCritKill ? 0.92f : 0.65f, 0.18f, u),
                         emberCol * 1.25f,
                         Mathf.Lerp(2.0f, 1.15f, u),
                         knockDir * 0.14f * (1f - u * 0.5f));
@@ -1601,7 +2538,7 @@ namespace RainbowEngine.Unity.Battle
                     transform.position = dissolveStartPos + new Vector3(microShudder, etherealRise, 0f);
                     SetCombatMaterialFx(
                         emberCol,
-                        Mathf.Lerp(0.18f, 0f, u),
+                        Mathf.Lerp(_hasBossPoseSheet ? 0.08f : 0.18f, 0f, u),
                         emberCol * 1.2f,
                         Mathf.Lerp(1.25f, 0.35f, u),
                         knockDir * 0.08f * (1f - u));
@@ -1788,6 +2725,17 @@ namespace RainbowEngine.Unity.Battle
         private float _arenaBloomBaseIntensity = 0.45f;
         private float _arenaBloomBaseScatter = 0.65f;
         private float _arenaVigBaseIntensity = 0.25f;
+        private Color _arenaVigBaseColor = new Color(0.06f, 0.06f, 0.14f, 1f);
+        private Color _arenaSpriteRimColorBase = new Color(0.95f, 0.85f, 0.65f, 0.90f);
+        private float _arenaSpriteRimBoostBase = 0.34f;
+        private Color _arenaHorizonHazeColorBase = new Color(0.30f, 0.40f, 0.50f, 0.35f);
+
+        // Issue #51 Epic Boss Cinema atmosphere escalation (rim + haze + vignette ONLY, never washes out character albedo!)
+        private int _bossPhaseLevel = 1;
+        private float _bossPhaseBlendCur;
+        private float _bossPhaseBlendTarget;
+        private Color _bossPhaseRimShift = new Color(0.86f, 0.44f, 1.00f, 1f);
+        private Color _bossPhaseHazeShift = new Color(0.32f, 0.14f, 0.48f, 0.50f);
         private float _postFxPulseElapsed;
         private float _postFxPulseDuration;
         private float _postFxBloomBoost;
@@ -1838,6 +2786,8 @@ namespace RainbowEngine.Unity.Battle
         private Vector3 _camBaseLook;
         private Vector3 _camDesiredPos;
         private Vector3 _camDesiredLook;
+        private float _portraitCanopyLift;
+        private bool _portraitFraming;
         private float _camDesiredFov = 28.0f;
         private readonly BattleCameraShake _cameraShake = new BattleCameraShake();
         private bool _active;
@@ -2531,6 +3481,14 @@ namespace RainbowEngine.Unity.Battle
             Shader.SetGlobalFloat(NeoPixelSpriteLightScope.RealTimeShadowId, shadowInt);
 
             _arenaHorizonHazeParamsBase = hazeParams;
+            _arenaHorizonHazeColorBase = hazeColor;
+            _arenaSpriteRimColorBase = spriteRimColor;
+            _arenaSpriteRimBoostBase = spriteRimBoost;
+            _arenaVigBaseColor = vigColor;
+            _bossPhaseLevel = 1;
+            _bossPhaseBlendCur = 0f;
+            _bossPhaseBlendTarget = 0f;
+
             Shader.SetGlobalFloat(BattleStageFxEnabledId, 1f);
             Shader.SetGlobalVector(BattleStageOriginId, new Vector4(StageOrigin.x, StageOrigin.y, StageOrigin.z, 1f));
             Shader.SetGlobalVector(BattlePoolCenterRadiusId, poolCenterRad);
@@ -2762,8 +3720,158 @@ namespace RainbowEngine.Unity.Battle
             _dimTarget = Mathf.Clamp(dimAmount, 0f, 0.82f);
         }
 
+        /// <summary>
+        /// Issue #51 Boss Intro Showcase Framing: dramatic low-angle push-in placing the Boss majestically on
+        /// the left golden third while keeping full vertical silhouette + right-side breathing room for the title plate.
+        /// </summary>
+        public void FocusCameraOnBossIntro(Vector3 bossCenterWorldPos, float bossHeight, bool revealCloseup = false)
+        {
+            _portraitFraming = true;
+            // Dramatic cinematic push-in framing the towering Boss on the left golden third
+            // while keeping full soaring hair/cloak cleanly inside the velvet letterbox bars!
+            bool isGiant = bossHeight >= 1.95f;
+            float bossDx = bossCenterWorldPos.x - StageOrigin.x;
+            float lookBiasX = Mathf.Clamp(bossDx * 0.62f + 0.88f, -2.05f, 0.30f);
+            float lookY = Mathf.Clamp(bossCenterWorldPos.y - StageOrigin.y + (isGiant ? 0.24f : 0.10f), 0.72f, 1.65f);
+            float pushZ = isGiant ? 1.75f : (bossHeight >= 1.75f ? 2.45f : 3.05f);
+            _camDesiredPos = _defaultCamPos + new Vector3(bossDx * 0.46f + 0.30f, isGiant ? -0.42f : -0.78f, pushZ);
+            _camDesiredLook = _defaultCamLook + new Vector3(lookBiasX, lookY - 0.68f, 0f);
+            _camDesiredFov = Mathf.Max(isGiant ? 22.8f : 20.5f, _defaultFov - (isGiant ? 4.4f : 6.2f));
+            if (revealCloseup)
+            {
+                // Keep the fighter at combat scale. Reframe around the boots
+                // and shoulder line so the full seal fits below the cloak.
+                _camDesiredPos += new Vector3(-0.30f, -0.26f, 0.75f);
+                _camDesiredLook += new Vector3(-0.56f, -0.26f, 0f);
+                _camDesiredFov *= 0.79f;
+            }
+        }
+
+        /// <summary>
+        /// Issue #51 Boss 50%/25% Phase Escalation Punch-In: snappy cinematic focus on the Boss power surge.
+        /// </summary>
+        public void FocusCameraOnBossPhaseShift(Vector3 bossCenterWorldPos)
+        {
+            float lookBiasX = Mathf.Clamp((bossCenterWorldPos.x - StageOrigin.x) * 0.34f, -1.15f, 0.40f);
+            float centerRelY = bossCenterWorldPos.y - StageOrigin.y;
+            float lookBiasY = Mathf.Clamp(0.14f + Mathf.Max(0f, centerRelY - 0.72f) * 0.55f, 0.14f, 0.44f);
+            _camDesiredPos = _defaultCamPos + new Vector3(lookBiasX * 0.45f, -0.10f, 0.55f);
+            _camDesiredLook = _defaultCamLook + new Vector3(lookBiasX, lookBiasY, 0f);
+            _camDesiredFov = Mathf.Max(25.0f, _defaultFov - 1.9f);
+        }
+
+        // Keep the ambient simulation running. Limit the apparent size of
+        // bright leaves and fireflies only for the witch's close-up, so a
+        // random foreground mote cannot cover the dying flame.
+        private List<(ParticleSystemRenderer particles, float cap)> _witchBackdrop;
+
+        private void QuietWitchBackdrop(float seconds)
+        {
+            if (!_stageRoot) return;
+            if (_witchBackdrop == null)
+            {
+                _witchBackdrop = new List<(ParticleSystemRenderer, float)>(2);
+                foreach (var name in new[] { "MistyForestFireflies", "MistyForestDriftingLeaves" })
+                {
+                    var layer = _stageRoot.transform.Find(name);
+                    if (layer && layer.TryGetComponent(out ParticleSystemRenderer particles))
+                        _witchBackdrop.Add((particles, particles.maxParticleSize));
+                }
+            }
+            float close = Mathf.SmoothStep(0,1,Mathf.InverseLerp(0f,0.72f,seconds))
+                * Mathf.SmoothStep(1,0,Mathf.InverseLerp(WitchFarewell.Duration-0.40f,WitchFarewell.Duration,seconds));
+            float cap = Mathf.Lerp(0.062f,0.0016f,close);
+            foreach (var layer in _witchBackdrop)
+                if (layer.particles) layer.particles.maxParticleSize = Mathf.Min(layer.cap,cap);
+        }
+
+        internal void EndWitchDeparture()
+        {
+            if (_witchBackdrop != null)
+            {
+                foreach (var layer in _witchBackdrop)
+                    if (layer.particles) layer.particles.maxParticleSize = layer.cap;
+                _witchBackdrop = null;
+            }
+            SetArenaDimming(0f);
+        }
+
+        /// <summary>
+        /// Hold the witch at combat scale as the moths fly into the forest.
+        /// </summary>
+        public void FollowWitchDeparture(Vector3 bossCenterWorldPos, float progress)
+        {
+            // Stay on the clasp while the wings open. Follow the first moth up after the flock separates.
+            FocusCameraOnBossIntro(bossCenterWorldPos, 2f, revealCloseup: true);
+            float seconds = progress * WitchFarewell.Duration;
+            QuietWitchBackdrop(seconds);
+            // Wait for the first downstroke, then crane towards the gap in the
+            // canopy. Follow the climb, never the side-to-side wing strokes.
+            float lift = Mathf.SmoothStep(0f,1f,Mathf.InverseLerp(WitchFarewell.LeadLift + 0.50f, WitchFarewell.Crest + 0.55f, seconds));
+            // Pass the foreground willow on its right while the first wings
+            // rise. Its tips leave the gap before the flame reaches the moth.
+            float slide = Mathf.SmoothStep(0f,1f,Mathf.InverseLerp(WitchFarewell.LeadLift - 0.15f, WitchFarewell.Crest - 0.88f, seconds));
+            // Keep the ground steady through the stepped fall. Following too
+            // early pulls the still head back up between consecutive cels.
+            // Ease in as her knees land, then lift with the wings.
+            float dip = Mathf.SmoothStep(0,1,Mathf.InverseLerp(WitchFarewell.Kneel - 0.08f,2.42f,seconds))
+                      * Mathf.SmoothStep(1,0,Mathf.InverseLerp(WitchFarewell.LeadLift - 0.36f,WitchFarewell.EndTime + 0.22f,seconds));
+            // Settle the frame at the crest. Let the first slip and the catch
+            // play against a steady branch before panning down to the embers.
+            float follow = Mathf.InverseLerp(WitchFarewell.Slip,WitchFarewell.Duration - 0.18f,seconds);
+            float fall = Mathf.SmoothStep(0f,1.02f,follow);
+            float pan = 0.68f*WitchFarewell.Crossing(seconds);
+            _camDesiredLook += new Vector3(-1.23f - 0.30f*slide + pan, 0.035f - dip*0.23f + 2.10f*lift - fall, 0);
+            _camDesiredPos += new Vector3(-0.36f + 1.78f*slide, 0.22f*lift - 0.16f*fall, 0.08f);
+            // Let the flock open the frame. Leave travel room for the
+            // last wing instead of pushing in again during the fall.
+            float open = Mathf.InverseLerp(WitchFarewell.Unseal - 0.04f,WitchFarewell.Unseal + 0.56f,seconds);
+            _camDesiredFov *= Mathf.SmoothStep(0.94f,0.964f,open);
+            float darkness = Mathf.SmoothStep(0.81f,0f,Mathf.InverseLerp(WitchFarewell.Slip,WitchFarewell.Duration - 0.04f,seconds));
+            SetArenaDimming(darkness);
+        }
+
+        public void FocusCameraOnBossFinisher(Vector3 bossCenterWorldPos, bool witchPortrait = false)
+        {
+            if (witchPortrait)
+            {
+                FocusCameraOnBossIntro(bossCenterWorldPos, 2f);
+                _camDesiredLook += new Vector3(-0.23f, 0.05f, 0f);
+                _camDesiredFov -= 1.0f;
+                return;
+            }
+            float lookBiasX = Mathf.Clamp((bossCenterWorldPos.x - StageOrigin.x) * 0.48f, -1.55f, 0.40f);
+            float centerRelY = bossCenterWorldPos.y - StageOrigin.y;
+            float lookBiasY = Mathf.Clamp(0.16f + Mathf.Max(0f, centerRelY - 0.72f) * 0.62f, 0.16f, 0.50f);
+            _camDesiredPos = _defaultCamPos + new Vector3(lookBiasX * 0.52f, -0.12f, 0.90f);
+            _camDesiredLook = _defaultCamLook + new Vector3(lookBiasX, lookBiasY, 0f);
+            _camDesiredFov = Mathf.Max(24.0f, _defaultFov - 2.9f);
+        }
+
+        /// <summary>
+        /// Issue #51 Persistent Boss Phase Atmosphere Escalation (Phase 2 @ 50% HP, Phase 3 @ 25% HP):
+        /// Strictly modulates decoupled edge-rim color/boost, horizon haze, and theatrical vignette ONLY —
+        /// NEVER stains character DirectTint/IndirectTint so hero & Boss front albedos remain 100% vivid!
+        /// </summary>
+        public void SetBossPhaseAtmosphere(int phaseLevel, Color rimShift, Color hazeShift)
+        {
+            _bossPhaseLevel = Mathf.Clamp(phaseLevel, 1, 3);
+            _bossPhaseRimShift = rimShift;
+            _bossPhaseHazeShift = hazeShift;
+            _bossPhaseBlendTarget = _bossPhaseLevel >= 3 ? 1.0f : (_bossPhaseLevel == 2 ? 0.52f : 0f);
+        }
+
+        /// <summary>
+        /// Restore the original arena light after the boss leaves.
+        /// </summary>
+        public void RestoreBossArenaLighting()
+        {
+            _bossPhaseBlendTarget = 0f;
+        }
+
         public void ResetCameraToWide()
         {
+            _portraitFraming = false;
             _camDesiredPos = _defaultCamPos;
             _camDesiredLook = _defaultCamLook;
             _camDesiredFov = _defaultFov;
@@ -2809,7 +3917,7 @@ namespace RainbowEngine.Unity.Battle
         /// bypassing URP's 4-additional-light per-object limit so spells, meteors, slashes, and orbiting gems
         /// authentically illuminate 3D flagstones, wet stone highlights, and character normal rims every frame!
         /// </summary>
-        public void SetDynamicVfxLight(int slot, Vector3 worldPos, Color color, float intensity, float range = 10.5f, float ttlSeconds = 0.28f)
+        public void SetDynamicVfxLight(int slot, Vector3 worldPos, Color color, float intensity, float range = 10.5f, float ttlSeconds = 0.28f, bool localLight = false)
         {
             if (!_active || slot < 0 || slot >= _dynamicVfxLights.Length) return;
             if (intensity <= 0.01f)
@@ -2823,7 +3931,7 @@ namespace RainbowEngine.Unity.Battle
                 WorldPos = worldPos,
                 Color = color,
                 Intensity = Mathf.Clamp(intensity, 0f, 32f),
-                Range = Mathf.Max(3.2f, range),
+                Range = Mathf.Max(localLight ? 0.12f : 3.2f, range),
                 ExpireAt = Time.time + Mathf.Clamp(ttlSeconds, 0.08f, 1.5f),
             };
         }
@@ -2974,11 +4082,42 @@ namespace RainbowEngine.Unity.Battle
             if (!_active || _mainCam == null) return;
 
             float dt = Time.deltaTime;
-            // Crisp theatrical HD-2D diorama camera easing (snappy impact arrival, zero sway!)
-            float smoothPos = 1f - Mathf.Exp(-6.8f * dt);
+            float camDt = Time.timeScale < 0.95f && HD2DBossCinemaCatalog.HasAnyCinemaBoss(_session) ? Time.unscaledDeltaTime : dt;
+            // Crisp theatrical HD-2D diorama camera easing (snappy impact arrival, zero sway; unscaled during 0.18x slow-mo!)
+            float smoothPos = 1f - Mathf.Exp(-6.8f * camDt);
+            _portraitCanopyLift = Mathf.Lerp(_portraitCanopyLift, _portraitFraming ? 0.42f : 0f, smoothPos);
             _camBasePos = Vector3.Lerp(_camBasePos, _camDesiredPos, smoothPos);
             _camBaseLook = Vector3.Lerp(_camBaseLook, _camDesiredLook, smoothPos);
             _mainCam.fieldOfView = Mathf.Lerp(_mainCam.fieldOfView, _camDesiredFov, smoothPos);
+
+            // Issue #51 Boss Phase Atmosphere & Victory Sky-Clearing (strictly decoupled rim + haze + vignette!)
+            bool bossAtmoDirty = false;
+            if (Mathf.Abs(_bossPhaseBlendCur - _bossPhaseBlendTarget) > 0.002f)
+            {
+                _bossPhaseBlendCur = Mathf.Lerp(_bossPhaseBlendCur, _bossPhaseBlendTarget, 1f - Mathf.Exp(-3.4f * camDt));
+                bossAtmoDirty = true;
+            }
+            if (bossAtmoDirty)
+            {
+                Color phaseRim = Color.Lerp(_arenaSpriteRimColorBase, _bossPhaseRimShift, _bossPhaseBlendCur * 0.62f);
+                float finalRimBoost = _arenaSpriteRimBoostBase + _bossPhaseBlendCur * 0.16f;
+                Shader.SetGlobalVector(BattleSpriteRimColorId, phaseRim);
+                Shader.SetGlobalFloat(BattleSpriteRimBoostId, Mathf.Clamp(finalRimBoost, 0.18f, 0.62f));
+
+                Color phaseHaze = Color.Lerp(_arenaHorizonHazeColorBase, _bossPhaseHazeShift, _bossPhaseBlendCur * 0.58f);
+                Shader.SetGlobalVector(BattleHorizonHazeColorId, phaseHaze);
+
+                if (_arenaSunLight != null && _dimCurrent < 0.05f)
+                {
+                    _arenaSunLight.intensity = _arenaSunBaseIntensity * (1f - _bossPhaseBlendCur * 0.08f);
+                }
+                if (_hasSavedVignette && _globalVignette != null && _postFxPulseDuration <= 0.001f)
+                {
+                    float vig = Mathf.Clamp(_arenaVigBaseIntensity + _bossPhaseBlendCur * 0.085f, 0.10f, 0.48f);
+                    _globalVignette.active = vig > 0.01f;
+                    _globalVignette.intensity.Override(vig);
+                }
+            }
 
             // Smooth Octopath-style Battlefield Spotlight Dimming (Ambient + Sun + Sky Backdrop + Point Lights)
             if (Mathf.Abs(_dimCurrent - _dimTarget) > 0.002f)
@@ -3106,11 +4245,14 @@ namespace RainbowEngine.Unity.Battle
             // Smooth FF/Octopath cinematic post-processing impact pulse (Bloom swell + subtle lens Chromatic Aberration + Vignette)
             if (_postFxPulseDuration > 0.001f)
             {
-                _postFxPulseElapsed += dt;
+                _postFxPulseElapsed += camDt;
                 float pu = Mathf.Clamp01(_postFxPulseElapsed / _postFxPulseDuration);
                 float env = pu < 0.14f
                     ? Mathf.SmoothStep(0f, 1f, pu / 0.14f)
                     : Mathf.Pow(1f - (pu - 0.14f) / 0.86f, 1.85f);
+                float bossVigBase = _bossPhaseBlendCur > 0f
+                    ? Mathf.Clamp(_arenaVigBaseIntensity + _bossPhaseBlendCur * 0.085f, 0.10f, 0.48f)
+                    : _arenaVigBaseIntensity;
                 if (_hasSavedBloom && _globalBloom != null)
                 {
                     _globalBloom.intensity.Override(_arenaBloomBaseIntensity + _postFxBloomBoost * env);
@@ -3124,7 +4266,7 @@ namespace RainbowEngine.Unity.Battle
                 }
                 if (_hasSavedVignette && _globalVignette != null)
                 {
-                    float vVal = Mathf.Clamp(_arenaVigBaseIntensity + _postFxVignetteBoost * env, 0f, 0.58f);
+                    float vVal = Mathf.Clamp(bossVigBase + _postFxVignetteBoost * env, 0f, 0.58f);
                     _globalVignette.active = vVal > 0.01f;
                     _globalVignette.intensity.Override(vVal);
                 }
@@ -3147,8 +4289,8 @@ namespace RainbowEngine.Unity.Battle
                     }
                     if (_hasSavedVignette && _globalVignette != null)
                     {
-                        _globalVignette.active = _arenaVigBaseIntensity > 0.01f;
-                        _globalVignette.intensity.Override(_arenaVigBaseIntensity);
+                        _globalVignette.active = bossVigBase > 0.01f;
+                        _globalVignette.intensity.Override(bossVigBase);
                     }
                 }
             }
@@ -3320,7 +4462,9 @@ namespace RainbowEngine.Unity.Battle
             mf.sharedMesh = HD2DBattleActorView.BuildCenteredUnitQuad();
             var mr = go.AddComponent<MeshRenderer>();
 
-            var shader = Shader.Find("Universal Render Pipeline/Unlit") ?? Shader.Find("Sprites/Default");
+            var shader = Resources.Load<Shader>("Shaders/HD2DVfxBillboard")
+                ?? Shader.Find("Universal Render Pipeline/Unlit")
+                ?? Shader.Find("Sprites/Default");
             var mat = new Material(shader);
             mat.SetTexture("_BaseMap", JRPGUiArt.MagicRingTexture);
             mat.SetColor("_BaseColor", ringColor);
@@ -3522,7 +4666,7 @@ namespace RainbowEngine.Unity.Battle
             shape.scale = boxSize;
 
             var psr = go.GetComponent<ParticleSystemRenderer>();
-            var mat = new Material(Shader.Find("Universal Render Pipeline/Particles/Unlit") ?? unlitShader);
+            var mat = new Material(Shader.Find("Universal Render Pipeline/Particles/Unlit") ?? Resources.Load<Shader>("Shaders/HD2DVfxBillboard") ?? unlitShader ?? Shader.Find("Sprites/Default"));
             mat.SetTexture("_BaseMap", JRPGUiArt.BokehOrbTexture);
             mat.SetColor("_BaseColor", Color.white);
             mat.SetFloat("_Surface", 1f);
@@ -4301,7 +5445,7 @@ namespace RainbowEngine.Unity.Battle
                 if (entry == null || entry.Transform == null) continue;
                 entry.Transform.localPosition = ComputeForegroundCornerLocalPosition(
                     camPosLocal, camRot, fovDeg, aspect,
-                    entry.RightCorner, entry.SizeY, entry.InsetX, entry.InsetY, entry.ZStage);
+                    entry.RightCorner, entry.SizeY, entry.InsetX, entry.InsetY, entry.ZStage) + Vector3.up * _portraitCanopyLift;
             }
         }
 
@@ -4929,8 +6073,13 @@ namespace RainbowEngine.Unity.Battle
         /// </summary>
         private void BuildMeadowFieldDiorama(Transform parent, RainbowEngine.Core.Models.BattleArenaThemeDef theme)
         {
-            var litShader = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
-            var unlitShader = Shader.Find("Universal Render Pipeline/Unlit") ?? Shader.Find("Standard");
+            var litShader = Shader.Find("Universal Render Pipeline/Lit")
+                ?? Resources.Load<Shader>("Shaders/NeoPixelStageLit")
+                ?? Shader.Find("Standard");
+            var unlitShader = Shader.Find("Universal Render Pipeline/Unlit")
+                ?? Resources.Load<Shader>("Shaders/HD2DVfxBillboard")
+                ?? Shader.Find("Sprites/Default")
+                ?? Shader.Find("Standard");
 
             string floorPath = !string.IsNullOrEmpty(theme?.FloorTex) ? theme.FloorTex : "BattleArt/MeadowField/arena_floor_meadow";
             var grassTex = Resources.Load<Texture2D>(floorPath);
@@ -5085,8 +6234,13 @@ namespace RainbowEngine.Unity.Battle
         /// </summary>
         private void BuildCavernDepthsDiorama(Transform parent, RainbowEngine.Core.Models.BattleArenaThemeDef theme)
         {
-            var litShader = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
-            var unlitShader = Shader.Find("Universal Render Pipeline/Unlit") ?? Shader.Find("Standard");
+            var litShader = Shader.Find("Universal Render Pipeline/Lit")
+                ?? Resources.Load<Shader>("Shaders/NeoPixelStageLit")
+                ?? Shader.Find("Standard");
+            var unlitShader = Shader.Find("Universal Render Pipeline/Unlit")
+                ?? Resources.Load<Shader>("Shaders/HD2DVfxBillboard")
+                ?? Shader.Find("Sprites/Default")
+                ?? Shader.Find("Standard");
 
             string floorPath = !string.IsNullOrEmpty(theme?.FloorTex) ? theme.FloorTex : "BattleArt/CavernDepths/arena_floor_cavern";
             string rockPath = !string.IsNullOrEmpty(theme?.WallTex) ? theme.WallTex : "BattleArt/CavernDepths/arena_rock_cavern";
@@ -5270,8 +6424,13 @@ namespace RainbowEngine.Unity.Battle
         /// </summary>
         private void BuildAncientTempleDiorama(Transform parent, RainbowEngine.Core.Models.BattleArenaThemeDef theme)
         {
-            var litShader = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
-            var unlitShader = Shader.Find("Universal Render Pipeline/Unlit") ?? Shader.Find("Standard");
+            var litShader = Shader.Find("Universal Render Pipeline/Lit")
+                ?? Resources.Load<Shader>("Shaders/NeoPixelStageLit")
+                ?? Shader.Find("Standard");
+            var unlitShader = Shader.Find("Universal Render Pipeline/Unlit")
+                ?? Resources.Load<Shader>("Shaders/HD2DVfxBillboard")
+                ?? Shader.Find("Sprites/Default")
+                ?? Shader.Find("Standard");
 
             string floorPath = !string.IsNullOrEmpty(theme?.FloorTex) ? theme.FloorTex : "BattleArt/AncientTemple/arena_floor_temple";
             string marblePath = !string.IsNullOrEmpty(theme?.WallTex) ? theme.WallTex : "BattleArt/AncientTemple/arena_marble_temple";
@@ -5471,8 +6630,13 @@ namespace RainbowEngine.Unity.Battle
         /// </summary>
         private void BuildDarkDemonHallDiorama(Transform parent, RainbowEngine.Core.Models.BattleArenaThemeDef theme)
         {
-            var litShader = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
-            var unlitShader = Shader.Find("Universal Render Pipeline/Unlit") ?? Shader.Find("Standard");
+            var litShader = Shader.Find("Universal Render Pipeline/Lit")
+                ?? Resources.Load<Shader>("Shaders/NeoPixelStageLit")
+                ?? Shader.Find("Standard");
+            var unlitShader = Shader.Find("Universal Render Pipeline/Unlit")
+                ?? Resources.Load<Shader>("Shaders/HD2DVfxBillboard")
+                ?? Shader.Find("Sprites/Default")
+                ?? Shader.Find("Standard");
 
             string floorPath = !string.IsNullOrEmpty(theme?.FloorTex) ? theme.FloorTex : "BattleArt/DarkDemonHall/arena_floor_demon";
             string wallPath = !string.IsNullOrEmpty(theme?.WallTex) ? theme.WallTex : "BattleArt/DarkDemonHall/arena_wall_demon";
@@ -5630,7 +6794,7 @@ namespace RainbowEngine.Unity.Battle
                 shape.shapeType = ParticleSystemShapeType.Circle;
                 shape.radius = 0.20f;
                 var psr = emberGo.GetComponent<ParticleSystemRenderer>();
-                var fMat = new Material(Shader.Find("Universal Render Pipeline/Particles/Unlit") ?? unlitShader);
+                var fMat = new Material(Shader.Find("Universal Render Pipeline/Particles/Unlit") ?? Resources.Load<Shader>("Shaders/HD2DVfxBillboard") ?? unlitShader ?? Shader.Find("Sprites/Default"));
                 fMat.SetTexture("_BaseMap", JRPGUiArt.BokehOrbTexture);
                 fMat.SetColor("_BaseColor", Color.white);
                 fMat.SetFloat("_Surface", 1f);
@@ -5709,7 +6873,10 @@ namespace RainbowEngine.Unity.Battle
         /// </summary>
         private void BuildMistyForestDiorama(Transform parent, RainbowEngine.Core.Models.BattleArenaThemeDef theme)
         {
-            var unlitShader = Shader.Find("Universal Render Pipeline/Unlit") ?? Shader.Find("Standard");
+            var unlitShader = Shader.Find("Universal Render Pipeline/Unlit")
+                ?? Resources.Load<Shader>("Shaders/HD2DVfxBillboard")
+                ?? Shader.Find("Sprites/Default")
+                ?? Shader.Find("Standard");
 
             string floorPath = !string.IsNullOrEmpty(theme?.FloorTex) ? theme.FloorTex : "BattleArt/MistyForest/arena_floor_misty_forest";
             string skyPath = !string.IsNullOrEmpty(theme?.SkyTex) ? theme.SkyTex : "BattleArt/MistyForest/arena_sky_misty_forest";
@@ -5915,8 +7082,13 @@ namespace RainbowEngine.Unity.Battle
 
         private void BuildCastleBalconyDiorama(Transform parent, RainbowEngine.Core.Models.BattleArenaThemeDef theme, int biomeMappicId)
         {
-            var litShader = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
-            var unlitShader = Shader.Find("Universal Render Pipeline/Unlit") ?? Shader.Find("Standard");
+            var litShader = Shader.Find("Universal Render Pipeline/Lit")
+                ?? Resources.Load<Shader>("Shaders/NeoPixelStageLit")
+                ?? Shader.Find("Standard");
+            var unlitShader = Shader.Find("Universal Render Pipeline/Unlit")
+                ?? Resources.Load<Shader>("Shaders/HD2DVfxBillboard")
+                ?? Shader.Find("Sprites/Default")
+                ?? Shader.Find("Standard");
 
             string floorPath = !string.IsNullOrEmpty(theme?.FloorTex) ? theme.FloorTex : "BattleArt/CastleCourtyard/arena_floor_castle";
             string wallPath = !string.IsNullOrEmpty(theme?.WallTex) ? theme.WallTex : "BattleArt/CastleCourtyard/arena_wall_castle";
@@ -6163,7 +7335,7 @@ namespace RainbowEngine.Unity.Battle
             sol.size = new ParticleSystem.MinMaxCurve(1f, AnimationCurve.EaseInOut(0f, 1f, 1f, 0.08f));
 
             var psr = fireGo.GetComponent<ParticleSystemRenderer>();
-            var fMat = new Material(Shader.Find("Universal Render Pipeline/Particles/Unlit") ?? unlitShader);
+            var fMat = new Material(Shader.Find("Universal Render Pipeline/Particles/Unlit") ?? Resources.Load<Shader>("Shaders/HD2DVfxBillboard") ?? unlitShader ?? Shader.Find("Sprites/Default"));
             fMat.SetTexture("_BaseMap", JRPGUiArt.BokehOrbTexture);
             fMat.SetColor("_BaseColor", Color.white);
             fMat.SetFloat("_Surface", 1f);
@@ -6212,7 +7384,7 @@ namespace RainbowEngine.Unity.Battle
             shape.scale = new Vector3(14f, 4.5f, 4.0f);
 
             var psr = go.GetComponent<ParticleSystemRenderer>();
-            var mat = new Material(Shader.Find("Universal Render Pipeline/Particles/Unlit") ?? unlitShader);
+            var mat = new Material(Shader.Find("Universal Render Pipeline/Particles/Unlit") ?? Resources.Load<Shader>("Shaders/HD2DVfxBillboard") ?? unlitShader ?? Shader.Find("Sprites/Default"));
             mat.SetTexture("_BaseMap", JRPGUiArt.BokehOrbTexture);
             mat.SetColor("_BaseColor", Color.white);
             mat.SetFloat("_Surface", 1f);

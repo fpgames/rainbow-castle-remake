@@ -1181,6 +1181,29 @@ namespace RainbowEngine.Unity.HD2D
             return true;
         }
 
+        // Run the real forest trigger, including its dialogue, battle callback
+        // and post-fight flags. The battle-only preview skips all three.
+        internal bool PreviewWitchStory(int level)
+        {
+            if (_db == null || _state == null || _battlePresenter == null || _battlePresenter.IsBattleActive)
+                return false;
+            var party = new List<PartyMemberState>();
+            for (int id = 1; id <= 4; ++id)
+            {
+                var hero = _db.GetActor(id);
+                if (hero == null) return false;
+                party.Add(BuildHeroStateFromDef(hero, Mathf.Clamp(level, hero.Level, 35)));
+            }
+            if (!WarpSceneForPlaytest(1023, 11, 9)) return false;
+            _state.Party.Clear();
+            _state.Party.AddRange(party);
+            _state.SetFlag(33, true);
+            _state.SetFlag(37, false);
+            if (_state.GetItemCount(7) == 0) _state.AddItem(7, 1);
+            HandleTileEntered(new Vector2Int(11, 9));
+            return _activeVm != null;
+        }
+
         public void LaunchCustomTestBattle(int[] heroActorIds, int[] enemyActorIds, int overrideBgId = 0, int minHeroLevel = 1, bool canRun = true)
         {
             if (_battlePresenter == null) return;

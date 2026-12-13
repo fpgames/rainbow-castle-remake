@@ -271,6 +271,45 @@ namespace RainbowEngine.Unity.HD2D
                     break;
                 }
 
+                case "preview_witch_story":
+                    ok = bootstrap.PreviewWitchStory(index > 0 ? index : 23);
+                    msg = ok ? "Started SC1023 with the sealing bottle" : "Cannot start SC1023 encounter";
+                    break;
+
+                // Isolated finishing-blow fixture for recording each boss in the standalone player.
+                case "preview_boss_finish":
+                case "preview_boss_battle":
+                {
+                    int bossId = id > 0 ? id : 16; // Default: Chapter 1 Climax Witch Boss (#16)
+                    int bg = target > 0 ? target : (bossId == 14 ? 3 : (bossId == 10 || bossId == 23 ? 7 : (bossId == 24 ? 6 : 8)));
+                    int lv = index > 0 ? index : (bossId == 10 ? 35 : (bossId == 16 ? 25 : 16));
+                    int[] heroes = bossId == 14 ? new[] { 1, 2 } : new[] { 1, 2, 3, 4 };
+                    bootstrap.LaunchCustomTestBattle(heroes, new[] { bossId }, bg, minHeroLevel: lv, canRun: false);
+                    if (act == "preview_boss_finish" && bp?.ActiveSession != null)
+                    {
+                        var preview = bp.ActiveSession.Enemies[0];
+                        if (preview.ActorId == bossId && preview.IsBoss)
+                        {
+                            preview.Hp = 1;
+                            bp.RequestSkipBossIntro();
+                        }
+                    }
+                    ok = true; msg = $"Launched Epic Boss Cinema preview: bossId={bossId}, bgId={bg}, heroLv={lv}";
+                    break;
+                }
+
+                case "boss_skip_intro":
+                    if (bp != null && bp.IsBossIntroPlaying)
+                    {
+                        bp.RequestSkipBossIntro();
+                        ok = true; msg = "Requested Boss Intro skip";
+                    }
+                    else
+                    {
+                        msg = "Boss Intro is not currently playing";
+                    }
+                    break;
+
                 case "advance":
                     if (ui != null && ui.IsEndingVisible)
                     {
@@ -944,6 +983,9 @@ namespace RainbowEngine.Unity.HD2D
                     ["actorId"] = e.ActorId,
                     ["name"] = e.Name,
                     ["isBoss"] = def?.IsBoss ?? false,
+                    ["bossTier"] = e.BossTier ?? "",
+                    ["bossTitle"] = e.BossTitle ?? "",
+                    ["nextSkillId"] = sess.PeekEnemyNextSkillId(i),
                     ["hp"] = e.Hp,
                     ["maxHp"] = e.MaxHp,
                     ["hpPct"] = hpPct,

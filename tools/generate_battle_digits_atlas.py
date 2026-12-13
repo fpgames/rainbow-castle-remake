@@ -181,6 +181,21 @@ def generate_atlas():
     print(f"Saved {out_path} ({atlas.size[0]}x{atlas.size[1]})")
     return atlas
 
+def generate_recovery_units():
+    """HP, MP and revival HP use the same optical weight and bevel as the numbers."""
+    font = load_cinzel(146)
+    atlas = Image.new("RGBA", (160, CELL_H * 3))
+    for row, (text, style) in enumerate((("HP", 3), ("MP", 4), ("HP", 1))):
+        x = 3
+        for letter in text:
+            mask = build_tall_upright_mask(letter, font)
+            left, _, right, _ = mask.getbbox()
+            atlas.alpha_composite(render_styled_cell(mask, STYLES[style][:6] + (None, 0.0)), (x - left, row * CELL_H))
+            x += right - left + 4
+        assert x + 3 < atlas.width
+    atlas.save(os.path.join(OUT_DIR, "battle_recovery_units.png"))
+
+
 def generate_flare():
     W, H = 256, 64
     im = Image.new("RGBA", (W, H), (0, 0, 0, 0))
@@ -202,6 +217,7 @@ def generate_flare():
 
 if __name__ == "__main__":
     atlas = generate_atlas()
+    generate_recovery_units()
     generate_flare()
     prev_dir = os.path.join(ROOT, "project-hub", "screenshots", "batch2_ko", "dmg_atlas_dev")
     os.makedirs(prev_dir, exist_ok=True)

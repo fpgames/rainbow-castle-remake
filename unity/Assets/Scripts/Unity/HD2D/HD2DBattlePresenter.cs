@@ -20,7 +20,7 @@ namespace RainbowEngine.Unity.HD2D
     /// - HD2DBattleHud (authentic 4-command deck: 攻击 / 魔法 / 物品 / 逃跑, scrollable drawers, manual ally picker)
     /// Zero hardcoded character/skill/stage logic!
     /// </summary>
-    public sealed class HD2DBattlePresenter : MonoBehaviour
+    public sealed partial class HD2DBattlePresenter : MonoBehaviour
     {
         public bool IsBattleActive => _session != null;
         public bool IsWaitingForPlayerInput => _session != null && !_isPlayingAction && !_outcomeShown && _session.WaitingHero != null;
@@ -176,6 +176,7 @@ namespace RainbowEngine.Unity.HD2D
         {
             EnsureSubsystems();
             StopAllCoroutines();
+            ResetBossCinemaState();
 
             _db = db;
             _state = state;
@@ -207,8 +208,9 @@ namespace RainbowEngine.Unity.HD2D
             int resolvedArenaId = _stage.ResolvedArenaId > 0 ? _stage.ResolvedArenaId : biomeMappicId;
             HD2DAudioManager.Instance?.PlayBattleBgm(!canRun, resolvedArenaId);
 
-            // Authentic 2006 CTB: advance immediately until the fastest hero's turn (or play faster enemies first!)
-            StartCoroutine(CtbAdvanceLoopRoutine());
+            // Authentic 2006 CTB: optionally play Issue #51 Boss Intro Showcase, then advance until hero turn!
+            StartCoroutine(HD2DBossCinemaCatalog.HasAnyCinemaBoss(_session)
+                ? StartBattleWithOptionalBossIntroRoutine() : CtbAdvanceLoopRoutine());
         }
 
         private void EnsureSubsystems()
@@ -309,6 +311,16 @@ namespace RainbowEngine.Unity.HD2D
                         FinishBattleAndClose();
                     }
                 }
+                return;
+            }
+
+            if (_bossIntroPlaying)
+            {
+                bool skipPressed = (kb != null && (kb.spaceKey.wasPressedThisFrame || kb.enterKey.wasPressedThisFrame || kb.numpadEnterKey.wasPressedThisFrame || kb.escapeKey.wasPressedThisFrame))
+                    || (mouse != null && mouse.leftButton.wasPressedThisFrame)
+                    || (pad != null && (pad.buttonSouth.wasPressedThisFrame || pad.startButton.wasPressedThisFrame))
+                    || (touch != null && touch.primaryTouch.press.wasPressedThisFrame);
+                if (skipPressed) RequestSkipBossIntro();
                 return;
             }
 
@@ -541,6 +553,7 @@ namespace RainbowEngine.Unity.HD2D
             _stage.ResetCameraToWide();
             _stage.SetActiveHeroHighlight(activeHero.Index);
             _stage.SetTargetHighlight(_selectedEnemyIdx);
+            if (HD2DBossCinemaCatalog.HasAnyCinemaBoss(_session)) RefreshBossTelegraphAndVitalHeader();
             _hud.ShowCommandDeckForHero(activeHero.Index, _selectedEnemyIdx, _session.CanRun);
         }
 
@@ -788,7 +801,13 @@ namespace RainbowEngine.Unity.HD2D
                 }
                 else if (actorView != null)
                 {
+                    bool cinema = HD2DBossCinemaCatalog.HasAnyCinemaBoss(_session);
+                    if (cinema && !primary.ActorIsPlayer)
+                    {
+                        ClearEnemyTelegraphBeforeAction(primary.ActorIndex);
+                    }
                     yield return StartCoroutine(PlayActionGroupTimelineRoutine(group, actorView, spd));
+                    if (cinema) yield return StartCoroutine(CheckAndPlayBossPhaseShiftRoutine(group, spd));
                 }
 
                 // Clean inter-turn breathing beat so next combatant never collides with previous impact
@@ -878,7 +897,14 @@ namespace RainbowEngine.Unity.HD2D
             bool isCinematicUltimate = isUltimate || isRevive;
             float actionDim = isUltimate ? 0.68f : (isRevive ? 0.56f : (isMagicOrSkill ? 0.36f : (anyCrit ? 0.24f : 0f)));
             if (resolvedVfxKey == "thunder") actionDim = Mathf.Max(actionDim, .57f);
-            Color accentCol = HD2DBattleVfxSystem.GetAccentColorForKey(resolvedVfxKey);
+            bool firstWitch = !primary.ActorIsPlayer && !primary.IsItem && actorDef != null
+                && actorDef.Id == 16 && HD2DBossCinemaCatalog.IsCinemaBoss(_session.Enemies[primary.ActorIndex]);
+            bool thorn = firstWitch && primary.SkillId == 0 && !allSameFaction;
+            bool firstHellfire = firstWitch && (primary.SkillId == 163 || primary.SkillId == 164);
+            bool forestMend = firstWitch && primary.SkillId == 165;
+            Color accentCol = firstHellfire ? new Color(0.57f, 0.21f, 1f) :
+                thorn ? new Color(0.62f, 0.30f, 1f) :
+                HD2DBattleVfxSystem.GetAccentColorForKey(resolvedVfxKey);
 
             Vector3 groupCentroid = Vector3.zero;
             int validTargetCount = 0;
@@ -907,7 +933,7 @@ namespace RainbowEngine.Unity.HD2D
             // Issue #49/#50: Route ranged basic attacks (Lisa staff / Aya bow / ranged monsters) cleanly to StepCast —
             // NEVER let a mage or archer dash/jump across the arena into melee range!
             bool useEnemyArchetype = !primary.ActorIsPlayer && !allSameFaction && isMeleeStrike && !primary.IsItem;
-            bool isEnemyRangedBasic = useEnemyArchetype && actorView.AttackArchetype == EnemyAttackArchetype.CasterRanged;
+            bool isEnemyRangedBasic = thorn || (useEnemyArchetype && actorView.AttackArchetype == EnemyAttackArchetype.CasterRanged);
             bool isEnemyHeavySlam = useEnemyArchetype && actorView.AttackArchetype == EnemyAttackArchetype.HeavySlam;
             if (isEnemyRangedBasic || isHeroRangedBasic)
             {
@@ -1010,7 +1036,8 @@ namespace RainbowEngine.Unity.HD2D
                 }
                 else
                 {
-                    yield return new WaitForSeconds(0.05f / speedScale);
+                    if (actorView.HasBossPoseSheet) actorView.SetBattlePose(HeroBattlePose.CastChant);
+                    yield return new WaitForSeconds((actorView.HasBossPoseSheet ? 0.08f : 0.05f) / speedScale);
                 }
             }
 
@@ -1022,19 +1049,42 @@ namespace RainbowEngine.Unity.HD2D
             int weather = !isSupport && HD2DBattleVfxSystem.ActiveVfxPackId == HD2DBattleVfxSystem.PackBlender
                 ? HD2DBattleVfxSystem.WeatherIndex(resolvedVfxKey) : -1;
             StormChant chant = null;
+            // Let the fracture travel while the witch is still winding up.
+            // Neither the release sound nor the combat hit clock needs to move.
+            float baseCharge = isCinematicUltimate ? 0.48f : (isAoe ? 0.42f : 0.28f);
+            if (firstHellfire)
+            {
+                var feet = new Vector3[group.Count];
+                for (int i = 0; i < group.Count; i++)
+                {
+                    var target = GetActorView(group[i].TargetIsPlayer, group[i].TargetIndex) ?? actorView;
+                    feet[i] = target.FootWorldPos;
+                }
+                _vfx.PlayFirstHellfire(feet, primaryTargetView.VisualBodyHeight, speedScale,
+                    pres.HitTime, _stage, showCasterSigil ? baseCharge : 0f);
+            }
             if (showCasterSigil)
             {
                 Vector3 castGroundPos = new Vector3(actorView.FootWorldPos.x, actorView.HomePosition.y, actorView.FootWorldPos.z);
                 // Give Ultimates & AOE/high-tier magic (like Triple Thunder / Meteor) an unmistakable cast beat
                 // so the hero's step-forward pose, raised weapon/staff, and unfolding floor magic circle read clearly!
-                float baseCharge = isCinematicUltimate ? 0.48f : (isAoe ? 0.42f : 0.28f);
                 float chargeHold = baseCharge / speedScale;
                 float sigilDur = chargeHold + (isCinematicUltimate ? 0.22f : 0.16f) / speedScale;
                 float sigilScaleH = actorView.BillboardHeight * (isCinematicUltimate ? 1.05f : 0.94f);
 
                 if (cast.Channels && (weather == 2 || weather == 5))
                     chant = new StormChant(weather == 5, speedScale, pres.HitTime, Time.time + chargeHold);
-                if (!_vfx.TryPlayElementalCast(cast, actorView, _stage, chargeHold, sigilDur, chant))
+                if (firstHellfire)
+                {
+                    _vfx.ChargeWitchFire(actorView, chargeHold, _stage);
+                }
+                else if (forestMend)
+                {
+                    float h = actorView.VisualBodyHeight;
+                    var hand = actorView.FootWorldPos + new Vector3(0.232f,0.937f,0.095f)*h;
+                    _vfx.GatherForestBud(hand,h,chargeHold,_stage);
+                }
+                else if (!_vfx.TryPlayElementalCast(cast, actorView, _stage, chargeHold, sigilDur, chant))
                 {
                     chant = null;
                     _vfx.PlayUltimateChargeAura(castGroundPos, resolvedVfxKey, sigilDur, sigilScaleH,
@@ -1069,7 +1119,7 @@ namespace RainbowEngine.Unity.HD2D
             bool useStaggeredWave = weather < 0 && isAoe && !isSupport && group.Count > 1 && isThunderVfx;
             float waveStagger = useStaggeredWave ? (0.085f / speedScale) : 0f;
 
-            if (!isHeroRangedBasic)
+            if (!isHeroRangedBasic && !thorn)
             {
                 // Reserve room for the short synchronized accents on the multi-hit variants.
                 float bedGain = weather == 5 ? .46f : weather == 2 ? .55f : 1f;
@@ -1096,6 +1146,33 @@ namespace RainbowEngine.Unity.HD2D
                     isHeroArrowBasic,
                     speedScale,
                     _stage));
+            }
+            else if (thorn)
+            {
+                attackerActionCoroutine = StartCoroutine(actorView.PlayCastReleasePulse(accentCol, false, speedScale));
+                activeCoroutines.Add(attackerActionCoroutine);
+                if (actorView.HasBossPoseSheet)
+                {
+                    // The pose queue advances on unscaled time. At fast battle
+                    // speeds the wrist can still be raised after the old delay.
+                    float wait=0;
+                    while (!actorView.IsPointingBriar && wait<0.22f)
+                    {
+                        yield return null;
+                        wait+=Time.unscaledDeltaTime;
+                    }
+                    yield return _vfx.FlyBriar(actorView.WitchBriarOrigin, primaryTargetView.CenterWorldPos, speedScale, primary.Missed, _stage);
+                }
+                else
+                {
+                    yield return new WaitForSeconds(0.09f / speedScale);
+                    Vector3 fingertip = actorView.FootWorldPos + new Vector3(0.35f, 0.59f, -0.06f) * actorView.VisualBodyHeight;
+                    yield return _vfx.PlayWitchThorn(fingertip, primaryTargetView.CenterWorldPos, speedScale, primary.Missed);
+                }
+                if (!primary.Missed)
+                {
+                    HD2DAudioManager.Instance?.PlaySkillSfx(resolvedVfxKey, anyCrit, false);
+                }
             }
             else if (isEnemyRangedBasic)
             {
@@ -1164,11 +1241,11 @@ namespace RainbowEngine.Unity.HD2D
                 _vfx.PlayWeather(weather, actorView, targets, speedScale, pres.HitTime, vfxScale, _stage,
                     weather == 2 || weather == 5 ? OnStormImpact : null);
             }
-            for (int k = 0; weather < 0 && k < group.Count; k++)
+            for (int k = 0; weather < 0 && !firstHellfire && k < group.Count; k++)
             {
                 var entry = group[k];
                 // FF/HD-2D authenticity: magic spells still descend/erupt visually even if the target dodges (MISS)!
-                if (entry.Missed && !isMagicOrSkill) continue;
+                if (thorn || (entry.Missed && !isMagicOrSkill)) continue;
                 var tv = GetActorView(entry.TargetIsPlayer, entry.TargetIndex) ?? actorView;
                 float peakInt = isCinematicUltimate ? 20f : (isMagicOrSkill ? 14.5f : 9.0f);
                 float lightRange = isCinematicUltimate ? 9.5f : (isMagicOrSkill ? 7.6f : 5.8f);
@@ -1184,8 +1261,23 @@ namespace RainbowEngine.Unity.HD2D
                 }
                 else
                 {
-                    _vfx.PlayEffectByKey(resolvedVfxKey, tv.FootWorldPos, tv.CenterWorldPos, reverseDir, vfxScale, speedScale, tv.BillboardHeight);
-                    if (emitLight)
+                    if (forestMend)
+                        _vfx.PlayWitchMend(tv, (pres.HitTime+1.21f)/speedScale, _stage);
+                    else if (firstWitch && entry.SkillId == 161 && resolvedVfxKey == "dark_storm"
+                        && HD2DBattleVfxSystem.ActiveVfxPackId == HD2DBattleVfxSystem.PackBlender)
+                        _vfx.PlayWitchStorm(tv.FootWorldPos, tv.CenterWorldPos, vfxScale, speedScale);
+                    else
+                    {
+                        // Keep the shared blade at its normal actor size. Fitting
+                        // to the entire mantle puts the arc across her face.
+                        bool highArc = tv.HasFirstWitchSheet && entry.ActorIsPlayer &&
+                            (resolvedVfxKey == "heavy_cleave" || resolvedVfxKey == "crit_slash");
+                        var contact = tv.CenterWorldPos;
+                        if (highArc) contact.y -= tv.VisualBodyHeight * 0.065f;
+                        _vfx.PlayEffectByKey(resolvedVfxKey, tv.FootWorldPos, contact, reverseDir,
+                            vfxScale, speedScale, highArc ? actorView.BillboardHeight : tv.BillboardHeight);
+                    }
+                    if (emitLight && !forestMend)
                     {
                         _stage.PulseVfxLight(tv.CenterWorldPos, accentCol, peakInt, lightRange, lightDur);
                     }
@@ -1195,7 +1287,7 @@ namespace RainbowEngine.Unity.HD2D
             // 4. Synchronized Timeline Clock: Wait until exact HitTime peak frame!
             // Ranged arrow/orb already completed physical flight into the target, so impact pops immediately (0.025s)!
             float vfxElapsed = 0f;
-            float hitAt = isHeroArrowBasic
+            float hitAt = thorn ? 0f : isHeroArrowBasic
                 ? (0.025f / speedScale)
                 : (Mathf.Max(0f, pres.HitTime) / speedScale);
             float waveSpan = waveStagger * Mathf.Max(0, group.Count - 1);
@@ -1278,7 +1370,7 @@ namespace RainbowEngine.Unity.HD2D
                             rightSuffix: "MP");
                     }
                     _hud.UpdateCombatantHpMp(entry.TargetIsPlayer, entry.TargetIndex, entry.TargetHpAfter, entry.TargetMpAfter);
-                    activeCoroutines.Add(StartCoroutine(tv.PlaySupportShimmer(new Color(0.34f, 1.0f, 0.62f, 1f), speedScale)));
+                    activeCoroutines.Add(StartCoroutine(tv.PlaySupportShimmer(new Color(0.34f, 1.0f, 0.62f, 1f), speedScale, forestMend)));
                 }
                 else
                 {
@@ -1437,6 +1529,9 @@ namespace RainbowEngine.Unity.HD2D
                         lifetime, size, thunder && !final, simultaneousDigits: thunder && final);
                 }
 
+                // The last strike already started the defeat animation in ShowDamage.
+                if (final && IsCinemaDefeat(entry)) break;
+
                 // A target has one animation writer. Drive its short recoil inline up to
                 // the next absolute contact so the previous recovery cannot undo that hit.
                 var recoil = target.PlayHitFlashAndKnockback(entry.IsCrit && final,
@@ -1455,11 +1550,28 @@ namespace RainbowEngine.Unity.HD2D
             List<Coroutine> activeCoroutines,
             bool elementalContact = false)
         {
-            if (!elementalContact)
-                _vfx.SpawnHitImpactSparks(tv.CenterWorldPos, accentCol, entry.IsCrit, entry.TargetIsPlayer);
-            activeCoroutines.Add(StartCoroutine(tv.PlayHitFlashAndKnockback(entry.IsCrit, speedScale, hitstop,
-                accentCol, elementalContact ? .105f : 1f)));
+            if (!IsCinemaDefeat(entry))
+            {
+                bool fromWitch = !entry.ActorIsPlayer && entry.TargetIsPlayer && !entry.IsItem
+                    && entry.ActorIndex >= 0 && entry.ActorIndex < _session.Enemies.Count
+                    && _session.Enemies[entry.ActorIndex].ActorId == 16
+                    && HD2DBossCinemaCatalog.IsCinemaBoss(_session.Enemies[entry.ActorIndex]);
+                bool witchHit = fromWitch && entry.SkillId != 161;
+                if (witchHit && entry.SkillId == 0)
+                    _vfx.PlayBriarContact(tv.CenterWorldPos, entry.IsCrit, speedScale, _stage);
+                else if (!witchHit && !elementalContact)
+                    _vfx.SpawnHitImpactSparks(tv.CenterWorldPos, accentCol, entry.IsCrit, entry.TargetIsPlayer);
+                activeCoroutines.Add(StartCoroutine(tv.PlayHitFlashAndKnockback(entry.IsCrit, speedScale, hitstop, accentCol,
+                    flashGain: elementalContact ? .105f : 1f,
+                    stormHit: fromWitch && entry.SkillId == 161, witchHit: witchHit)));
+            }
             ShowDamage(entry, tv, entry.Value, entry.TargetHpAfter, true, speedScale, activeCoroutines);
+        }
+
+        private bool IsCinemaDefeat(BattleLogEntry entry)
+        {
+            return entry.TargetHpAfter <= 0 && !entry.TargetIsPlayer
+                && HD2DBossCinemaCatalog.IsCinemaBoss(_session.Enemies[entry.TargetIndex]);
         }
 
         private void ShowDamage(BattleLogEntry entry, HD2DBattleActorView tv, int amount, int hp,
@@ -1482,8 +1594,16 @@ namespace RainbowEngine.Unity.HD2D
 
             if (final && entry.TargetHpAfter <= 0)
             {
-                float collapseDelay = tv.IsPlayer ? (0.22f / speedScale) : (0.14f / speedScale);
-                activeCoroutines.Add(StartCoroutine(DelayedDefeatCollapse(tv, _vfx, collapseDelay, speedScale, entry.IsCrit)));
+                if (IsCinemaDefeat(entry))
+                {
+                    bool finisher = ShouldTriggerEpicBossFinisher(entry.TargetIndex);
+                    activeCoroutines.Add(StartCoroutine(PlayBossDefeatRoutine(tv, entry.TargetIndex, finisher, speedScale)));
+                }
+                else
+                {
+                    float collapseDelay = tv.IsPlayer ? (0.22f / speedScale) : (0.14f / speedScale);
+                    activeCoroutines.Add(StartCoroutine(DelayedDefeatCollapse(tv, _vfx, collapseDelay, speedScale, entry.IsCrit)));
+                }
             }
         }
 
@@ -1533,9 +1653,29 @@ namespace RainbowEngine.Unity.HD2D
                     if (hv != null)
                     {
                         hv.SetAlive(hero.IsAlive);
-                        if (hero.IsAlive && _vfx != null)
+                        if (!HD2DBossCinemaCatalog.HasAnyCinemaBoss(_session))
                         {
-                            _vfx.PlayEffectByKey("victory_levelup_beam", hv.FootWorldPos, hv.CenterWorldPos, false, 0.92f, 1f, hv.BillboardHeight);
+                            if (hero.IsAlive && _vfx != null)
+                                _vfx.PlayEffectByKey("victory_levelup_beam", hv.FootWorldPos, hv.CenterWorldPos, false, 0.92f, 1f, hv.BillboardHeight);
+                            continue;
+                        }
+                        // Only trigger a subtle golden level-up shimmer on the specific hero who actually leveled up.
+                        bool thisHeroLeveledUp = false;
+                        if (_state?.Party != null)
+                        {
+                            for (int p = 0; p < _state.Party.Count; p++)
+                            {
+                                var pm = _state.Party[p];
+                                if (pm.ActorId == hero.ActorId && _preBattleHeroLevel.TryGetValue(pm.ActorId, out int preLv) && pm.Level > preLv)
+                                {
+                                    thisHeroLeveledUp = true;
+                                    break;
+                                }
+                            }
+                        }
+                        if (hero.IsAlive && thisHeroLeveledUp && _vfx != null)
+                        {
+                            _vfx.PlayEffectByKey("blessing_aura", hv.FootWorldPos, hv.CenterWorldPos, false, 0.85f, 1f, hv.BillboardHeight);
                         }
                     }
                 }
@@ -1608,6 +1748,7 @@ namespace RainbowEngine.Unity.HD2D
         public void ForceAbortBattle()
         {
             StopAllCoroutines();
+            ResetBossCinemaState();
             _session = null;
             _outcomeShown = false;
             _isPlayingAction = false;

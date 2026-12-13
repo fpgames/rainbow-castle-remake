@@ -26,6 +26,7 @@ Shader "RainbowEngine/NeoPixelSpriteLit"
         _DesaturateAmt ("Combat Desaturation (KO/Status)", Range(0, 1)) = 0.0
         _DissolveAmt ("Combat Defeat Pixel Dissolve", Range(0, 1)) = 0.0
         [HDR] _DissolveEdgeColor ("Combat Dissolve Ember Edge", Color) = (1.75, 1.05, 0.34, 1.0)
+        [HideInInspector] _BossErosion ("Boss Erosion Front", Vector) = (0,0,0,0)
         _DissolvePixelGrid ("Combat Dissolve Pixel Grid", Float) = 48.0
         _OcclusionSilhouette ("Enable Occlusion Silhouette (0/1)", Float) = 0.0
         _SilhouetteTint ("Occlusion Silhouette Tint & Opacity", Color) = (0.84, 0.88, 0.96, 0.92)
@@ -33,6 +34,38 @@ Shader "RainbowEngine/NeoPixelSpriteLit"
         _CombatantColorPreserve ("Preserve Combatant Albedo Hue (0=Prop, 1=Combatant)", Range(0, 1)) = 0.0
         [HideInInspector] _CharacterStencilWrite ("Character Stencil Write Mask (0=Prop, 1=Character)", Int) = 0
     }
+
+    HLSLINCLUDE
+    // All passes use the same local sprite coordinates, including a sub-frame of an atlas.
+    float defeatThreshold(float2 uv, float gridDensity, float4 st, float4 front)
+    {
+        float2 cell = floor(uv * gridDensity);
+        if (front.w > 0.5)
+        {
+            float2 p = (uv - st.zw) / max(abs(st.xy), 0.0001) - 0.5;
+            cell = floor(p * gridDensity);
+            float grain = frac(sin(dot(cell, float2(127.1, 311.7))) * 43758.5453);
+            if (front.w > 1.5)
+            {
+                // Kneeling exit cel is 336 x 294 px and its visible body is 235.2 px high.
+                // Keep this front registered to WitchFarewell.Front in body units.
+                float2 q = float2(p.x * (336.0/235.2), (p.y+0.5) * 1.25);
+                float2 d = q - float2(3.0,81.0)/235.2;
+                // Open through the bowed figure into two sweeps along the folds.
+                float reach = abs(d.x);
+                float weave = d.y - reach * (1.35*reach - 0.21) + 0.022*sin(29*d.x + 13*d.y);
+                float radius = length(d * float2(2.00, d.y < 0 ? 0.64 : 1.12));
+                float folds = 0.071*sin(48*weave) + 0.043*sin(77*weave + 10*d.x);
+                float thread = 0.038*sin(178*weave + 31*d.x) + 0.022*cos(171*d.x + 63*d.y);
+                return saturate(radius + saturate(4*radius)*folds + thread + (grain-0.5)*0.105);
+            }
+            float scallop = sin(p.y * 31 + p.x * 13) * 0.041 + sin(p.x * 49 - p.y * 8) * 0.024;
+            return saturate(0.5 + dot(front.xy, p) + front.z * (length(p) - 0.28) + (grain - 0.5) * 0.094 + scallop);
+        }
+        float h = frac(sin(dot(cell, float2(127.1, 311.7))) * 43758.5453);
+        return saturate(uv.y * 0.52 + (1.0 - abs(uv.x - 0.5) * 2.0) * 0.16 + h * 0.32);
+    }
+    ENDHLSL
 
     SubShader
     {
@@ -146,6 +179,7 @@ Shader "RainbowEngine/NeoPixelSpriteLit"
                 half   _DissolveAmt;
                 half4  _DissolveEdgeColor;
                 half   _DissolvePixelGrid;
+                float4 _BossErosion;
                 half   _OcclusionSilhouette;
                 half4  _SilhouetteTint;
                 half   _SilhouetteSat;
@@ -456,17 +490,28 @@ Shader "RainbowEngine/NeoPixelSpriteLit"
                 if (_DissolveAmt > 0.001h)
                 {
                     float gridDensity = max((float)_DissolvePixelGrid, 12.0);
-                    float2 gridUV = floor(IN.uv * gridDensity);
-                    float cellHash = frac(sin(dot(gridUV, float2(127.1, 311.7))) * 43758.5453);
-                    float edgeDist = abs(IN.uv.x - 0.5) * 2.0;
-                    float threshold = saturate(IN.uv.y * 0.52 + (1.0 - edgeDist) * 0.16 + cellHash * 0.32);
+                    float threshold = defeatThreshold(IN.uv, gridDensity, _BaseMap_ST, _BossErosion);
                     float cutoff = (float)_DissolveAmt * 1.18 - 0.08;
                     float diff = threshold - cutoff;
                     clip(diff);
-                    half edgeBand = (half)(1.0 - smoothstep(0.0, 0.125, diff));
+                    half edgeBand = (half)(1.0 - smoothstep(0.0, _BossErosion.w > 0.5 ? 0.031 : 0.125, diff));
                     half charBand = (half)(1.0 - smoothstep(0.09, 0.24, diff));
                     lit = lerp(lit, lit * half3(0.32h, 0.28h, 0.36h), charBand * 0.65h);
-                    lit = lerp(lit, _DissolveEdgeColor.rgb * 1.55h, edgeBand);
+                    if (_BossErosion.w > 1.5)
+                    {
+                        // Cloth takes on the wing pigment before it separates.
+                        // Preserve the value pattern and fray each fold at a different height.
+                        half ember = (half)(1.0 - smoothstep(0.0,0.024,diff));
+                        half fire = (half)(1.0 - smoothstep(0.009,0.103,diff));
+                        half tint = (half)(0.5 + 0.5*sin(IN.uv.y*44 + 11*_DissolveAmt));
+                        half3 lip = lerp(half3(1.12,0.47,2.06), half3(0.24,1.82,1.10), smoothstep(0.51h,0.95h,tint));
+                        half value = dot(lit,half3(0.23,0.64,0.13));
+                        half3 violet = half3(0.037,0.004,0.106) + value*half3(0.34,0.19,0.82);
+                        lit = lerp(lit, violet, smoothstep(0.003h,0.15h,_DissolveAmt));
+                        lit = lerp(lit, half3(0.29,0.033,0.70), fire);
+                        lit = lerp(lit,lip,ember);
+                    }
+                    else lit = lerp(lit, _DissolveEdgeColor.rgb * 1.55h, edgeBand);
                 }
 
                 // Battle-only spatial depth layers (NEVER touches exploration!)
@@ -565,6 +610,7 @@ Shader "RainbowEngine/NeoPixelSpriteLit"
                 half   _DissolveAmt;
                 half4  _DissolveEdgeColor;
                 half   _DissolvePixelGrid;
+                float4 _BossErosion;
                 half   _OcclusionSilhouette;
                 half4  _SilhouetteTint;
                 half   _SilhouetteSat;
@@ -658,6 +704,7 @@ Shader "RainbowEngine/NeoPixelSpriteLit"
                 half   _DissolveAmt;
                 half4  _DissolveEdgeColor;
                 half   _DissolvePixelGrid;
+                float4 _BossErosion;
                 half   _OcclusionSilhouette;
                 half4  _SilhouetteTint;
                 half   _SilhouetteSat;
@@ -694,10 +741,7 @@ Shader "RainbowEngine/NeoPixelSpriteLit"
                 if (_DissolveAmt > 0.001h)
                 {
                     float gridDensity = max((float)_DissolvePixelGrid, 12.0);
-                    float2 gridUV = floor(IN.uv * gridDensity);
-                    float cellHash = frac(sin(dot(gridUV, float2(127.1, 311.7))) * 43758.5453);
-                    float edgeDist = abs(IN.uv.x - 0.5) * 2.0;
-                    float threshold = saturate(IN.uv.y * 0.52 + (1.0 - edgeDist) * 0.16 + cellHash * 0.32);
+                    float threshold = defeatThreshold(IN.uv, gridDensity, _BaseMap_ST, _BossErosion);
                     clip(threshold - ((float)_DissolveAmt * 1.18 - 0.08));
                 }
                 return 0;
@@ -760,6 +804,7 @@ Shader "RainbowEngine/NeoPixelSpriteLit"
                 half   _DissolveAmt;
                 half4  _DissolveEdgeColor;
                 half   _DissolvePixelGrid;
+                float4 _BossErosion;
                 half   _OcclusionSilhouette;
                 half4  _SilhouetteTint;
                 half   _SilhouetteSat;
@@ -786,10 +831,7 @@ Shader "RainbowEngine/NeoPixelSpriteLit"
                 if (_DissolveAmt > 0.001h)
                 {
                     float gridDensity = max((float)_DissolvePixelGrid, 12.0);
-                    float2 gridUV = floor(IN.uv * gridDensity);
-                    float cellHash = frac(sin(dot(gridUV, float2(127.1, 311.7))) * 43758.5453);
-                    float edgeDist = abs(IN.uv.x - 0.5) * 2.0;
-                    float threshold = saturate(IN.uv.y * 0.52 + (1.0 - edgeDist) * 0.16 + cellHash * 0.32);
+                    float threshold = defeatThreshold(IN.uv, gridDensity, _BaseMap_ST, _BossErosion);
                     clip(threshold - ((float)_DissolveAmt * 1.18 - 0.08));
                 }
                 return 0;
