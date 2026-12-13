@@ -125,11 +125,12 @@ namespace RainbowEngine.Unity.Battle
         }
 
         /// <summary>
-        /// 这 6 招自己驱动舞台点光与角色边缘光；演出层不要再给每个目标叠通用的命中强光，
+        /// 这些技能自己驱动舞台点光与角色边缘光；演出层不要再给每个目标叠通用的命中强光，
         /// 否则怪物正面会被照成一片白，盖掉定稿图里“角色原色 + 边缘暖光”的层次。
         /// </summary>
         public static bool SkillOwnsStageLighting(string vfxKey)
         {
+            if (WeatherIndex(vfxKey) >= 0) return ActiveVfxPackId == PackBlender;
             switch (vfxKey)
             {
                 case "fire_ball":

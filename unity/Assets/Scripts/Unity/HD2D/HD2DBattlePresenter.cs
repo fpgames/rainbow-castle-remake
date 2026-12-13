@@ -872,6 +872,7 @@ namespace RainbowEngine.Unity.HD2D
             bool isMagicOrSkill = primary.SkillId > 0 && !primary.IsItem;
             bool isCinematicUltimate = isUltimate || isRevive;
             float actionDim = isUltimate ? 0.68f : (isRevive ? 0.56f : (isMagicOrSkill ? 0.36f : (anyCrit ? 0.24f : 0f)));
+            if (resolvedVfxKey == "thunder") actionDim = Mathf.Max(actionDim, .57f);
             Color accentCol = HD2DBattleVfxSystem.GetAccentColorForKey(resolvedVfxKey);
 
             Vector3 groupCentroid = Vector3.zero;
@@ -1038,6 +1039,8 @@ namespace RainbowEngine.Unity.HD2D
                     isCinematicUltimate ? 7.2f : 5.6f,
                     sigilDur);
 
+                if (resolvedVfxKey == "thunder_bolt" && HD2DBattleVfxSystem.ActiveVfxPackId == HD2DBattleVfxSystem.PackBlender)
+                    _vfx.StartCoroutine(_vfx.ChargeChain(actorView, chargeHold));
                 yield return new WaitForSeconds(chargeHold);
 
                 if (isCinematicUltimate)
@@ -1059,12 +1062,17 @@ namespace RainbowEngine.Unity.HD2D
             float vfxScale = pres.VfxScale > 0.05f ? pres.VfxScale : 1.0f;
             bool isThunderVfx = !string.IsNullOrEmpty(resolvedVfxKey)
                 && resolvedVfxKey.IndexOf("thunder", StringComparison.OrdinalIgnoreCase) >= 0;
-            bool useStaggeredWave = isAoe && !isSupport && group.Count > 1 && isThunderVfx;
+            int weather = !isSupport && HD2DBattleVfxSystem.ActiveVfxPackId == HD2DBattleVfxSystem.PackBlender
+                ? HD2DBattleVfxSystem.WeatherIndex(resolvedVfxKey) : -1;
+            bool useStaggeredWave = weather < 0 && isAoe && !isSupport && group.Count > 1 && isThunderVfx;
             float waveStagger = useStaggeredWave ? (0.085f / speedScale) : 0f;
 
             if (!isHeroRangedBasic)
             {
-                HD2DAudioManager.Instance?.PlaySkillSfx(resolvedVfxKey, anyCrit, treatAsHealPresentation);
+                // Reserve room for the short synchronized accents on the multi-hit variants.
+                float bedGain = weather == 5 ? .46f : weather == 2 ? .55f : 1f;
+                HD2DAudioManager.Instance?.PlaySkillSfx(resolvedVfxKey, anyCrit, treatAsHealPresentation,
+                    bedGain, weather == 5 ? ThunderRoll.Rumble : null);
             }
 
             var activeCoroutines = new List<Coroutine>();
@@ -1118,7 +1126,42 @@ namespace RainbowEngine.Unity.HD2D
                 _vfx.SetActiveCasterCenter(actorView.CenterWorldPos);
             }
 
-            for (int k = 0; k < group.Count; k++)
+            int[] contactOrder = null;
+            float releaseClock = Time.time;
+            if (weather >= 0)
+            {
+                // The first arc travels from the caster to the nearest side of the formation.
+                // Use a separate presentation order so battle state and log order stay untouched.
+                float direction = weather == 3 && primary.ActorIsPlayer ? -1f : 1f;
+                group = group.OrderBy(e => direction * (GetActorView(e.TargetIsPlayer, e.TargetIndex)
+                    ?? actorView).HomePosition.x).ToList();
+                var targets = group.Select(e => GetActorView(e.TargetIsPlayer, e.TargetIndex) ?? actorView).ToArray();
+                contactOrder = Enumerable.Range(0, group.Count)
+                    .OrderBy(k => HD2DBattleVfxSystem.WeatherDelay(weather, k, group.Count)).ToArray();
+                // Audio and camera use the same stroke clock as the mesh, once for the formation.
+                void OnStormImpact(int beat)
+                {
+                    if (weather == 2)
+                    {
+                        HD2DAudioManager.Instance?.PlayImpactAccent(beat == 0 ? "storm_lift"
+                            : beat == 1 ? "storm_turn" : "storm_finish");
+                        _stage.TriggerCameraImpact(BattleCameraShake.WindKick(beat, pres.ShakeAmp),
+                            pres.ShakeDur * (beat == 0 ? .79f : beat == 1 ? 1.16f : 1.69f) / speedScale);
+                        return;
+                    }
+                    HD2DAudioManager.Instance?.PlayImpactAccent(ThunderRoll.Sound(beat));
+                    bool final = beat == ThunderRoll.Count - 1;
+                    float gain = ThunderRoll.CameraGain(beat);
+                    if (gain == 0f) return;
+                    float tilt = final ? -.24f : .15f;
+                    _stage.TriggerCameraImpact(new Vector2(tilt,-1f) * (pres.ShakeAmp * gain),
+                        pres.ShakeDur * (final ? 1.18f : .24f) / speedScale,
+                        final ? ThunderRoll.FinalHold / speedScale : 0f);
+                }
+                _vfx.PlayWeather(weather, actorView, targets, speedScale, pres.HitTime, vfxScale, _stage,
+                    weather == 2 || weather == 5 ? OnStormImpact : null);
+            }
+            for (int k = 0; weather < 0 && k < group.Count; k++)
             {
                 var entry = group[k];
                 // FF/HD-2D authenticity: magic spells still descend/erupt visually even if the target dodges (MISS)!
@@ -1153,20 +1196,35 @@ namespace RainbowEngine.Unity.HD2D
                 ? (0.025f / speedScale)
                 : (Mathf.Max(0f, pres.HitTime) / speedScale);
             float waveSpan = waveStagger * Mathf.Max(0, group.Count - 1);
+            if (contactOrder != null)
+                waveSpan = HD2DBattleVfxSystem.WeatherDelay(weather, contactOrder[group.Count-1], group.Count) / speedScale;
             float releaseAt = Mathf.Max(hitAt + waveSpan + 0.24f / speedScale, Mathf.Max(0.35f, pres.ReleaseTime) / speedScale + waveSpan);
 
+            // Let the storm shadow gather ahead of the first strike only.
+            if (weather == 5) _stage.SetArenaDimming(.79f);
             while (vfxElapsed < hitAt)
             {
                 vfxElapsed += Time.deltaTime;
                 yield return null;
             }
+            if (weather == 5) _stage.SetArenaDimming(actionDim);
 
-            // 5. Simultaneous Impact Beat across ALL targets in the group!
-            bool triggeredShake = false;
+            // Both storms drive their own per-beat impulses from the common field.
+            bool triggeredShake = weather == 2 || weather == 5;
             bool triggeredAttackerRam = false;
 
-            for (int k = 0; k < group.Count; k++)
+            for (int beat = 0; beat < group.Count; beat++)
             {
+                int k = contactOrder == null ? beat : contactOrder[beat];
+                if (contactOrder != null)
+                {
+                    float contact = hitAt + HD2DBattleVfxSystem.WeatherDelay(weather, k, group.Count) / speedScale;
+                    while (vfxElapsed < contact)
+                    {
+                        vfxElapsed += Time.deltaTime;
+                        yield return null;
+                    }
+                }
                 var entry = group[k];
                 var tv = GetActorView(entry.TargetIsPlayer, entry.TargetIndex) ?? actorView;
 
@@ -1250,14 +1308,19 @@ namespace RainbowEngine.Unity.HD2D
                         triggeredShake = true;
                     }
 
-                    if (waveStagger > 0.001f && k > 0)
+                    if ((weather == 2 || weather == 5) && entry.Value > 0)
+                    {
+                        activeCoroutines.Add(StartCoroutine(PlayStormContacts(entry, tv, accentCol,
+                            hitstop, speedScale, releaseClock + hitAt, weather == 5)));
+                    }
+                    else if (waveStagger > 0.001f && k > 0)
                     {
                         activeCoroutines.Add(StartCoroutine(DelayedOffensiveImpactRoutine(
                             k * waveStagger, entry, tv, accentCol, hitstop, speedScale)));
                     }
                     else
                     {
-                        ApplyOffensiveImpactBeat(entry, tv, accentCol, hitstop, speedScale, activeCoroutines);
+                        ApplyOffensiveImpactBeat(entry, tv, accentCol, hitstop, speedScale, activeCoroutines, weather >= 0);
                     }
                 }
             }
@@ -1341,30 +1404,78 @@ namespace RainbowEngine.Unity.HD2D
             }
         }
 
+        private IEnumerator PlayStormContacts(BattleLogEntry entry, HD2DBattleActorView target,
+            Color accent, float hitstop, float speed, float firstHit, bool thunder)
+        {
+            var hits = new StormHitSequence(entry.Value,
+                _hud.GetDisplayedHp(entry.TargetIsPlayer, entry.TargetIndex), entry.TargetHpAfter, thunder);
+            var reactions = new List<Coroutine>(2);
+            for (int beat = 0; beat < hits.Count; beat++)
+            {
+                while (Time.time < firstHit + hits.Offset(beat) / speed) yield return null;
+                if (!target) yield break;
+                bool final = beat == hits.Count - 1;
+                float next = final ? float.PositiveInfinity : firstHit + hits.Offset(beat + 1) / speed;
+                float strength = thunder ? ThunderRoll.Strength(beat)
+                    : beat == 0 ? .64f : beat == 1 ? .96f : 1.32f;
+                float size = thunder ? (final ? 1.09f : .69f + .23f*strength) : beat == 0 ? .79f : beat == 1 ? .94f : 1.12f;
+                float flash = (thunder ? .10f : .105f) * strength;
+                float hold = hitstop * (thunder && !final ? .56f : strength);
+                if (thunder && final) hold += .018f;
+                int amount = hits.Damage(beat);
+                if (amount > 0)
+                {
+                    float lifetime = final ? .88f / speed : Mathf.Max(.001f, next - Time.time);
+                    if (thunder && ThunderRoll.IsReturn(beat))
+                        lifetime = Mathf.Min(lifetime, .205f / speed);
+                    ShowDamage(entry, target, amount, hits.HpAfter(beat), final, speed, reactions,
+                        lifetime, size, thunder && !final, simultaneousDigits: thunder && final);
+                }
+
+                // A target has one animation writer. Drive its short recoil inline up to
+                // the next absolute contact so the previous recovery cannot undo that hit.
+                var recoil = target.PlayHitFlashAndKnockback(entry.IsCrit && final,
+                    speed, hold, accent, flash, strength, next);
+                while (target && recoil.MoveNext()) yield return recoil.Current;
+            }
+            foreach (var reaction in reactions) yield return reaction;
+        }
+
         private void ApplyOffensiveImpactBeat(
             BattleLogEntry entry,
             HD2DBattleActorView tv,
             Color accentCol,
             float hitstop,
             float speedScale,
-            List<Coroutine> activeCoroutines)
+            List<Coroutine> activeCoroutines,
+            bool elementalContact = false)
         {
-            _vfx.SpawnHitImpactSparks(tv.CenterWorldPos, accentCol, entry.IsCrit, entry.TargetIsPlayer);
-            activeCoroutines.Add(StartCoroutine(tv.PlayHitFlashAndKnockback(entry.IsCrit, speedScale, hitstop, accentCol)));
+            if (!elementalContact)
+                _vfx.SpawnHitImpactSparks(tv.CenterWorldPos, accentCol, entry.IsCrit, entry.TargetIsPlayer);
+            activeCoroutines.Add(StartCoroutine(tv.PlayHitFlashAndKnockback(entry.IsCrit, speedScale, hitstop,
+                accentCol, elementalContact ? .105f : 1f)));
+            ShowDamage(entry, tv, entry.Value, entry.TargetHpAfter, true, speedScale, activeCoroutines);
+        }
 
-            var dmgStyle = entry.IsCrit
+        private void ShowDamage(BattleLogEntry entry, HD2DBattleActorView tv, int amount, int hp,
+            bool final, float speedScale, List<Coroutine> activeCoroutines, float seconds = 0f, float size = 1f, bool rapid = false,
+            bool simultaneousDigits = false)
+        {
+            bool crit = entry.IsCrit && final;
+            var dmgStyle = crit
                 ? HD2DBattleHud.BattlePopupStyle.Crit
                 : (entry.TargetIsPlayer ? HD2DBattleHud.BattlePopupStyle.AllyDamage : HD2DBattleHud.BattlePopupStyle.EnemyNormal);
-            string numStr = entry.IsCrit ? $"{entry.Value}!" : $"{entry.Value}";
+            string numStr = crit ? $"{amount}!" : $"{amount}";
             _hud.SpawnCombatNumberPopup(
                 tv.TopWorldPos,
                 numStr,
                 dmgStyle,
                 pushRight: entry.TargetIsPlayer,
-                topBadge: entry.IsCrit ? "暴击" : null);
-            _hud.UpdateCombatantHpMp(entry.TargetIsPlayer, entry.TargetIndex, entry.TargetHpAfter);
+                topBadge: crit ? "暴击" : null, displaySeconds: seconds, size: size, rapid: rapid,
+                simultaneousDigits: simultaneousDigits);
+            _hud.UpdateCombatantHpMp(entry.TargetIsPlayer, entry.TargetIndex, hp);
 
-            if (entry.TargetHpAfter <= 0)
+            if (final && entry.TargetHpAfter <= 0)
             {
                 float collapseDelay = tv.IsPlayer ? (0.22f / speedScale) : (0.14f / speedScale);
                 activeCoroutines.Add(StartCoroutine(DelayedDefeatCollapse(tv, _vfx, collapseDelay, speedScale, entry.IsCrit)));

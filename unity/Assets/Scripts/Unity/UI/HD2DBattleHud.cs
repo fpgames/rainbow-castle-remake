@@ -390,6 +390,9 @@ namespace RainbowEngine.Unity.UI
             public Vector3 WorldAnchor;
             public float Age;
             public float Lifetime;
+            public float PlaybackRate;
+            public bool Rapid;
+            public bool SimultaneousDigits;
             public float BaseScale;
             public Color BaseColor;
             public BattlePopupStyle Style;
@@ -952,6 +955,13 @@ namespace RainbowEngine.Unity.UI
             _calloutTimer = duration;
         }
 
+        public int GetDisplayedHp(bool isPlayer, int index)
+        {
+            if (index < 0) return 0;
+            if (isPlayer) return index < _heroCards.Count ? _heroCards[index].DisplayedHp : 0;
+            return index < _enemyPlates.Count ? _enemyPlates[index].DisplayedHp : 0;
+        }
+
         public void UpdateCombatantHpMp(bool isPlayer, int index, int hp, int mp = -1)
         {
             if (_session == null) return;
@@ -1049,7 +1059,11 @@ namespace RainbowEngine.Unity.UI
             BattlePopupStyle style,
             bool pushRight = false,
             string topBadge = null,
-            string rightSuffix = null)
+            string rightSuffix = null,
+            float displaySeconds = 0f,
+            float size = 1f,
+            bool rapid = false,
+            bool simultaneousDigits = false)
         {
             if (_overlayLayer == null) return;
             EnsureDamageDigitAtlas();
@@ -1240,6 +1254,7 @@ namespace RainbowEngine.Unity.UI
                 : (style == BattlePopupStyle.HealHp || style == BattlePopupStyle.HealMp || style == BattlePopupStyle.Revive ? 1.12f : 1.04f)) + cascadeExtra;
 
             float jitterX = (UnityEngine.Random.value - 0.5f) * 0.18f;
+            if (rapid) jitterX = 0f;
             Vector3 anchor = worldPos + new Vector3(jitterX, style == BattlePopupStyle.Crit ? 0.18f : 0.10f, 0f);
 
             _popups.Add(new FloatingPopup
@@ -1264,7 +1279,10 @@ namespace RainbowEngine.Unity.UI
                 WorldAnchor = anchor,
                 Age = 0f,
                 Lifetime = lifetime,
-                BaseScale = 1.0f,
+                PlaybackRate = displaySeconds > 0f ? lifetime / displaySeconds : 1f,
+                Rapid = rapid,
+                SimultaneousDigits = simultaneousDigits,
+                BaseScale = size,
                 BaseColor = Color.white,
                 Style = style,
                 PushDirX = pushRight ? 1f : -1f,
@@ -1861,7 +1879,7 @@ namespace RainbowEngine.Unity.UI
             for (int i = _popups.Count - 1; i >= 0; i--)
             {
                 var p = _popups[i];
-                p.Age += dt;
+                p.Age += dt * p.PlaybackRate;
                 if (p.Age >= p.Lifetime)
                 {
                     if (p.Rect != null) SafeDestroy(p.Rect.gameObject);
@@ -1899,14 +1917,25 @@ namespace RainbowEngine.Unity.UI
                         var dImg = p.DigitImages[d];
                         if (dRt == null || dImg == null) continue;
 
-                        float dAge = age - d * stagger;
+                        // A six-frame pulse needs the entire value legible on contact.
+                        // Keep one baseline until the next bolt, then let the finisher bounce.
+                        if (p.Rapid)
+                        {
+                            dImg.color = Color.white;
+                            dRt.anchoredPosition = p.DigitHomePos[d];
+                            dRt.localScale = Vector3.one * (1f + .14f * Mathf.Clamp01(1f - age / .39f));
+                            continue;
+                        }
+                        // On a heavy impact, stamp the full value at once while
+                        // retaining the normal two-bounce motion.
+                        float dAge = p.SimultaneousDigits ? age : age - d * stagger;
                         if (dAge < 0f)
                         {
                             dImg.color = new Color(1f, 1f, 1f, 0f);
                             continue;
                         }
 
-                        float dAlpha = Mathf.Clamp01(dAge / 0.025f);
+                        float dAlpha = p.SimultaneousDigits ? 1f : Mathf.Clamp01(dAge / 0.025f);
                         dImg.color = new Color(1f, 1f, 1f, dAlpha);
 
                         float dy = 0f;
