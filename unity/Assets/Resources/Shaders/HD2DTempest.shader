@@ -3,6 +3,7 @@ Shader "RainbowEngine/HD2DTempest"
     Properties
     {
         [HideInInspector] _ZTest ("Depth comparison", Float) = 4
+        [HideInInspector] _FireDetail ("Flame flow", 2D) = "gray" {}
     }
     SubShader
     {
@@ -18,6 +19,8 @@ Shader "RainbowEngine/HD2DTempest"
             #pragma fragment frag
             #pragma target 3.5
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+            TEXTURE2D(_FireDetail);
+            SAMPLER(sampler_FireDetail);
             struct InVertex { float4 vertex:POSITION; float4 uv:TEXCOORD0; half4 color:COLOR; };
             struct Interp { float4 pos:SV_POSITION; float4 uv:TEXCOORD0; half4 color:COLOR; };
             Interp vert(InVertex v)
@@ -181,11 +184,34 @@ Shader "RainbowEngine/HD2DTempest"
                     rgb*=body; alpha=body;
                 }
                 else if(mode<6.5) return stormCloud(p,t,a,rgb);
-                else
+                else if(mode<7.5)
                 {
                     float2 h=abs(p);
                     float star=saturate(1-length(h))*exp(-24*min(h.x,h.y));
                     rgb*=star*1.72+exp(-26*dot(h,h)); alpha=star;
+                }
+                else if(mode<8.5)
+                {
+                    // An ember with a hot leading edge and a cooler trailing edge.
+                    float head=saturate(.5+.5*u);
+                    float f=gauss(d,4.5)*saturate(1-u*u);
+                    rgb=lerp(float3(1.18,.052,.006),float3(2.4,.62,.14),head*head)*f;
+                    alpha=f*.77;
+                }
+                else
+                {
+                    // The flame's tip bends in the direction of travel.
+                    float h=saturate(.5-.5*u);
+                    float2 n=SAMPLE_TEXTURE2D(_FireDetail,sampler_FireDetail,
+                        float2(p.x*.37+t*.19,h*.64-t)).rg-.5;
+                    float curl=sin(h*6-t*8)*.17+.67*n.g;
+                    float x=p.x+(.46+curl)*h;
+                    float profile=abs(x+curl*.33)-.74*pow(saturate(sin(h*PI)),.67)*(1.16-h);
+                    float heat=saturate(-profile*2.1+.24-h*.33+n.r*.64);
+                    alpha=smoothstep(0,.26,heat);
+                    rgb=lerp(float3(1.04,.018,.001),float3(1.6,.186,.009),saturate(heat*1.65));
+                    rgb+=float3(.36,.65,.22)*smoothstep(.58,1,heat);
+                    rgb*=alpha;
                 }
                 return half4(rgb*a,alpha*a);
             }
