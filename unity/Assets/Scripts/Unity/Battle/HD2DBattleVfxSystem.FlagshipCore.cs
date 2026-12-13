@@ -80,6 +80,16 @@ namespace RainbowEngine.Unity.Battle
             float targetWorldHeight,
             out Coroutine routine)
         {
+            int weather = WeatherIndex(key);
+            if (weather >= 0)
+            {
+                var stage = UnityEngine.Object.FindAnyObjectByType<HD2DBattleStage>();
+                var target = LfFindActor(stage, footWorldPos);
+                routine = StartCoroutine(WeatherRoutine(weather, null, target ? new[] { target } : null,
+                    speedScale, WeatherHits[weather], scaleMultiplier, stage, footWorldPos,
+                    Mathf.Max(.65f, Mathf.Max(targetWorldHeight, (centerWorldPos.y-footWorldPos.y)*2)), reverseDirection));
+                return true;
+            }
             switch (key)
             {
                 case "fire_ball":
@@ -118,10 +128,6 @@ namespace RainbowEngine.Unity.Battle
                     routine = StartCoroutine(PlayFlagshipElfArrow3DRoutine(
                         footWorldPos, centerWorldPos, reverseDirection, scaleMultiplier, speedScale, targetWorldHeight));
                     return true;
-                case "thunder":
-                    routine = StartCoroutine(PlayFlagshipThunder3DRoutine(
-                        footWorldPos, centerWorldPos, reverseDirection, scaleMultiplier, speedScale, targetWorldHeight));
-                    return true;
                 case "dark":
                     routine = StartCoroutine(PlayDarkSingularityUltimate3DRoutine(
                         footWorldPos, centerWorldPos, scaleMultiplier, speedScale, targetWorldHeight));
@@ -138,6 +144,8 @@ namespace RainbowEngine.Unity.Battle
 
         private static bool TryGetFlagshipUltimate3DDuration(string key, out float duration)
         {
+            int weather = WeatherIndex(key);
+            if (weather >= 0) { duration = WeatherDurations[weather]; return true; }
             switch (key)
             {
                 case "fire_ball": duration = 0.86f; return true;
@@ -149,7 +157,6 @@ namespace RainbowEngine.Unity.Battle
                 case "meteor": duration = 1.48f; return true;
                 case "slash": duration = 0.68f; return true;
                 case "elf_arrow": duration = 0.64f; return true;
-                case "thunder": duration = 1.54f; return true;
                 case "dark": duration = 2.24f; return true;
                 case "rainbow_nova": duration = 2.26f; return true;
                 default: duration = 0f; return false;

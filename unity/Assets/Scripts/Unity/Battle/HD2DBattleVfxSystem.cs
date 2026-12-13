@@ -100,7 +100,9 @@ namespace RainbowEngine.Unity.Battle
                     return new Color(0.86f, 0.20f, 0.96f);
                 case "dark": case "dark_storm":
                     return new Color(0.62f, 0.20f, 1.0f);
-                case "thunder": case "thunder_lv2": case "thunder_bolt": case "thunder_slash":
+                case "thunder":
+                    return new Color(0.69f, 0.37f, 1.0f);
+                case "thunder_lv2": case "thunder_bolt": case "thunder_slash":
                     return new Color(0.48f, 0.84f, 1.0f);
                 case "double_slash": case "wind_cutter": case "storm_lv2": case "elf_arrow": case "dodge_evade_miss":
                     return new Color(0.30f, 0.96f, 0.84f);

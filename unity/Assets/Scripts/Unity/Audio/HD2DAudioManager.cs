@@ -558,18 +558,28 @@ namespace RainbowEngine.Unity.Audio
             return clip;
         }
 
-        public void PlaySkillSfx(string vfxKey, bool isCrit, bool isHeal)
+        // A sound within an already announced action, never another skill event.
+        internal void PlayImpactAccent(string key)
+        {
+            var clip = TryLoadBattleVfxSfx(key);
+            if (clip == null) return;
+            EnsureCinemaAudioSources();
+            _cinemaSfxSource.PlayOneShot(clip, .94f);
+        }
+
+        public void PlaySkillSfx(string vfxKey, bool isCrit, bool isHeal, float bedGain = 1f, string bedKey = null)
         {
             string key = (vfxKey ?? string.Empty).Trim().ToLowerInvariant();
 
             // 1. Prioritize bespoke per-skill cinema impact SFX when available in Resources/Audio/BattleVfxSfx/
-            var bespokeClip = TryLoadBattleVfxSfx(key);
+            // Keep the skill event key stable when the hit sounds are triggered separately.
+            var bespokeClip = TryLoadBattleVfxSfx(bedKey ?? key);
             if (bespokeClip != null)
             {
                 EnsureCinemaAudioSources();
                 if (_cinemaSfxSource != null)
                 {
-                    _cinemaSfxSource.PlayOneShot(bespokeClip, isCrit ? 1.04f : 0.94f);
+                    _cinemaSfxSource.PlayOneShot(bespokeClip, bedGain * (isCrit ? 1.04f : 0.94f));
                 }
                 _lastPlayedAction = $"Play_SFX_VFX_{key}";
                 _sfxPlayedCount++;

@@ -1278,6 +1278,9 @@ namespace RainbowEngine.Unity.Battle
         public IEnumerator ReturnHome(float speedScale)
         {
             Vector3 startPos = transform.position;
+            // The selected hero steps forward before acting. The return ends at HomePosition,
+            // so the idle controller must resume with zero displacement, not that old step.
+            if (IsPlayer) _activeStepOffset = 0f;
             if (Vector3.SqrMagnitude(startPos - HomePosition) < 0.0004f)
             {
                 transform.position = HomePosition;
@@ -1292,22 +1295,37 @@ namespace RainbowEngine.Unity.Battle
 
             float dist = Vector3.Distance(startPos, HomePosition);
             bool isMeleeLeapBack = dist > 1.2f;
-            float retTime = (isMeleeLeapBack ? 0.18f : 0.13f) / speedScale;
+            bool castRecovery = !isMeleeLeapBack && IsPlayer && _heroSprite != null
+                && _heroSprite.HasLoadedBattlePoseTexture && _heroSprite.CurrentBattlePose == HeroBattlePose.CastRelease;
+            float retTime = (isMeleeLeapBack || castRecovery ? 0.18f : 0.13f) / speedScale;
             float arcHeight = isMeleeLeapBack ? 0.20f : 0.0f;
             float fwdX = IsPlayer ? -1f : 1f;
 
-            // For grounded StepCast returns, cleanly drop the cast pose and walk back with planted feet (no frozen sliding!)
+            // Lower the staff through the grounded chant pose during the backstep. A forward
+            // walk cycle would pop the hand and staff out of existence on the very first frame.
             if (!isMeleeLeapBack && IsPlayer && _heroSprite != null)
             {
-                RestoreIdleOrGuardPose();
+                if (!castRecovery) RestoreIdleOrGuardPose();
                 _heroSprite.BattleIdleAnim = false;
-                _heroSprite.IsWalking = true;
+                _heroSprite.IsWalking = !castRecovery;
             }
 
             float t = 0f;
             while (t < retTime)
             {
                 float u = Mathf.SmoothStep(0f, 1f, t / retTime);
+                if (castRecovery)
+                {
+                    // Switch sheets while still moving, so the narrower idle silhouette
+                    // is already settled by the time the final footfall lands.
+                    if (u >= .72f)
+                    {
+                        RestoreIdleOrGuardPose();
+                        castRecovery = false;
+                    }
+                    else if (u >= .07f && _heroSprite.CurrentBattlePose == HeroBattlePose.CastRelease)
+                        SetBattlePose(HeroBattlePose.CastChant);
+                }
                 Vector3 p = Vector3.Lerp(startPos, HomePosition, u);
                 float lift = Mathf.Sin(u * Mathf.PI) * arcHeight;
                 p.y = HomePosition.y + lift;
@@ -1347,17 +1365,19 @@ namespace RainbowEngine.Unity.Battle
             yield return ReturnHome(speedScale);
         }
 
-        public IEnumerator PlayHitFlashAndKnockback(bool isCrit, float speedScale, float hitstop = 0f, Color? impactAccent = null)
+        public IEnumerator PlayHitFlashAndKnockback(bool isCrit, float speedScale, float hitstop = 0f,
+            Color? impactAccent = null, float flashGain = 1f, float recoil = 1f,
+            float recoverBy = float.PositiveInfinity)
         {
             if (_instanceMat == null) yield break;
             bool wasActing = _isActing;
             _isActing = true;
             SetBattlePose(HeroBattlePose.Hurt);
             float knockDir = IsPlayer ? 1f : -1f;
-            float knockAmt = isCrit ? 0.44f : 0.25f;
-            float hopH = isCrit ? 0.12f : 0.045f;
-            float peakShear = knockDir * (isCrit ? 0.22f : 0.15f);
-            float peakRoll = -knockDir * (isCrit ? 12.5f : 7.5f);
+            float knockAmt = (isCrit ? 0.44f : 0.25f) * recoil;
+            float hopH = (isCrit ? 0.12f : 0.045f) * recoil;
+            float peakShear = knockDir * (isCrit ? 0.22f : 0.15f) * recoil;
+            float peakRoll = -knockDir * (isCrit ? 12.5f : 7.5f) * recoil;
             float dur = (isCrit ? 0.30f : 0.21f) / speedScale;
 
             Color elemRim = impactAccent ?? new Color(1.0f, 0.34f, 0.24f, 1f);
@@ -1365,7 +1385,7 @@ namespace RainbowEngine.Unity.Battle
             Color tailFlashCol = Color.Lerp(elemRim, new Color(1.55f, 0.32f, 0.26f, 1f), 0.42f);
 
             // Peak Hitstop frame: blinding white-gold silhouette + directional whiplash shear & stagger tilt!
-            SetCombatMaterialFx(peakFlashCol, isCrit ? 0.96f : 0.88f, elemRim * 1.45f, isCrit ? 1.85f : 1.25f, peakShear);
+            SetCombatMaterialFx(peakFlashCol, flashGain * (isCrit ? 0.96f : 0.88f), elemRim * 1.45f, isCrit ? 1.85f : 1.25f, peakShear);
             if (_heroSprite != null) _heroSprite.BillboardRollDegrees = peakRoll;
             else transform.rotation = Quaternion.Euler(14f, 0f, peakRoll);
             transform.position = HomePosition + new Vector3(knockDir * knockAmt * 0.72f, hopH, 0f);
@@ -1374,10 +1394,17 @@ namespace RainbowEngine.Unity.Battle
 
             // Guaranteed tactile hitstop freeze even on standard attacks!
             float effectiveHitstop = Mathf.Max(isCrit ? 0.068f : 0.036f, hitstop);
-            yield return new WaitForSeconds(effectiveHitstop / speedScale);
+            if (float.IsPositiveInfinity(recoverBy))
+                yield return new WaitForSeconds(effectiveHitstop / speedScale);
+            else
+            {
+                float resumeAt = Mathf.Min(recoverBy, Time.time + effectiveHitstop / speedScale);
+                while (Time.time < resumeAt) yield return null;
+                dur = Mathf.Min(dur, recoverBy - Time.time);
+            }
 
             float t = 0f;
-            while (t < dur)
+            while (t < dur && Time.time < recoverBy)
             {
                 float u = Mathf.Clamp01(t / dur);
                 float damp = 1f - u;
@@ -1393,7 +1420,7 @@ namespace RainbowEngine.Unity.Battle
                     float w = 1f - (u / 0.24f);
                     SetCombatMaterialFx(
                         Color.Lerp(tailFlashCol, peakFlashCol, w),
-                        Mathf.Lerp(0.42f, isCrit ? 0.94f : 0.84f, w),
+                        flashGain * Mathf.Lerp(0.42f, isCrit ? 0.94f : 0.84f, w),
                         elemRim * 1.35f,
                         Mathf.Lerp(1.30f, isCrit ? 1.80f : 1.25f, w),
                         peakShear * damp);
@@ -1404,7 +1431,7 @@ namespace RainbowEngine.Unity.Battle
                     float tailDecay = (1f - tailU) * (1f - tailU);
                     SetCombatMaterialFx(
                         tailFlashCol,
-                        0.38f * tailDecay,
+                        flashGain * 0.38f * tailDecay,
                         elemRim * 1.20f,
                         1.15f * tailDecay,
                         peakShear * damp * 0.75f);
@@ -1799,10 +1826,7 @@ namespace RainbowEngine.Unity.Battle
         private Vector3 _camDesiredPos;
         private Vector3 _camDesiredLook;
         private float _camDesiredFov = 28.0f;
-        private float _shakeTimer;
-        private float _shakeDuration = 0.10f;
-        private float _shakeIntensity;
-        private float _shakePhase;
+        private readonly BattleCameraShake _cameraShake = new BattleCameraShake();
         private bool _active;
 
         private Vector3 _defaultCamPos;
@@ -2143,8 +2167,7 @@ namespace RainbowEngine.Unity.Battle
             _defaultCamLook = StageOrigin + lookOffset;
             _camBasePos = _defaultCamPos;
             _camBaseLook = _defaultCamLook;
-            _shakeTimer = 0f;
-            _shakeIntensity = 0f;
+            _cameraShake.Reset();
             ResetCameraToWide();
 
             if (_mainCam != null)
@@ -2735,10 +2758,12 @@ namespace RainbowEngine.Unity.Battle
 
         public void TriggerCameraShake(float intensity, float duration = 0.10f)
         {
-            _shakeIntensity = Mathf.Max(_shakeIntensity, intensity);
-            _shakeDuration = Mathf.Max(0.04f, duration);
-            _shakeTimer = Mathf.Max(_shakeTimer, _shakeDuration);
-            _shakePhase = 0f;
+            _cameraShake.Shake(intensity, duration);
+        }
+
+        public void TriggerCameraImpact(Vector2 displacement, float duration, float hold = 0f)
+        {
+            _cameraShake.Impact(displacement, duration, hold);
         }
 
         /// <summary>
@@ -3119,21 +3144,8 @@ namespace RainbowEngine.Unity.Battle
             // Compute clean base orientation BEFORE adding transient micro-shake (shake NEVER mutates base pose or twists rotation!)
             Quaternion baseRot = Quaternion.LookRotation((_camBaseLook - _camBasePos).normalized, Vector3.up);
 
-            Vector3 shakeOffset = Vector3.zero;
-            if (_shakeTimer > 0f)
-            {
-                _shakeTimer = Mathf.Max(0f, _shakeTimer - dt);
-                _shakePhase += dt * 56f;
-                float u = _shakeDuration > 0.001f ? Mathf.Clamp01(_shakeTimer / _shakeDuration) : 0f;
-                float amp = _shakeIntensity * u * u; // quadratic exponential decay for crisp, zero-wobble punch
-                Vector3 camRight = baseRot * Vector3.right;
-                Vector3 camUp = baseRot * Vector3.up;
-                shakeOffset = camRight * (Mathf.Sin(_shakePhase) * amp)
-                            + camUp * (Mathf.Cos(_shakePhase * 1.45f) * amp * 0.42f);
-                if (_shakeTimer <= 0f) _shakeIntensity = 0f;
-            }
-
-            _mainCam.transform.position = _camBasePos + shakeOffset;
+            Vector2 shake = _cameraShake.Tick(dt);
+            _mainCam.transform.position = _camBasePos + baseRot * new Vector3(shake.x, shake.y, 0f);
             _mainCam.transform.rotation = baseRot;
             // Keep foreground corner props anchored to the fixed default wide camera (only adapting to aspect changes),
             // so camera zoom/pan never drags foreground chains/vines inward across characters or VFX!

@@ -117,14 +117,14 @@
       "label": "一级风暴",
       "actionStyle": "StepCast",
       "vfxKey": "wind_cutter",
-      "hitTime": 0.22,
+      "hitTime": 0.31,
       "hitstop": 0.035,
-      "releaseTime": 0.94,
+      "releaseTime": 1.15,
       "shakeAmp": 0.028,
       "shakeDur": 0.08,
       "cameraCue": "SubtleBreath",
       "vfxScale": 0.92,
-      "notes": "一级风暴：三连翠玉风刃斩与旋叶"
+      "notes": "双弧斜掠，风叶沿切线脱离"
     },
     {
       "skillId": 45,
@@ -133,12 +133,12 @@
       "vfxKey": "storm_lv2",
       "hitTime": 0.3,
       "hitstop": 0.048,
-      "releaseTime": 1.18,
+      "releaseTime": 1.114,
       "shakeAmp": 0.048,
       "shakeDur": 0.12,
       "cameraCue": "SpellFocus",
       "vfxScale": 0.96,
-      "notes": "二级风暴：3D 青翠龙卷风漏斗前后席卷"
+      "notes": "起卷即命中，风带从脚下向上散开，少量余叶收尾"
     },
     {
       "skillId": 46,
@@ -147,12 +147,12 @@
       "vfxKey": "storm",
       "hitTime": 0.34,
       "hitstop": 0.06,
-      "releaseTime": 1.28,
+      "releaseTime": 2.03,
       "shakeAmp": 0.068,
       "shakeDur": 0.16,
       "cameraCue": "SpellFocus",
       "vfxScale": 1.18,
-      "notes": "三级风暴：巨型青碧狂飙龙卷风"
+      "notes": "全体共用风眼，起卷、回旋、收束三击递强，共用一次伤害结算"
     },
     {
       "skillId": 47,
@@ -161,40 +161,40 @@
       "vfxKey": "thunder_bolt",
       "hitTime": 0.2,
       "hitstop": 0.038,
-      "releaseTime": 0.9,
+      "releaseTime": 1.02,
       "shakeAmp": 0.035,
       "shakeDur": 0.09,
       "cameraCue": "SubtleBreath",
       "vfxScale": 0.94,
-      "notes": "一级雷电：干脆利落的单道高压落雷"
+      "notes": "从施法者掌心释放，依次传导"
     },
     {
       "skillId": 48,
       "label": "二级雷电",
       "actionStyle": "StepCast",
       "vfxKey": "thunder_lv2",
-      "hitTime": 0.26,
+      "hitTime": 0.384,
       "hitstop": 0.05,
-      "releaseTime": 1.12,
+      "releaseTime": 1.24,
       "shakeAmp": 0.054,
       "shakeDur": 0.13,
       "cameraCue": "SpellFocus",
       "vfxScale": 0.96,
-      "notes": "二级雷电：分叉闪电风暴与地表青光反射"
+      "notes": "双雷分叉，足下弧光向外扩散"
     },
     {
       "skillId": 49,
       "label": "三级雷电",
       "actionStyle": "StepCast",
       "vfxKey": "thunder",
-      "hitTime": 0.4,
+      "hitTime": 0.85,
       "hitstop": 0.065,
-      "releaseTime": 1.54,
-      "shakeAmp": 0.074,
-      "shakeDur": 0.17,
+      "releaseTime": 2.484,
+      "shakeAmp": 0.19,
+      "shakeDur": 0.42,
       "cameraCue": "SpellFocus",
       "vfxScale": 1.16,
-      "notes": "三级雷电：暗云疾聚→云内酝酿电蛇爆闪→轰然劈下全屏分叉狂雷风暴"
+      "notes": "紫雷三连闪，云中聚电后再落重雷，四击共用一次伤害结算"
     },
     {
       "skillId": 50,
