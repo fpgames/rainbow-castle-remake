@@ -39,7 +39,8 @@ namespace RainbowEngine.Editor
             importer.sRGBTexture = true;
             importer.isReadable = !isVfxFlipbook && !isUiArt && !isVfxFloorOrParticle;
             importer.textureCompression = TextureImporterCompression.Uncompressed;
-            importer.maxTextureSize = isVfxFlipbook ? 4096 : (isHdPortrait ? 1024 : 2048);
+            bool isGiantBossSheet = assetPath.Contains("/boss_battle_");
+            importer.maxTextureSize = (isVfxFlipbook || isGiantBossSheet) ? 4096 : (isHdPortrait ? 1024 : 2048);
         }
     }
 }

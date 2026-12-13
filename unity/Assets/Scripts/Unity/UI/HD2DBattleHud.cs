@@ -28,7 +28,7 @@ namespace RainbowEngine.Unity.UI
     /// - Floating bottom-feathered 512x512 HD cel bust portraits + razor-thin 3.5px bars + etched diamond Buffs
     /// - Full KB+M / Gamepad / Mobile Touch & SafeArea navigation + 1:1 original cursor memory + Letterbox Victory
     /// </summary>
-    public sealed class HD2DBattleHud : MonoBehaviour
+    public sealed partial class HD2DBattleHud : MonoBehaviour
     {
         private static readonly Color IvoryMain = new Color(0.98f, 0.96f, 0.92f, 1.00f);
         private static readonly Color IvoryIdle = new Color(0.94f, 0.92f, 0.87f, 0.88f);
@@ -388,6 +388,7 @@ namespace RainbowEngine.Unity.UI
             public float FlareDuration;
             public Text Label;
             public Vector3 WorldAnchor;
+            public bool FinishInRealtime;
             public float Age;
             public float Lifetime;
             public float PlaybackRate;
@@ -407,6 +408,7 @@ namespace RainbowEngine.Unity.UI
         private const int DigitCellH = 96;
         private static readonly float[] DigitTightAdvance = { 42f, 26f, 40f, 37f, 44f, 36f, 40f, 38f, 40f, 40f, 29f, 26f, 16f };
         private static Sprite[,] _digitSprites;
+        private static Sprite[] _recoveryUnits;
         private static Sprite _damageFlareSprite;
         private static bool _digitAtlasLoaded;
 
@@ -472,6 +474,7 @@ namespace RainbowEngine.Unity.UI
             SetDoubleSpeedVisual(doubleSpeed);
             RefreshTurnOrder();
             SetOutcomeVisible(false, "", "");
+            BindOrRefreshPrimaryBossHeader(snapTrail: true);
             RefreshDeviceHintVisuals();
 
             if (_veilsRoot != null) _veilsRoot.SetActive(true);
@@ -487,6 +490,7 @@ namespace RainbowEngine.Unity.UI
             _onAllyPicked = null;
             _onAllyCancelled = null;
             _victoryAnimActive = false;
+            ResetBossCinemaOnHide();
             ClearDynamicElements();
             if (_veilsRoot != null) _veilsRoot.SetActive(false);
             if (_overlayLayer != null) _overlayLayer.gameObject.SetActive(false);
@@ -981,6 +985,7 @@ namespace RainbowEngine.Unity.UI
                 var e = _session.Enemies[index];
                 if (hp >= 0) ep.DisplayedHp = Mathf.Clamp(hp, 0, e.MaxHp);
                 RefreshEnemyPlateBars(ep, e, snapTrail: false);
+                if (hp >= 0) SyncBossHeaderOnHpUpdate(index, ep.DisplayedHp);
             }
         }
 
@@ -998,6 +1003,7 @@ namespace RainbowEngine.Unity.UI
                 _enemyPlates[i].DisplayedHp = _session.Enemies[i].Hp;
                 RefreshEnemyPlateBars(_enemyPlates[i], _session.Enemies[i], snapTrail: false);
             }
+            BindOrRefreshPrimaryBossHeader(snapTrail: false);
             RefreshTurnOrder();
         }
 
@@ -1022,6 +1028,20 @@ namespace RainbowEngine.Unity.UI
                         var rect = new Rect(c * DigitCellW, py, DigitCellW, DigitCellH);
                         _digitSprites[r, c] = Sprite.Create(atlasTex, rect, new Vector2(0.5f, 0.5f), 100f);
                     }
+                }
+            }
+
+            // Small caps baked with the same Cinzel weight, bevel and palette
+            // as the digits. The rows are heal HP, restore MP and revival HP.
+            var units = Resources.Load<Texture2D>("HD/ui/battle_recovery_units");
+            if (units != null)
+            {
+                units.filterMode = FilterMode.Bilinear;
+                _recoveryUnits = new Sprite[3];
+                for (int i = 0; i < 3; ++i)
+                {
+                    var rect = new Rect(0, (2-i)*DigitCellH, i == 1 ? 122 : 110, DigitCellH);
+                    _recoveryUnits[i] = Sprite.Create(units, rect, new Vector2(0.5f, 0.5f), 100f);
                 }
             }
 
@@ -1153,7 +1173,16 @@ namespace RainbowEngine.Unity.UI
                 digitImages = new Image[count];
                 digitHomePos = new Vector2[count];
 
-                float cursorX = -totalW * 0.5f;
+                int unitRow = rightSuffix == "MP" ? 1
+                    : rightSuffix == "HP" ? (style == BattlePopupStyle.Revive ? 2 : 0) : -1;
+                Sprite unit = unitRow < 0 ? null : _recoveryUnits?[unitRow];
+                float unitScale = scaleFactor * 0.46f;
+                float unitWidth = unit ? unit.rect.width * unitScale : 56f;
+                float unitGap = 10f * scaleFactor;
+                // Centre the number and its unit together. Reserve the full
+                // advance even while the last digit grows from 80% to 100%.
+                float suffixWidth = string.IsNullOrEmpty(rightSuffix) ? 0 : unitGap + unitWidth;
+                float cursorX = -(totalW + suffixWidth) * 0.5f;
                 for (int i = 0; i < count; i++)
                 {
                     var dGo = new GameObject($"D_{i}");
@@ -1179,24 +1208,34 @@ namespace RainbowEngine.Unity.UI
                     var sGo = new GameObject("Suffix");
                     sGo.transform.SetParent(contentGo.transform, false);
                     suffixRt = sGo.AddComponent<RectTransform>();
-                    suffixRt.sizeDelta = new Vector2(72f, 34f);
-                    suffixHome = new Vector2(totalW * 0.5f + 26f, -12f);
+                    suffixRt.pivot = new Vector2(0f, 0.5f);
+                    suffixRt.sizeDelta = new Vector2(unitWidth, unit ? DigitCellH * unitScale : 34f);
+                    suffixHome = new Vector2(cursorX + unitGap, -26f * (scaleFactor - unitScale));
                     suffixRt.anchoredPosition = suffixHome;
                     suffixGroup = sGo.AddComponent<CanvasGroup>();
                     suffixGroup.alpha = 0f;
-                    var sLbl = sGo.AddComponent<Text>();
-                    sLbl.font = IsAsciiOnly(rightSuffix) && _cinzelFont != null ? _cinzelFont : _font;
-                    sLbl.text = rightSuffix;
-                    sLbl.fontSize = 23;
-                    sLbl.fontStyle = FontStyle.Bold;
-                    sLbl.alignment = TextAnchor.MiddleLeft;
-                    sLbl.color = style == BattlePopupStyle.HealMp
-                        ? new Color(0.62f, 0.92f, 1.0f, 1f)
-                        : new Color(0.58f, 1.0f, 0.72f, 1f);
-                    sLbl.raycastTarget = false;
-                    var sOut = sGo.AddComponent<Outline>();
-                    sOut.effectColor = new Color(0.03f, 0.06f, 0.08f, 0.96f);
-                    sOut.effectDistance = new Vector2(1.8f, -1.8f);
+                    if (unit)
+                    {
+                        var image = sGo.AddComponent<Image>();
+                        image.sprite = unit;
+                        image.raycastTarget = false;
+                    }
+                    else
+                    {
+                        var sLbl = sGo.AddComponent<Text>();
+                        sLbl.font = IsAsciiOnly(rightSuffix) && _cinzelFont != null ? _cinzelFont : _font;
+                        sLbl.text = rightSuffix;
+                        sLbl.fontSize = 23;
+                        sLbl.fontStyle = FontStyle.Bold;
+                        sLbl.alignment = TextAnchor.MiddleLeft;
+                        sLbl.color = style == BattlePopupStyle.HealMp
+                            ? new Color(0.62f, 0.92f, 1.0f, 1f)
+                            : new Color(0.58f, 1.0f, 0.72f, 1f);
+                        sLbl.raycastTarget = false;
+                        var sOut = sGo.AddComponent<Outline>();
+                        sOut.effectColor = new Color(0.03f, 0.06f, 0.08f, 0.96f);
+                        sOut.effectDistance = new Vector2(1.8f, -1.8f);
+                    }
                 }
 
                 // Optional crisp top badge floating cleanly ABOVE the bouncing golden numerals (e.g. "暴击" / "复活")
@@ -1236,7 +1275,7 @@ namespace RainbowEngine.Unity.UI
                 lblRt.sizeDelta = new Vector2(300f, 72f);
                 var lbl = lblGo.AddComponent<Text>();
                 lbl.font = _font;
-                lbl.text = primaryText ?? "";
+                lbl.text = string.IsNullOrEmpty(rightSuffix) ? primaryText ?? "" : $"{primaryText} {rightSuffix}";
                 lbl.fontSize = style == BattlePopupStyle.Miss ? 34 : 32;
                 lbl.fontStyle = FontStyle.Bold;
                 lbl.alignment = TextAnchor.MiddleCenter;
@@ -1329,9 +1368,12 @@ namespace RainbowEngine.Unity.UI
 
         private void SetTopBattleChromeVisible(bool visible)
         {
+            _bossHeaderVisibleByChrome = visible;
             if (_turnHeaderGo != null) _turnHeaderGo.SetActive(visible);
             if (_timelineHostGo != null) _timelineHostGo.SetActive(visible);
             if (_speedHitRect != null) _speedHitRect.gameObject.SetActive(visible);
+            if (_bossHeaderRoot != null)
+                _bossHeaderRoot.SetActive(visible && !_bossHeaderSuppressForCinema && _bossHeaderEnemyIndex >= 0);
         }
 
         public void SetOutcomeVisible(bool visible, string title, string body)
@@ -1598,6 +1640,8 @@ namespace RainbowEngine.Unity.UI
             float dt = Time.deltaTime;
             float unscaledDt = Time.unscaledDeltaTime;
 
+            UpdateBossCinemaAnimations(unscaledDt);
+
             if (_calloutTimer > 0f)
             {
                 _calloutTimer -= dt;
@@ -1758,10 +1802,12 @@ namespace RainbowEngine.Unity.UI
                 var view = _stage.EnemyViews[i];
                 bool alive = ep.DisplayedHp > 0 && view.gameObject.activeSelf;
                 bool actingHidden = view.IsPerformingAction;
+                // Issue #51: Core Boss uses the Top-Center Boss Vital Header — suppress duplicate foot HP bar!
+                bool suppressedByTopBossHeader = (i == _bossHeaderEnemyIndex && _bossHeaderEnemyIndex >= 0);
 
                 // Smooth fade + gentle drop animation when monster/boss starts an action,
                 // and crisp fade-in rise once it returns to its home stance!
-                float targetVis = (alive && !actingHidden) ? 1f : 0f;
+                float targetVis = (alive && !actingHidden && !suppressedByTopBossHeader) ? 1f : 0f;
                 float fadeSpeed = targetVis < ep.PlateVisibility ? 11.0f : 6.5f;
                 ep.PlateVisibility = Mathf.MoveTowards(ep.PlateVisibility, targetVis, dt * fadeSpeed);
                 float easedVis = ep.PlateVisibility * ep.PlateVisibility * (3f - 2f * ep.PlateVisibility);
@@ -1879,7 +1925,7 @@ namespace RainbowEngine.Unity.UI
             for (int i = _popups.Count - 1; i >= 0; i--)
             {
                 var p = _popups[i];
-                p.Age += dt * p.PlaybackRate;
+                p.Age += p.FinishInRealtime ? Time.unscaledDeltaTime : dt * p.PlaybackRate;
                 if (p.Age >= p.Lifetime)
                 {
                     if (p.Rect != null) SafeDestroy(p.Rect.gameObject);
@@ -3705,6 +3751,7 @@ namespace RainbowEngine.Unity.UI
 
             // 2c. Ultimate Cut-In & Flash/Curtain
             BuildCinematicOverlays(cGo.transform);
+            BuildBossCinemaOverlays(cGo.transform);
 
             // 2d. Top-Center Floating Mist Callout Banner (Zero box border!)
             _calloutBanner = new GameObject("ActionCallout");

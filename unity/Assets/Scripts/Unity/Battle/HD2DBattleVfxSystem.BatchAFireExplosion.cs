@@ -96,14 +96,6 @@ namespace RainbowEngine.Unity.Battle
             }
         }
 
-        private void OnDestroy()
-        {
-            if (_afEmberMat != null) Destroy(_afEmberMat);
-            if (_afSparkMat != null) Destroy(_afSparkMat);
-            if (_lfColumnMesh != null) Destroy(_lfColumnMesh);
-            if (_lfDomeMesh != null) Destroy(_lfDomeMesh);
-        }
-
         private Material AfMaterial(string matName, float mode, int queue)
         {
             var mat = new Material(_animeFireShader) { name = matName, renderQueue = queue };

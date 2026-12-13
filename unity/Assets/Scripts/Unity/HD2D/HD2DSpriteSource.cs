@@ -165,6 +165,34 @@ namespace RainbowEngine.Unity.HD2D
         }
 
         /// <summary>
+        /// Load giant HD-2D multi-pose Boss battle action sheet (Resources/HD/fighter/boss_battle_{fighterImgId}.png,
+        /// horizontal strip with 5, 10 or 12 poses, including high-density cinematic sheets)
+        /// plus its frame-aware NeoPixel normal map. Returns empty Sheet if unavailable or in Retro mode.
+        /// </summary>
+        public static Sheet LoadBossBattlePoseSheet(int fighterImgId)
+        {
+            if (!UseHDAssets || fighterImgId <= 0) return default;
+            string path = $"HD/fighter/boss_battle_{fighterImgId}";
+            var tex = Load(path);
+            if (tex == null) return default;
+            int cols = 5;
+            if (tex.height > 0)
+            {
+                if (tex.width >= tex.height * 11) cols = 12;
+                else if (tex.width >= tex.height * 8) cols = 10;
+            }
+            return new Sheet
+            {
+                Texture = tex,
+                NormalMap = LoadNormal(path, false),
+                Cols = cols,
+                Rows = 1,
+                IsHd = true,
+                PixelScale = 2f,
+            };
+        }
+
+        /// <summary>
         /// Load dedicated HD-2D battle KO / fallen sprite (Resources/HD/sprite/ko_{spriteId}) and its baked NeoPixel normal map.
         /// Returns an empty Sheet in Original Retro mode (UseHDAssets == false) so callers cleanly fall back to the tilted retro pose.
         /// </summary>
